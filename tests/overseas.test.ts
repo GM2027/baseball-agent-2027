@@ -178,3 +178,11 @@ describe('프로필 이미지', () => {
     expect(again).toEqual(up);
   });
 });
+
+test('새 게임 화면에서는 게임 시작 버튼만 게임을 시작한다', () => {
+  const career = readFileSync('src/ui/Career.tsx', 'utf8'), file = readFileSync('src/ui/parts.tsx', 'utf8').split('export function FileButton')[1];
+  const form = career.slice(career.indexOf('<form'), career.indexOf('</form>'));
+  expect(form).toContain('onSubmit={(e) => e.preventDefault()}');
+  for (const b of [...form.matchAll(/<button[^>]*/g), ...file.matchAll(/<button[^>]*/g)]) expect(b[0]).toContain('type="button"');
+  expect(career.match(/onClick=\{confirmStart\}/g)).toHaveLength(1);
+});

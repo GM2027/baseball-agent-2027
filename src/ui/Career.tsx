@@ -69,7 +69,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
       <header className="chead"><h1 className="grow">새 게임</h1>
         <button className="btn" onClick={() => setTheme(light ? 'dark' : 'light')}>{light ? '다크 모드' : '라이트 모드'}</button>
         <button className="btn" onClick={onClose}>시작화면</button></header>
-      <div className="cbody"><form id="new-game" className="cgrid" onSubmit={(e) => { e.preventDefault(); confirmStart(); }}>
+      <div className="cbody"><form className="cgrid" onSubmit={(e) => e.preventDefault()}>
         <section className="cbox">
           <div className="hq"><OfficePhoto level={0} /><div><AgencyLogo a={mark} size={72} /><div><b>{d.agencyName.trim() || '에이전시 이름'}</b><span>{d.region} 소형 사무실, 자본금 {won(START_CASH)}</span></div></div></div>
           <div className="field"><label htmlFor="agent-name">에이전트 이름</label><div className="withbtn"><input id="agent-name" autoFocus maxLength={12} autoComplete="off" value={d.agentName} onChange={(e) => set({ agentName: e.target.value })} /><button type="button" className="btn" onClick={() => set({ agentName: koreanName(dice(), new Set([d.agentName])) })}>랜덤 이름</button></div></div>
@@ -85,7 +85,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
             <label className="swatch custom" title="직접 고르기"><span className="sr">색상 직접 고르기</span><input type="color" value={d.color} onChange={(e) => set({ color: e.target.value })} /></label></div></fieldset>
         </section>
       </form></div>
-      <footer className="cfoot"><p className="bad grow" role="alert">{err}</p><button type="submit" form="new-game" className="btn pri big" disabled={busy}>게임 시작</button></footer>
+      <footer className="cfoot"><p className="bad grow" role="alert">{err}</p><button type="button" className="btn pri big" disabled={busy} onClick={confirmStart}>게임 시작</button></footer>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </main>
   );

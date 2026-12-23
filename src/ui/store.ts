@@ -4,10 +4,9 @@ import type { GameState } from '../engine/types';
 import * as db from '../save/db';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
-interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean; shop: ShopTab | null }
-export type ShopTab = 'store' | 'orders' | 'admin'
+interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean }
 
-let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null, leaving: false, shop: null };
+let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null, leaving: false };
 const subs = new Set<() => void>();
 const set = (p: Partial<AppState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -109,8 +108,6 @@ export async function exitGame(force = false) {
 }
 /** 저장되지 않은 진행이 있으면 먼저 묻는다 */
 export function requestExit() { if (dirty && !autosaveOn()) set({ leaving: true }); else void exitGame(); }
-export const openShop = (shop: ShopTab = 'store') => set({ shop });
-export const closeShop = () => set({ shop: null });
 export const cancelExit = () => set({ leaving: false });
 export function replaceGame(g: GameState) { commit(g); }
 

@@ -11,10 +11,8 @@ import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { Confirm, Logo, Modal, Tabs, Team, type Ask } from './parts';
-import { features } from '../engine/features';
-import { PlayerEditor } from './Editor';
 import { Portrait, Wardrobe } from './Portrait';
-import { act, closePlayer, go, openShop, shrinkPhoto, toast, useGame, type CardTab } from './store';
+import { act, closePlayer, go, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
   return p.agencyId === 'me' ? g.agency.name : p.agencyId === 'overseas' ? '해외 에이전시' : g.rivals.find((r) => r.id === p.agencyId)?.name ?? '없음';
@@ -26,19 +24,18 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const mine = p?.agencyId === 'me';
   const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
-  const [edit, setEdit] = useState(false);
   if (!p) return null;
   const v = visible(p, g.year);
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
-      <div className="dhead pc-head">
+      <div className="dhead">
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2><span className="tag">{p.pos}</span>
             {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{p.faMarket ? 'FA' : p.status}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
-        {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}{features.editor && p.status !== '은퇴' && <button className="btn sm" onClick={() => setEdit(true)}>편집</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
+        {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
@@ -79,7 +76,6 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         {tab === 'deal' && (mine ? <Manage p={p} ask={setAsk} /> : <Recruit p={p} />)}
       </div>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
-      {edit && <PlayerEditor p={p} onClose={() => setEdit(false)} />}
     </Modal>
   );
 }
@@ -173,8 +169,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
-      {post !== undefined && !features.global && <div className="row"><div className="grow"><b>해외 진출</b><div className="sub small">미국·일본 구단과의 계약은 GLOBAL BASEBALL에서 열립니다.</div></div><button className="btn sm" onClick={() => openShop()}>DLC 보기</button></div>}
-      {post !== undefined && features.global && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
+      {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}

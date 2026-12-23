@@ -13,8 +13,6 @@ import { Settings, Title } from './ui/Saves';
 import { Intro } from './ui/Intro';
 import { AgencyLogo } from './ui/Brand';
 import { Celebrate } from './ui/Legacy';
-import { Shop } from './ui/Shop';
-import { useShop } from './dlc/rights';
 
 const MENU: [View, string, string][] = [['home', '에이전시', '에이전시'], ['clients', '소속 선수', '선수'], ['scout', '선수 발굴', '발굴'], ['nego', '계약 협상', '협상'], ['news', '야구 뉴스', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
@@ -77,5 +75,5 @@ class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
     return this.state.err ? <div className="page"><h1>화면을 표시하지 못했습니다</h1><p className="sub">{this.state.err.message}</p><p>저장된 게임은 그대로 있습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => { location.hash = '/home'; location.reload(); }}>다시 시작</button></div> : this.props.children;
   }
 }
-const App = () => { const { game, intro, shop } = useApp(); useShop(); return <>{game ? <Shell /> : <Title />}{intro && <Intro g={intro} />}{shop && <Shop />}<Toasts /></>; };
+const App = () => { const { game, intro } = useApp(); return <>{game ? <Shell /> : <Title />}{intro && <Intro g={intro} />}<Toasts /></>; };
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>);

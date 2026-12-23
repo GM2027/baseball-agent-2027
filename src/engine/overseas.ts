@@ -14,7 +14,6 @@ import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
-import { features } from './features';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
@@ -55,7 +54,6 @@ export function outlook(s: GameState, p: Player): { league: LeagueId; name: stri
 export function postingBlock(s: GameState, p: Player): string | null {
   const md = s.date.slice(5);
   if (p.status !== '프로' || p.nationality !== '대한민국') return '국내 구단 소속 선수만 가능';
-  if (!features.global) return 'GLOBAL BASEBALL 필요';
   if (p.service < POSTING_SEASONS) return `1군 ${POSTING_SEASONS - p.service}시즌 더 필요`;
   if (md < '11-10' || md > '12-15') return '11월 10일~12월 15일에 가능';
   if (!p.contract || p.contract.startYear > s.year || p.nextContract) return '다음 시즌 계약을 이미 체결함';
@@ -89,7 +87,6 @@ export function requestPosting(s: GameState, pid: string): Result {
 
 /** 11월 10일: 포스팅이 가능한 소속 선수 안내 */
 export function postingNotice(s: GameState) {
-  if (!features.global) return;
   for (const p of Object.values(s.players)) {
     if (p.agencyId !== 'me' || p.status !== '프로' || p.service < POSTING_SEASONS || !p.contract || p.contract.startYear > s.year || p.nextContract) continue;
     const o = outlook(s, p).filter((x) => x.clubs);
@@ -104,7 +101,6 @@ export function postingNotice(s: GameState) {
 
 /** 정상급 NPC 선수의 해외 진출 */
 export function npcExodus(s: GameState) {
-  if (!features.global) return;
   for (const p of Object.values(s.players)) {
     if (p.agencyId === 'me' || p.nationality !== '대한민국' || ageOf(s, p) > 32) continue;
     const v = valueOvr(p);
@@ -181,6 +177,6 @@ export function returnHome(s: GameState, toFree: (s: GameState, p: Player) => vo
     p.formerTeam = p.homeTeam; p.faMarket = true;
     delete p.overseas; delete p.homeTeam;
     toFree(s, p);
-    addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 만료`, `FA 신분으로 새 팀을 찾는다.${features.global ? ' 국내 구단과 해외 구단 모두 협상할 수 있다.' : ''}`, { playerId: p.id });
+    addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 만료`, 'FA 신분으로 새 팀을 찾는다. 국내 구단과 해외 구단 모두 협상할 수 있다.', { playerId: p.id });
   }
 }

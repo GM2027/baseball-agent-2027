@@ -13,7 +13,6 @@ import { effect, learn } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS } from './overseas';
 import { addDeal } from './feats';
-import { features } from './features';
 import { checkLegacy, recordDeal } from './legacy';
 
 /** 연평균 환산 금액. 인센티브는 달성 확률을 감안해 절반만 인정한다. */
@@ -144,7 +143,7 @@ export function openNegotiation(s: GameState, pid: string): Negotiation | string
 
 const DOMESTIC_MAX = 5;
 /** FA는 국내 제안이 밀려나지 않도록 해외 제안 수를 따로 제한한다 */
-const overseasMax = (kind: NegotiationKind) => (!features.global ? 0 : kind === '해외' ? 5 : kind === 'FA' ? 3 : 0);
+const overseasMax = (kind: NegotiationKind) => (kind === '해외' ? 5 : kind === 'FA' ? 3 : 0);
 
 /** 협상을 만들고 첫 제안을 받는다 */
 export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind, startYear: number): Negotiation {
@@ -270,7 +269,6 @@ export function signDeal(s: GameState, negId: string, teamId: string): { ok: boo
   if (!n || !o || n.status !== '진행') return { ok: false, msg: '이미 끝난 협상입니다.' };
   const p = s.players[n.playerId];
   if (p.agencyId !== 'me' || !p.agent) return { ok: false, msg: '더 이상 소속 선수가 아닙니다.' };
-  if (leagueOf(teamId) && !features.global) return { ok: false, msg: '해외 구단과의 계약은 GLOBAL BASEBALL을 보유해야 맺을 수 있습니다.' };
   const c = consent(s, n, o);
   if (!c.ok) {
     addTrust(p, -1.5);

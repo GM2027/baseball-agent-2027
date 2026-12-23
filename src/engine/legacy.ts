@@ -7,7 +7,6 @@ import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
 import { addAward, addDeal, emptyFeats, partsOf, scoreOf } from './feats';
 import { fillWorld, makeWorld } from './world';
-import { features } from './features';
 
 /* ---------- 성장 단계. 화면에는 이름만 보인다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
@@ -57,9 +56,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'home1', name: '국내 1위 에이전시', desc: '시즌 순위에서 국내 1위에 오른다. 순위는 매년 1월 1일 확정된다.', goal: 1, now: (s) => s.legacy.ranks.at(-1)?.domestic ?? 0, show: rankShow },
   { id: 'world1', name: '세계 1위 에이전시', desc: '시즌 순위에서 세계 1위에 올라 엔딩을 연다.', goal: 1, now: (s) => s.legacy.ranks.at(-1)?.world ?? 0, show: rankShow },
 ];
-/** GLOBAL BASEBALL이 있어야 도전할 수 있는 업적 */
-export const needsGlobal = (s: GameState, a: Achievement) => a.id === 'major' && !features.global && !s.legacy.done.major;
-export const openAchievements = (s: GameState) => ACHIEVEMENTS.filter((a) => !needsGlobal(s, a));
 const isRank = (a: Achievement) => a.id === 'home1' || a.id === 'world1';
 const reached = (s: GameState, a: Achievement) => (isRank(a) ? a.now(s) === 1 : a.now(s) >= a.goal);
 /** 진행률 0~1. 순위 업적은 전체 회사 수에서 얼마나 올라왔는지로 센다. */

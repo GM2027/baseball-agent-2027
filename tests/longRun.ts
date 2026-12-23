@@ -5,7 +5,6 @@ import { newGame, type NewGameOptions } from '../src/engine/newGame';
 import { START_CASH } from '../src/engine/data/config';
 import { addDays } from '../src/engine/util';
 import { play } from './bot';
-import { features } from '../src/engine/features';
 
 const start = (seed: number, difficulty: Difficulty, extra: Partial<NewGameOptions>) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty, slot: 1, seed, ...extra });
 const ledgerOk = (s: GameState, base: number) => {
@@ -15,7 +14,6 @@ const ledgerOk = (s: GameState, base: number) => {
 
 export function longRun(seed: number, diff: Difficulty, extra: Partial<NewGameOptions> = {}) {
     const base = START_CASH;
-    features.global = seed % 2 === 0;
     const s = start(seed, diff, extra);
     let lastDate = s.date;
     let checked = 0;
@@ -62,5 +60,4 @@ export function longRun(seed: number, diff: Difficulty, extra: Partial<NewGameOp
       expect(n).toBeGreaterThan(38); expect(n).toBeLessThan(66);
     }
     ledgerOk(s, base);
-    if (!features.global) expect(Object.values(s.players).some((p) => p.status === '해외')).toBe(false);
 }

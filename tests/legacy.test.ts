@@ -74,6 +74,13 @@ describe('등급과 순위', () => {
     expect(upgrade(structuredClone(u))).toEqual(u);
     settleWorld(u, []); expect(z.stars.every((x) => x.last?.startsWith('2027년'))).toBe(true);
   });
+  it('DLC가 있던 버전의 저장도 자금과 기록 그대로 열린다', () => {
+    const s = make() as GameState & { legacy: { edited?: string } };
+    s.agency.cash += 1000; s.legacy.edited = s.date;
+    s.ledger.push({ key: 'edit:e1', date: s.date, category: '에디터 조정' as never, memo: 'LIVE EDITOR 자금 조정', amount: 1000, balance: s.agency.cash });
+    const u = upgrade(structuredClone(s));
+    expect(u.agency.cash).toBe(s.agency.cash); expect(u.ledger).toEqual(s.ledger); expect(u.players).toEqual(s.players);
+  });
   it('실적이 쌓이면 승급해 영입과 협상에 도움이 되고, 연출과 뉴스는 한 번만 나온다', () => {
     const s = make(), p = pros(s).find((x) => !x.agencyId)!;
     const before = [recruitChance(s, p, 5, 2), negoPower(s)];

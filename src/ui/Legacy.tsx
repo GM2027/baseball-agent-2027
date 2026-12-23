@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/types';
 import { ageOf, clubOf, diffDays, fmtDate, won } from '../engine/util';
-import { activeParts } from '../engine/feats';
-import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, myScore, needsGlobal, openAchievements, progress } from '../engine/legacy';
+import { PARTS } from '../engine/feats';
+import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, myScore, progress } from '../engine/legacy';
 import { worldRanking, type RankRow } from '../engine/rivals';
 import { AgencyLogo } from './Brand';
 import { Empty, Modal, Panel, PLink, Tabs, Team } from './parts';
@@ -23,7 +23,7 @@ export function GradeCard({ open }: { open: (t: 'rank' | 'feat') => void }) {
   return <div className="stack" style={{ gap: 10 }}>
     <div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}><AgencyLogo a={g.agency} size={48} /><div className="grow"><b className="gold">{GRADES[at].name}</b><div className="sub small">{next ? `${next.name}까지 ${Math.max(0.1, next.min - v).toFixed(1)}점` : '가장 높은 단계입니다'}</div></div></div>
     <div className="bar lg-bar" role="progressbar" aria-label="다음 단계까지" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
-    <div className="lg-quick"><button onClick={() => open('rank')}><span className="sub small">국내</span><b className="num">{me.domestic}위</b></button><button onClick={() => open('rank')}><span className="sub small">세계</span><b className="num">{me.world}위</b></button><button onClick={() => open('feat')}><span className="sub small">업적</span><b className="num">{Object.keys(g.legacy.done).length} / {openAchievements(g).length}</b></button></div>
+    <div className="lg-quick"><button onClick={() => open('rank')}><span className="sub small">국내</span><b className="num">{me.domestic}위</b></button><button onClick={() => open('rank')}><span className="sub small">세계</span><b className="num">{me.world}위</b></button><button onClick={() => open('feat')}><span className="sub small">업적</span><b className="num">{Object.keys(g.legacy.done).length} / {ACHIEVEMENTS.length}</b></button></div>
   </div>;
 }
 
@@ -48,7 +48,7 @@ export function Ranks() {
   </div>;
 }
 function Score({ row }: { row: RankRow }) {
-  return <div className="lg-score">{activeParts().map(([k, label, w, hint]) => <div key={k} title={hint}><span>{label} <span className="sub small">{Math.round(w * 100)}%</span></span><span className="bar lg-bar"><i style={{ width: `${row.parts[k]}%` }} /></span><b className="num">{row.parts[k].toFixed(0)}</b></div>)}</div>;
+  return <div className="lg-score">{PARTS.map(([k, label, w, hint]) => <div key={k} title={hint}><span>{label} <span className="sub small">{w * 100}%</span></span><span className="bar lg-bar"><i style={{ width: `${row.parts[k]}%` }} /></span><b className="num">{row.parts[k].toFixed(0)}</b></div>)}</div>;
 }
 /** 다른 회사의 실적과 소속 선수 */
 function Rival({ row, me, onClose }: { row: RankRow; me: RankRow; onClose: () => void }) {
@@ -69,11 +69,11 @@ export function Feats() {
   const g = useGame(), L = g.legacy;
   const [film, setFilm] = useState(false);
   return <div className="two">
-    <Panel title="업적" extra={<span className="sub small">{Object.keys(L.done).length} / {openAchievements(g).length} 달성</span>} flush>
-      <ul className="lg-feats">{ACHIEVEMENTS.map((a) => { const on = L.done[a.id], v = a.now(g), pct = progress(g, a) * 100; return <li key={a.id} data-on={!!on}><Medal on={!!on} /><div className="grow"><b>{a.name}</b><p className="sub small">{a.desc}</p>{needsGlobal(g, a) ? <p className="small"><span className="tag">GLOBAL BASEBALL 필요</span></p> : on ? <p className="gold small">{fmtDate(on)} 달성</p> : <div className="lg-prog"><span className="bar lg-bar"><i style={{ width: `${pct}%` }} /></span><span className="num small">{a.show ? a.show(v) : v}{a.id !== 'home1' && a.id !== 'world1' && ` / ${a.show ? a.show(a.goal) : a.goal}`}</span></div>}</div></li>; })}</ul>
+    <Panel title="업적" extra={<span className="sub small">{Object.keys(L.done).length} / {ACHIEVEMENTS.length} 달성</span>} flush>
+      <ul className="lg-feats">{ACHIEVEMENTS.map((a) => { const on = L.done[a.id], v = a.now(g), pct = progress(g, a) * 100; return <li key={a.id} data-on={!!on}><Medal on={!!on} /><div className="grow"><b>{a.name}</b><p className="sub small">{a.desc}</p>{on ? <p className="gold small">{fmtDate(on)} 달성</p> : <div className="lg-prog"><span className="bar lg-bar"><i style={{ width: `${pct}%` }} /></span><span className="num small">{a.show ? a.show(v) : v}{a.id !== 'home1' && a.id !== 'world1' && ` / ${a.show ? a.show(a.goal) : a.goal}`}</span></div>}</div></li>; })}</ul>
     </Panel>
     <div className="stack">
-      <Panel title="엔딩" extra={L.edited ? <span className="sub small">LIVE EDITOR 사용</span> : undefined}>{L.ending ? <div className="stack"><p>{fmtDate(L.ending)}, 세계 1위 에이전시가 됐습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => setFilm(true)}>엔딩 다시 보기</button></div> : <p className="sub">시즌 순위에서 세계 1위에 오르면 우리 회사의 기록으로 만든 엔딩이 열립니다. 엔딩을 본 뒤에도 게임은 계속됩니다.</p>}</Panel>
+      <Panel title="엔딩">{L.ending ? <div className="stack"><p>{fmtDate(L.ending)}, 세계 1위 에이전시가 됐습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => setFilm(true)}>엔딩 다시 보기</button></div> : <p className="sub">시즌 순위에서 세계 1위에 오르면 우리 회사의 기록으로 만든 엔딩이 열립니다. 엔딩을 본 뒤에도 게임은 계속됩니다.</p>}</Panel>
       <Panel title="에이전시 연혁" flush><Timeline g={g} /></Panel>
     </div>
     {film && <Ending onClose={() => setFilm(false)} />}
@@ -135,7 +135,7 @@ export function Ending({ onClose }: { onClose: () => void }) {
         <dl className="lg-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {best && <section><h3>역대 최고의 소속 선수</h3><div className="lg-best">{star && <Portrait p={star} size={112} />}<div><b>{best.name}</b><p className="sub">{best.pos}, 최고 OVR {best.peak}, 우리 회사와 {best.seasons}시즌{best.awards ? `, 함께한 동안 수상 ${best.awards}회` : ''}</p>{!!star?.awards.length && <p className="small">{star.awards.slice(-6).join(', ')}</p>}</div></div></section>}
         <section><h3>소속 선수 수상 기록</h3><dl className="lg-honor">{honors.map(([k, v]) => <div key={k}><dd className="num">{v}</dd><dt>{k}</dt></div>)}</dl></section>
-        <section><h3>업적 {Object.keys(L.done).length} / {openAchievements(g).length}</h3><p>{ACHIEVEMENTS.filter((x) => L.done[x.id]).map((x) => x.name).join(', ')}</p></section>
+        <section><h3>업적 {Object.keys(L.done).length} / {ACHIEVEMENTS.length}</h3><p>{ACHIEVEMENTS.filter((x) => L.done[x.id]).map((x) => x.name).join(', ')}</p></section>
         <section><h3>에이전시 연혁</h3><Timeline g={g} /></section>
         <footer><p className="sub">기록은 여기서 끝나지 않습니다. 지금 회사 그대로 계속 운영할 수 있습니다.</p><button className="btn pri big" onClick={onClose}>계속 운영하기</button></footer></div>}
   </dialog>;

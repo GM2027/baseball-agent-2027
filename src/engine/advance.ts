@@ -13,7 +13,6 @@ import {
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients, SPONSOR_FEE } from './management';
 import { finishMissions, leave, type Result } from './recruiting';
-import { features } from './features';
 import { checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
@@ -33,7 +32,7 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-01`, name: '시상식·시즌 결산' },
     { date: `${y}-11-06`, name: '은퇴·방출 발표' },
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
-    ...(features.global ? [{ date: `${y}-11-10`, name: '해외 포스팅 신청 시작' }] : []),
+    { date: `${y}-11-10`, name: '해외 포스팅 신청 시작' },
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
     { date: `${y + 1}-01-01`, name: '새해' },
     { date: `${y + 1}-01-31`, name: '연봉 협상 마감' },

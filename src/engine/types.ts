@@ -241,8 +241,6 @@ export interface Legacy {
   /** 업적 계산용 선수 id. 같은 선수는 한 번만 센다 */
   ids: Record<'roy' | 'mvp' | 'nat' | 'abroad' | 'majors' | 'debut' | 'first' | 'numbers' | 'hof', string[]>;
   ending?: string;
-  /** LIVE EDITOR를 마지막으로 쓴 날 */
-  edited?: string;
 }
 
 export interface Agency {
@@ -266,7 +264,7 @@ export interface Agency {
 }
 
 export type LedgerCategory =
-  | '에디터 조정' | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
+  | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
   | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장';
 export interface LedgerEntry {

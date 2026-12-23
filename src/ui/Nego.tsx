@@ -5,11 +5,10 @@ import { teamName } from '../engine/data/teams';
 import { clients, fmtDate, fmtShort, tidy, won } from '../engine/util';
 import { feeOf } from '../engine/finance';
 import { leagueOf } from '../engine/data/overseas';
-import { features } from '../engine/features';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, PUSH, pushOdds, pushTerms, signDeal, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
 import { Empty, Panel, PLink, Team } from './parts';
 import { Portrait } from './Portrait';
-import { act, openShop, useGame } from './store';
+import { act, useGame } from './store';
 
 export function Nego() {
   const g = useGame();
@@ -22,7 +21,7 @@ export function Nego() {
     <div className="page"><div className="two">
       {cur ? <Deal key={cur.id} n={cur} /> : (
         <Panel title="진행 중인 협상"><p>지금은 진행 중인 협상이 없습니다. 협상할 때가 되면 구단의 제안이 자동으로 도착하고 알려 드립니다.</p>
-          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 입단 계약</dt><dd>9월 드래프트 ~ 10월 31일</dd><dt>FA 계약</dt><dd>11월 8일부터</dd><dt>해외 진출</dt><dd>{features.global ? '11월 10일 ~ 12월 15일 (1군 7시즌)' : 'GLOBAL BASEBALL 필요'}</dd></dl></Panel>
+          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 입단 계약</dt><dd>9월 드래프트 ~ 10월 31일</dd><dt>FA 계약</dt><dd>11월 8일부터</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
       )}
       <div className="stack">
         {live.length > 1 && <Panel title={`진행 중 ${live.length}건`} flush><ul className="items">{live.map((n) => (
@@ -76,7 +75,7 @@ function Offers({ n, pick }: { n: Negotiation; pick: (teamId: string) => void })
           <tr key={o.teamId}><td><Team id={o.teamId} />{leagueOf(o.teamId) && <div className="sub small">{leagueOf(o.teamId)!.name}</div>}</td>
             <td>{desc(n, o)}{!n.deadline || n.kind === '해외' ? <div className="sub small">{fmtShort(o.expires)}까지</div> : null}</td>
             <td className="r b hm">{won(annual(o))}</td><td><span className={c.ok ? 'good' : 'bad'}>{c.label}</span></td>
-            <td className="r">{leagueOf(o.teamId) && !features.global ? <button className="btn sm" onClick={() => openShop()}>DLC 필요</button> : <button className="btn sm pri" onClick={() => pick(o.teamId)}>선택</button>}</td></tr>); })}</tbody></table>
+            <td className="r"><button className="btn sm pri" onClick={() => pick(o.teamId)}>선택</button></td></tr>); })}</tbody></table>
         : <Empty>아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단의 제안이 도착하고, 그때 진행이 멈춥니다.</Empty>}
     </>
   );

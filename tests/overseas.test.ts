@@ -13,7 +13,7 @@ import { TEAMS } from '../src/engine/data/teams';
 import { feeOf } from '../src/engine/finance';
 import { declareFa, rollover } from '../src/engine/offseason';
 import { addYears } from '../src/engine/util';
-import { assignFaces, FACE_COUNT } from '../src/engine/faces';
+import { assignFaces, FACE_COUNT, REMOVED_FACES } from '../src/engine/faces';
 import { upgrade } from '../src/save/migrate';
 import { START_CASH } from '../src/engine/data/config';
 import { decide } from './bot';
@@ -147,7 +147,7 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.v + 1);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.v - REMOVED_FACES.size + 1);
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();
@@ -167,6 +167,13 @@ describe('프로필 이미지', () => {
     for (const p of Object.values(old.players)) delete p.faceId;
     const up = upgrade(old);
     expect(Object.values(up.players).filter((p) => p.nationality === '대한민국').every((p) => p.faceId)).toBe(true);
+    // 뺀 얼굴을 쓰던 선수만 새 얼굴을 받고 나머지는 그대로다
+    const own = Object.values(up.players).filter((p) => p.faceId), cut = structuredClone(up);
+    cut.players[own[0].id].faceId = 'y025'; cut.players[own[1].id].faceId = 'y049';
+    const fixed = upgrade(cut);
+    for (const p of own.slice(0, 2)) expect(existsSync(`public/face/${fixed.players[p.id].faceId}.webp`)).toBe(true);
+    for (const p of own.slice(2)) expect(fixed.players[p.id].faceId).toBe(p.faceId);
+    for (const id of REMOVED_FACES) expect(existsSync(`public/face/${id}.webp`)).toBe(false);
     const again = structuredClone(up); assignFaces(again);
     expect(again).toEqual(up);
   });

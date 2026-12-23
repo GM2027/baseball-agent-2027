@@ -44,7 +44,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 
 | 파일 | 내용 |
 | --- | --- |
-| `public/face/y001~y061`, `v001~v048` | 젊은 선수·베테랑 얼굴. 추가하면 `src/engine/faces.ts`의 `FACE_COUNT`를 늘립니다. |
+| `public/face/y001~y061`, `v001~v048` | 젊은 선수·베테랑 얼굴(`y025`, `y038~y049`는 뺌). 추가하면 `src/engine/faces.ts`의 `FACE_COUNT`를 늘립니다. |
 | `public/face/none`, `bg` | 기본 실루엣, 배경 |
 | `public/mask/<얼굴 id>` | 선수별 유니폼 마스크. 원본 사진의 언더셔츠 영역 |
 | `public/kit/{구단}-home·away` | 구단별 유니폼 원단(480×480). `AMB`·`JPL`은 해외 리그 공용, `FREE`는 무소속 |

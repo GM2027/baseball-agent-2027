@@ -30,8 +30,11 @@ export function Photo({ p, small }: { p: Pick<Player, 'name' | 'photo'>; small?:
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  // 옆으로 넘치는 좁은 화면에서는 고른 탭이 가운데 오게 한다
+  useEffect(() => { const el = box.current, b = el?.querySelector<HTMLElement>('[aria-selected=true]'); if (el && b) el.scrollLeft += b.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - b.clientWidth) / 2; }, [value]);
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="tabs" role="tablist" aria-label={label} ref={box}>
       {tabs.map(([k, t]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => onChange(k)}>{t}</button>)}
     </div>
   );
@@ -86,7 +89,7 @@ export function useSort<K extends string>(init: K, desc = true) {
       <button data-on={s.key === k} onClick={() => set({ key: k, desc: s.key === k ? !s.desc : true })}>{children}{s.key === k ? (s.desc ? ' ↓' : ' ↑') : ''}</button>
     </th>
   );
-  return { ...s, Th };
+  return { ...s, Th, set };
 }
 
 export function FileButton({ label, accept, onFile, pri }: { label: string; accept: string; onFile: (f: File) => void; pri?: boolean }) {

@@ -24,6 +24,7 @@ import { Level } from './Needs';
 import { NewsThumb } from './Art';
 import { Finds } from './Finds';
 import { Games, Leaders, Past, Post, Standings } from './League';
+import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
 import { act, go, openPlayer, useGame } from './store';
 
 /* ---------- 에이전시 ---------- */
@@ -77,7 +78,7 @@ export function Agency() {
 }
 
 function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
-  const g = useGame(), a = g.agency;
+  const g = useGame(), a = g.agency, mob = useMobile();
   const mine = clients(g).sort((x, y) => y.ovr - x.ovr);
   const y = summarize(g, `${g.year}-01-01`, g.date);
   const news = g.news.filter((n) => diffDays(n.date, g.date) <= 31).sort((p, q) => Number(q.mine) - Number(p.mine)).slice(0, 5);
@@ -87,8 +88,8 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
         {!a.firstGoalDone && (a.firstGoal || !mine.length) && <FirstSteps />}
         <Inbox open={open} />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length} / ${OFFICES[a.office].clients}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
-          <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
-            <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubOf(p)} /></td><td className="r">{p.ovr}</td><td className="r"><Trust v={p.trust} /></td><td className="hm small">{lineText(p.bat ?? p.osBat, p.pit ?? p.osPit)}</td></tr>)}</tbody></table></div></Panel>}
+          {mob ? <ul className="pcs">{mine.slice(0, 5).map((p) => <PlayerTile key={p.id} p={p} sub={<><Team id={clubOf(p)} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={lineText(p.bat ?? p.osBat, p.pit ?? p.osPit)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
+            <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubOf(p)} /></td><td className="r">{p.ovr}</td><td className="r"><Trust v={p.trust} /></td><td className="hm small">{lineText(p.bat ?? p.osBat, p.pit ?? p.osPit)}</td></tr>)}</tbody></table></div>}</Panel>}
       </div>
       <div className="stack">
         <Panel title="회사" tour="grade"><div className="stack">
@@ -143,13 +144,18 @@ function Money() {
 /* ---------- 소속 선수 ---------- */
 export function Clients() {
   const g = useGame();
-  const [q, setQ] = useState('');
-  const { key, desc, Th } = useSort<'ovr' | 'up' | 'trust' | 'salary' | 'end' | 'age'>('ovr');
+  const [q, setQ] = useState(''), mob = useMobile();
+  const { key, desc, Th, set } = useSort<'ovr' | 'up' | 'trust' | 'salary' | 'end' | 'age'>('ovr');
   const val = (p: Player) => (key === 'salary' ? p.contract?.salary ?? 0 : key === 'end' ? Date.parse(p.agent!.end) : key === 'age' ? ageOf(g, p) : key === 'up' ? up(p) : p[key]);
   const all = clients(g), list = all.filter((p) => p.name.includes(q.trim())).sort((a, b) => (val(b) - val(a)) * (desc ? 1 : -1));
   return (
     <div className="page"><Panel title={`소속 선수 ${all.length} / ${OFFICES[g.agency.office].clients}명`} extra={all.length > 5 ? <input className="find" aria-label="소속 선수 이름 검색" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} /> : undefined} flush>
-      {all.length ? <div className="scroll fit"><table><thead><tr><th>선수</th><th>소속</th><Th k="age" cls="r hm">나이</Th><Th k="ovr" cls="r">OVR</Th><Th k="up" cls="r">변화</Th><Th k="salary" cls="r hm">연봉</Th><th className="hm">구단 계약</th><Th k="trust" cls="r">신뢰도</Th><Th k="end" cls="hm">에이전트 계약</Th><th className="hm">성적</th></tr></thead>
+      {all.length && mob ? <><div className="m-sort pad"><SortBar value={key} desc={desc} set={set} opts={[['ovr', 'OVR'], ['up', 'OVR 변화'], ['trust', '신뢰도'], ['salary', '연봉'], ['end', '에이전트 계약 만료'], ['age', '나이']]} /></div>
+        <ul className="pcs">{list.map((p) => { const l = latestLine(p), left = diffDays(g.date, p.agent!.end); return (
+          <PlayerTile key={p.id} p={p} tags={p.injury && <span className="tag bad">부상</span>} sub={<>{p.school ? <span>{p.school.name} {p.school.grade}학년</span> : <Team id={clubOf(p)} />}<span>{p.status === '프로' ? p.squad : p.school ? '' : p.status} {ageOf(g, p)}세</span></>} line={lineText(l.bat, l.pit)}>
+            <Fact name="신뢰도"><Trust v={p.trust} /></Fact><Fact name="연봉">{p.contract ? won(p.contract.salary) : '-'}</Fact><Fact name={`에이전트 계약 ${p.agent!.fee}%`}><span className={left <= 60 ? 'bad' : ''}>{p.agent!.end.slice(0, 7).replace('-', '.')}까지</span></Fact>
+            {activeNeg(g, p.id) && <button type="button" className="btn sm pri" onClick={() => go('nego')}>협상 중</button>}
+          </PlayerTile>); })}</ul></> : all.length ? <div className="scroll fit"><table><thead><tr><th>선수</th><th>소속</th><Th k="age" cls="r hm">나이</Th><Th k="ovr" cls="r">OVR</Th><Th k="up" cls="r">변화</Th><Th k="salary" cls="r hm">연봉</Th><th className="hm">구단 계약</th><Th k="trust" cls="r">신뢰도</Th><Th k="end" cls="hm">에이전트 계약</Th><th className="hm">성적</th></tr></thead>
         <tbody>{list.map((p) => { const l = latestLine(p), left = diffDays(g.date, p.agent!.end), c = p.nextContract ?? p.contract; return (
           <tr key={p.id}><td><span className="who1"><Portrait p={p} size={40} /><span><PLink p={p} /> <span className="sub small">{p.pos}</span>{p.injury && <> <span className="tag bad">부상</span></>}{activeNeg(g, p.id) && <> <button className="tag gold" onClick={() => go('nego')}>협상 중</button></>}</span></span></td><td>{p.school ? p.school.name : <Team id={clubOf(p)} />} <span className="sub small hm">{p.status === '프로' ? p.squad : p.school ? `${p.school.grade}학년` : p.status}</span></td><td className="r hm">{ageOf(g, p)}</td><td className="r b">{p.ovr}</td><td className="r"><Delta p={p} /></td><td className="r hm">{p.contract ? won(p.contract.salary) : '-'}</td><td className="hm nw">{c ? `${c.endYear}년까지` : '-'}</td><td className="r"><Trust v={p.trust} /></td><td className="hm nw"><span className={left <= 60 ? 'bad' : ''}>{fmtDate(p.agent!.end)}</span> <span className="sub small">{p.agent!.fee}%</span></td><td className="hm small">{lineText(l.bat, l.pit)}</td></tr>); })}</tbody></table></div>
         : <Empty>아직 소속 선수가 없습니다. <button className="link gold" onClick={() => go('scout')}>선수 발굴에서 찾아보기</button></Empty>}
@@ -158,7 +164,6 @@ export function Clients() {
 }
 
 /* ---------- 선수 발굴 ---------- */
-const PAGE = 40;
 type Pool = 'amateur' | 'pro' | 'free' | 'star' | 'finds';
 const POOLS: [Pool, string][] = [['amateur', '고교·대학 유망주'], ['pro', '프로 선수'], ['free', 'FA·무소속'], ['star', '관심 선수'], ['finds', '발굴 보고서']];
 const inPool: Record<Pool, (p: Player) => boolean> = {
@@ -187,10 +192,10 @@ function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
 }
 function PlayerList({ pool }: { pool: Pool }) {
   const g = useGame();
-  const [f, setF0] = useState(kept.f);
+  const [f, setF0] = useState(kept.f), mob = useMobile(), PAGE = mob ? 20 : 40;
   const [page, setPage] = useState(0);
   const setF = (p: Partial<typeof init>) => { kept.f = { ...f, ...p }; setF0(kept.f); setPage(0); };
-  const { key, desc, Th } = useSort<'ovr' | 'up' | 'age' | 'value' | 'salary' | 'chance'>('ovr');
+  const { key, desc, Th, set } = useSort<'ovr' | 'up' | 'age' | 'value' | 'salary' | 'chance'>('ovr');
   const star = pool === 'star';
   const list = useMemo(() => {
     const [a0, a1] = f.age ? f.age.split('-').map(Number) : [0, 99];
@@ -210,6 +215,7 @@ function PlayerList({ pool }: { pool: Pool }) {
     <label className="field"><span>{label}</span><select value={f[k]} onChange={(e) => setF({ [k]: e.target.value })}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
   );
   const more = [f.team, f.age, f.ovr].filter(Boolean).length;
+  const turn = (to: number) => { setPage(to); if (mob) document.querySelector('[data-tour=list]')?.scrollIntoView({ block: 'start' }); };
   return (
     <Panel title={`${POOLS.find((x) => x[0] === pool)![1]} ${list.length}명`} tour="list" extra={!star && <label className="row"><input type="checkbox" checked={f.open} onChange={(e) => setF({ open: e.target.checked })} />지금 제안할 수 있는 선수만</label>} flush>
       <div className="body stack" style={{ borderBottom: '1px solid var(--line)', gap: 8 }}>
@@ -219,14 +225,20 @@ function PlayerList({ pool }: { pool: Pool }) {
           {sel('나이', 'age', [['', '전체'], ['0-20', '20세 이하'], ['21-25', '21~25세'], ['26-30', '26~30세'], ['31-99', '31세 이상']])}
           {sel('최소 OVR', 'ovr', [['', '전체'], ...[45, 50, 55, 60, 65, 70, 75, 80].map((x) => [`${x}`, `${x} 이상`] as [string, string])])}
           <button className="btn" onClick={() => setF(init)}>조건 초기화</button></div></details>
+        {mob && <SortBar value={key} desc={desc} set={set} opts={[['ovr', 'OVR'], ['up', 'OVR 변화'], ['age', '나이'], ['value', '시장 가치'], ...(pool !== 'amateur' ? [['salary', '연봉'] as ['salary', string]] : []), ['chance', '영입 확률']]} />}
       </div>
-      {list.length ? <div className="scroll fit"><table><thead><tr><th><span className="sr">관심</span></th><th>선수</th><th>소속</th><Th k="age" cls="r hm">나이</Th><Th k="ovr" cls="r">OVR</Th><Th k="up" cls="r">변화</Th>{pool !== 'amateur' && <Th k="salary" cls="r hm">연봉</Th>}<Th k="value" cls="r hm">시장 가치</Th><Th k="chance" cls="r">영입 난이도</Th><th className="hm">에이전시</th><th /></tr></thead>
+      {list.length && mob ? <ul className="pcs">{list.slice(at * PAGE, at * PAGE + PAGE).map(({ p }) => { const no = !!recruitBlock(g, p); return (
+        <PlayerTile key={p.id} p={p} sub={<>{p.school ? <span>{p.school.name} {p.school.grade}학년</span> : <Team id={clubOf(p)} />}<span>{p.status === '프로' ? p.squad : p.faMarket ? 'FA' : p.indie ?? ''} {ageOf(g, p)}세</span></>} line={<>에이전시 {agencyLabel(g, p)}</>}>
+          <button type="button" className="pc-star" aria-label={`${p.name} 관심 선수`} aria-pressed={!!p.shortlist} onClick={() => act((s) => { s.players[p.id].shortlist = !p.shortlist; })}>{p.shortlist ? '★' : '☆'}</button>
+          <Fact name="시장 가치">{won(marketValue(g, p))}</Fact>{!no && <Fact name="영입 난이도"><Level odds={wishOdds(g, p)} /></Fact>}
+          {no ? <button type="button" className="btn sm" onClick={() => openPlayer(p.id)}>보기</button> : <button type="button" className="btn sm pri" onClick={() => openPlayer(p.id, 'deal')}>영입</button>}
+        </PlayerTile>); })}</ul> : list.length ? <div className="scroll fit"><table><thead><tr><th><span className="sr">관심</span></th><th>선수</th><th>소속</th><Th k="age" cls="r hm">나이</Th><Th k="ovr" cls="r">OVR</Th><Th k="up" cls="r">변화</Th>{pool !== 'amateur' && <Th k="salary" cls="r hm">연봉</Th>}<Th k="value" cls="r hm">시장 가치</Th><Th k="chance" cls="r">영입 난이도</Th><th className="hm">에이전시</th><th /></tr></thead>
         <tbody>{list.slice(at * PAGE, at * PAGE + PAGE).map(({ p }) => { const no = !!recruitBlock(g, p); return (
           <tr key={p.id}><td><button className="link star" aria-label={`${p.name} 관심 선수`} aria-pressed={!!p.shortlist} onClick={() => act((s) => { s.players[p.id].shortlist = !p.shortlist; })}><span className={p.shortlist ? 'gold' : 'sub'}>{p.shortlist ? '★' : '☆'}</span></button></td>
             <td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? <span className="nw">{p.school.name} <span className="sub small hm">{p.school.grade}학년</span></span> : <><Team id={clubOf(p)} /> <span className="sub small hm">{p.status === '프로' ? p.squad : p.faMarket ? 'FA' : p.indie ?? ''}</span></>}</td><td className="r hm">{ageOf(g, p)}</td><td className="r b">{p.ovr}</td><td className="r"><Delta p={p} /></td>{pool !== 'amateur' && <td className="r hm">{p.contract ? won(p.contract.salary) : '-'}</td>}<td className="r hm">{won(marketValue(g, p))}</td><td className="r">{no ? <span className="sub">-</span> : <Chance v={wishOdds(g, p)} />}</td><td className="hm small">{agencyLabel(g, p)}</td>
             <td className="r">{no ? <button className="btn sm" onClick={() => openPlayer(p.id)}>보기</button> : <button className="btn sm pri" onClick={() => openPlayer(p.id, 'deal')}>영입</button>}</td></tr>); })}</tbody></table></div>
         : <Empty>{star ? '관심 선수가 없습니다. 스카우팅을 시작하거나 목록에서 별표를 누르세요.' : '조건에 맞는 선수가 없습니다. 조건을 줄이거나 초기화해 보세요.'}</Empty>}
-      {pages > 1 && <div className="body row" style={{ justifyContent: 'center' }}><button className="btn sm" disabled={!at} onClick={() => setPage(at - 1)}>이전</button><span className="num">{at + 1} / {pages}</span><button className="btn sm" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>다음</button></div>}
+      {pages > 1 && <div className="body row" style={{ justifyContent: 'center' }}><button className="btn sm" disabled={!at} onClick={() => turn(at - 1)}>이전</button><span className="num">{at + 1} / {pages}</span><button className="btn sm" disabled={at >= pages - 1} onClick={() => turn(at + 1)}>다음</button></div>}
     </Panel>
   );
 }

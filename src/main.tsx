@@ -1,6 +1,7 @@
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './ui/styles.css';
+import './ui/mobile.css';
 import { advance, blockers, maxAp, phase, upcoming, type Step } from './engine/advance';
 import { GRADES } from './engine/legacy';
 import { fmtDate, WEEK, weekday, won } from './engine/util';
@@ -15,6 +16,7 @@ import { AgencyLogo } from './ui/Brand';
 import { Celebrate } from './ui/Legacy';
 import { SeasonAwards } from './ui/Annual';
 import { Tour } from './ui/Tour';
+import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
 
 const MENU: [View, string, string][] = [['home', '에이전시', '에이전시'], ['clients', '소속 선수', '선수'], ['scout', '선수 발굴', '발굴'], ['nego', '계약 협상', '협상'], ['news', '야구 뉴스', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
@@ -24,6 +26,7 @@ function Shell() {
   const g = useGame();
   const { saveError, leaving, tour } = useApp();
   const { view, player, tab } = useRoute();
+  const mob = useMobile();
   const Screen = SCREEN[view] ?? Agency;
   const wait = blockers(g).length;
   const live = g.negotiations.filter((n) => n.status === '진행' && n.offers.length).length;
@@ -37,30 +40,29 @@ function Shell() {
     if (stop) go('home');
   };
   const next = upcoming(g, 1)[0];
-  const item = (v: View, t: string, cls = 'nav') => <button key={v} className={cls} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{t}{badge(v) > 0 && <span className="count">{badge(v)}</span>}</button>;
+  const item = (v: View, t: string) => <button key={v} className="nav" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{t}{badge(v) > 0 && <span className="count">{badge(v)}</span>}</button>;
   return (
     <div className="app">
-      <nav className="side" aria-label="주요 메뉴"><div className="brand">BASEBALL<br />AGENT <span>2027</span></div><div className="mybrand"><AgencyLogo a={g.agency} size={30} /><b>{g.agency.name}</b></div>{MENU.map(([v, t]) => item(v, t))}<div className="foot">{item('settings', '설정')}<button className="nav" onClick={requestExit}>타이틀 화면으로</button></div></nav>
+      {!mob && <nav className="side" aria-label="주요 메뉴"><div className="brand">BASEBALL<br />AGENT <span>2027</span></div><div className="mybrand"><AgencyLogo a={g.agency} size={30} /><b>{g.agency.name}</b></div>{MENU.map(([v, t]) => item(v, t))}<div className="foot">{item('settings', '설정')}<button className="nav" onClick={requestExit}>타이틀 화면으로</button></div></nav>}
       <div className="main">
-        <header className="top">
+        {mob ? <MobileTop view={view} /> : <header className="top">
           <dl className="kpis" data-tour="kpis">
             <div className="kpi"><dt>{phase(g)}</dt><dd className="num">{fmtDate(g.date)} ({WEEK[weekday(g.date)]})</dd></div>
             <div className="kpi"><dt>자금</dt><dd className="num gold">{won(g.agency.cash)}</dd></div>
-            <div className="kpi"><dt>명성<span className="hm"> · {GRADES[g.legacy.grade].name}</span></dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
+            <div className="kpi"><dt>명성 · {GRADES[g.legacy.grade].name}</dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
             <div className="kpi"><dt>활동력</dt><dd className="num">{g.agency.ap}/{maxAp(g)}</dd></div>
-            <button className="gear" aria-label="설정" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M10.300 3h3.400l.5 2.600 1.700 1 2.500-.9 1.700 2.900-2 1.700v2l2 1.700-1.700 2.900-2.500-.9-1.700 1-.5 2.600h-3.400l-.5-2.600-1.700-1-2.500.9-1.700-2.900 2-1.700v-2l-2-1.700 1.700-2.900 2.500.9 1.700-1z" /><circle cx="12" cy="11.300" r="2.700" fill="none" stroke="currentColor" strokeWidth="1.800" /></svg></button>
           </dl>
           <div className="advance" data-tour="advance" role="group" aria-label="시간 진행">
             {STEP.map(([k, t]) => <button key={k} className="btn" onClick={() => move(k)}>{t}</button>)}
             <button className="btn pri" title={`${fmtDate(next.date)}까지. 중요한 일이 생기면 그날 멈춥니다.`} onClick={() => move('event')}>주요 일정까지</button>
           </div>
-        </header>
+        </header>}
         <main>
           {saveError && <p className="warn bad" style={{ margin: 12 }}>자동 저장에 실패했습니다: {saveError}. 설정에서 JSON으로 내보내 두세요.</p>}
           <Screen />
         </main>
       </div>
-      <nav className="bottom" aria-label="모바일 메뉴">{MENU.map(([v, , t]) => item(v, t, ''))}</nav>
+      {mob && <MobileDock view={view} menu={MENU.map(([v, , t]) => [v, t])} badge={badge} steps={STEP} move={move} />}
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
       <Celebrate /><SeasonAwards />
       {tour !== null && !g.gameOver && <Tour />}

@@ -1,0 +1,59 @@
+/* 휴대폰 전용 화면. 모든 규칙이 폭 760px 이하에서만 적용되므로 PC 화면은 바뀌지 않는다 */
+@media (max-width: 760px) {
+  :root { --dock: calc(116px + env(safe-area-inset-bottom)); --mtop: calc(56px + env(safe-area-inset-top)); }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  .btn { min-height: 44px; border-radius: 10px; touch-action: manipulation; } .btn.sm { min-height: 38px; padding: 4px 12px; font-size: 13px; }
+  .btn:active:not(:disabled), .pc-main:active, .m-dock button:active { filter: brightness(1.15); }
+  /* 16px보다 작으면 iOS가 입력할 때 화면을 확대한다 */
+  input:not([type=checkbox], [type=radio], [type=file], [type=range]), select { min-height: 44px; font-size: 16px; border-radius: 10px; }
+  input[type=checkbox] { width: 21px; height: 21px; }
+
+  /* 위쪽 막대 */
+  .m-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; height: var(--mtop); padding: env(safe-area-inset-top) 6px 0 12px; background: var(--deep); border-bottom: 1px solid var(--line); }
+  .m-top > div { display: grid; line-height: 1.3; font-size: 14px; } .m-top > div > .sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-logo, .m-gear { flex: none; display: grid; place-items: center; min-width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--sub); } .m-gear { width: 44px; } .m-gear[aria-current=page] { color: var(--gold); }
+
+  /* 아래쪽 막대 */
+  .m-dock { position: fixed; inset: auto 0 0; z-index: 30; padding-bottom: env(safe-area-inset-bottom); background: var(--deep); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px #0005; }
+  .m-adv { display: flex; gap: 6px; padding: 8px 10px 4px; } .m-adv .btn { min-height: 46px; padding: 2px 10px; } .m-adv .pri { flex: 1; min-width: 0; display: grid; gap: 0; line-height: 1.25; } .m-adv .pri > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; } .m-adv small { font-weight: 500; font-size: 11.5px; }
+  .m-dock nav { display: flex; } .m-dock nav button { position: relative; flex: 1; min-width: 0; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--sub); font-size: 11.5px; font-weight: 600; }
+  .m-dock nav button[aria-current=page] { color: var(--gold); } .m-dock nav button[aria-current=page]::before { content: ''; position: absolute; top: 0; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--gold); }
+  .m-dock .count { position: absolute; top: 4px; left: calc(50% + 6px); }
+
+  /* 본문 */
+  .page { padding: 10px 10px calc(var(--dock) + 16px); gap: 12px; } .panel { border-radius: 12px; }
+  .page > .tabs { position: sticky; top: var(--mtop); z-index: 10; margin: -10px -10px 0; padding: 8px 10px; gap: 6px; background: var(--bg); scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+  .page > .tabs button { min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 19px; background: var(--panel); } .page > .tabs button[aria-selected=true] { background: var(--gold-d); border-color: var(--gold); }
+  .mission { display: grid; grid-template-columns: 1fr 1fr; } .mission > .grow { grid-column: 1 / -1; } .mission > .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .find { width: 100% !important; flex-basis: 100%; }
+  .asks button { min-height: 52px; }
+  .scroll:not(.fit) table:not(.bids) :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); } .scroll:not(.fit) tr.me td:first-child { background: var(--me); }
+
+  .panel > table { font-size: 13.5px; } .panel > table :is(th, td) { padding-left: 5px; padding-right: 5px; } .panel > table :is(th, td):first-child { padding-left: 12px; } .panel > table :is(th, td):last-child { padding-right: 12px; }
+
+  /* 선수 카드 */
+  .pcs { list-style: none; margin: 0; padding: 0; } .pc { border-bottom: 1px solid var(--row); } .pc:last-child { border-bottom: 0; }
+  .pc-main { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 0; background: none; color: var(--text); text-align: left; }
+  .pc-txt { flex: 1; min-width: 0; display: grid; gap: 1px; } .pc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; } .pc-name b { font-size: 16px; } .pc-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+  .pc-ovr { flex: none; display: grid; justify-items: center; min-width: 42px; line-height: 1.15; } .pc-ovr b { font-size: 22px; } .pc-ovr small { font-size: 11.5px; }
+  .pc-foot { display: flex; align-items: center; gap: 14px; padding: 0 12px 11px; } .pc-foot > .btn { margin-left: auto; min-width: 74px; } .fact { display: grid; line-height: 1.3; font-size: 13.5px; } .fact small { font-size: 11.5px; } .fact b { white-space: nowrap; }
+  .pc-star { flex: none; width: 44px; height: 40px; margin: 0 -6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--sub); font-size: 20px; line-height: 1; } .pc-star[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
+  .m-sort { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .m-sort.pad { padding: 10px 12px; border-bottom: 1px solid var(--row); }
+
+  /* 구단 제안 카드 */
+  .oc { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--row); } .oc:last-child { border-bottom: 0; } .oc > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .oc b.num { font-size: 17px; }
+  .deal > .dfoot:not(.wait) { position: sticky; bottom: var(--dock); z-index: 5; background: var(--panel); border-radius: 0 0 12px 12px; } .deal > .dfoot .btn { flex: 1; white-space: normal; }
+
+  /* 선수 정보는 전체 화면, 확인 창은 아래에서 올라오는 판 */
+  dialog:not(.narrow, .lg-up, .lg-end) { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); }
+  dialog:not(.narrow, .lg-up, .lg-end) > .dbody { flex: 1; align-content: start; padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  dialog:not(.narrow, .lg-up, .lg-end) > .tabs button { flex: 1; min-height: 46px; } .dhead { padding: 10px 12px; gap: 10px; flex-wrap: wrap; }
+  dialog.narrow { width: 100vw; max-width: none; max-height: 88dvh; margin: auto 0 0; border-width: 1px 0 0; border-radius: 18px 18px 0 0; animation: m-up .22s ease-out; }
+  dialog.narrow > .dbody { padding: 20px 18px 14px; } dialog.narrow > .dbody h2 { font-size: 17px; } dialog.narrow > .dfoot { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); } dialog.narrow > .dfoot .btn { flex: 1; min-height: 48px; }
+
+  .toasts { inset: auto 10px calc(var(--dock) + 8px) 10px; }
+  .tour { bottom: calc(var(--dock) + 10px); } [data-tour] { scroll-margin-top: calc(var(--mtop) + 64px); } [data-tour-step] .toasts { inset: calc(var(--mtop) + 8px) 12px auto auto; }
+}
+@media (max-width: 350px) { .m-adv .btn { padding: 2px 7px; } .m-top { gap: 6px; } .pc-foot { gap: 9px; } }
+@keyframes m-up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog.narrow { animation: none !important; } }

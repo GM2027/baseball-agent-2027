@@ -11,7 +11,10 @@ import {
   declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
 } from './offseason';
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
-import { monthlyClients, SPONSOR_FEE } from './management';
+import { monthlyClients } from './management';
+import { AD_FEE, dailyAds, resolveAd } from './ads';
+import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
+import { dailyFirsts, yearlyArcs } from './story';
 import { finishMissions, leave, type Result } from './recruiting';
 import { checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
@@ -60,9 +63,11 @@ function agentContracts(s: GameState): boolean {
   for (const p of clients(s)) {
     const left = diffDays(s.date, p.agent!.end);
     if (left <= 0) {
+      const next = p.rel?.suitor;
       leave(s, p);
       addReputation(s, -0.5);
       addNews(s, '에이전시', `${josa(p.name, '과/와')}의 에이전트 계약 만료`, '갱신하지 않아 자유로운 신분이 됐습니다.', { playerId: p.id, mine: true });
+      joinSuitor(s, p, next);
       stop = true;
     } else if ((left === 60 || left === 14)) {
       s.inbox = s.inbox.filter((i) => !(i.type === 'agentExpiry' && i.playerId === p.id));
@@ -88,7 +93,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   let stop = false;
   const why: string[] = [];
 
-  if (md === '01-01') { rollover(s); rivalsYearly(s); stop = true; }
+  if (md === '01-01') { rollover(s); rivalsYearly(s); yearlyArcs(s); stop = true; }
   recover(s);
   expireInbox(s);
 
@@ -105,6 +110,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     // 명성은 가만히 두면 잊힌다
     addReputation(s, -s.agency.reputation * 0.009);
     monthlyClients(s);
+    nagRequests(s);
   }
   if (isPayday(s.date)) payCommissions(s);
 
@@ -112,6 +118,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '02-01') { TEAMS.forEach((t) => setSquad(s, t.id, false)); addNews(s, '리그', '스프링캠프 시작', '10개 구단이 새 시즌 준비에 들어갔다.'); }
   if (s.date === openingDay(s)) { TEAMS.forEach((t) => setSquad(s, t.id, true)); addNews(s, '리그', `${s.year} 정규시즌 개막`, '팀당 144경기의 대장정이 시작됐다.'); stop = true; }
   playDay(s);
+  dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));
   if (md === '09-13') { runDraft(s); stop = true; }
   if (s.date === closingDay(s)) { startPostseason(s); stop = true; }
@@ -136,6 +143,9 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   rivalsDaily(s);
   if (finishMissions(s)) { stop = true; why.push('스카우팅 결과가 나왔습니다'); }
   if (agentContracts(s)) stop = true;
+  checkPromises(s);
+  if (dow === 1) weeklyRequests(s);
+  dailyAds(s);
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
 
@@ -179,7 +189,8 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
       const err = resolveBill(s, it, opt);
       return err ? { ok: false, msg: err } : done(opt === 'pay' ? '월 정산을 마쳤습니다.' : '지급을 다음 달로 미뤘습니다.');
     }
-    case 'sponsor': return sponsor(s, it, opt, done);
+    case 'sponsor': return it.data?.pays ? resolveAd(s, it, opt, done) : sponsor(s, it, opt, done);
+    case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
       return done(`${josa(p!.name, '은/는')} 원소속구단에 남기로 했습니다.`);
@@ -195,11 +206,12 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
   }
 }
 
+/** 1.8까지 받은 일시금 광고 제안 */
 function sponsor(s: GameState, it: InboxItem, opt: string, done: (m: string) => Result): Result {
   const p = s.players[it.playerId!];
   if (opt !== 'accept') return done('광고 제안을 거절했습니다.');
-  const fee = feeOf(it.amount!, SPONSOR_FEE);
-  post(s, `sponsor:${it.id}`, '광고 수수료', fee, `${p.name} · ${it.data?.brand} 광고 계약 ${SPONSOR_FEE}%`, p.id);
+  const fee = feeOf(it.amount!, AD_FEE);
+  post(s, `sponsor:${it.id}`, '광고 수수료', fee, `${p.name} · ${it.data?.brand} 광고 계약 ${AD_FEE}%`, p.id);
   addTrust(p, 3);
   addReputation(s, 0.3);
   learn(s, 'market', 0.3);

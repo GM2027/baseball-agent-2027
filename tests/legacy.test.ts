@@ -22,12 +22,12 @@ const mine = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { fee: 
 
 const worldOf = (s: GameState) => s.world!.agencies;
 describe('등급과 순위', () => {
-  it('신생 에이전시로 시작하고, 국내 51곳과 해외 50곳이 한 줄로 순위에 오른다', () => {
+  it('신생 에이전시로 시작하고, 국내 31곳과 해외 50곳이 한 줄로 순위에 오른다', () => {
     const s = make(), rng = s.rng, rows = worldRanking(s);
     expect(s.legacy).toMatchObject({ grade: 0, queue: [], done: {}, ranks: [] });
     expect(rows.map((r) => r.world)).toEqual(rows.map((_, i) => i + 1));
-    expect(rows.filter((r) => r.domestic)).toHaveLength(51);
-    expect(rows).toHaveLength(101);
+    expect(rows.filter((r) => r.domestic)).toHaveLength(31);
+    expect(rows).toHaveLength(81);
     expect(rows.every((r, i) => !i || rows[i - 1].score >= r.score)).toBe(true);
     // 순위를 보는 것만으로는 난수가 움직이지 않고, 같은 상태면 같은 결과가 나온다
     expect(worldRanking(s)).toEqual(rows);
@@ -49,7 +49,10 @@ describe('등급과 순위', () => {
     expect([names.length, new Set(names).size]).toEqual([100, 100]);
     expect(Object.values(RENAMED).every((n) => names.includes(n))).toBe(true);
     expect(Object.keys(RENAMED).some((n) => names.includes(n))).toBe(false);
-    const s = make(), w = worldOf(s), back = Object.fromEntries(Object.entries(RENAMED).map(([o, n]) => [n, o])), want = [...s.rivals, ...w].map((r) => [r.id, r.name]);
+    const s = make();
+    // 1.8까지의 저장에는 국내 경쟁사가 50곳 있다
+    AGENCY_NAMES.slice(30).forEach((name, i) => s.rivals.push({ ...structuredClone(s.rivals[29]), id: `r${900 + i}`, name }));
+    const w = worldOf(s), back = Object.fromEntries(Object.entries(RENAMED).map(([o, n]) => [n, o])), want = [...s.rivals, ...w].map((r) => [r.id, r.name]);
     for (const r of [...s.rivals, ...w]) r.name = back[r.name] ?? r.name;
     s.news = [{ ...s.news[0], category: '업계', title: '김, 노스스타 에이전시와 계약', body: '인필드 컴퍼니가 새 고객을 확보했다.' }, { ...s.news[0], category: '업계', title: '김, 골든 배트(으)로 이적', body: '태양 스포츠가' }];
     const agencies = Object.values(s.players).map((p) => p.agencyId), u = upgrade(structuredClone(s));

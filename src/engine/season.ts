@@ -83,14 +83,21 @@ export function injure(s: GameState, p: Player) {
 export function recover(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (!p.injury || p.injury.until > s.date) continue;
-    const long = (p.injuries[0]?.days ?? 0) >= 150;
+    const care = p.injuries[0]?.care, long = (p.injuries[0]?.days ?? 0) >= 150;
     if (long) {
       const r = p.ratings as unknown as Record<string, number>;
       const k = isPitcher(p) ? 'velocity' : 'speed';
-      r[k] = clamp(r[k] - range(s, 1, 4), 20, 99);
+      r[k] = clamp(r[k] - range(s, 1, 4) * (care === 'rest' ? 0.5 : care === 'rush' ? 1.4 : 1), 20, 99);
       refreshOvr(s, p);
     }
     p.injury = null;
+    if (care === 'rush' && chance(s, 0.25)) {
+      const days = Math.round(range(s, 20, 45)), name = `${p.injuries[0].name.replace(/ 재발$/, '')} 재발`;
+      p.injury = { name, until: addDays(s.date, days) }; p.injuries.unshift({ name, from: s.date, days, care: 'rest' });
+      if (p.injuries.length > 12) p.injuries.length = 12;
+      if (p.agencyId === 'me') addNews(s, '부상', `${p.name}, 서두른 복귀 끝에 부상 재발`, `예상 결장 기간은 ${days}일이다.`, { playerId: p.id });
+      continue;
+    }
     if (p.agencyId === 'me') addNews(s, '부상', `${p.name}, 부상 회복`, '훈련과 경기 출전이 가능한 상태로 돌아왔다.', { playerId: p.id });
   }
 }

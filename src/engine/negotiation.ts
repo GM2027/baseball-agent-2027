@@ -14,6 +14,8 @@ import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS } from './overseas';
 import { addDeal } from './feats';
 import { checkLegacy, recordDeal } from './legacy';
+import { addClubRel, addClubSat, clubRel } from './relations';
+import { storyDeal } from './story';
 
 /** 연평균 환산 금액. 인센티브는 달성 확률을 감안해 절반만 인정한다. */
 export const annual = (o: { salary: number; years: number; bonus: number; incentive: number }) =>
@@ -112,7 +114,7 @@ export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId
     const base = kind === '입단' ? 0.62 : kind === '다년' ? clamp(0.55 + p.service * 0.05, 0.6, 0.95) : 1;
     ceiling = market * base * (0.8 + interest / 260) * capF * range(s, 0.93, 1.09);
   }
-  ceiling = Math.max(MIN_SALARY, ceiling * power);
+  ceiling = Math.max(MIN_SALARY, ceiling * power * (p.agencyId === 'me' ? 1 + (clubRel(s, teamId) - 50) * 0.0007 : 1));
   const first = Math.max(MIN_SALARY, ceiling * range(s, ...FIRST_OFFER));
   const years = kind === '다년' ? Math.min(maxYears, 4) : kind === 'FA' ? Math.max(1, maxYears - (chance(s, 0.35) ? 1 : 0)) : 1;
   const terms = shape(kind, first, years, kind === 'FA' ? 0.35 : 0.2, 0);
@@ -205,7 +207,7 @@ export function bargain(s: GameState, negId: string, teamId: string, push: Push)
   const t = pushTerms(n, o, push), win = chance(s, pushOdds(o, t)), club = josa(teamName(teamId), '이/가');
   learn(s, 'nego', 0.3);
   o.final = true;
-  if (win) Object.assign(o, t, { agreed: true }); else o.interest = clamp(o.interest - 5, 5, 100);
+  if (win) Object.assign(o, t, { agreed: true }); else { o.interest = clamp(o.interest - 5, 5, 100); addClubRel(s, teamId, push === 'bold' ? -2 : push === 'firm' ? -1 : -0.5); }
   const msg = win ? `${club} 우리 조건을 받아들였습니다. (연평균 ${won(annual(o))})` : `${club} 요구를 거절하고 처음 제안을 최종안으로 확정했습니다.`;
   n.log.unshift({ date: s.date, text: msg });
   return { ok: win, msg };
@@ -231,6 +233,11 @@ export function consent(s: GameState, n: Negotiation, o: ClubOffer | Terms & { t
     if (p.favTeams.includes(o.teamId)) { score += 13; reasons.push('희망 구단'); }
     if (p.formerTeam === o.teamId && p.personality === '의리') { score += 9; reasons.push('원소속구단에 대한 애착'); }
   }
+  if (p.rel && (n.kind === '다년' || n.kind === 'FA' || n.kind === '입단') && (p.teamId ?? p.formerTeam) === o.teamId) {
+    score += (p.rel.club - 50) * 0.14;
+    if (p.rel.club >= 65) reasons.push('현 구단에 대한 만족'); else if (p.rel.club < 35) reasons.push('현 구단에 대한 불만');
+    if (p.rel.exit === o.teamId) { score -= 12; reasons.push('새 팀에서 뛰고 싶은 마음'); }
+  }
   if (overseas) {
     if (p.personality === '야심') { score += 10; reasons.push('해외 도전 의지'); }
     if (p.personality === '의리') { score -= 8; reasons.push('국내 생활 선호'); }
@@ -251,6 +258,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   };
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   p.contract = c;
+  storyDeal(s, p, kind, teamId, totalOf(t));
   if (kind === 'FA') { p.hadFa = true; p.faService = 0; }
   if (leagueOf(teamId)) {
     p.homeTeam = p.teamId ?? p.formerTeam;
@@ -283,6 +291,15 @@ export function signDeal(s: GameState, negId: string, teamId: string): { ok: boo
   if (o.bonus) post(s, `bonus:${n.id}`, '계약금 수수료', feeOf(o.bonus, p.agent.fee), `${p.name} ${n.kind} 계약금 ${won(o.bonus)}의 ${p.agent.fee}%`, p.id);
   const ratio = annual(o) / wantOf(n, teamId);
   addTrust(p, clamp((ratio - 0.92) * 60, -5, 10) + 2);
+  if (p.rel) {
+    const r = p.rel, moved = !!from && from !== teamId || !!p.formerTeam && p.formerTeam !== teamId || n.kind === 'FA' && from !== teamId;
+    r.deal = Math.round(clamp(r.deal * 0.4 + (58 + (ratio - 1) * 120) * 0.6, 0, 100) * 10) / 10;
+    if (moved || n.kind === '신인' || n.kind === '입단') r.club = p.favTeams.includes(teamId) ? 68 : 58; else addClubSat(p, 4);
+    delete r.exit;
+    // 지난 약속을 지켰는지는 실제로 서명한 연봉으로 본다
+    if (r.promise?.kind === 'raise' && n.kind !== '다년') { const kept = annual(o) >= r.promise.base * 1.1; delete r.promise; addTrust(p, kept ? 5 : -7); if (!kept) addNews(s, '선수', `${p.name}, 약속보다 적은 인상에 실망`, '다음 협상에서는 약속을 지켜야 신뢰를 되찾을 수 있다.', { playerId: p.id }); }
+  }
+  addClubRel(s, L ? null : teamId, 1.5);
   const total = totalOf(o);
   recordDeal(s, p, n.kind, total, teamId);
   addReputation(s, clamp(Math.sqrt(total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3));

@@ -241,6 +241,9 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
   .cfoot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); flex-wrap: wrap; } .cfoot p { flex-basis: 100%; } .cfoot p:empty { display: none; } .cfoot .btn { flex: 1; }
   .goals { grid-template-columns: 1fr; }
 }
+.asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; } .asks button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 9px 12px; min-height: 44px; background: var(--raise); border: 1px solid var(--line2); border-radius: 8px; cursor: pointer; color: var(--text); } .asks button:hover { border-color: var(--gold); }
+.lg-cmp { table-layout: fixed; } .lg-cmp :is(th, td) { white-space: normal; word-break: keep-all; padding-left: 4px; padding-right: 4px; }
+.bond { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 22px; } .bond .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 3px; } .bond > p { grid-column: 1 / -1; } .bond > p:empty { display: none; }
 @media (max-width: 1080px) { .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .app { display: block; } .side { display: none; }

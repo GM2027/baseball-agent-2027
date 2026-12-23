@@ -3,7 +3,7 @@ import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, signDeal } from '../src/engine/negotiation';
-import { clients, weekday } from '../src/engine/util';
+import { clients, hash01, weekday } from '../src/engine/util';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
@@ -14,7 +14,11 @@ export function decide(s: GameState) {
     if (it.type === 'bill') { if (!resolveInbox(s, it.id, 'pay').ok) resolveInbox(s, it.id, 'defer'); }
     else if (it.type === 'negDeadline') {
       if (!resolveInbox(s, it.id, 'accept').ok) resolveInbox(s, it.id, it.options[1].id);
-    } else resolveInbox(s, it.id, it.options[0].id);
+    } else if (it.type === 'request') {
+      // 한쪽 선택으로 쏠리지 않게 항목마다 다른 답을 고르고, 조건이 안 되면 다음 답을 고른다
+      const n = it.options.length, k = Math.floor(hash01(it.id + it.date) * n);
+      for (let j = 0; j < n && !resolveInbox(s, it.id, it.options[(k + j) % n].id).ok; j++);
+    } else if (it.type === 'sponsor' && it.data?.pays && hash01(it.id) < 0.4) { resolveInbox(s, it.id, 'nego'); resolveInbox(s, it.id, 'accept'); } else resolveInbox(s, it.id, it.options[0].id);
   }
 }
 

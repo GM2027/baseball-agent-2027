@@ -14,6 +14,7 @@ import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFirstPick } from './legacy';
 import { rolloverWorld } from './world';
+import { storyRelease, storySeason } from './story';
 
 const SERVICE_DAYS = 145;
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
@@ -81,6 +82,7 @@ export function settleSeason(s: GameState) {
         year: s.year, ovr: p.ovr, teamId: p.teamId, regDays: p.regDays, salary: c.salary, awards: p.seasonAwards,
         ...(p.bat ? { bat: p.bat } : {}), ...(p.pit ? { pit: p.pit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
       });
+      storySeason(s, p);
       if (p.regDays >= SERVICE_DAYS) { p.service++; p.faService++; }
     }
     p.seasonAwards = []; p.regDays = 0; p.form = 0;
@@ -190,7 +192,9 @@ export function retireAndRelease(s: GameState) {
     const locked = !!p.contract && p.contract.endYear > s.year;
     const jobless = p.status === '무소속' && !p.faMarket && (p.releasedYear ?? s.year) < s.year;
     let retire = age >= 43;
-    if (!retire && age >= 34 && !(locked && age < 40)) retire = chance(s, clamp((age - 34) * 0.06 + (60 - p.ovr) * 0.045, 0, 0.95));
+    if (!retire && age >= 34 && !(locked && age < 40)) retire = chance(s, clamp((age - 34) * 0.06 + (60 - p.ovr) * 0.045, 0, 0.95) * (mine && p.rel?.keepOn === s.year ? 0.5 : 1));
+    // 선수와 함께 은퇴를 준비하기로 한 경우
+    if (mine && p.rel?.farewell === s.year && !locked) retire = true;
     if (jobless) retire = !mine || age >= 30 || (p.releasedYear ?? 0) <= s.year - 2;
     if (!retire) continue;
     if (mine || (p.service >= 7 && p.fame >= 45)) {
@@ -216,6 +220,7 @@ export function retireAndRelease(s: GameState) {
       if (size <= 50) break;
       if (cnt[p.pos] <= MIN_POS[p.pos]) continue;
       cnt[p.pos]--; size--;
+      storyRelease(s, p);
       toFree(s, p);
       if (p.agencyId === 'me') addNews(s, '계약', `${t.name}, ${p.name} 방출`, '보류 선수 명단에서 제외됐다. 계약 협상에서 새 구단을 찾을 수 있습니다.', { playerId: p.id, teamId: t.id });
     }

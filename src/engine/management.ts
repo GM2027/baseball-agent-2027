@@ -1,19 +1,19 @@
 /** 소속 선수 관리, 광고 제안, 사무실. 일상적인 선수 관리는 전담팀이 매달 자동으로 처리한다. */
-import type { GameState, InboxItem, Player } from './types';
+import type { GameState, Player } from './types';
 import { OFFICES } from './data/config';
 import { teamName, teamShort } from './data/teams';
 import {
-  addDays, addNews, addReputation, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, pick, range, teamSkill, tidy, won,
+  addDays, addNews, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, range, teamSkill, won,
 } from './util';
-import { perfOvr, targetSalary } from './value';
-import { canPay, feeOf, post, rentOf, wageOf } from './finance';
+import { perfOvr } from './value';
+import { canPay, post, rentOf, wageOf } from './finance';
 import { effect, learn } from './founding';
 import type { Result } from './recruiting';
-import { leave, rivalSign } from './recruiting';
 import { checkLegacy } from './legacy';
+import { addClubSat, addDealSat, clubRel, monthlyRelations } from './relations';
+import { monthlyAds } from './ads';
 
 const no = (msg: string): Result => ({ ok: false, msg });
-export const SPONSOR_FEE = 15;
 export const MEET_GAP = 30;
 
 /** 지금 면담할 수 없는 이유. 가능하면 null */
@@ -27,24 +27,13 @@ export function meet(s: GameState, pid: string): Result {
   p.lastMeeting = s.date;
   const first = !p.favKnown;
   p.favKnown = true;
-  const gain = Math.round((range(s, 4, 8) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * 10) / 10;
+  // 이미 신뢰가 두터우면 면담만으로는 거의 오르지 않는다
+  const room = clamp((88 - p.trust) / 40, 0, 1);
+  const gain = Math.round((range(s, 4, 8) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * room * 10) / 10;
+  addDealSat(p, 1); addClubSat(p, 1);
   learn(s, 'care', 0.15);
   addTrust(p, gain);
   return { ok: true, msg: `${josa(p.name, '과/와')} 면담했습니다. 신뢰도 +${gain}.${first ? ` 희망 구단은 ${p.favTeams.map(teamShort).join(', ')}입니다.` : ''}` };
-}
-
-/* ---------- 광고 제안 ---------- */
-const BRANDS = ['한결 은행', '비상 스포츠', '새참 식품', '푸른 음료', '모아 카드', '든든 보험', '바로 렌터카', '별빛 게임즈', '산들 화장품', '굿핏 의류', '온누리 통신', '정성 치킨'];
-function sponsorOffer(s: GameState, p: Player) {
-  const amount = Math.max(50, tidy(40 * Math.exp(p.fame * 0.065) * range(s, 0.7, 1.4) * (1 + teamSkill(s) / 250) * effect.sponsorPay(s)));
-  const brand = pick(s, BRANDS);
-  const it: InboxItem = {
-    id: nextId(s, 'i'), type: 'sponsor', blocking: false, date: s.date, expires: addDays(s.date, 45), playerId: p.id, amount,
-    title: `${brand}, ${p.name} 광고 제안`, body: `계약금 ${won(amount)}. 에이전시 수수료는 ${SPONSOR_FEE}%인 ${won(feeOf(amount, SPONSOR_FEE))}입니다.`,
-    data: { brand },
-    options: [{ id: 'accept', label: '계약 승인', primary: true }, { id: 'decline', label: '거절' }],
-  };
-  s.inbox.unshift(it);
 }
 
 /* ---------- 월간 선수 관리 (자동) ---------- */
@@ -54,37 +43,20 @@ export function monthlyClients(s: GameState) {
     learn(s, 'care', 0.02);
     // 신뢰도는 전담팀 수준에 맞는 값으로 천천히 움직인다
     const calm = 50 + team * 0.2 + (p.personality === '의리' ? 5 : 0);
-    addTrust(p, p.trust > calm ? -Math.min(2, (p.trust - calm) * 0.08) * effect.decay(s) : 0.8);
+    addTrust(p, p.trust > calm ? -Math.min(3, (p.trust - calm) * 0.1) * effect.decay(s) : 0.8);
     const season = m >= 5 && m <= 10 && p.status === '프로' && !p.injury;
     if (season && p.squad === '2군' && p.ovr >= 54 && !(p.favorUntil && p.favorUntil >= s.date)) {
       // 1군에 어울리는 실력인데 2군에 있으면 구단에 출전 기회를 요청한다
-      if (chance(s, clamp(0.3 + s.agency.reputation / 220 + team / 400 + (p.ovr - 55) * 0.012 + effect.club(s), 0.15, 0.85))) {
+      if (chance(s, clamp(0.3 + s.agency.reputation / 220 + team / 400 + (p.ovr - 55) * 0.012 + effect.club(s) + (clubRel(s, p.teamId) - 50) / 250, 0.15, 0.85))) {
         p.favorUntil = addDays(s.date, 30);
         addTrust(p, 2);
         addNews(s, '선수', `${teamName(p.teamId)}, ${p.name} 기용 검토`, '에이전시의 요청에 한 달 동안 1군 기용을 긍정적으로 검토하기로 했다.', { playerId: p.id });
       } else addTrust(p, -1.5);
     } else if (season && p.squad === '1군') { const v = perfOvr(p); if (v && v.v > p.ovr + 2) addTrust(p, 1); }
-    if (p.contract && !p.nextContract && p.contract.endYear > s.year && p.contract.salary < targetSalary(s, p) * 0.7) addTrust(p, -1);
-    if ((p.status === '프로' || p.status === '해외') && !s.inbox.some((i) => i.type === 'sponsor' && i.playerId === p.id) && chance(s, clamp((p.fame - 12) / 260 + team / 700 + effect.sponsor(s) / 3, 0, 0.4))) sponsorOffer(s, p);
-    // 신뢰를 잃은 선수는 경고한 뒤 경쟁 에이전시로 이적할 수 있다
-    if (p.trust < 30) {
-      if (s.done[`warn:${p.id}`] && chance(s, (32 - p.trust) / 45)) {
-        const r = pick(s, s.rivals.filter((x) => x.reputation >= Math.min(60, p.fame * 0.6)));
-        leave(s, p);
-        rivalSign(s, p, r.id);
-        delete s.done[`warn:${p.id}`];
-        addReputation(s, -1.5);
-        addNews(s, '업계', `${p.name}, ${r.name}(으)로 이적`, '에이전트와의 신뢰 관계가 무너진 것이 이유로 알려졌다.', { playerId: p.id, mine: true });
-      } else if (!s.done[`warn:${p.id}`]) {
-        s.done[`warn:${p.id}`] = true;
-        s.inbox.unshift({
-          id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), playerId: p.id,
-          title: `${p.name}, 에이전시 변경 고민`, body: '신뢰도가 매우 낮습니다. 면담으로 회복하지 않으면 다른 에이전시로 떠날 수 있습니다.',
-          options: [{ id: 'open', label: '선수 화면 열기', primary: true }, { id: 'ok', label: '확인' }],
-        });
-      }
-    } else delete s.done[`warn:${p.id}`];
   }
+  // 관계 수치와 광고 제안. 신뢰를 잃은 선수도 계약 기간에는 저절로 떠나지 않고 요청으로 알린다
+  monthlyRelations(s);
+  monthlyAds(s);
 }
 
 /* ---------- 사무실 ---------- */

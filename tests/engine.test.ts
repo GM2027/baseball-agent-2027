@@ -52,8 +52,8 @@ describe('신규 게임', () => {
     expect(s.agency).toMatchObject({ cash: 5000, reputation: 0, office: 0 });
     expect(clients(s)).toHaveLength(0);
     expect(s.year).toBe(2027);
-    expect(s.rivals).toHaveLength(50);
-    expect(new Set(s.rivals.map((r) => r.name)).size).toBe(50);
+    expect(s.rivals).toHaveLength(30);
+    expect(new Set(s.rivals.map((r) => r.name)).size).toBe(30);
     expect(Object.keys(s.teams)).toHaveLength(10);
   });
   test('같은 시드는 같은 결과', () => {
@@ -303,7 +303,7 @@ describe('성장과 경영', () => {
     expect(s.agency.cash).toBe(START_CASH);
     expect(resolveInbox(s, ads[0].id, 'accept').ok).toBe(true);
     expect(resolveInbox(s, ads[0].id, 'accept').ok).toBe(false);
-    expect(s.agency.cash).toBe(START_CASH + feeOf(ads[0].amount!, 15));
+    expect(s.agency.cash).toBe(START_CASH + s.ads[0].fee);
     ledgerOk(s);
   });
   test('버전 3 저장: 직원은 전담팀으로 바뀌고 자금, 선수, 장부는 그대로다', () => {

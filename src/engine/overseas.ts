@@ -14,6 +14,7 @@ import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
+import { addClubRel, clubRel } from './relations';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
@@ -62,7 +63,7 @@ export function postingBlock(s: GameState, p: Player): string | null {
 }
 export function postingChance(s: GameState, p: Player): number {
   const left = Math.max(0, (p.contract?.endYear ?? s.year) - s.year);
-  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + teamSkill(s) / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0), 0.15, 0.92);
+  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + teamSkill(s) / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0) + (clubRel(s, p.teamId) - 50) / 250, 0.15, 0.92);
 }
 export function requestPosting(s: GameState, pid: string): Result {
   const p = s.players[pid];
@@ -71,6 +72,8 @@ export function requestPosting(s: GameState, pid: string): Result {
   if (b) return no(b);
   s.agency.ap -= 2;
   s.done[`posting:${p.id}:${s.year}`] = true;
+  if (p.rel?.promise?.kind === 'abroad') { delete p.rel.promise; addTrust(p, 3); }
+  addClubRel(s, p.teamId, -2);
   const club = teamName(p.teamId);
   if (!chance(s, postingChance(s, p))) {
     addTrust(p, 1);

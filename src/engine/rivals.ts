@@ -1,27 +1,48 @@
-/** 경쟁 에이전시 50곳의 독립 활동 */
+/** 경쟁 에이전시의 독립 활동. 새 게임은 30곳으로 시작하고, 해마다 문을 닫거나 새로 생긴다. */
 import type { AgencySpecialty, AgencyStyle, Feats, GameState, Player, RivalAgency } from './types';
-import { AGENCY_NAMES, RENAMED } from './data/names';
-import { DIFF } from './data/config';
-import { addNews, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, rnd, shuffle } from './util';
+import { AGENCY_NAMES, agencyName, RENAMED } from './data/names';
+import { DIFF, FEE_MAX, FEE_MIN } from './data/config';
+import { addNews, ageOf, chance, clamp, clients, gauss, hash01, int, isPitcher, josa, nextId, pick, range, rnd, shuffle } from './util';
 import { agencyDemand } from './value';
 import { feeOf, isPaid } from './finance';
 import { rivalSign } from './recruiting';
 import { emptyFeats, partsOf, scoreOf, type Parts } from './feats';
 import { GRADES, skillOf } from './legacy';
 import { AREA } from './world';
+import { REGIONS } from './founding';
 
 const SPEC: AgencySpecialty[] = ['투수', '야수', '유망주', '베테랑', '스타', '종합'];
 const STYLE: AgencyStyle[] = ['공격적', '안정적', '관계 중시', '실리형'];
 
+export const RIVALS = 30;
 export function makeRivals(s: GameState): RivalAgency[] {
-  return AGENCY_NAMES.map((name, i) => {
-    const reputation = Math.round(clamp(82 - i * 1.55 + gauss(s, 0, 4), 4, 90) * 10) / 10;
+  return AGENCY_NAMES.slice(0, RIVALS).map((name, i) => {
+    const reputation = Math.round(clamp(82 - i * 2.6 + gauss(s, 0, 4), 4, 90) * 10) / 10;
     return {
       id: nextId(s, 'r'), name, reputation, prevReputation: reputation, cash: Math.round(4000 + Math.pow(reputation, 2) * range(s, 8, 16)),
       specialty: pick(s, SPEC), negotiation: Math.round(clamp(reputation * 0.7 + gauss(s, 22, 10), 15, 98)), style: pick(s, STYLE),
     } as RivalAgency;
   });
 }
+
+const LOGO_IDS = ['a', 'b', 'c', 'd'].flatMap((x) => Array.from({ length: 12 }, (_, i) => `${x}${i + 1}`));
+/** 본사, 로고, 발굴 능력이 없는 회사에 채운다. 회사 id로 정하므로 난수를 쓰지 않고, 여러 번 불러도 같다 */
+export function fillRivals(s: GameState) {
+  const used = new Set([s.agency.logo, ...s.rivals.map((r) => r.logo)]), year = Number(s.startDate.slice(0, 4));
+  for (const r of s.rivals) {
+    const h = (k: string) => hash01(r.id + r.name + k);
+    r.region ??= REGIONS[Math.floor(Math.pow(h('region'), 1.6) * REGIONS.length)].id;
+    r.scouting ??= Math.round(clamp(r.reputation * 0.5 + 10 + h('scout') * 38 + (r.specialty === '유망주' ? 14 : 0), 12, 97));
+    r.founded ??= year - 2 - Math.floor(h('founded') * 26);
+    r.moves ??= [];
+    if (!r.logo) { const at = Math.floor(h('logo') * LOGO_IDS.length); r.logo = [...LOGO_IDS.slice(at), ...LOGO_IDS.slice(0, at)].find((x) => !used.has(x)) ?? 'm5'; used.add(r.logo); }
+  }
+}
+export function noteMove(s: GameState, id: string, t: string) {
+  const r = s.rivals.find((x) => x.id === id);
+  if (r && s.date > s.startDate) r.moves = [{ d: s.date, t }, ...(r.moves ?? [])].slice(0, 8);
+}
+export const sizeOf = (n: number) => (n >= 26 ? '대형' : n >= 15 ? '중견' : n >= 7 ? '중소' : '소형');
 
 /** 이전 저장의 경쟁사 이름과 지난 뉴스를 새 이름으로 바꾼다. id는 그대로라 소속 선수와 기록은 변하지 않는다 */
 export function renameAgencies(s: GameState) {
@@ -44,6 +65,17 @@ const fits = (s: GameState, r: RivalAgency, p: Player) => {
   }
 };
 
+const CUT: Record<AgencyStyle, number> = { 공격적: -0.8, 실리형: -0.3, 안정적: 0.1, '관계 중시': 0.2 };
+/** 이 회사가 선수에게 부르는 수수료율 */
+export const rivalFee = (s: GameState, r: RivalAgency, p: Player) =>
+  clamp(Math.round((5 + hash01(p.id + 'fee') * 1.5 - (p.fame / 100) * 1.2 + r.reputation / 45 + CUT[r.style] - (p.priority === '낮은 수수료' ? 1.2 : 0) + hash01(r.id + p.id + s.year) - 0.5) * 2) / 2, FEE_MIN, FEE_MAX);
+/** 선수가 느끼는 매력: 명성, 수수료, 협상력과 관리, 전문 분야, 성향 */
+export function appeal(s: GameState, p: Player, r: RivalAgency, fee: number): number {
+  const gap = r.reputation - agencyDemand(p);
+  return clamp(gap * 0.3, -15, 9) - (fee - 5.5) * (p.priority === '낮은 수수료' ? 4.5 : 2.5) + r.negotiation * 0.05 + (fits(s, r, p) ? 5 : 0) + (p.priority === '에이전시 명성' ? r.reputation * 0.08 : 0)
+    + (p.priority === '세심한 관리' && r.style === '관계 중시' ? 5 : 0) + (p.personality === '야심' ? r.reputation * 0.05 : 0) + (ageOf(s, p) <= 23 ? r.scouting * 0.05 : 0);
+}
+
 /** 선수에게 어울리는 에이전시를 고른다 */
 export function matchRival(s: GameState, p: Player): RivalAgency | null {
   const demand = agencyDemand(p);
@@ -52,7 +84,7 @@ export function matchRival(s: GameState, p: Player): RivalAgency | null {
     if (r.reputation < demand - 18) continue;
     const gap = r.reputation - demand - 8;
     // 명성이 모자란 쪽은 크게, 남는 쪽은 조금만 불리하다
-    const v = -Math.abs(gap) * (gap < 0 ? 0.5 : 0.16) + (fits(s, r, p) ? 9 : 0) + (r.style === '공격적' ? 5 : 0) + rnd(s) * 26;
+    const v = -Math.abs(gap) * (gap < 0 ? 0.5 : 0.16) + (fits(s, r, p) ? 9 : 0) + (r.style === '공격적' ? 5 : 0) + (p.status === '아마추어' ? ((r.scouting ?? 50) - 50) * 0.12 : 0) + rnd(s) * 26;
     if (v > bv) { bv = v; best = r; }
   }
   return best;
@@ -74,7 +106,7 @@ export function rivalsDaily(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.rivalBid && p.agencyId !== 'me' && p.rivalBid.date < s.date) {
       const r = s.rivals.find((x) => x.id === p.rivalBid!.agencyId);
-      if (r) {
+      if (!r) delete p.rivalBid; else {
         rivalSign(s, p, r.id, p.rivalBid.fee);
         addNews(s, '업계', `${p.name}, ${r.name} 선택`, '우리가 추가 제안을 하지 않아 경쟁 에이전시와 계약했다.', { playerId: p.id, mine: true });
       }
@@ -97,12 +129,14 @@ export function rivalsMonthly(s: GameState) {
   }
   for (const r of s.rivals) {
     r.cash = Math.round(r.cash + (income[r.id] ?? 0) * 1.6 - (60 + r.reputation * 4) - (count[r.id] ?? 0) * 6);
-    if (r.cash < 0) { r.reputation = clamp(r.reputation - 1.5, 2, 98); r.cash = Math.round(range(s, 300, 1200)); }
+    if (r.cash < 0) {
+      r.trouble = (r.trouble ?? 0) + 1;
+      r.reputation = clamp(r.reputation - 1.5, 2, 98); r.cash = Math.round(range(s, 300, 1200)); }
   }
 }
 
 export interface RankRow { id: string; name: string; area: string; reputation: number; specialty: string; style: string; n: number; pay: number; feats: Feats; parts: Parts; score: number; world: number; domestic: number }
-/** 국내 51곳과 해외 50곳의 현재 순위. 모두 같은 식으로 계산한 종합 점수 순서다. */
+/** 국내와 해외 회사의 현재 순위. 모두 같은 식으로 계산한 종합 점수 순서다. */
 export function worldRanking(s: GameState): RankRow[] {
   const stat: Record<string, { n: number; pay: number; skill: number }> = {};
   const add = (id: string, pay: number, skill: number) => { const x = (stat[id] ??= { n: 0, pay: 0, skill: 0 }); x.n++; x.pay += pay; x.skill += skill; };
@@ -141,7 +175,36 @@ export function rivalsYearly(s: GameState) {
     r.reputation = Math.round(clamp(r.reputation + (fair - r.reputation) * 0.2 + gauss(s, 0, 3.5), 2, 97) * 10) / 10;
     r.negotiation = Math.round(clamp(r.negotiation + gauss(s, 0, 3), 10, 99));
   }
+  openAndClose(s, Object.fromEntries(rows.map((r) => [r.id, r.n])));
   const up = [...s.rivals].sort((a, b) => b.reputation - b.prevReputation - (a.reputation - a.prevReputation));
   const u = up[0], d = up[up.length - 1];
   addNews(s, '업계', `${u.name} 급성장, ${d.name} 하락세`, `지난해 업계 평가에서 ${u.name}의 명성이 ${(u.reputation - u.prevReputation).toFixed(1)} 올랐고, ${josa(d.name, '은/는')} ${(d.prevReputation - d.reputation).toFixed(1)} 떨어졌다. 우리 에이전시는 ${myRank(s)}위, 소속 선수 ${clients(s).length}명이다.`);
+}
+
+/** 자금난이 길었던 작은 회사는 문을 닫고, 빈자리에 새 회사가 생긴다. 우리 소속 선수는 영향을 받지 않는다 */
+function openAndClose(s: GameState, count: Record<string, number>) {
+  const weak = s.rivals.filter((r) => (r.trouble ?? 0) >= 3 && (count[r.id] ?? 0) <= 16 && r.reputation < 45).sort((a, b) => b.trouble! - a.trouble! || a.reputation - b.reputation).slice(0, s.rivals.length > RIVALS - 3 ? 2 : 0);
+  for (const r of weak) {
+    s.rivals = s.rivals.filter((x) => x !== r);
+    let n = 0;
+    for (const p of Object.values(s.players)) {
+      if (p.agencyId === r.id) { p.agencyId = null; p.agent = null; n++; }
+      if (p.rivalBid?.agencyId === r.id) delete p.rivalBid;
+      if (p.rel?.suitor?.agencyId === r.id) delete p.rel.suitor;
+    }
+    addNews(s, '업계', `${r.name} 폐업`, `자금난을 넘기지 못했다. 소속 선수 ${n}명이 새 에이전시를 찾는다.`);
+  }
+  // 고비를 넘긴 해가 지나면 한 번씩 잊는다
+  for (const r of s.rivals) if (r.trouble && --r.trouble <= 0) delete r.trouble;
+  if (s.rivals.length < RIVALS || (s.rivals.length < RIVALS + 4 && chance(s, 0.3))) {
+    const taken = new Set([s.agency.name, ...s.rivals.map((r) => r.name), ...(s.world?.agencies ?? []).map((a) => a.name)]);
+    const free = AGENCY_NAMES.filter((n) => !taken.has(n) && !s.done[`agency:${n}`]);
+    let name = free.length ? pick(s, free) : agencyName(s, s.agency.name);
+    while (taken.has(name)) name = agencyName(s, s.agency.name);
+    s.done[`agency:${name}`] = true;
+    const reputation = int(s, 12, 30);
+    s.rivals.push({ id: nextId(s, 'r'), name, reputation, prevReputation: reputation, cash: int(s, 6000, 14000), specialty: pick(s, SPEC), negotiation: int(s, 25, 60), style: pick(s, STYLE), feats: emptyFeats(), founded: s.year } as RivalAgency);
+    fillRivals(s);
+    addNews(s, '업계', `${name} 설립`, `${s.rivals.at(-1)!.region}에 새 에이전시가 문을 열었다. 전문 분야는 ${s.rivals.at(-1)!.specialty}다.`);
+  }
 }

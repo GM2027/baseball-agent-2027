@@ -1,6 +1,6 @@
 /** 에이전시(첫 화면), 소속 선수, 선수 발굴, 야구 뉴스 */
 import { useMemo, useState, type ReactNode } from 'react';
-import type { FirstGoal, GameState, InboxItem, NewsCategory, Player } from '../engine/types';
+import type { FirstGoal, GameState, InboxItem, NewsCategory, Player, AdCond } from '../engine/types';
 import { MISSION_COST, OFFICES } from '../engine/data/config';
 import { TEAMS } from '../engine/data/teams';
 import { ageOf, clients, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
@@ -15,7 +15,8 @@ import { activeNeg } from '../engine/negotiation';
 import { Confirm, Empty, Panel, Photo, Delta, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
 import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
-import { AgencyLogo, OfficePhoto } from './Brand';
+import { AgencyLogo, OfficePhoto, CompanyLogo } from './Brand';
+import { COND, payPlan } from '../engine/ads';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Games, Leaders, Past, Post, Standings } from './League';
 import { act, go, openPlayer, useGame } from './store';
@@ -33,17 +34,19 @@ function Inbox() {
     else run(it, o.id);
   };
   const ads = g.inbox.filter((i) => i.type === 'sponsor');
-  const list = [...g.inbox].sort((a, b) => Number(b.blocking) - Number(a.blocking));
+  const rank = (i: InboxItem) => (i.blocking ? 0 : i.type === 'request' ? 1 : i.type === 'sponsor' ? 3 : 2);
+  const list = [...g.inbox].sort((a, b) => rank(a) - rank(b));
   return (
-    <Panel title="처리할 일" tour="inbox" extra={<div className="row">{ads.length > 1 && <button className="btn sm" onClick={() => act((s) => { for (const a of ads) resolveInbox(s, a.id, 'accept'); return { ok: true, msg: `광고 계약 ${ads.length}건을 승인했습니다.` }; })}>광고 {ads.length}건 모두 승인</button>}{list.length > 0 && <span className="count">{list.length}</span>}</div>} flush>
+    <Panel title="처리할 일" tour="inbox" extra={<div className="row">{ads.length > 1 && <button className="btn sm" onClick={() => act((s) => { let n = 0; for (const a of ads) if (resolveInbox(s, a.id, 'accept').ok) n++; return { ok: n > 0, msg: `광고 계약 ${n}건을 승인했습니다.${n < ads.length ? ' 한 선수가 맡을 수 있는 광고 수를 넘은 제안은 남겨 두었습니다.' : ''}` }; })}>광고 {ads.length}건 모두 승인</button>}{list.length > 0 && <span className="count">{list.length}</span>}</div>} flush>
       {list.length ? <ul className="items">{list.map((it) => (
         <li key={it.id} className="stack" style={{ gap: 7 }}>
-          <div className="hd"><b>{it.title}</b>{it.blocking ? <span className="tag gold">승인 필요</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null}</div>
+          <div className="hd"><b className="who1">{it.type === 'sponsor' && it.data?.brand && <CompanyLogo name={String(it.data.brand)} size={30} />}<span>{it.title}</span></b>{it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null}</div>
           <p className="sub">{it.body}</p>
-          <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(it, o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
-            {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>
+          {it.type === 'sponsor' && !!it.data?.pays && <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]}</p>}
+          {it.type === 'request' ? <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(it, o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div> : <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(it, o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
+            {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>}
         </li>
-      ))}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 계약 제안과 월 정산이 이곳에 도착합니다.</Empty>}
+      ))}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 월 정산이 이곳에 도착합니다.</Empty>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </Panel>
   );

@@ -2,12 +2,15 @@
 import type { GameState, Player, ScoutMission } from './types';
 import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, OFFICES, REPORT_COST } from './data/config';
 import {
-  addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, pick, range, rnd, teamSkill, won,
+  addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, range, rnd, shuffle, teamSkill, won,
 } from './util';
 import { agencyDemand } from './value';
 import { canPay, post } from './finance';
 import { checkFirstGoal, effect, learn } from './founding';
 import { checkLegacy, recordClient } from './legacy';
+import { addDealSat, startRelation } from './relations';
+import { appeal, noteMove, rivalFee } from './rivals';
+import { storyClient } from './story';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -48,18 +51,19 @@ export function recruitChance(s: GameState, p: Player, fee: number, years: numbe
   const demand = agencyDemand(p);
   const rep = s.agency.reputation;
   let x: number;
-  if (p.agencyId === 'me') x = 12 + (p.trust - 45) * 0.55 + clamp((rep - demand) * 0.2, -10, 8);
+  if (p.agencyId === 'me') x = 12 + (p.trust - 45) * 0.55 + clamp((rep - demand) * 0.2, -10, 8) + clamp(((p.rel?.deal ?? 50) - 50) * 0.07, -3, 3) - (p.trust < 30 ? 8 : 0) - (p.rel?.suitor ? 4 : 0);
   else {
     x = 11 + rep + teamSkill(s) * 0.07 + DIFF[s.difficulty].recruit + effect.recruit(s, p) - demand;
     if (p.agencyId) x -= p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 16;
     if (p.scout >= 60) x += 3;
     if (p.priority === '에이전시 명성') x += clamp((rep - demand) * 0.2, -6, 6);
     if (p.priority === '세심한 관리') x += clamp((14 - clients(s).length) * 0.4, -6, 5);
-    if (p.rivalBid) x -= 5 + Math.max(0, fee - p.rivalBid.fee) * 2;
+    if (p.rivalBid) x -= 5 + Math.max(0, fee - p.rivalBid.fee) * 2 + (p.rivalBid.others?.length ?? 0) * 1.5;
   }
   const over = fee - w.fee;
   x -= over > 0 ? over * (p.priority === '낮은 수수료' ? 9 : 6) : Math.max(-5, over * 2);
-  x -= Math.abs(years - w.years) * (p.priority === '짧은 계약' || p.priority === '장기 동행' ? 6 : 3);
+  // 강한 신뢰가 있으면 긴 계약도 흔쾌히 받아들인다
+  if (!(p.agencyId === 'me' && p.trust >= 80 && years > w.years)) x -= Math.abs(years - w.years) * (p.priority === '짧은 계약' || p.priority === '장기 동행' ? 6 : 3);
   return clamp(1 / (1 + Math.exp(-x / 9)), 0.01, 0.97);
 }
 
@@ -69,12 +73,14 @@ function takeOn(s: GameState, p: Player, fee: number, years: number) {
   const id = nextId(s, 'a');
   if (cost) post(s, `sign:${id}`, '영입 비용', -cost, `${p.name} 영입 비용`, p.id);
   const base = renew && p.agent!.end > s.date ? p.agent!.end : s.date;
+  if (renew) { addDealSat(p, (p.agent!.fee - fee) * 4); delete p.rel?.suitor; }
   p.agencyId = 'me';
   p.agent = { since: s.date, end: addYears(base, years), fee };
   delete p.rivalBid; delete p.promised; delete p.recruitCooldown;
   s.inbox = s.inbox.filter((i) => !(i.type === 'agentExpiry' && i.playerId === p.id));
   if (renew) addTrust(p, 5);
   else {
+    startRelation(s, p); storyClient(s, p);
     p.trust = 55; p.scout = 100; p.shortlist = false; p.lastMeeting = s.date;
     addReputation(s, clamp(0.3 + agencyDemand(p) / 18, 0.3, 4));
     learn(s, 'network', 0.4);
@@ -113,9 +119,11 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
   if (!mine && !second && prob > 0.12 && chance(s, clamp((0.08 + demand / 130) * DIFF[s.difficulty].rivals, 0, 0.7))) {
     const list = s.rivals.filter((r) => r.id !== p.agencyId && Math.abs(r.reputation - demand) < 30);
     if (list.length) {
-      const r = pick(s, list);
-      p.rivalBid = { agencyId: r.id, fee: clamp(Math.round((wishes(s, p).fee + range(s, -1, 1)) * 2) / 2, FEE_MIN, FEE_MAX), date: s.date };
-      return { ok: false, again: true, msg: `${josa(r.name, '이/가')} 수수료 ${p.rivalBid.fee}%로 경쟁에 뛰어들었습니다. 조건을 조정해 한 번 더 제안할 수 있습니다.` };
+      // 한 곳에서 세 곳까지 함께 뛰어들고, 선수가 가장 끌리는 곳이 우리의 상대가 된다
+      const n = 1 + Number(chance(s, 0.4)) + Number(demand > 35 && chance(s, 0.35));
+      const bids = shuffle(s, list).slice(0, n).map((r) => { const fee = rivalFee(s, r, p); return { r, fee, v: appeal(s, p, r, fee) }; }).sort((a, b) => b.v - a.v), r = bids[0].r;
+      p.rivalBid = { agencyId: r.id, fee: bids[0].fee, date: s.date, ...(bids.length > 1 ? { others: bids.slice(1).map((b) => ({ agencyId: b.r.id, fee: b.fee })) } : {}) };
+      return { ok: false, again: true, msg: `${bids.length > 1 ? `${bids.map((b) => b.r.name).join(', ')} ${bids.length}곳이 경쟁에 뛰어들었습니다. 선수는 ${josa(r.name, '을/를')}` : `${josa(r.name, '이/가')} 경쟁에 뛰어들었습니다. 선수가`} 가장 좋게 보고 있으며 수수료는 ${p.rivalBid.fee}%입니다. 조건을 조정해 한 번 더 제안할 수 있습니다.` };
     }
   }
   const roll = rnd(s);
@@ -142,8 +150,10 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
 }
 
 export function rivalSign(s: GameState, p: Player, rid: string, fee?: number) {
+  const again = p.agencyId === rid, r = s.rivals.find((x) => x.id === rid);
+  if (!again && (p.ovr >= 60 || p.status === '아마추어')) noteMove(s, rid, `${p.name}(${p.pos}) 영입`);
   p.agencyId = rid;
-  p.agent = { since: s.date, end: addDays(s.date, Math.round(range(s, 365, 1095))), fee: fee ?? Math.round(range(s, 4, 8) * 2) / 2 };
+  p.agent = { since: s.date, end: addDays(s.date, Math.round(range(s, 365, 1095))), fee: fee ?? (r ? rivalFee(s, r, p) : 5.5) };
   p.trust = Math.round(range(s, 40, 75));
   delete p.rivalBid; delete p.promised;
 }
@@ -152,7 +162,7 @@ export function rivalSign(s: GameState, p: Player, rid: string, fee?: number) {
 export function leave(s: GameState, p: Player) {
   p.agencyId = null; p.agent = null; p.trust = 50;
   p.recruitCooldown = addDays(s.date, 90);
-  delete p.promised; delete p.rivalBid; delete p.recent;
+  delete p.promised; delete p.rivalBid; delete p.recent; delete p.rel; delete p.arc;
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   s.inbox = s.inbox.filter((i) => i.playerId !== p.id);
 }

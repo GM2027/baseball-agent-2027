@@ -1,5 +1,7 @@
 /** 에이전시 로고 */
 import type { ReactNode } from 'react';
+import { companyOf, type AdField } from '../engine/ads';
+import { hash01 } from '../engine/util';
 
 export const COLORS = ['#c9a24f', '#1f4e8c', '#8e2435', '#1f6b55', '#5b4796', '#c2571f', '#3b4656', '#0f7a8a'];
 export const DEFAULT_COLOR = COLORS[0];
@@ -35,6 +37,26 @@ export function AgencyLogo({ a, size }: { a: { name: string; logo?: string; colo
       <g transform="translate(6 6) scale(.75)">{MARKS[logo] ?? <text x="24" y="26" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="34" fontWeight="800">{[...(a.name.trim() || 'A')][0]}</text>}</g>
     </svg>
   );
+}
+
+/** 경쟁 에이전시와 해외 에이전시의 로고. 대표 색은 회사마다 고정이다 */
+export const RivalLogo = ({ r, size }: { r: { id: string; name: string; logo?: string }; size: number }) => <AgencyLogo a={{ name: r.name, logo: r.logo, color: COLORS[Math.floor(hash01(r.id + 'color') * COLORS.length)] }} size={size} />;
+
+/** 광고 기업의 업종 도형 */
+const FIELD: Record<AdField, ReactNode> = {
+  스포츠용품: <><circle {...line} cx="24" cy="24" r="14" /><path {...line} strokeWidth={2.4} d="M14.500 14c5 6 5 14 0 20M33.500 14c-5 6-5 14 0 20" /></>,
+  의류: <path {...line} d="M17 10 8 16l4 7 4-2v18h16V21l4 2 4-7-9-6c-1 5-13 5-14 0Z" />,
+  자동차: <><path {...line} d="M7 30v-6l6-2 5-8h13l5 8 5 2v6z" /><circle {...line} cx="16" cy="32" r="4" /><circle {...line} cx="33" cy="32" r="4" /></>,
+  전자제품: <><rect {...line} x="8" y="11" width="32" height="21" rx="2" /><path {...line} d="M17 39h14M24 32v7" /></>,
+  '금융 서비스': <path {...line} d="M8 19 24 9l16 10zM12 21v14M20 21v14M28 21v14M36 21v14M8 38h32" />,
+  통신: <><path {...line} d="M10 21c8-8 20-8 28 0M16 28c5-5 11-5 16 0" /><circle cx="24" cy="35" r="3" fill="currentColor" /></>,
+  '식품 및 음료': <path {...line} d="M12 15h24l-3 25H15zM10 15h28M24 15l3-8h6" />,
+  생활용품: <path {...line} d="M8 23 24 9l16 14M13 20v19h22V20M20 39V28h8v11" />,
+  '의료 및 건강관리': <path {...line} d="M19 9h10v10h10v10H29v10H19V29H9V19h10z" />,
+};
+export function CompanyLogo({ name, size }: { name: string; size: number }) {
+  const c = companyOf(name);
+  return <svg className="alogo" width={size} height={size} viewBox="0 0 48 48" style={{ background: c?.color ?? '#3b4656', color: '#fff' }} aria-hidden="true">{c ? <g transform="translate(5 5) scale(.79)">{FIELD[c.field]}</g> : <text x="24" y="25" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="24" fontWeight="800">{name[0]}</text>}</svg>;
 }
 
 /** 업로드한 로고를 잘리지 않게 줄인다. 투명 배경을 유지한다. */

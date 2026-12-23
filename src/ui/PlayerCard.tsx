@@ -11,6 +11,10 @@ import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { assess } from '../engine/scouting';
+import { clubRel, moodLevel, trustLevel } from '../engine/relations';
+import { arcOf, timelineOf } from '../engine/story';
+import { adNext, adsOf } from '../engine/ads';
+import { CompanyLogo } from './Brand';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -42,6 +46,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
+        {tab === 'info' && mine && p.rel && <Bond p={p} />}
         {tab === 'info' && (
           <div className="half">
             <div className="stack">
@@ -85,6 +90,24 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   );
 }
 
+/** 관계 수치. 소속 선수만 가진다 */
+function Bond({ p }: { p: Player }) {
+  const g = useGame(), r = p.rel!;
+  const rows: [string, number, string, string][] = [['에이전트 신뢰도', Math.round(p.trust), trustLevel(Math.round(p.trust)), '면담, 계약 결과, 요청 처리, 성적에 따라 변합니다. 낮으면 재계약을 거부할 수 있습니다.'], ['계약 만족도', Math.round(r.deal), moodLevel(Math.round(r.deal)), '연봉이 활약과 비슷한 선수에 어울리는지, 우리 수수료가 적당한지를 봅니다.'], ...(p.status === '프로' ? [['구단 만족도', Math.round(r.club), moodLevel(Math.round(r.club)), '출전 기회, 팀 성적, 희망 구단인지에 따라 변합니다.'] as [string, number, string, string]] : [])];
+  return <div className="bond">{rows.map(([label, v, level, hint]) => <div key={label} title={hint}><div className="hd"><span className="sub">{label}</span><span><b className="num">{v}</b> <span className={`small ${v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub'}`}>{level}</span></span></div><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>)}
+    <p className="sub small">{p.status === '프로' && `${teamName(p.teamId)}의 우리 회사에 대한 호감 ${Math.round(clubRel(g, p.teamId))}. `}{r.promise && `약속: ${r.promise.kind === 'raise' ? '다음 협상에서 연봉 10% 이상 인상' : `${fmtShort(r.promise.by)}까지 포스팅 신청`}. `}{r.exit && r.exit === p.teamId && '계약이 끝나면 새 팀을 찾고 싶어 합니다. '}{r.suitor && `${g.rivals.find((x) => x.id === r.suitor!.agencyId)?.name ?? '다른 에이전시'}의 제안을 마음에 두고 있습니다.`}</p></div>;
+}
+function Story({ p }: { p: Player }) {
+  const g = useGame(), a = arcOf(g, p), list = timelineOf(g, p);
+  if (!a && !list.length) return null;
+  return <div><h3>커리어 타임라인</h3>{a && <p style={{ margin: '4px 0' }}><span className="tag gold">{a.name}</span> {a.text}</p>}<ol className="lg-time" style={{ padding: '6px 0' }}>{list.map((x, i) => <li key={i}><span className="num sub">{x.date.slice(0, 7).replace('-', '.')}</span><span>{x.text}</span></li>)}</ol></div>;
+}
+function Ads({ p }: { p: Player }) {
+  const g = useGame(), list = [...adsOf(g, p.id)].reverse();
+  if (!list.length) return null;
+  return <div><h3 style={{ marginBottom: 6 }}>광고 계약</h3><ul className="items">{list.map((a) => <li key={a.id} className="row" style={{ padding: '8px 0', flexWrap: 'nowrap' }}><CompanyLogo name={a.name} size={34} /><div className="grow"><b>{a.name}</b> <span className="sub small">{a.kind}, {fmtDate(a.end)}까지</span><div className="small">총액 {won(a.total)}. 지금까지 선수 {won(a.earned)}, 수수료 {won(a.fee)}</div></div><span className={`tag ${a.status === '진행' ? 'gold' : ''}`}>{adNext(a)}</span></li>)}</ul></div>;
+}
+
 const pitCells = (l: PitLine) => [l.g, l.w, l.l, l.sv, l.hld, ip(l.outs), l.so, l.bb, era(l).toFixed(2), whip(l).toFixed(2)];
 const batCells = (l: BatLine) => [l.g, l.pa, l.h, l.hr, l.rbi, l.r, l.sb, l.bb, l.so, rate3(avg(l)), rate3(ops(l))];
 function Records({ p }: { p: Player }) {
@@ -106,6 +129,7 @@ function Records({ p }: { p: Player }) {
   const cells = (l: BatLine | PitLine) => (pit ? pitCells(l as PitLine) : batCells(l as BatLine));
   return (
     <>
+      <Story p={p} />
       {rows.length ? (
         <div className="scroll"><table>
           <thead><tr><th>시즌</th><th>소속</th><th className="r">OVR</th>{cols.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
@@ -141,7 +165,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
         <dt>중요하게 보는 것</dt><dd>{p.priority}</dd>
         {!renew && <><dt>현 에이전시</dt><dd>{agencyLabel(g, p)}{p.agent ? <span className="sub small"> ({fmtDate(p.agent.end)}까지)</span> : ''}</dd></>}
       </dl>
-      {rival && <p className="warn">{josa(rival.name, '이/가')} 수수료 {p.rivalBid!.fee}%를 제시했습니다. 오늘 안에 다시 제안하지 않으면 선수를 놓칩니다.</p>}
+      {rival && <p className="warn">{josa(rival.name, '이/가')} 수수료 {p.rivalBid!.fee}%를 제시했습니다. {p.rivalBid!.others && ` ${p.rivalBid!.others.map((o) => `${g.rivals.find((r) => r.id === o.agencyId)?.name ?? '다른 회사'}(${o.fee}%)`).join(', ')}도 경쟁하고 있습니다.`} 오늘 안에 다시 제안하지 않으면 선수를 놓칩니다.</p>}
       {p.promised && !stop && <p className="warn">선수가 수수료 {p.promised.fee}%, {p.promised.years}년이면 계약하겠다고 했습니다.</p>}
       {stop ? <p className="sub">{stop}</p> : (
         <div className="row" style={{ alignItems: 'end' }}>
@@ -167,17 +191,18 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   return (
     <>
       <div className="row" style={{ gap: 24 }}>
-        <div className="grow" style={{ minWidth: 200 }}><div className="row"><span className="sub">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div><div className="bar"><i style={{ width: `${p.trust}%`, background: p.trust >= 65 ? 'var(--good)' : p.trust < 35 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>
+        <div className="grow" style={{ minWidth: 200 }}><div className="row"><span className="sub">신뢰도</span><b className="num">{Math.round(p.trust)}</b><span className="sub small">{trustLevel(Math.round(p.trust))}</span></div><div className="bar"><i style={{ width: `${p.trust}%`, background: p.trust >= 65 ? 'var(--good)' : p.trust < 35 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>
         <div><span className="sub small">에이전트 계약</span><br />수수료 {p.agent!.fee}% · {fmtDate(p.agent!.end)}까지</div>
       </div>
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
-      <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
+      <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
+      <Ads p={p} />
       <div><h3 style={{ marginBottom: 8 }}>에이전트 재계약</h3><Terms key={p.agent!.end} p={p} renew /></div>
       <div className="row">
         <label className="btn sm" style={{ position: 'relative' }}>사진 등록<input className="sr" type="file" accept="image/*" onChange={async (e) => {

@@ -4,8 +4,8 @@ import type { GameState } from '../engine/types';
 import { ageOf, clubOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
 import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, myScore, progress } from '../engine/legacy';
-import { worldRanking, type RankRow } from '../engine/rivals';
-import { AgencyLogo } from './Brand';
+import { sizeOf, worldRanking, type RankRow } from '../engine/rivals';
+import { AgencyLogo, RivalLogo } from './Brand';
 import { Empty, Modal, Panel, PLink, Tabs, Team } from './parts';
 import { Portrait } from './Portrait';
 import { act, closePlayer, useApp, useGame } from './store';
@@ -37,7 +37,7 @@ export function Ranks() {
   return <div className="two">
     <Panel title="에이전시 순위" extra={<Tabs label="순위 범위" value={area} onChange={setArea} tabs={[['home', `국내 ${rows.filter((r) => r.domestic).length}곳`], ['world', `세계 ${rows.length}곳`]]} />} flush>
       <div className="scroll fit"><table><thead><tr><th className="r">순위</th><th className="r">변동</th><th>에이전시</th>{!home && <th className="hm">지역</th>}<th className="r">점수</th><th className="r hm">선수</th><th className="r">누적 계약</th><th className="r hm">MVP</th><th className="r hm">해외 진출</th></tr></thead>
-        <tbody>{list.map((r) => { const now = home ? r.domestic : r.world, old = g.legacy.prev[r.id]?.[at], d = old ? old - now : 0; return <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{now}</td><td className="r">{d ? <span className={d > 0 ? 'good' : 'bad'}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span> : <span className="sub">-</span>}</td><td><button className="link" onClick={() => setPick(r.id)}>{r.name}</button></td>{!home && <td className="hm">{r.area}</td>}<td className="r">{r.score.toFixed(1)}</td><td className="r hm">{r.n}</td><td className="r">{won(r.feats.total >= 1e6 ? Math.round(r.feats.total / 1e4) * 1e4 : r.feats.total)}</td><td className="r hm">{r.feats.mvp}</td><td className="r hm">{r.feats.abroad}</td></tr>; })}</tbody></table></div>
+        <tbody>{list.map((r) => { const now = home ? r.domestic : r.world, old = g.legacy.prev[r.id]?.[at], d = old ? old - now : 0; return <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{now}</td><td className="r">{d ? <span className={d > 0 ? 'good' : 'bad'}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span> : <span className="sub">-</span>}</td><td><span className="who1">{r.id === 'me' ? <AgencyLogo a={g.agency} size={24} /> : <RivalLogo r={{ ...r, logo: g.rivals.find((x) => x.id === r.id)?.logo }} size={24} />}<button className="link" onClick={() => setPick(r.id)}>{r.name}</button></span></td>{!home && <td className="hm">{r.area}</td>}<td className="r">{r.score.toFixed(1)}</td><td className="r hm">{r.n}</td><td className="r">{won(r.feats.total >= 1e6 ? Math.round(r.feats.total / 1e4) * 1e4 : r.feats.total)}</td><td className="r hm">{r.feats.mvp}</td><td className="r hm">{r.feats.abroad}</td></tr>; })}</tbody></table></div>
     </Panel>
     <div className="stack">
       <Panel title="우리 회사 점수" extra={<b className="num gold">{v.toFixed(1)}점</b>}><div className="stack" style={{ gap: 10 }}><Score row={me} /><p className="sub small">{next ? `${next.min}점이 되면 ${next.name}로 성장합니다. ` : ''}현재 효과: {gradeFx(grade)}.</p></div></Panel>
@@ -52,12 +52,15 @@ function Score({ row }: { row: RankRow }) {
 }
 /** 다른 회사의 실적과 소속 선수 */
 function Rival({ row, me, onClose }: { row: RankRow; me: RankRow; onClose: () => void }) {
-  const g = useGame(), abroad = !row.domestic, mine = row.id === 'me';
+  const g = useGame(), abroad = !row.domestic, mine = row.id === 'me', R = g.rivals.find((r) => r.id === row.id);
+  const grade = GRADES.filter((x) => row.score >= x.min).at(-1)?.name ?? GRADES[0].name;
   const stars = abroad ? g.world.stars.filter((x) => x.agencyId === row.id).sort((a, b) => b.ovr - a.ovr) : [];
   const list = abroad ? [] : Object.values(g.players).filter((p) => p.agencyId === row.id && p.status !== '은퇴').sort((a, b) => b.ovr - a.ovr);
   const cmp: [string, (r: RankRow) => string][] = [['순위', (r) => `세계 ${r.world}위${r.domestic ? `, 국내 ${r.domestic}위` : ''}`], ['종합 점수', (r) => r.score.toFixed(1)], ['명성', (r) => r.reputation.toFixed(1)], ['누적 계약 총액', (r) => won(r.feats.total)], ['소속 선수 연봉 총액', (r) => won(r.pay)], ['MVP / 신인왕', (r) => `${r.feats.mvp} / ${r.feats.roy}`], ['타이틀 / 베스트9', (r) => `${r.feats.titles} / ${r.feats.best}`], ['국가대표 / 해외 진출', (r) => `${r.feats.nat} / ${r.feats.abroad}`]];
-  return <Modal label={row.name} onClose={onClose}><div className="dhead"><div className="grow"><h2>{row.name}</h2><p className="sub small">{row.area}{row.specialty !== '-' && `, 전문 분야 ${row.specialty}`}{row.style !== '-' && `, 영업 성향 ${row.style}`}</p></div><button className="btn sm" onClick={onClose}>닫기</button></div>
-    <div className="dbody"><table><thead><tr><th>비교</th><th className="r">{row.name}</th>{!mine && <th className="r">우리 회사</th>}</tr></thead><tbody>{cmp.map(([k, f]) => <tr key={k}><td className="sub">{k}</td><td className="r">{f(row)}</td>{!mine && <td className="r">{f(me)}</td>}</tr>)}</tbody></table>
+  return <Modal label={row.name} onClose={onClose}><div className="dhead">{mine ? <AgencyLogo a={g.agency} size={56} /> : <RivalLogo r={{ ...row, logo: R?.logo }} size={56} />}<div className="grow"><h2>{row.name}</h2><p className="sub small">{R ? `${R.region} 본사, ${R.founded}년 설립` : row.area}{row.specialty !== '-' && `, 전문 분야 ${row.specialty}`}{row.style !== '-' && `, 영업 성향 ${row.style}`}</p></div><button className="btn sm" onClick={onClose}>닫기</button></div>
+    <div className="dbody"><table className="lg-cmp"><thead><tr><th>비교</th><th className="r">{row.name}</th>{!mine && <th className="r">우리 회사</th>}</tr></thead><tbody>{cmp.map(([k, f]) => <tr key={k}><td className="sub">{k}</td><td className="r">{f(row)}</td>{!mine && <td className="r">{f(me)}</td>}</tr>)}</tbody></table>
+      <dl className="kv" style={{ maxWidth: 420 }}><dt>평가</dt><dd>{grade}</dd><dt>회사 규모</dt><dd>{sizeOf(row.n)}, 선수 {row.n}명</dd>{R && <><dt>협상 능력</dt><dd className="num">{R.negotiation}</dd><dt>유망주 발굴 능력</dt><dd className="num">{R.scouting}</dd></>}</dl>
+      {R && <div><h3>최근 영입 활동</h3>{R.moves.length ? R.moves.map((m, i) => <div key={i} className="small"><span className="sub num">{fmtDate(m.d)}</span> {m.t}</div>) : <p className="sub small">아직 눈에 띄는 영입이 없습니다.</p>}</div>}
       <h3>소속 선수 {row.n}명</h3>
       {row.n ? <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">나이</th>{abroad && <th className="r">OVR</th>}<th className="r">연봉</th></tr></thead><tbody>
         {list.map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? p.school.name : <Team id={clubOf(p)} />}</td><td className="r">{ageOf(g, p)}</td><td className="r">{p.contract ? won(p.contract.salary) : '-'}</td></tr>)}

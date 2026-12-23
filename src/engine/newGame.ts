@@ -9,7 +9,7 @@ import { addDays, addNews, ageOf, chance, gauss, int, range, won } from './util'
 import { faYears, marketSalary, targetSalary } from './value';
 import { contract, makeHistory, makeTeamRoster } from './playerGen';
 import { addAmateurs, addForeigners } from './offseason';
-import { makeRivals, matchRival } from './rivals';
+import { fillRivals, makeRivals, matchRival } from './rivals';
 import { rivalSign } from './recruiting';
 import { makeSchedule, setSquad } from './season';
 import { payroll } from './negotiation';
@@ -47,9 +47,10 @@ export function newGame(o: NewGameOptions): GameState {
     agency: { name: o.agencyName.trim(), cash: START_CASH, reputation: 0, office: 0, ap: 0, overdue: 0, deferCount: 0,
       ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}),
     },
-    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], news: [], ledger: [], missions: [], history: [], done: {},
+    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], history: [], done: {},
   } as unknown as GameState;
   s.rivals = makeRivals(s);
+  fillRivals(s);
   const used = new Set<string>();
   for (const t of TEAMS) {
     s.teams[t.id] = { id: t.id, w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0, cap: 0 };

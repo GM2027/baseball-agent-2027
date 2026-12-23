@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;
@@ -82,7 +82,34 @@ export interface AgentContract {
 }
 
 export interface Injury { name: string; until: string }
-export interface InjuryRecord { name: string; from: string; days: number }
+/** care: 재활 방식. rest는 후유증이 줄고 rush는 다시 다칠 수 있다 */
+export interface InjuryRecord { name: string; from: string; days: number; care?: 'rest' | 'rush' }
+
+/** 소속 선수의 관계 수치와 요청 기록. 신뢰도는 Player.trust에 있다 */
+export interface Relation {
+  /** 계약 만족도와 구단 만족도 0~100 */
+  deal: number; club: number;
+  /** 요청 종류별 마지막 날짜 */
+  asked: Record<string, string>;
+  /** 우리가 한 약속. by까지 지키지 않으면 신뢰를 잃는다 */
+  promise?: { kind: 'raise' | 'abroad'; by: string; base: number };
+  /** 계약이 끝나면 떠나고 싶은 구단 */
+  exit?: string;
+  /** 마음에 둔 다른 에이전시. 우리와의 계약이 끝나야 옮긴다 */
+  suitor?: { agencyId: string; fee: number };
+  /** 은퇴하기로 한 해, 더 뛰기로 한 해 */
+  farewell?: number; keepOn?: number;
+}
+export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client';
+export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis';
+
+export type AdCond = 'club' | 'first' | 'award';
+/** 승인한 광고 계약. earned는 선수가, fee는 우리 회사가 지금까지 받은 금액 */
+export interface AdContract {
+  id: string; playerId: string; name: string; kind: string; start: string; end: string;
+  total: number; feePct: number; pays: number; paid: number; next: string;
+  cond: AdCond; status: '진행' | '종료' | '해지'; earned: number; fee: number; bonus?: boolean;
+}
 
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
@@ -133,7 +160,7 @@ export interface Player {
   /** 영입·갱신 제안을 다시 할 수 있는 날짜 */
   recruitCooldown?: string;
   /** 영입 경쟁 중인 에이전시의 제안 */
-  rivalBid?: { agencyId: string; fee: number; date: string };
+  rivalBid?: { agencyId: string; fee: number; date: string; others?: { agencyId: string; fee: number }[] };
   /** 선수가 직접 제시한 조건. 그대로 다시 제안하면 성사된다. */
   promised?: { fee: number; years: number; date: string };
   /** FA 시장에 나온 상태. 이 경우 formerTeam은 원소속구단 */
@@ -173,6 +200,11 @@ export interface Player {
   faceId?: string;
   look?: Look;
   shortlist?: boolean;
+  /** 소속 선수만 가진다 */
+  rel?: Relation;
+  /** 커리어의 중요한 순간과 현재 성장 스토리 유형 */
+  story?: { d: string; k: StoryKind; t: string }[];
+  arc?: string;
   /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
   retired?: number;
   alumni?: boolean;
@@ -184,6 +216,8 @@ export interface TeamState {
   streak: number;
   /** 총연봉 한도 */
   cap: number;
+  /** 우리 회사와의 관계 0~100. 없으면 50 */
+  rel?: number;
 }
 
 export interface GameResult { d: string; h: string; a: string; hs: number; as: number; done: boolean }
@@ -214,6 +248,15 @@ export interface RivalAgency {
   negotiation: number;
   style: AgencyStyle;
   feats: Feats;
+  region: string;
+  logo: string;
+  /** 유망주 발굴 능력 */
+  scouting: number;
+  founded: number;
+  /** 최근 영입 활동 */
+  moves: { d: string; t: string }[];
+  /** 자금난을 겪은 횟수. 해마다 하나씩 줄어든다 */
+  trouble?: number;
 }
 
 /** 에이전시의 누적 실적. total은 체결한 구단 계약 총액(만원) */
@@ -316,7 +359,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request';
 export interface InboxItem {
   id: string;
   type: InboxType;
@@ -382,6 +425,7 @@ export interface GameState {
   post: PostSeason | null;
   negotiations: Negotiation[];
   inbox: InboxItem[];
+  ads: AdContract[];
   news: NewsItem[];
   ledger: LedgerEntry[];
   missions: ScoutMission[];

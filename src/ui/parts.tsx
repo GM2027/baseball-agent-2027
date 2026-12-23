@@ -4,9 +4,9 @@ import { TEAM, teamShort } from '../engine/data/teams';
 import { OVERSEAS } from '../engine/data/overseas';
 import { dismiss, openPlayer, useApp } from './store';
 
-export function Panel({ title, extra, children, flush }: { title: string; extra?: ReactNode; children: ReactNode; flush?: boolean }) {
+export function Panel({ title, extra, children, flush, tour }: { title: string; extra?: ReactNode; children: ReactNode; flush?: boolean; tour?: string }) {
   return (
-    <section className="panel">
+    <section className="panel" data-tour={tour}>
       <header><h2>{title}</h2>{extra}</header>
       {flush ? children : <div className="body">{children}</div>}
     </section>
@@ -18,6 +18,8 @@ export function Team({ id }: { id: string | null | undefined }) {
 }
 export const Logo = ({ id, size }: { id: string; size: number }) => <img className="logo" src={`${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
 export const PLink = ({ p, label }: { p: Player; label?: string }) => <button className="link" onClick={() => openPlayer(p.id)}>{label ?? p.name}</button>;
+/** 지난해 말과 비교한 OVR 변화 */
+export const Delta = ({ p }: { p: Player }) => { const d = p.lastOvr === undefined ? null : p.ovr - p.lastOvr; return <span className={`num ${d ? (d > 0 ? 'good' : 'bad') : 'sub'}`}>{d === null ? '-' : d > 0 ? `+${d}` : d}</span>; };
 export const Trust = ({ v }: { v: number }) => <span className={`num ${v >= 65 ? 'good' : v < 35 ? 'bad' : ''}`}>{Math.round(v)}</span>;
 export const Signed = ({ v, text }: { v: number; text: string }) => <span className={`num ${v > 0 ? 'good' : v < 0 ? 'bad' : ''}`}>{v > 0 ? '+' : ''}{text}</span>;
 

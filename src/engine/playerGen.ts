@@ -5,7 +5,7 @@ import { COLLEGES, HIGH_SCHOOLS, foreignName, koreanName } from './data/names';
 import { TEAMS } from './data/teams';
 import { MIN_SALARY } from './data/config';
 import { chance, clamp, gauss, int, isPitcher, nextId, pick, range, shuffle, tidy } from './util';
-import { calcOvr } from './value';
+import { calcOvr, estimateLast } from './value';
 import { emptyBat, emptyPit } from './stats';
 import { quickBat, quickPit } from './sim';
 
@@ -43,7 +43,7 @@ export function makePlayer(s: Ctx, used: Set<string>, o: MakeOpts): Player {
   const ratings = makeRatings(s, o.pos, ovr);
   const real = Math.round(calcOvr(o.pos, ratings));
   const pitcher = o.pos === 'SP' || o.pos === 'RP';
-  return {
+  const p: Player = {
     id: nextId(s, 'p'), name: f ? f.name : koreanName(s, used), birthYear: s.year - o.age, nationality: f ? f.nationality : '대한민국',
     status: '프로', teamId: o.teamId ?? null, squad: '2군', pos: o.pos,
     hand: pitcher ? (chance(s, 0.27) ? '좌투' : chance(s, 0.12) ? '우투 사이드암' : '우투') : chance(s, 0.38) ? (chance(s, 0.6) ? '우투좌타' : '좌투좌타') : '우투우타',
@@ -53,6 +53,8 @@ export function makePlayer(s: Ctx, used: Set<string>, o: MakeOpts): Player {
     fame: 0, college: false, contract: null, nextContract: null, service: 0, faService: 0, hadFa: false, regDays: 0,
     agencyId: null, agent: null, trust: 50, career: [], awards: [], seasonAwards: [], injury: null, injuries: [], form: 0, scout: 0, favKnown: false,
   };
+  p.lastOvr = estimateLast(p, s.year);
+  return p;
 }
 
 export function pickGoal(s: Ctx, p: Player): CareerGoal {
@@ -116,7 +118,8 @@ export function makeAmateur(s: Ctx, used: Set<string>, level: '고교' | '대학
   p.status = '아마추어';
   p.school = { name: pick(s, level === '고교' ? HIGH_SCHOOLS : COLLEGES), level, grade };
   p.college = level === '대학';
-  p.fame = Math.round(clamp((p.pot - 68) * 1.2 + talent * 4, 0, 35));
+  // 아마추어의 인지도는 지금 보여 준 기량에서 나온다. 숨은 잠재력이 드러나지 않게 한다
+  p.fame = Math.round(clamp(talent * 8, 0, 35));
   p.goal = '1군 정착';
   return p;
 }
@@ -132,7 +135,7 @@ export function makeHistory(s: Ctx, p: Player, startYear: number) {
     const now = p.ovr - off;
     const load = clamp((now - 50) / 18 + gauss(s, 0, 0.12), 0.12, 1);
     const rec: SeasonRecord = {
-      year: startYear - k, teamId: p.teamId, regDays: Math.round(170 * load), awards: [],
+      year: startYear - k, ...(k === 1 ? { ovr: p.lastOvr } : {}), teamId: p.teamId, regDays: Math.round(170 * load), awards: [],
       salary: Math.max(MIN_SALARY, tidy((p.contract?.salary ?? MIN_SALARY) * Math.pow(0.84, k))),
     };
     const form = gauss(s, 0, 2.5);

@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Difficulty } from '../engine/types';
 import { DIFF } from '../engine/data/config';
-import { applyRosterPatch } from '../engine/rosterPatch';
+import { applyRosterPatch, dropHidden } from '../engine/rosterPatch';
 import { fmtDate, won } from '../engine/util';
 import * as db from '../save/db';
 import { makeRosterZip, readRosterZip } from '../save/rosterZip';
 import { Career, newDraft, type Draft } from './Career';
 import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
-import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, requestExit, setAutosave, setTheme, shrinkPhoto, themeOf, toast, useApp, useGame } from './store';
+import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, setAutosave, setEdit, setTheme, shrinkPhoto, themeOf, toast, useApp, useGame } from './store';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -74,10 +74,10 @@ export function Title() {
           {last && <button className="plate gold cont" onClick={() => void loadKey(last.key)}>이어하기<small>{last.agency}, {fmtDate(last.date)}</small></button>}
           <button className="plate gold" disabled={!saves} onClick={() => { setDraft(draft ?? newDraft(saves ?? [])); setOpen('new'); }}>새 게임</button>
           <button className="plate silver" disabled={!saves} onClick={() => setOpen('load')}>불러오기</button>
+          <a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a>
         </nav>
         <div className="links"><span>등장 구단과 선수는 모두 가상입니다</span></div>
       </div>
-      <a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a>
       {open === 'load' && <Modal label="불러오기" onClose={() => setOpen(null)}><div className="dhead"><h2 className="grow">불러오기</h2><FileButton label="JSON 파일 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div style={{ overflowY: 'auto' }}><SlotList saves={saves ?? []} reload={() => void reload()} /></div></Modal>}
     </main>
   );
@@ -86,7 +86,7 @@ export function Title() {
 /* ---------- 설정 ---------- */
 export function Settings() {
   const g = useGame();
-  const { savedAt, saveError } = useApp();
+  const { savedAt, saveError, edit } = useApp();
   const { saves, reload } = useSaves();
   const [ask, setAsk] = useState<Ask | null>(null);
   useEffect(() => { void reload(); }, [savedAt, reload]);
@@ -95,11 +95,13 @@ export function Settings() {
     try {
       if (!/\.zip$/i.test(f.name)) throw new Error('ZIP 파일을 선택하세요.');
       if (f.size > 60 * 1024 * 1024) throw new Error('60MB 이하의 ZIP만 사용할 수 있습니다.');
-      const patch = await readRosterZip(await f.arrayBuffer(), shrinkPhoto);
+      const file = await readRosterZip(await f.arrayBuffer(), shrinkPhoto);
+      // 비공개 성장 값은 편집 모드에서만 바꿀 수 있다
+      const { patch, hid } = edit ? { patch: file, hid: false } : dropHidden(file);
       const r = applyRosterPatch(g, patch);
       setAsk({
         title: '로스터 패치를 적용할까요?', yes: '적용',
-        body: <><p>선수 {r.updated}명을 수정하고 {r.added}명을 추가합니다.</p><p className="sub">진행 중인 날짜, 재정, 기록은 유지됩니다. 되돌리려면 적용 전에 수동 저장해 두세요.</p></>,
+        body: <><p>선수 {r.updated}명을 수정하고 {r.added}명을 추가합니다.</p>{hid && <p>파일에 든 비공개 성장 값은 LIVE EDITOR를 켠 상태에서만 적용됩니다.</p>}<p className="sub">진행 중인 날짜, 재정, 기록은 유지됩니다. 되돌리려면 적용 전에 수동 저장해 두세요.</p></>,
         run: () => { replaceGame(r.state); toast(`로스터 패치를 적용했습니다. 수정 ${r.updated}명, 추가 ${r.added}명`, 'ok'); },
       });
     } catch (e) { toast(msg(e), 'bad'); }
@@ -114,8 +116,9 @@ export function Settings() {
         <Panel title="난이도"><div className="row" role="group" aria-label="난이도">{(Object.keys(DIFF) as Difficulty[]).map((k) => <button key={k} className={`btn ${g.difficulty === k ? 'pri' : ''}`} aria-pressed={g.difficulty === k} onClick={() => act((s) => { s.difficulty = k; })}>{DIFF[k].label}</button>)}</div><p className="sub small" style={{ marginTop: 6 }}>{DIFF[g.difficulty].desc}</p></Panel>
         <Panel title="자동 저장"><label className="row"><input type="checkbox" checked={autosaveOn()} onChange={(e) => setAutosave(e.target.checked)} />행동하거나 날짜를 진행할 때마다 저장</label><p className={`small ${saveError ? 'bad' : 'sub'}`} style={{ marginTop: 6 }}>{saveError ? `저장 오류: ${saveError}` : savedAt ? `마지막 저장 ${when(savedAt)}` : ''}</p></Panel>
         <Panel title="저장 파일"><p className="sub" style={{ marginBottom: 10 }}>브라우저 데이터를 지우면 저장도 사라집니다. 중요한 게임은 파일로 보관하세요.</p><div className="row"><button className="btn" onClick={() => download(`${stamp}.json`, db.toJson(g), 'application/json')}>JSON 내보내기</button><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => setAsk({ title: '저장 파일을 불러올까요?', body: '빈 슬롯에 저장한 뒤 그 게임으로 이동합니다. 현재 게임은 자동 저장에 남습니다.', yes: '불러오기', run: () => void importJson(f) })} /></div></Panel>
-        <Panel title="로스터 패치"><p className="sub" style={{ marginBottom: 10 }}>ZIP 파일로 선수 이름, 소속, 능력치, 연봉, 사진을 바꾸거나 선수를 추가합니다. 양식에는 현재 로스터와 작성 방법이 들어 있습니다.</p><div className="row"><FileButton pri label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={(f) => void roster(f)} /><button className="btn" onClick={() => download('baseball-agent-roster.zip', makeRosterZip(g) as BlobPart, 'application/zip')}>양식 ZIP 내려받기</button></div></Panel>
-        <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>버전 1.7.0</p><div className="row"><button className="btn" onClick={requestExit}>타이틀 화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
+        <Panel title="로스터 패치"><p className="sub" style={{ marginBottom: 10 }}>ZIP 파일로 선수 이름, 소속, 능력치, 연봉, 사진을 바꾸거나 선수를 추가합니다. 양식에는 현재 로스터와 작성 방법이 들어 있습니다.</p><div className="row"><FileButton pri label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={(f) => void roster(f)} /><button className="btn" onClick={() => download('baseball-agent-roster.zip', makeRosterZip(g, edit) as BlobPart, 'application/zip')}>양식 ZIP 내려받기</button></div></Panel>
+        <Panel title="LIVE EDITOR" extra={edit && <span className="tag gold">켜짐</span>}><label className="row"><input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} />편집 모드</label><p className="sub small" style={{ marginTop: 6 }}>켜면 선수 정보 창에 편집 버튼이 나오고, 일반 플레이에서 감춰 둔 성장 수치까지 보고 바꿀 수 있습니다. 게임을 나가면 꺼집니다.</p></Panel>
+        <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>버전 1.8.0</p><div className="row"><button className="btn" onClick={startTour}>튜토리얼 보기</button><button className="btn" onClick={requestExit}>타이틀 화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
       </div>
     </div><Confirm ask={ask} onClose={() => setAsk(null)} /></div>
   );

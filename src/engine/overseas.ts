@@ -161,7 +161,7 @@ export function settleOverseas(s: GameState) {
       if (met) { addTrust(p, 2); addReputation(s, 1); }
     }
     p.career.push({
-      year: s.year, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards,
+      year: s.year, ovr: p.ovr, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards,
       ...(p.osBat ? { osBat: p.osBat } : {}), ...(p.osPit ? { osPit: p.osPit } : {}),
     });
     p.fame = Math.round(clamp(p.fame + (met ? 5 : -2), 1, 100));

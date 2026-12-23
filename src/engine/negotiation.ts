@@ -78,7 +78,7 @@ const SLOT = [0, 25000, 13000, 9000, 7000, 5500, 4500, 3500, 3000];
 export function rookieSlot(p: Player): number {
   const d = p.draft!;
   const base = d.round === 1 ? 42000 - d.pick * 2400 : SLOT[Math.min(8, d.round)] * (1.12 - d.pick * 0.024);
-  return tidy(base * clamp(0.85 + (p.pot - 66) * 0.012, 0.8, 1.25));
+  return tidy(base * clamp(0.92 + (p.ovr - 42) * 0.012, 0.8, 1.25));
 }
 
 function shape(kind: NegotiationKind, ann: number, years: number, share: number, incentive: number, min = MIN_SALARY) {

@@ -167,6 +167,14 @@ export function monthlyGrowth(s: GameState) {
   }
 }
 
+/** 성장의 전환점. 해마다 22~28세의 일부는 뒤늦게 눈을 뜨고 일부는 정체된다. 성적이 좋으면 눈을 뜰 확률이 높다. */
+export function turnPoint(s: GameState, p: Player) {
+  const age = ageOf(s, p);
+  if (age < 22 || age > 28 || p.status === '은퇴') return;
+  const perf = perfOvr(p), up = 0.04 + (perf ? clamp((perf.v - p.ovr) * 0.004, -0.02, 0.04) * perf.w : 0);
+  if (chance(s, up)) { p.dev = Math.min(1.8, Math.round((p.dev + 0.5) * 100) / 100); p.pot = Math.min(95, p.pot + Math.round(range(s, 2, 6))); }
+  else if (chance(s, 0.06)) p.dev = Math.max(0.2, Math.round(p.dev * 55) / 100);
+}
 /** 새해의 잠재력 변화. 23세 이하는 부진해도 1년에 1까지만 떨어진다. */
 export function shiftPotential(s: GameState, p: Player) {
   const age = ageOf(s, p);

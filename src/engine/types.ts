@@ -55,6 +55,8 @@ export interface SeasonRecord {
   osPit?: PitLine;
   salary: number;
   awards: string[];
+  /** 시즌이 끝났을 때의 OVR (v1.8부터) */
+  ovr?: number;
 }
 
 export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인' | '해외';
@@ -97,6 +99,9 @@ export interface Player {
   hand: string;
   ratings: Ratings;
   ovr: number;
+  /** 지난해 말의 OVR (v1.8부터) */
+  lastOvr?: number;
+  /** 내부 성장에만 쓰는 비공개 값 */
   pot: number;
   personality: Personality;
   growth: GrowthType;

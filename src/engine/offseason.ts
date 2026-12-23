@@ -8,7 +8,7 @@ import { faLeft, valueOvr } from './value';
 import { feeOf, post, summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
 import { activeNeg, npcSign, sweeten } from './negotiation';
-import { standings, setSquad, makeSchedule, shiftPotential } from './season';
+import { standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
@@ -78,7 +78,7 @@ export function settleSeason(s: GameState) {
     // 기록 보관 (연 1회)
     if (c && c.startYear <= s.year) {
       p.career.push({
-        year: s.year, teamId: p.teamId, regDays: p.regDays, salary: c.salary, awards: p.seasonAwards,
+        year: s.year, ovr: p.ovr, teamId: p.teamId, regDays: p.regDays, salary: c.salary, awards: p.seasonAwards,
         ...(p.bat ? { bat: p.bat } : {}), ...(p.pit ? { pit: p.pit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
       });
       if (p.regDays >= SERVICE_DAYS) { p.service++; p.faService++; }
@@ -331,7 +331,9 @@ export function rollover(s: GameState) {
     if (p.nextContract && p.nextContract.startYear <= s.year) { p.contract = p.nextContract; p.nextContract = null; }
     if (p.school) p.school.grade++;
     if (p.status === '프로') p.goal ??= pickGoal(s, p);
+    turnPoint(s, p);
     shiftPotential(s, p);
+    p.lastOvr = p.ovr;
     delete p.psBat; delete p.psPit; delete p.lastPitch;
   }
   rolloverWorld(s);

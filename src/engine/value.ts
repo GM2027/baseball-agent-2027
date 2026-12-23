@@ -67,35 +67,28 @@ export function faYears(s: { year: number }, p: Player): number {
   const a = ageOf(s, p);
   return a <= 29 ? 5 : a <= 33 ? 4 : a <= 35 ? 3 : a <= 37 ? 2 : 1;
 }
-/** 시장 가치: FA 시장 연봉 × 기대 계약 기간, 유망주는 잠재력 반영 */
+/** 화면에 보여 주는 시장 가치: FA 시장 연봉 × 기대 계약 기간. 잠재력은 비공개이므로 반영하지 않는다 */
 export function marketValue(s: { year: number }, p: Player): number {
   if (p.status === '은퇴') return 0;
-  const upside = Math.max(0, p.pot - p.ovr) * (ageOf(s, p) <= 25 ? 900 : 150);
   // 1군 수준에 못 미치는 선수는 최저 연봉만큼의 가치도 온전히 인정받지 못한다
   const merit = clamp((valueOvr(p) - 34) / 20, 0.05, 1);
-  return tidy(marketSalary(s, p) * faYears(s, p) * merit + (p.pot >= 65 ? upside : upside * 0.3));
+  return tidy(marketSalary(s, p) * faYears(s, p) * merit);
 }
 
-/** 플레이어가 볼 수 있는 능력치. 스카우팅 정확도가 낮으면 범위로 보인다. */
-export function visible(p: Player, year: number): { ovr: string; pot: string; ovrLo: number; potLo: number; potHi: number; exact: boolean } {
-  const acc = p.agencyId === 'me' ? 100 : p.scout;
-  const os = (p.status === '프로' || p.status === '해외') && p.service > 0 ? 0 : Math.round((100 - acc) / 14);
-  // 30세가 넘으면 더 성장할 여지가 없다는 것은 누구나 안다
-  const ps = Math.round(((100 - acc) / 9) * clamp((30 - (year - p.birthYear)) / 7, 0, 1));
-  // 범위의 중심을 고정 편차로 밀어 정답이 항상 가운데에 오지 않게 한다
-  const oc = Math.round((hash01(p.id + 'o') - 0.5) * os);
-  const pc = Math.round((hash01(p.id + 'p') - 0.5) * ps);
-  const oLo = clamp(p.ovr + oc - os, 20, 99), oHi = clamp(p.ovr + oc + os, 20, 99);
-  const pLo = clamp(Math.max(p.pot + pc - ps, oLo), 20, 99), pHi = clamp(p.pot + pc + ps, pLo, 99);
-  return {
-    ovr: os ? `${oLo}~${oHi}` : `${p.ovr}`,
-    pot: ps ? `${pLo}~${pHi}` : `${p.pot}`,
-    ovrLo: oLo, potLo: pLo, potHi: pHi, exact: !os && !ps,
-  };
+/** 세부 능력치와 성격까지 아는 선수인지. OVR은 누구나 볼 수 있고, 잠재력(pot)은 어디에도 보이지 않는다. */
+export const known = (p: Player, year: number) => p.agencyId === 'me' || p.scout >= 40 || (p.status !== '아마추어' && p.service > 0 && year - p.birthYear >= 30);
+
+/** 지난 1년 동안의 능력치 변화를 게임 시작 시점에 추정한다. 월별 성장 식의 평균을 거꾸로 계산하고 선수마다 편차를 준다. */
+export function estimateLast(p: Player, year: number): number {
+  const age = year - 1 - p.birthYear, h = 0.4 + hash01(p.id + 'last') * 1.2;
+  if (age >= 32) return Math.min(95, Math.round(p.ovr + (age - 31) * 0.68 * h));
+  if (age > 30) return p.ovr;
+  const f = clamp(0.35 * p.dev, 0, 0.45);
+  return Math.max(20, Math.round(p.ovr - clamp(((p.pot - p.ovr) * f) / (1 - f), 0, 9) * h));
 }
 
 /** 이 선수를 맡으려면 필요한 에이전시 명성 수준 */
-export const agencyDemand = (p: Player) => clamp(p.fame * 0.62 + Math.max(0, p.ovr - 48) * 0.95 + Math.max(0, p.pot - 72) * 0.5, 0, 92);
+export const agencyDemand = (p: Player) => clamp((p.status === '아마추어' && !p.draft ? Math.max(0, p.ovr - 38) * 1.4 : p.fame) * 0.62 + Math.max(0, p.ovr - 48) * 0.95, 0, 92);
 
 export const ratingKeys = (p: { pos: string }) =>
   (isPitcher(p)

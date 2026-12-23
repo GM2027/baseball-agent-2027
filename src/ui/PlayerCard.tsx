@@ -3,16 +3,18 @@ import type { BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
-import { faLeft, marketValue, ratingKeys, visible } from '../engine/value';
+import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { propose, recruitBlock, recruitChance, scoutReport, signCost, terminate, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
-import { Confirm, Logo, Modal, Tabs, Team, type Ask } from './parts';
+import { assess } from '../engine/scouting';
+import { PlayerEditor } from './Editor';
+import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
-import { act, closePlayer, go, shrinkPhoto, toast, useGame, type CardTab } from './store';
+import { act, closePlayer, go, shrinkPhoto, toast, useApp, useGame, type CardTab } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
   return p.agencyId === 'me' ? g.agency.name : p.agencyId === 'overseas' ? '해외 에이전시' : g.rivals.find((r) => r.id === p.agencyId)?.name ?? '없음';
@@ -24,8 +26,9 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const mine = p?.agencyId === 'me';
   const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
+  const { edit } = useApp(), [editing, setEditing] = useState(false);
   if (!p) return null;
-  const v = visible(p, g.year);
+  const open = known(p, g.year);
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
       <div className="dhead">
@@ -35,7 +38,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{p.faMarket ? 'FA' : p.status}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
-        {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}<button className="btn sm" onClick={closePlayer}>닫기</button>
+        {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}{edit && p.status !== '은퇴' && <button className="btn sm" onClick={() => setEditing(true)}>편집</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
@@ -44,27 +47,28 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             <div className="stack">
               <Wardrobe key={p.id} p={p} />
               <div className="row" style={{ gap: 26 }}>
-                <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{v.ovr}</b></div>
-                <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{v.pot}</b></div>
+                <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{p.ovr}</b></div>
+                <div><div className="sub small">지난해 말 대비</div><b style={{ fontSize: 22 }}><Delta p={p} /></b></div>
               </div>
-              {v.exact || p.scout >= 40 ? ratingKeys(p).map(([k, label]) => {
+              {open ? ratingKeys(p).map(([k, label]) => {
                 const raw = Math.round((p.ratings as unknown as Record<string, number>)[k]);
                 return <div key={k} className="rate"><span className="sub">{label}</span><span className="bar"><i style={{ width: `${raw}%` }} /></span><span className="num r">{raw}</span></div>;
-              }) : <p className="sub">세부 능력치는 스카우팅 리포트를 작성하면 볼 수 있습니다.</p>}
-              {!mine && p.scout < 100 && p.status !== '은퇴' && (
-                <div className="row"><span className="sub small">스카우팅 정확도 {p.scout}%</span><button className="btn sm" disabled={g.agency.ap < 1 || g.agency.cash < REPORT_COST} onClick={() => act((s) => scoutReport(s, id))}>리포트 작성 · {won(REPORT_COST)}, 활동력 1</button></div>
+              }) : <p className="sub">세부 능력치, 성격, 스카우트 평가는 리포트를 작성하면 볼 수 있습니다.</p>}
+              {open && <div><h3>스카우트 평가</h3>{assess(g, p).map((t) => <p key={t}>{t}</p>)}</div>}
+              {!open && p.status !== '은퇴' && (
+                <div className="row"><button className="btn sm" disabled={g.agency.ap < 1 || g.agency.cash < REPORT_COST} onClick={() => act((s) => scoutReport(s, id))}>리포트 작성 · {won(REPORT_COST)}, 활동력 1</button></div>
               )}
             </div>
             <dl className="kv" style={{ alignContent: 'start' }}>
               <dt>시장 가치</dt><dd className="num b">{won(marketValue(g, p))}</dd>
-              <dt>인지도</dt><dd className="num">{p.fame}</dd>
+              <dt>인지도</dt><dd className="num">{p.status === '아마추어' && !p.draft ? '프로 지명 후 공개' : p.fame}</dd>
               <dt>계약</dt><dd>{p.contract ? <>{p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}</span></> : '없음'}</dd>
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
               {p.homeTeam && <><dt>국내 원소속</dt><dd>{teamName(p.homeTeam)}</dd></>}
               <dt>1군 경력</dt><dd>{p.service}시즌</dd>
-              <dt>성격 · 성장</dt><dd>{v.exact || p.scout >= 40 ? `${p.personality} · ${p.growth}` : '미확인'}</dd>
-              <dt>커리어 목표</dt><dd>{mine || p.scout >= 40 ? p.goal : '미확인'}</dd>
+              <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
+              <dt>커리어 목표</dt><dd>{open ? p.goal : '미확인'}</dd>
               <dt>희망 구단</dt><dd>{p.favKnown ? p.favTeams.map(teamShort).join(', ') : mine ? '면담으로 확인' : '미확인'}</dd>
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
@@ -76,6 +80,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         {tab === 'deal' && (mine ? <Manage p={p} ask={setAsk} /> : <Recruit p={p} />)}
       </div>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
+      {editing && <PlayerEditor p={p} onClose={() => setEditing(false)} />}
     </Modal>
   );
 }
@@ -86,15 +91,15 @@ function Records({ p }: { p: Player }) {
   const pit = isPitcher(p);
   const cols = pit ? ['경기', '승', '패', '세', '홀드', '이닝', '삼진', '볼넷', 'ERA', 'WHIP'] : ['경기', '타석', '안타', '홈런', '타점', '득점', '도루', '볼넷', '삼진', '타율', 'OPS'];
   const total = careerTotal(p);
-  const rows: { key: string; label: string; team: string | null; line?: BatLine | PitLine; sub?: boolean }[] = [];
-  const add = (key: string, label: string, team: string | null, line?: BatLine | PitLine, sub?: boolean) => { if (line) rows.push({ key, label, team, line, sub }); };
-  add('c', '올해', p.teamId, pit ? p.pit : p.bat);
+  const rows: { key: string; label: string; team: string | null; line?: BatLine | PitLine; sub?: boolean; ovr?: number }[] = [];
+  const add = (key: string, label: string, team: string | null, line?: BatLine | PitLine, sub?: boolean, ovr?: number) => { if (line) rows.push({ key, label, team, line, sub, ovr }); };
+  add('c', '올해', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
   add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
   add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
-  add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true);
+  add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true, p.ovr);
   [...p.career].reverse().forEach((c) => {
-    add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true);
-    add(`${c.year}`, `${c.year}`, c.teamId, pit ? c.pit : c.bat);
+    add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true, c.ovr);
+    add(`${c.year}`, `${c.year}`, c.teamId, pit ? c.pit : c.bat, false, c.ovr);
     add(`${c.year}m`, `${c.year} 2군`, c.teamId, pit ? c.minorPit : c.minorBat, true);
   });
   const t = pit ? total.pit : total.bat;
@@ -103,10 +108,10 @@ function Records({ p }: { p: Player }) {
     <>
       {rows.length ? (
         <div className="scroll"><table>
-          <thead><tr><th>시즌</th><th>소속</th>{cols.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
+          <thead><tr><th>시즌</th><th>소속</th><th className="r">OVR</th>{cols.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.key} className={r.sub ? 'sub' : ''}><td className="nw">{r.label}</td><td><Team id={r.team} /></td>{cells(r.line!).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>)}
-            {t && <tr className="b"><td className="nw gold">1군 통산</td><td />{cells(t).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>}
+            {rows.map((r) => <tr key={r.key} className={r.sub ? 'sub' : ''}><td className="nw">{r.label}</td><td><Team id={r.team} /></td><td className="r">{r.ovr ?? '-'}</td>{cells(r.line!).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>)}
+            {t && <tr className="b"><td className="nw gold">1군 통산</td><td /><td />{cells(t).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>}
           </tbody>
         </table></div>
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}

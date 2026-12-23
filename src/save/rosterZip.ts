@@ -29,7 +29,7 @@ export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Prom
   return { type: 'baseball-agent-roster', players };
 }
 
-export function makeRosterZip(s: GameState): Uint8Array {
+export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
   const enc = new TextEncoder();
   const guide = [
     'BASEBALL AGENT 2027 로스터 패치 양식', '',
@@ -42,10 +42,11 @@ export function makeRosterZip(s: GameState): Uint8Array {
     '포지션: SP, RP, C, 1B, 2B, 3B, SS, LF, CF, RF',
     '투수 능력치: velocity 구위, control 제구, breaking 변화구, stamina 체력, mental 정신력',
     '야수 능력치: contact 컨택, power 파워, eye 선구안, speed 주력, defense 수비',
-    '능력치와 pot(잠재력)은 20~99, salary(연봉)는 만원 단위이며 최저 3000입니다.',
+    ...(hidden ? ['pot(잠재력)은 20~99이며 LIVE EDITOR를 켠 상태에서만 적용됩니다.'] : []),
+    '능력치는 20~99, salary(연봉)는 만원 단위이며 최저 3000입니다.',
   ].join('\r\n');
   return writeZip([
-    { name: 'roster.json', data: enc.encode(JSON.stringify(exportRoster(s), null, 1)) },
+    { name: 'roster.json', data: enc.encode(JSON.stringify(exportRoster(s, hidden), null, 1)) },
     { name: '읽어보세요.txt', data: enc.encode('\uFEFF' + guide) },
   ]);
 }

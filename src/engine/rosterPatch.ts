@@ -77,7 +77,10 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
       }
       const miss = keys.filter((k) => r[k] === undefined);
       if (miss.length) throw new Error(`${at}: 능력치 ${miss.join(', ')}이(가) 없습니다.`);
+      const was = p.ovr;
       p.ovr = Math.round(calcOvr(p.pos, p.ratings));
+      // 편집으로 바뀐 만큼은 성장으로 보이지 않게 한다
+      if (p.lastOvr !== undefined) p.lastOvr += p.ovr - was;
     }
     p.pot = clamp(x.pot ?? p.pot, p.ovr, 99);
     if (x.teamId && p.status === '프로') { p.teamId = x.teamId; if (p.contract) p.contract.teamId = x.teamId; }
@@ -90,13 +93,17 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
   return { state: s, updated, added };
 }
 
-/** 현재 로스터를 패치 형식으로 내보낸다. 이 파일을 편집해 다시 적용할 수 있다. */
-export function exportRoster(s: GameState): RosterPatch {
+/** 비공개 값을 뺀 패치. 편집 모드가 꺼져 있을 때 쓴다. hid는 뺀 값이 있었는지 */
+export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boolean } {
+  return { hid: patch.players.some((p) => p?.pot !== undefined), patch: { ...patch, players: patch.players.map(({ pot: _, ...p }) => p) } };
+}
+/** 현재 로스터를 패치 형식으로 내보낸다. 비공개인 잠재력은 편집 모드에서만 넣는다. */
+export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
     players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({
       id: p.id, name: p.name, age: s.year - p.birthYear, nationality: p.nationality, pos: p.pos, teamId: p.teamId!, hand: p.hand,
-      ratings: Object.fromEntries(Object.entries(p.ratings).map(([k, v]) => [k, Math.round(v as number)])), pot: p.pot, fame: p.fame, service: p.service,
+      ratings: Object.fromEntries(Object.entries(p.ratings).map(([k, v]) => [k, Math.round(v as number)])), ...(hidden ? { pot: p.pot } : {}), fame: p.fame, service: p.service,
       ...(p.contract ? { salary: p.contract.salary, ...(p.contract.endYear >= s.year ? { endYear: p.contract.endYear } : {}) } : {}),
     })),
   };

@@ -177,7 +177,7 @@ export function scoutReport(s: GameState, pid: string): Result {
   post(s, `report:${nextId(s, 'r')}`, '스카우팅', -REPORT_COST, `${p.name} 스카우팅 리포트`, p.id);
   p.scout = Math.min(100, Math.round(p.scout + 45 + teamSkill(s) * 0.35 + effect.report(s)));
   learn(s, 'scout', 0.12);
-  return { ok: true, msg: `${p.name} 리포트를 갱신했습니다. (정확도 ${p.scout}%)` };
+  return { ok: true, msg: `${p.name} 스카우팅 리포트를 작성했습니다.` };
 }
 
 export const missionLimit = (s: GameState) => 1 + s.agency.office;

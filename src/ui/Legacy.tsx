@@ -23,7 +23,7 @@ function step(g: GameState) {
 export function GradeCard({ open }: { open: (t: 'rank' | 'feat') => void }) {
   const g = useGame(), { at, next, v, pct } = step(g), me = worldRanking(g).find((r) => r.id === 'me')!;
   return <div className="stack" style={{ gap: 10 }}>
-    <div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}><AgencyLogo a={g.agency} size={48} /><div className="grow"><b className="gold">{GRADES[at].name}</b><div className="sub small">{next ? `${next.name}까지 ${Math.max(0.1, next.min - v).toFixed(1)}점` : '가장 높은 단계입니다'}</div></div></div>
+    <div><b className="gold">{GRADES[at].name}</b><div className="sub small">{next ? `${next.name}까지 ${Math.max(0.1, next.min - v).toFixed(1)}점` : '가장 높은 단계입니다'}</div></div>
     <div className="bar lg-bar" role="progressbar" aria-label="다음 단계까지" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
     <div className="lg-quick"><button onClick={() => open('rank')}><span className="sub small">국내</span><b className="num">{me.domestic}위</b></button><button onClick={() => open('rank')}><span className="sub small">세계</span><b className="num">{me.world}위</b></button><button onClick={() => open('feat')}><span className="sub small">업적</span><b className="num">{Object.keys(g.legacy.done).length} / {ACHIEVEMENTS.length}</b></button></div>
   </div>;

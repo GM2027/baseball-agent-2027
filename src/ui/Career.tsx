@@ -10,6 +10,8 @@ import { applyRosterPatch, type RosterPatch } from '../engine/rosterPatch';
 import { fmtDate, won } from '../engine/util';
 import * as db from '../save/db';
 import { readRosterZip } from '../save/rosterZip';
+import { preloadPrologue } from './Intro';
+import { primeBgm } from './prologueBgm';
 import { AgencyLogo, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
 import { Confirm, FileButton, Logo, type Ask } from './parts';
 import { autosaveOn, playIntro, setAutosave, setTheme, shrinkPhoto, themeOf, toast, useApp } from './store';
@@ -211,6 +213,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
   const start = async () => {
     if (busy) return;
     setBusy(true);
+    primeBgm();
     try {
       const g = newGame(toOptions(d));
       setAutosave(d.autosave);
@@ -228,6 +231,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
     if (old) setAsk({ title: `슬롯 ${d.slot}에 덮어쓸까요?`, body: `${old.agency}의 ${fmtDate(old.date)} 저장은 복구할 수 없습니다.`, yes: '덮어쓰고 시작', danger: true, run: () => void start() });
     else void start();
   };
+  useEffect(() => { if (step === 3) void preloadPrologue(); }, [step]);
   const Step = STEPS[step][1];
   return (
     <main className="career" style={{ '--brand': d.color } as React.CSSProperties}>

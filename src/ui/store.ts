@@ -80,7 +80,7 @@ export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}):
   }
 }
 
-/* 새 게임: 창립 연출이 끝나거나 건너뛰면 대시보드로 들어간다. savedAt이 null이면 아직 저장되지 않은 게임이다. */
+/* 새 게임: 프롤로그가 끝나거나 건너뛰면 대시보드로 들어간다. savedAt이 null이면 아직 저장되지 않은 게임이다. */
 let introSaved: string | null = null;
 export function playIntro(g: GameState, savedAt: string | null) { introSaved = savedAt; set({ intro: g }); }
 export function enterIntro() {

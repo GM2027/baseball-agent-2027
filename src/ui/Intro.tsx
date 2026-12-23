@@ -1,39 +1,61 @@
-/** 창립 시네마틱과 첫 영입 목표 선택 */
+/** 프롤로그 시네마틱과 첫 영입 목표 선택 */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FirstGoal, GameState } from '../engine/types';
-import { OFFICES } from '../engine/data/config';
-import { GOALS, ORIGINS, setFirstGoal } from '../engine/founding';
+import { GOALS, setFirstGoal } from '../engine/founding';
 import { fmtDate } from '../engine/util';
 import { AgencyLogo } from './Brand';
 import { Modal } from './parts';
+import { endBgm, muteBgm, startBgm } from './prologueBgm';
 import { act, endIntro, enterIntro, go } from './store';
 import { presetMarket } from './Screens';
 
-/** 어두워짐 → 창립 서류 → 로고 → 에이전트 → 사무실 → 대시보드로 전환 */
-const TIMES = [900, 3000, 2600, 2800, 2600, 900];
+const src = (f: string) => `${import.meta.env.BASE_URL}${f}.webp`;
+const FILES = ['prologue/field', 'title', 'prologue/talent', 'prologue/contract', 'prologue/night', 'prologue/logo'];
+let ready: Promise<unknown> | null = null;
+/** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 창립 보고서 단계에서 미리 부른다. */
+export function preloadPrologue() {
+  ready ??= Promise.all(FILES.map((f) => { const m = new Image(); m.src = src(f); return m.decode().catch(() => undefined); }));
+  return ready;
+}
+
+/** 3초짜리 장면 다섯 개. 움직임은 모두 CSS 애니메이션이고, 게임 상태는 건드리지 않는다. */
+const LENGTH = 15000;
+const FADE = 1400;
+const LINES = ['모든 전설에는 시작이 있다.', '2027년, 당신의 도전이 시작된다.', '세상이 아직 발견하지 못한 재능.', '그 가능성을 미래로 바꾸는 사람.', '이제, 당신의 시대가 시작된다.'];
 export function Intro({ g }: { g: GameState }) {
-  const [scene, setScene] = useState(0);
+  const [phase, setPhase] = useState<'load' | 'play' | 'out'>('load');
+  const [mute, setMute] = useState(false);
+  const muted = useRef(false);
   const skip = useRef<HTMLButtonElement>(null);
-  const leave = useCallback(() => { enterIntro(); setScene(5); }, []);
+  const leave = useCallback((fade: number) => { endBgm(fade); enterIntro(); setPhase('out'); }, []);
   useEffect(() => {
     skip.current?.focus();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) leave();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { leave(0.1); return; }
+    let on = true;
+    // 연결이 느려도 4초 안에는 시작한다
+    void Promise.race([preloadPrologue(), new Promise((r) => setTimeout(r, 4000))]).then(() => { if (on) setPhase((p) => (p === 'load' ? 'play' : p)); });
+    return () => { on = false; };
   }, [leave]);
   useEffect(() => {
-    const t = setTimeout(() => { if (scene === 5) endIntro(); else if (scene === 4) leave(); else setScene(scene + 1); }, TIMES[scene]);
+    if (phase === 'load') return;
+    if (phase === 'play') startBgm(muted.current);
+    const t = phase === 'play' ? setTimeout(() => leave(2.4), LENGTH) : setTimeout(endIntro, FADE);
     return () => clearTimeout(t);
-  }, [scene, leave]);
-  const a = g.agency, on = (n: number) => `scene ${scene === n || (n === 4 && scene === 5) ? 'on' : ''}`;
+  }, [phase, leave]);
+  const a = g.agency;
+  const toggle = () => { muted.current = !mute; muteBgm(!mute); setMute(!mute); };
   return (
-    <div className={`intro ${scene === 5 ? 'out' : ''}`} role="dialog" aria-label="에이전시 창립" onKeyDown={(e) => { if (e.key === 'Escape') leave(); }}>
-      <div className={on(1)}>
-        <div className="paper back"><h3>에이전트 계약서</h3><i /><i /><i /><i className="s" /><i /><i className="s" /><p className="sign">{g.agent.name}</p></div>
-        <div className="paper"><h3>법인 설립 등기</h3><dl><dt>상호</dt><dd>{a.name}</dd><dt>본점</dt><dd>대한민국 {a.region}</dd><dt>대표자</dt><dd>{g.agent.name}</dd><dt>설립일</dt><dd>{fmtDate(g.startDate)}</dd></dl><i /><i className="s" /><span className="seal" style={{ color: a.color }}><AgencyLogo a={a} size={58} /></span></div>
-      </div>
-      <div className={on(2)}><AgencyLogo a={a} size={148} /><p className="iname">{a.name}</p></div>
-      <div className={on(3)}><p className="iname">{g.agent.name}</p><p className="isub">대표 에이전트{g.agent.origin && `, ${ORIGINS[g.agent.origin].label}`}</p><p className="isub gold">{fmtDate(g.startDate)} 창립</p></div>
-      <div className={`${on(4)} office`}><img src={`${import.meta.env.BASE_URL}title.webp`} alt="" /><p className="isub">{a.region} {OFFICES[a.office].name}</p></div>
-      {scene < 5 && <button ref={skip} className="btn skip" onClick={leave}>건너뛰기</button>}
+    <div className={`intro ${phase === 'load' ? '' : 'play'} ${phase === 'out' ? 'out' : ''}`} role="dialog" aria-label="프롤로그" onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'out') leave(0.8); }}>
+      <div className="ps s1"><div className="pic"><img src={src('prologue/field')} alt="" /><i className="sun" /></div></div>
+      <div className="ps s2"><div className="pic"><img src={src('title')} alt="" /></div><i className="veil" />
+        <div className="founder"><AgencyLogo a={a} size={104} /><p className="iname">{a.name}</p><p className="isub">{fmtDate(g.startDate)} 창립</p><p className="isub">대표 에이전트 <b>{g.agent.name}</b></p></div></div>
+      <div className="ps s3"><div className="pic"><img src={src('prologue/talent')} alt="" /><img className="soft" src={src('prologue/talent')} alt="" /></div><i className="glint" /></div>
+      <div className="ps s4"><div className="pic"><img src={src('prologue/contract')} alt="" /><img className="soft" src={src('prologue/contract')} alt="" /></div><i className="glint" /></div>
+      <div className="ps s5"><div className="pic"><img src={src('prologue/night')} alt="" /></div><i className="dim" />
+        <div className="plogo" style={{ '--logo': `url(${src('prologue/logo')})` } as React.CSSProperties}><img src={src('prologue/logo')} alt="BASEBALL AGENT 2027" /><i /></div></div>
+      <div className="shade" />
+      {LINES.map((t, n) => <p key={t} className="line" style={{ '--at': `${n * 3}s` } as React.CSSProperties}>{t}</p>)}
+      {phase !== 'out' && <div className="ictl"><button className="btn" aria-pressed={mute} onClick={toggle}>{mute ? '소리 켜기' : '소리 끄기'}</button><button ref={skip} className="btn" onClick={() => leave(0.8)}>건너뛰기</button></div>}
     </div>
   );
 }

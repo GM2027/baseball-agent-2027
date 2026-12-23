@@ -8,7 +8,7 @@ import { hash01 } from '../engine/util';
 import { act } from './store';
 
 /** 어깨에 비해 머리가 커 보이지 않게 얼굴 레이어를 줄여 놓는다. 유니폼 목둘레는 이 크기에 맞춰 만들었다. */
-const FACE_BOX = { width: '91%', height: '91%', left: '4.5%' };
+const FACE_BOX = { width: '87%', height: '87%', left: '6.5%' };
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
 

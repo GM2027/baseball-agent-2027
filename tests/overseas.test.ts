@@ -133,10 +133,10 @@ describe('프로필 이미지', () => {
     for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
     expect(existsSync(`public/face/y0${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
   });
-  test('모든 구단의 홈·원정 유니폼, 모자, 로고 파일이 있다', () => {
+  test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
-    for (const id of ids) for (const k of ['home', 'away']) for (const d of ['kit', 'cap']) expect(existsSync(`public/${d}/${id}-${k}.webp`), `${d} ${id} ${k}`).toBe(true);
-    for (const f of ['kit/FREE', 'cap/FREE', 'face/none', 'face/bg', ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+    for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
+    for (const f of ['kit/FREE', 'face/none', 'face/bg', ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
   });
   test('얼굴은 해가 바뀌어도 유지되고, 이전 저장에는 불러올 때 배정된다', () => {
     const s = start(4);

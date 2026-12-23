@@ -85,7 +85,7 @@ export interface Injury { name: string; until: string }
 export interface InjuryRecord { name: string; from: string; days: number }
 
 /** 프로필 이미지 선택과 선수별 위치 보정 */
-export interface Look { kit: 'home' | 'away'; cap: boolean; x: number; y: number; s: number; capX: number; capY: number; capS: number }
+export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
 
 export interface Player {
   id: string;

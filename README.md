@@ -40,13 +40,13 @@ npm run build    # 타입 검사 후 dist/ 생성
 
 ## 선수 프로필 이미지
 
-배경 → 얼굴 → 유니폼 → 모자 순서로 384×384 WebP 레이어를 겹칩니다. 같은 이름의 파일로 바꾸면 그대로 반영됩니다.
+배경 → 얼굴 → 유니폼 순서로 384×384 WebP 레이어를 겹칩니다. 같은 이름의 파일로 바꾸면 그대로 반영됩니다.
 
 | 파일 | 내용 |
 | --- | --- |
 | `public/face/y001~y061`, `v001~v048` | 젊은 선수·베테랑 얼굴. 추가하면 `src/engine/faces.ts`의 `FACE_COUNT`를 늘립니다. |
 | `public/face/none`, `bg` | 기본 실루엣, 배경 |
-| `public/kit/{구단}-home·away`, `public/cap/{구단}-home·away` | 구단별 유니폼과 모자. `AMB`·`JPL`은 해외 리그 공용, `FREE`는 무소속 |
+| `public/kit/{구단}-home·away` | 구단별 유니폼. `AMB`·`JPL`은 해외 리그 공용, `FREE`는 무소속 |
 | `public/kit/SUIT` | 에이전트 정장 |
 | `public/logo/{구단}` | 구단 로고 160×160 |
 

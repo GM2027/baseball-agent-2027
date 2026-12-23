@@ -103,7 +103,7 @@ tr.me td { background: var(--me); }
 .photo { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; background: var(--raise); display: grid; place-items: center; font-size: 22px; font-weight: 700; color: var(--sub); flex: none; border: 1px solid var(--line); }
 .logo { object-fit: contain; flex: none; vertical-align: middle; }
 .portrait { position: relative; display: inline-block; flex: none; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); vertical-align: middle; object-fit: cover; }
-.portrait > *, .portrait .body > *, .portrait .cloth > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.portrait > *, .portrait .figure > *, .portrait .cloth > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .portrait .cloth { mask-size: 100% 100%; -webkit-mask-size: 100% 100%; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
 .wardrobe { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; } .wardrobe > .stack { min-width: 170px; }
 .slide { display: grid; grid-template-columns: 58px 1fr 38px; gap: 8px; align-items: center; } .slide input { width: 100%; min-width: 0; padding: 0; accent-color: var(--gold); }
@@ -178,7 +178,7 @@ dialog.narrow { width: min(440px, calc(100vw - 24px)); }
 .ps { position: absolute; inset: 0; overflow: hidden; opacity: 0; --at: 0s; } .play .ps { animation: pin .9s ease-in-out calc(var(--at) - .3s) both; } .play .s1 { animation-duration: 1.7s; animation-delay: 0s; }
 .s2 { --at: 3s; } .s3 { --at: 6s; } .s4 { --at: 9s; } .s5 { --at: 12s; }
 /* 16:9 그림을 비율 그대로 화면에 가득 채우고, 세로 화면에서는 --fx 지점을 중심으로 보여 준다 */
-.pic { --w: max(100vw, 177.78dvh); position: absolute; width: var(--w); aspect-ratio: 16 / 9; top: 50%; left: calc((100vw - var(--w)) * var(--fx, .5)); margin-top: calc(var(--w) * -.28125); will-change: transform; } .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ps .pic { --w: max(100vw, 177.78dvh); position: absolute; width: var(--w); aspect-ratio: 16 / 9; top: 50%; left: calc((100vw - var(--w)) * var(--fx, .5)); margin-top: calc(var(--w) * -.28125); will-change: transform; } .ps .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .play .pic { animation: 4.2s linear calc(var(--at) - .3s) both; }
 .s1 .pic { --fx: .3; transform-origin: 50% 57%; } .play .s1 .pic { animation-name: kfield; animation-delay: 0s; }
 .sun { position: absolute; left: 28%; top: 41%; width: 90%; aspect-ratio: 1; margin: -45% 0 0 -45%; background: radial-gradient(circle, #ffd58ab8, #ffb45c4d 22%, #ffb45c00 62%); mix-blend-mode: screen; opacity: 0; } .play .sun { animation: ksun 3.4s ease-out .4s both; }

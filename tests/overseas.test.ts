@@ -1,7 +1,7 @@
 import { KIT_NECK, MASK_NECK } from '../src/ui/fits';
 import { clothBox, kitOf, SCHOOL_KITS } from '../src/ui/Portrait';
 import { LOGOS } from '../src/ui/Brand';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { GameState, Player } from '../src/engine/types';
 import { newGame } from '../src/engine/newGame';
@@ -140,6 +140,9 @@ describe('프로필 이미지', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
     for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
     for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...['field', 'talent', 'contract', 'night', 'logo'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+  });
+  test('프롤로그 그림 스타일이 다른 화면의 .pic 에 번지지 않는다', () => {
+    expect(readFileSync('src/ui/styles.css', 'utf8')).not.toMatch(/(^|[},])\s*\.pic\b/m);
   });
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);

@@ -46,7 +46,7 @@ export function Portrait({ p, size, look }: { p: Player; size: number; look?: Lo
   return (
     <span className="portrait" style={box} aria-hidden="true">
       {img('face/bg')}
-      <span className="body" style={s > 1 ? { transform: `translate(${x}%, ${y}%) scale(${s})` } : undefined}>
+      <span className="figure" style={s > 1 ? { transform: `translate(${x}%, ${y}%) scale(${s})` } : undefined}>
         {img(`face/${face}`, undefined, () => setBroken(p.faceId ?? null))}
         <span className="cloth" style={{ maskImage: mask, WebkitMaskImage: mask }}>{img(`kit/${kit}`, clothBox(face, kit))}</span>
       </span>

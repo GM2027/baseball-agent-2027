@@ -1,0 +1,121 @@
+/**
+ * 해외 에이전시와 해외 리그 선수. 국내 선수 데이터와 섞이지 않게 따로 보관한다.
+ * 시즌마다 국내와 같은 경기 계산식으로 성적을 만들고, 그 성적으로 수상·계약·명성을 정한다.
+ * 난수는 world.rng만 쓰므로 국내 리그의 결과에는 영향을 주지 않는다.
+ */
+import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
+import { LEAGUES, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
+import { MAX_SALARY } from './data/config';
+import { foreignName } from './data/names';
+import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
+import { batScore, emptyBat, emptyPit, era, avg, lineText, pitScore } from './stats';
+import { makeRatings } from './playerGen';
+import { calcOvr } from './value';
+import { quickBat, quickPit } from './sim';
+import { addAward, emptyFeats } from './feats';
+
+const AGENCIES: Record<LeagueId, string[]> = {
+  AMB: ['그랜드 리버티 스포츠', '노던 크라운 매니지먼트', '이스트게이트 그룹', '블루 리지 스포츠', '하버라이트 에이전시', '골드코스트 베이스볼', '아이언우드 파트너스', '선셋 다이아몬드', '킹스브리지 스포츠', '레드록 매니지먼트'],
+  JPL: ['하나비 스포츠', '후지미 파트너스', '간토 베이스볼', '나니와 스포츠', '미나미 에이전시', '유키노 매니지먼트'],
+};
+export const AREA: Record<LeagueId, string> = { AMB: '미국', JPL: '일본' };
+const JP_LAST = ['아사히나', '쿠로사와', '히라오카', '미즈시마', '나루세', '카자마', '토키와', '세리자와', '유즈키', '하야미', '모치즈키', '시라이시'];
+const JP_FIRST = ['렌지', '다이고', '신야', '코헤이', '마사토', '유마', '타쿠미', '이오리', '카이토', '소스케', '하루키', '류노스케'];
+const POS: Position[] = ['SP', 'SP', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
+/** 게임 시작 전에 미리 진행해 두는 시즌 수. 회사의 이력이 이 기간의 실제 결과로 쌓인다. */
+const PAST = 8;
+
+/** 리그 시세. 국내 자유 시장과 같은 곡선에 리그 배율을 곱한다. */
+const pay = (x: WorldStar, year: number) => {
+  const L = LEAGUES[x.league], age = year - x.born, ageF = age <= 31 ? 1 : clamp(1 - (age - 31) * 0.07, 0.35, 1);
+  return Math.max(L.min, tidy(Math.min(MAX_SALARY, 1800 + 9000 * Math.exp((x.ovr - 62) * 0.118) * ageF) * L.mult));
+};
+function sign(w: World, x: WorldStar, year: number) {
+  const L = LEAGUES[x.league], age = year - x.born, years = age <= 24 ? 1 : Math.min(L.years, age <= 31 ? 5 : age <= 34 ? 3 : 1);
+  x.salary = pay(x, year); x.end = year + years - 1;
+  const f = w.agencies.find((a) => a.id === x.agencyId)!.feats;
+  f.total += x.salary * years; f.deals++;
+}
+function makeStar(w: World, league: LeagueId, agencyId: string, year: number, rookie: boolean): WorldStar {
+  const L = LEAGUES[league], pos = pick(w, POS), age = rookie ? int(w, 21, 24) : int(w, 23, 34);
+  const ratings = makeRatings(w as never, pos, 60);
+  const target = clamp(gauss(w, L.need + (rookie ? -2 : 1), 4), 62, 95), diff = target - calcOvr(pos, ratings);
+  for (const k of Object.keys(ratings)) { const r = ratings as unknown as Record<string, number>; r[k] = Math.round(clamp(r[k] + diff, 25, 99) * 10) / 10; }
+  const name = league === 'JPL' ? `${pick(w, JP_LAST)} ${pick(w, JP_FIRST)}` : foreignName(w).name;
+  const x: WorldStar = { id: nextId(w, 's'), name, pos, born: year - age, league, club: pick(w, OVERSEAS_CLUBS.filter((c) => c.league === league)).id, agencyId, ratings, ovr: Math.round(calcOvr(pos, ratings)), salary: 0, end: 0, titles: 0, debut: rookie ? year : year - 1 };
+  sign(w, x, year);
+  const a = w.agencies.find((q) => q.id === agencyId)!;
+  a.feats.abroad++; if (league === 'AMB') a.feats.majors++;
+  return x;
+}
+
+interface Row { league: LeagueId; pos: Position; bat?: BatLine; pit?: PitLine; rookie: boolean; win: (name: string) => void }
+/** 한 시즌의 성적과 리그별 시상. 해외에서 뛰는 우리나라 선수도 같은 후보에 오른다. */
+function season(w: World, extra: Row[], year: number) {
+  const rows: Row[] = [...extra];
+  for (const x of w.stars) {
+    const L = LEAGUES[x.league], form = gauss(w, 0, 2.2), load = clamp(gauss(w, 0.9, 0.13), 0.35, 1), q = clamp(0.5 + (x.ovr - L.level) * 0.014, 0.25, 0.75);
+    let bat: BatLine | undefined, pit: PitLine | undefined;
+    if (isPitcher(x)) {
+      const sp = x.pos === 'SP', g = Math.round((sp ? 29 : 60) * load);
+      pit = emptyPit(); quickPit(w, x.ratings as PitRatings, Math.round(g * (sp ? 16.8 : 3)), g, sp ? g : 0, L.level - 4 - form, pit);
+      const dec = Math.round(g * (sp ? 0.68 : 0.11)); pit.w = Math.round(dec * q); pit.l = dec - pit.w;
+      if (!sp) { if (x.ovr >= L.level + 5) pit.sv = Math.round(g * 0.45); else pit.hld = Math.round(g * 0.25); }
+    } else { bat = emptyBat(); const g = Math.round(150 * load); quickBat(w, x.ratings as BatRatings, form, Math.round(g * 4.1), g, L.level, bat); }
+    x.last = `${year}년 ${lineText(bat, pit)}`;
+    const a = w.agencies.find((v) => v.id === x.agencyId)!;
+    rows.push({ league: x.league, pos: x.pos, bat, pit, rookie: x.debut === year, win: (name) => { x.titles++; addAward(a.feats, name); } });
+  }
+  for (const league of Object.keys(LEAGUES) as LeagueId[]) {
+    const list = rows.filter((r) => r.league === league), pts = (r: Row) => (r.bat ? batScore(r.bat) : 0) + (r.pit ? pitScore(r.pit) : 0);
+    const give = (name: string, a: Row[], f: (r: Row) => number) => { if (a.length) a.reduce((x, y) => (f(y) > f(x) ? y : x)).win(`${AREA[league]} 리그 ${name}`); };
+    give('MVP', list, pts); give('신인왕', list.filter((r) => r.rookie), pts);
+    const qb = list.filter((r) => r.bat && r.bat.pa >= 446), qp = list.filter((r) => r.pit && r.pit.outs >= 432);
+    give('타격왕', qb, (r) => avg(r.bat!)); give('홈런왕', qb, (r) => r.bat!.hr); give('평균자책점 1위', qp, (r) => -era(r.pit!)); give('탈삼진왕', qp, (r) => r.pit!.so);
+  }
+}
+
+/** 새해: 나이에 따른 기량 변화, 만료된 계약 갱신, 은퇴와 세대교체, 회사 명성 */
+function newYear(w: World, year: number) {
+  for (const x of [...w.stars]) {
+    const age = year - x.born, d = age <= 25 ? range(w, -0.3, 2.6) : age <= 29 ? range(w, -0.7, 1.2) : age <= 32 ? range(w, -1.5, 0.6) : range(w, -3.4, -0.2);
+    for (const k of Object.keys(x.ratings)) { const r = x.ratings as unknown as Record<string, number>; r[k] = Math.round(clamp(r[k] + d, 25, 99) * 10) / 10; }
+    x.ovr = Math.round(calcOvr(x.pos, x.ratings));
+    if (x.end >= year) continue;
+    if (age >= 38 || x.ovr < LEAGUES[x.league].need - 9) {
+      w.stars = w.stars.filter((s) => s !== x);
+      // 명성이 높고 여유가 있는 회사가 다음 세대를 데려간다
+      const list = w.agencies.filter((a) => a.league === x.league), v = (a: WorldAgency) => a.reputation - w.stars.filter((s) => s.agencyId === a.id).length * 7 + range(w, 0, 25);
+      const best = list.map((a) => [v(a), a] as const).reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+      w.stars.push(makeStar(w, x.league, best.id, year, true));
+    } else sign(w, x, year);
+  }
+  const paid = (a: WorldAgency) => w.stars.reduce((n, x) => n + (x.agencyId === a.id ? x.salary : 0), 0);
+  const mean = w.agencies.reduce((n, a) => n + paid(a), 0) / w.agencies.length || 1;
+  for (const a of w.agencies) a.reputation = Math.round(clamp(a.reputation + (clamp(30 + Math.sqrt(paid(a) / mean) * 34, 20, 96) - a.reputation) * 0.25, 5, 97) * 10) / 10;
+}
+
+export function makeWorld(id: string, year: number): World {
+  const w: World = { rng: Math.floor(hash01(id + 'world') * 2 ** 31), seq: 0, agencies: [], stars: [], settled: year - 1 };
+  const from = year - PAST;
+  for (const league of Object.keys(AGENCIES) as LeagueId[]) AGENCIES[league].forEach((name, i) => {
+    const n = league === 'AMB' ? 10 - Math.round(i * 0.5) : 7 - Math.round(i * 0.5), a: WorldAgency = { id: `W${league}${i + 1}`, name, league, reputation: 74 - i * 4 - (league === 'JPL' ? 14 : 0), feats: emptyFeats() };
+    w.agencies.push(a);
+    for (let k = 0; k < n; k++) w.stars.push(makeStar(w, league, a.id, from, false));
+  });
+  for (let y = from; y < year; y++) { season(w, [], y); newYear(w, y + 1); }
+  return w;
+}
+
+/** 11월 1일. 해외에서 뛴 소속 선수별 수상 내역을 돌려준다. */
+export function settleWorld(s: GameState, playing: Player[]): Map<string, string[]> {
+  const won = new Map<string, string[]>();
+  if (s.world.settled >= s.year) return won;
+  s.world.settled = s.year;
+  season(s.world, playing.filter((p) => p.osBat || p.osPit).map((p) => ({
+    league: p.overseas!.slice(0, 3) as LeagueId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.overseas),
+    win: (name) => { won.set(p.id, [...(won.get(p.id) ?? []), name]); },
+  })), s.year);
+  return won;
+}
+export const rolloverWorld = (s: GameState) => newYear(s.world, s.year);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, validateNewGame, type NewGameOptions } from '../src/engine/newGame';
-import { checkFirstGoal, effect, gradeOf, learn, neutralSkills, nextGrade, ORIGINS, setFirstGoal } from '../src/engine/founding';
+import { checkFirstGoal, effect, learn, neutralSkills, ORIGINS, setFirstGoal } from '../src/engine/founding';
 import { monthlyCosts, rentOf } from '../src/engine/finance';
 import { recruitChance } from '../src/engine/recruiting';
 import { advance } from '../src/engine/advance';
@@ -39,11 +39,6 @@ describe('창립 설정', () => {
     expect(s.agent.skills.nego).toBeGreaterThan(30);
     for (let i = 0; i < 5000; i++) learn(s, 'nego', 5);
     expect(s.agent.skills.nego).toBeLessThanOrEqual(99);
-  });
-  it('회사 등급은 명성에 따라 오른다', () => {
-    expect([0, 8, 45, 100].map(gradeOf)).toEqual(['무명 에이전시', '신생 에이전시', '전국구 에이전시', '업계 최정상']);
-    expect(nextGrade(0)).toEqual({ name: '신생 에이전시', need: 8 });
-    expect(nextGrade(90)).toBeNull();
   });
   it('첫 목표를 골라도 선수가 자동으로 계약되지 않고, 보상은 한 번만 준다', () => {
     const s = newGame({ ...base, origin: 'rookie' });

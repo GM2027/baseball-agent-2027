@@ -2,6 +2,7 @@ import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
 import { assignFaces } from '../engine/faces';
 import { neutralSkills } from '../engine/founding';
+import { ensureLegacy } from '../engine/legacy';
 
 const SCHOOLS: Record<string, string> = {
   한강고: '서울고', 북악고: '덕수고', 동래제일고: '부산고', 금정고: '경남고', 달구벌고: '경북고', 수성상고: '대구상원고', 무등고: '광주제일고', 빛고을고: '광주동성고', 한밭고: '대전고', 대덕고: '북일고',
@@ -12,7 +13,7 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 5로 올릴 때: 4: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 6으로 올릴 때: 5: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 1 → 2: 에이전트 능력치. 효과가 0인 기준값을 주어 기존 게임의 균형을 바꾸지 않는다
@@ -62,5 +63,7 @@ export function upgrade(input: unknown): GameState {
   if (g.ledger.some((l) => !isNum(l.amount)) || new Set(g.ledger.map((l) => l.key)).size !== g.ledger.length) throw bad('장부');
   // 얼굴 이미지가 생기기 전에 만든 저장에도 얼굴을 배정한다
   assignFaces(g);
+  // 4 → 5: 등급, 업적, 해외 에이전시. 검사를 마친 기록에서 되살린다
+  ensureLegacy(g);
   return g;
 }

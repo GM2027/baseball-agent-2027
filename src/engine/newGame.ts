@@ -14,6 +14,7 @@ import { rivalSign } from './recruiting';
 import { makeSchedule, setSquad } from './season';
 import { payroll } from './negotiation';
 import { maxAp } from './advance';
+import { ensureLegacy } from './legacy';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
   origin?: AgentOrigin; logo?: string; color?: string; region?: string;
@@ -36,7 +37,7 @@ export function newGame(o: NewGameOptions): GameState {
   if (err) throw new Error(err);
   const now = new Date().toISOString();
   const seed = o.seed ?? Math.floor(Math.random() * 2 ** 31);
-  let s: GameState = {
+  let s = {
     version: SAVE_VERSION, id: `g${Date.now().toString(36)}${seed.toString(36)}`, slot: o.slot, createdAt: now, savedAt: now, rng: seed | 0, seq: 0,
     startDate: START_DATE, date: START_DATE, year: START_YEAR, difficulty: o.difficulty,
     agent: {
@@ -47,7 +48,7 @@ export function newGame(o: NewGameOptions): GameState {
       ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}),
     },
     players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], news: [], ledger: [], missions: [], history: [], done: {},
-  };
+  } as unknown as GameState;
   s.rivals = makeRivals(s);
   const used = new Set<string>();
   for (const t of TEAMS) {
@@ -94,6 +95,7 @@ export function newGame(o: NewGameOptions): GameState {
   // 연봉 미계약 선수도 전년도 소속(1군/2군)은 유지한다
   for (const p of Object.values(s.players)) if (p.status === '프로' && p.contract!.endYear < START_YEAR) p.squad = p.ovr >= 59 ? '1군' : '2군';
   assignFaces(s);
+  ensureLegacy(s, `${seed}`);
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;
   addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(START_CASH)}, 소속 선수는 아직 없다.`, { mine: true });

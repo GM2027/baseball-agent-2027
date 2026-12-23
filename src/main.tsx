@@ -2,7 +2,7 @@ import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './ui/styles.css';
 import { advance, blockers, maxAp, phase, upcoming, type Step } from './engine/advance';
-import { gradeOf } from './engine/founding';
+import { GRADES } from './engine/legacy';
 import { fmtDate, WEEK, weekday, won } from './engine/util';
 import { Modal, Toasts } from './ui/parts';
 import { act, cancelExit, exitGame, go, manualSave, requestExit, toast, useApp, useGame, useRoute, type View } from './ui/store';
@@ -12,6 +12,7 @@ import { PlayerCard } from './ui/PlayerCard';
 import { Settings, Title } from './ui/Saves';
 import { Intro } from './ui/Intro';
 import { AgencyLogo } from './ui/Brand';
+import { Celebrate } from './ui/Legacy';
 
 const MENU: [View, string, string][] = [['home', '에이전시', '에이전시'], ['clients', '소속 선수', '선수'], ['scout', '선수 발굴', '발굴'], ['nego', '계약 협상', '협상'], ['news', '야구 뉴스', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
@@ -43,7 +44,7 @@ function Shell() {
           <dl className="kpis">
             <div className="kpi"><dt>{phase(g)}</dt><dd className="num">{fmtDate(g.date)} ({WEEK[weekday(g.date)]})</dd></div>
             <div className="kpi"><dt>자금</dt><dd className="num gold">{won(g.agency.cash)}</dd></div>
-            <div className="kpi"><dt>명성<span className="hm"> · {gradeOf(g.agency.reputation)}</span></dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
+            <div className="kpi"><dt>명성<span className="hm"> · {GRADES[g.legacy.grade].id}등급</span></dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
             <div className="kpi"><dt>활동력</dt><dd className="num">{g.agency.ap}/{maxAp(g)}</dd></div>
             <button className="gear" aria-label="설정" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M10.300 3h3.400l.5 2.600 1.700 1 2.500-.9 1.700 2.900-2 1.700v2l2 1.700-1.700 2.900-2.500-.9-1.700 1-.5 2.600h-3.400l-.5-2.600-1.700-1-2.500.9-1.700-2.900 2-1.700v-2l-2-1.700 1.700-2.900 2.500.9 1.700-1z" /><circle cx="12" cy="11.300" r="2.700" fill="none" stroke="currentColor" strokeWidth="1.800" /></svg></button>
           </dl>
@@ -59,6 +60,7 @@ function Shell() {
       </div>
       <nav className="bottom" aria-label="모바일 메뉴">{MENU.map(([v, , t]) => item(v, t, ''))}</nav>
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
+      <Celebrate />
       {leaving && <Modal label="타이틀 화면으로 나가기" narrow onClose={cancelExit}><div className="dbody"><h2>저장하고 나갈까요?</h2><p>자동 저장이 꺼져 있습니다. 저장하지 않으면 마지막 저장 이후의 진행이 사라집니다.</p></div>
         <div className="dfoot" style={{ flexWrap: 'wrap' }}><button className="btn" onClick={cancelExit}>취소</button><button className="btn danger" onClick={() => void exitGame()}>저장하지 않고 나가기</button><button className="btn pri" onClick={() => void manualSave(g.slot).then((ok) => { if (ok) void exitGame(); })}>저장하고 나가기</button></div></Modal>}
       {g.gameOver && <Modal label="폐업" narrow onClose={() => undefined}><div className="dbody"><h2>에이전시 폐업</h2><p>{g.gameOver}</p><p className="sub">이전 저장을 불러오거나 새 게임을 시작할 수 있습니다.</p></div><div className="dfoot"><button className="btn pri" onClick={() => void exitGame(true)}>시작화면으로</button></div></Modal>}

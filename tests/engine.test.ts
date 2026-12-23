@@ -1,3 +1,4 @@
+import { SAVE_VERSION } from '../src/engine/types';
 import { describe, expect, test } from 'vitest';
 import type { GameState } from '../src/engine/types';
 import { newGame, validateNewGame } from '../src/engine/newGame';
@@ -311,7 +312,7 @@ describe('성장과 경영', () => {
     Object.assign(old.agency, { staff: [{ id: 'f1', name: '김직원', role: '스카우터', skill: 60, salary: 300 }], candidates: [], goalAsk: true });
     old.inbox.push({ id: 'i9', type: 'issue' as never, title: '', body: '', date: old.date, blocking: false, options: [] });
     const s = upgrade(old);
-    expect(s.version).toBe(4);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.agency).not.toHaveProperty('staff');
     expect(s.inbox.some((i) => i.id === 'i9')).toBe(false);
     expect([s.agency.cash, s.players, s.ledger]).toEqual([old.agency.cash, old.players, old.ledger]);

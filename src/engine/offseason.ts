@@ -3,7 +3,7 @@ import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
 import { teamName, TEAMS } from './data/teams';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
-import { avg, era, ops, rate3 } from './stats';
+import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { feeOf, post, summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
@@ -11,15 +11,14 @@ import { activeNeg, npcSign, sweeten } from './negotiation';
 import { standings, setSquad, makeSchedule, shiftPotential } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
-import { myRank, ranking } from './rivals';
+import { confirmRanks, myRank } from './rivals';
+import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFirstPick } from './legacy';
+import { rolloverWorld } from './world';
 
 const SERVICE_DAYS = 145;
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
 
 /* ---------- 11월 1일: 시상과 시즌 결산 ---------- */
-export const batScore = (b: BatLine) => (ops(b) - 0.68) * b.pa + b.sb * 0.25;
-export const pitScore = (p: PitLine) => ((5 - era(p)) * p.outs) / 9 + p.w * 2 + p.sv * 1.6 + p.hld * 0.7;
-
 export function settleSeason(s: GameState) {
   if (s.done[`settle:${s.year}`]) return;
   s.done[`settle:${s.year}`] = true;
@@ -34,6 +33,7 @@ export function settleSeason(s: GameState) {
     p.seasonAwards.push(name);
     p.awards.push(`${s.year} ${name}`);
     awards.push({ name, playerId: p.id, playerName: p.name, teamId: p.teamId, note });
+    recordAward(s, p, name);
     if (p.agencyId === 'me') { addReputation(s, rep); addTrust(p, 2); addNews(s, '선수', `${p.name}, ${name} 수상`, note, { playerId: p.id }); }
   };
   const top = (a: Player[], f: (p: Player) => number) => (a.length ? a.reduce((x, y) => (f(y) > f(x) ? y : x)) : undefined);
@@ -62,6 +62,7 @@ export function settleSeason(s: GameState) {
 
   addNews(s, '리그', `${s.year}시즌 시상식, MVP ${mvp?.name ?? '-'}`, `신인왕은 ${roy?.name ?? '해당자 없음'}. ${awards.slice(2, 10).map((a) => `${a.name} ${a.playerName}`).join(', ')}.`, { playerId: mvp?.id });
 
+  pickNational(s);
   const champion = s.post?.champion ?? standings(s)[0].id;
   for (const p of list) {
     // 인센티브
@@ -135,6 +136,7 @@ export function runDraft(s: GameState) {
       count[tid][p.pos] = (count[tid][p.pos] ?? 0) + 1;
       p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid };
       p.fame = Math.round(clamp(p.fame + (r === 1 ? 16 - i : r <= 3 ? 4 : 1), 0, 50));
+      if (r === 1 && !i && p.agencyId === 'me') recordFirstPick(s, p);
       if (r === 1) first.push(`${i + 1}. ${p.name}(${teamName(tid)})`);
       if (p.agencyId === 'me') {
         addReputation(s, r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5);
@@ -193,12 +195,14 @@ export function retireAndRelease(s: GameState) {
     if (!retire) continue;
     if (mine || (p.service >= 7 && p.fame >= 45)) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
+      onRetire(s, p, mine);
       if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); leave(s, p); }
       p.status = '은퇴'; p.teamId = null; p.contract = null; p.nextContract = null; p.agencyId = null; p.agent = null; p.injury = null;
       for (const c of p.career) { delete c.minorBat; delete c.minorPit; }
       delete p.faMarket; delete p.recent;
     } else delete s.players[p.id];
   }
+  hallOfFame(s);
   if (names.length) addNews(s, '리그', `${names[0]}${names.length > 1 ? ` 등 ${names.length}명` : ''} 은퇴`, `${names.join(', ')} 선수가 그라운드를 떠난다.`);
 
   for (const t of TEAMS) {
@@ -317,8 +321,10 @@ export function rollover(s: GameState) {
   const sum = s.history.find((h) => h.year === prev);
   if (sum) {
     const f = summarize(s, `${prev}-01-01`, `${prev}-12-31`);
-    sum.revenue = f.revenue; sum.expense = f.expense; sum.agencyRank = ranking(s).find((r) => r.id === 'me')!.rank;
+    sum.revenue = f.revenue; sum.expense = f.expense; sum.agencyRank = myRank(s);
   }
+  gradeReview(s);
+  confirmRanks(s, prev);
   s.year = prev + 1;
   s.agent.age++;
   for (const p of Object.values(s.players)) {
@@ -328,6 +334,7 @@ export function rollover(s: GameState) {
     shiftPotential(s, p);
     delete p.psBat; delete p.psPit; delete p.lastPitch;
   }
+  rolloverWorld(s);
   s.post = null;
   for (const t of Object.values(s.teams)) Object.assign(t, { w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0 });
   s.schedule = makeSchedule(s, s.year);
@@ -337,5 +344,5 @@ export function rollover(s: GameState) {
   // 오래된 연례 기록 키 정리 (정산 키는 장부에 따로 남는다)
   for (const k of Object.keys(s.done)) { const m = k.match(/(\d{4})(-\d{2})?$/); if (m && Number(m[1]) < prev) delete s.done[k]; }
   shuffle(s, TEAMS).forEach((t) => setSquad(s, t.id, false));
-  addNews(s, '리그', `${s.year}년 새해`, `${josa(s.agency.name, '이/가')} 업계 ${myRank(s)}위로 새해를 맞았습니다. 연봉 협상은 1월 31일까지입니다.`, { mine: true });
+  addNews(s, '리그', `${s.year}년 새해`, `${josa(s.agency.name, '이/가')} 국내 ${s.legacy.ranks.at(-1)!.domestic}위, 세계 ${s.legacy.ranks.at(-1)!.world}위로 새해를 맞았습니다. 연봉 협상은 1월 31일까지입니다.`, { mine: true });
 }

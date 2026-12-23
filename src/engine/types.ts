@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;
@@ -168,6 +168,9 @@ export interface Player {
   faceId?: string;
   look?: Look;
   shortlist?: boolean;
+  /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
+  retired?: number;
+  alumni?: boolean;
 }
 
 export interface TeamState {
@@ -205,6 +208,39 @@ export interface RivalAgency {
   specialty: AgencySpecialty;
   negotiation: number;
   style: AgencyStyle;
+  feats: Feats;
+}
+
+/** 에이전시의 누적 실적. total은 체결한 구단 계약 총액(만원) */
+export interface Feats { total: number; deals: number; mvp: number; roy: number; titles: number; best: number; nat: number; abroad: number; majors: number }
+/** 해외 에이전시와 그 소속 선수 */
+export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats }
+export interface WorldStar {
+  id: string; name: string; pos: Position; born: number; league: 'AMB' | 'JPL'; club: string; agencyId: string; ratings: Ratings; ovr: number; salary: number;
+  /** 계약 마지막 해, 받은 상, 데뷔한 해, 지난 시즌 성적 */
+  end: number; titles: number; debut: number; last?: string;
+}
+export interface World { rng: number; seq: number; agencies: WorldAgency[]; stars: WorldStar[]; settled: number }
+
+/** 우리 회사를 거쳐 간 선수 */
+export interface Person { id: string; name: string; pos: string; from: string; seasons: number; peak: number; points: number; awards: number }
+export interface Legacy {
+  /** 현재 등급과 지금까지의 최고 등급 (0=F … 7=SS) */
+  grade: number; top: number;
+  feats: Feats; bigFa: number;
+  /** 달성한 업적과 날짜 */
+  done: Record<string, string>;
+  /** 아직 보여 주지 않은 축하 연출 */
+  queue: { type: 'award' | 'grade' | 'ending'; id: string }[];
+  /** 매년 1월 1일에 확정한 순위 */
+  ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
+  /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
+  prev: Record<string, [number, number]>;
+  timeline: { date: string; text: string }[];
+  people: Person[];
+  /** 업적 계산용 선수 id. 같은 선수는 한 번만 센다 */
+  ids: Record<'roy' | 'mvp' | 'nat' | 'abroad' | 'majors' | 'debut' | 'first' | 'numbers' | 'hof', string[]>;
+  ending?: string;
 }
 
 export interface Agency {
@@ -335,6 +371,8 @@ export interface GameState {
   players: Record<string, Player>;
   teams: Record<string, TeamState>;
   rivals: RivalAgency[];
+  world: World;
+  legacy: Legacy;
   schedule: GameResult[];
   post: PostSeason | null;
   negotiations: Negotiation[];

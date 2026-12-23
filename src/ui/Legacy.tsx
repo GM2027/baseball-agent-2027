@@ -1,0 +1,143 @@
+/** 에이전시 등급, 순위, 업적 화면과 축하 연출, 엔딩 */
+import { useEffect, useRef, useState } from 'react';
+import type { GameState } from '../engine/types';
+import { ageOf, clubOf, diffDays, fmtDate, won } from '../engine/util';
+import { PARTS } from '../engine/feats';
+import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, myScore, progress } from '../engine/legacy';
+import { worldRanking, type RankRow } from '../engine/rivals';
+import { AgencyLogo } from './Brand';
+import { Empty, Modal, Panel, PLink, Tabs, Team } from './parts';
+import { Portrait } from './Portrait';
+import { act, closePlayer, useApp, useGame } from './store';
+
+const Emblem = ({ g, big }: { g: number; big?: boolean }) => <span className={`lg-emblem${big ? ' big' : ''}`} aria-label={`${GRADES[g].id}등급`}>{GRADES[g].id}</span>;
+const Medal = ({ on = true }: { on?: boolean }) => <svg className={`lg-medal${on ? ' on' : ''}`} viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M12 3h6l4 11h-6zM28 3h-6l-4 11h6z" /><circle cx="20" cy="25" r="11" /><path className="in" d="m20 18 2.200 4.500 5 .7-3.600 3.500.9 4.900-4.500-2.300-4.500 2.300.9-4.900-3.600-3.500 5-.7z" /></svg>;
+/** 등급 기준 사이의 진행률 */
+function step(g: GameState) {
+  const at = g.legacy.grade, next = GRADES[at + 1], v = myScore(g);
+  return { at, next, v, pct: next ? Math.max(0, Math.min(100, ((v - GRADES[at].min) / (next.min - GRADES[at].min)) * 100)) : 100 };
+}
+
+/* ---------- 현황의 등급 카드 ---------- */
+export function GradeCard({ open }: { open: (t: 'rank' | 'feat') => void }) {
+  const g = useGame(), { at, next, v, pct } = step(g), me = worldRanking(g).find((r) => r.id === 'me')!;
+  return <div className="stack" style={{ gap: 10 }}>
+    <div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}><Emblem g={at} /><div className="grow"><b className="gold">{GRADES[at].name}</b><div className="sub small">{next ? `${next.id}등급까지 ${Math.max(0.1, next.min - v).toFixed(1)}점` : '최고 등급입니다'}</div></div></div>
+    <div className="bar lg-bar" role="progressbar" aria-label="다음 등급까지" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
+    <div className="lg-quick"><button onClick={() => open('rank')}><span className="sub small">국내</span><b className="num">{me.domestic}위</b></button><button onClick={() => open('rank')}><span className="sub small">세계</span><b className="num">{me.world}위</b></button><button onClick={() => open('feat')}><span className="sub small">업적</span><b className="num">{Object.keys(g.legacy.done).length} / {ACHIEVEMENTS.length}</b></button></div>
+  </div>;
+}
+
+/* ---------- 순위 ---------- */
+export function Ranks() {
+  const g = useGame();
+  const [area, setArea] = useState<'home' | 'world'>('home');
+  const [pick, setPick] = useState<string | null>(null);
+  const rows = worldRanking(g), me = rows.find((r) => r.id === 'me')!, home = area === 'home', list = home ? rows.filter((r) => r.domestic) : rows, at = home ? 0 : 1;
+  const chosen = rows.find((r) => r.id === pick), { at: grade, next, v } = step(g), past = [...g.legacy.ranks].reverse();
+  return <div className="two">
+    <Panel title="에이전시 순위" extra={<Tabs label="순위 범위" value={area} onChange={setArea} tabs={[['home', `국내 ${rows.filter((r) => r.domestic).length}곳`], ['world', `세계 ${rows.length}곳`]]} />} flush>
+      <div className="scroll fit"><table><thead><tr><th className="r">순위</th><th className="r">변동</th><th>에이전시</th>{!home && <th className="hm">지역</th>}<th className="r">점수</th><th className="r hm">선수</th><th className="r">누적 계약</th><th className="r hm">MVP</th><th className="r hm">해외 진출</th></tr></thead>
+        <tbody>{list.map((r) => { const now = home ? r.domestic : r.world, old = g.legacy.prev[r.id]?.[at], d = old ? old - now : 0; return <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{now}</td><td className="r">{d ? <span className={d > 0 ? 'good' : 'bad'}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span> : <span className="sub">-</span>}</td><td><button className="link" onClick={() => setPick(r.id)}>{r.name}</button></td>{!home && <td className="hm">{r.area}</td>}<td className="r">{r.score.toFixed(1)}</td><td className="r hm">{r.n}</td><td className="r">{won(r.feats.total)}</td><td className="r hm">{r.feats.mvp}</td><td className="r hm">{r.feats.abroad}</td></tr>; })}</tbody></table></div>
+    </Panel>
+    <div className="stack">
+      <Panel title="우리 회사 점수" extra={<b className="num gold">{v.toFixed(1)}점</b>}><div className="stack" style={{ gap: 10 }}><Score row={me} /><p className="sub small">{next ? `${next.min}점이 되면 ${next.id}등급 ${next.name}로 승급합니다. ` : ''}현재 등급 효과: {gradeFx(grade)}.</p></div></Panel>
+      <Panel title="시즌별 확정 순위" extra={<span className="sub small">매년 1월 1일 확정</span>} flush>{past.length ? <table><thead><tr><th>시즌</th><th className="r">국내</th><th className="r">세계</th><th className="r">점수</th><th className="r">등급</th></tr></thead><tbody>{past.map((r) => <tr key={r.year}><td>{r.year}</td><td className="r">{r.domestic}위</td><td className="r">{r.world ? `${r.world}위` : '-'}</td><td className="r">{r.world ? r.score.toFixed(1) : '-'}</td><td className="r b">{r.world ? GRADES[r.grade].id : '-'}</td></tr>)}</tbody></table> : <Empty>첫 시즌이 끝나고 새해가 되면 순위가 확정됩니다. 변동 표시는 그때부터 나옵니다.</Empty>}</Panel>
+      <Panel title="등급 기준" flush><table><tbody>{GRADES.map((x, i) => <tr key={x.id} className={i === grade ? 'me' : ''}><td className="b">{x.id}</td><td>{x.name}</td><td className="r">{x.min}점</td></tr>)}</tbody></table></Panel>
+    </div>
+    {chosen && <Rival row={chosen} me={me} onClose={() => setPick(null)} />}
+  </div>;
+}
+function Score({ row }: { row: RankRow }) {
+  return <div className="lg-score">{PARTS.map(([k, label, w, hint]) => <div key={k} title={hint}><span>{label} <span className="sub small">{w * 100}%</span></span><span className="bar lg-bar"><i style={{ width: `${row.parts[k]}%` }} /></span><b className="num">{row.parts[k].toFixed(0)}</b></div>)}</div>;
+}
+/** 다른 회사의 실적과 소속 선수 */
+function Rival({ row, me, onClose }: { row: RankRow; me: RankRow; onClose: () => void }) {
+  const g = useGame(), abroad = !row.domestic, mine = row.id === 'me';
+  const stars = abroad ? g.world.stars.filter((x) => x.agencyId === row.id).sort((a, b) => b.ovr - a.ovr) : [];
+  const list = abroad ? [] : Object.values(g.players).filter((p) => p.agencyId === row.id && p.status !== '은퇴').sort((a, b) => b.ovr - a.ovr);
+  const cmp: [string, (r: RankRow) => string][] = [['순위', (r) => `세계 ${r.world}위${r.domestic ? `, 국내 ${r.domestic}위` : ''}`], ['종합 점수', (r) => r.score.toFixed(1)], ['명성', (r) => r.reputation.toFixed(1)], ['누적 계약 총액', (r) => won(r.feats.total)], ['소속 선수 연봉 총액', (r) => won(r.pay)], ['MVP / 신인왕', (r) => `${r.feats.mvp} / ${r.feats.roy}`], ['타이틀 / 베스트9', (r) => `${r.feats.titles} / ${r.feats.best}`], ['국가대표 / 해외 진출', (r) => `${r.feats.nat} / ${r.feats.abroad}`]];
+  return <Modal label={row.name} onClose={onClose}><div className="dhead"><div className="grow"><h2>{row.name}</h2><p className="sub small">{row.area}{row.specialty !== '-' && `, 전문 분야 ${row.specialty}`}{row.style !== '-' && `, 영업 성향 ${row.style}`}</p></div><button className="btn sm" onClick={onClose}>닫기</button></div>
+    <div className="dbody"><table><thead><tr><th>비교</th><th className="r">{row.name}</th>{!mine && <th className="r">우리 회사</th>}</tr></thead><tbody>{cmp.map(([k, f]) => <tr key={k}><td className="sub">{k}</td><td className="r">{f(row)}</td>{!mine && <td className="r">{f(me)}</td>}</tr>)}</tbody></table>
+      <h3>소속 선수 {row.n}명</h3>
+      {row.n ? <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">나이</th>{abroad && <th className="r">OVR</th>}<th className="r">연봉</th></tr></thead><tbody>
+        {list.map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? p.school.name : <Team id={clubOf(p)} />}</td><td className="r">{ageOf(g, p)}</td><td className="r">{p.contract ? won(p.contract.salary) : '-'}</td></tr>)}
+        {stars.map((x) => <tr key={x.id}><td><b>{x.name}</b> <span className="sub small">{x.pos}</span>{x.last && <div className="sub small">{x.last}</div>}</td><td><Team id={x.club} /></td><td className="r">{g.year - x.born}</td><td className="r">{x.ovr}</td><td className="r">{won(x.salary)}</td></tr>)}</tbody></table></div> : <Empty>소속 선수가 없습니다.</Empty>}</div></Modal>;
+}
+
+/* ---------- 업적 ---------- */
+export function Feats() {
+  const g = useGame(), L = g.legacy;
+  const [film, setFilm] = useState(false);
+  return <div className="two">
+    <Panel title="업적" extra={<span className="sub small">{Object.keys(L.done).length} / {ACHIEVEMENTS.length} 달성</span>} flush>
+      <ul className="lg-feats">{ACHIEVEMENTS.map((a) => { const on = L.done[a.id], v = a.now(g), pct = progress(g, a) * 100; return <li key={a.id} data-on={!!on}><Medal on={!!on} /><div className="grow"><b>{a.name}</b><p className="sub small">{a.desc}</p>{on ? <p className="gold small">{fmtDate(on)} 달성</p> : <div className="lg-prog"><span className="bar lg-bar"><i style={{ width: `${pct}%` }} /></span><span className="num small">{a.show ? a.show(v) : v}{a.id !== 'home1' && a.id !== 'world1' && ` / ${a.show ? a.show(a.goal) : a.goal}`}</span></div>}</div></li>; })}</ul>
+    </Panel>
+    <div className="stack">
+      <Panel title="엔딩">{L.ending ? <div className="stack"><p>{fmtDate(L.ending)}, 세계 1위 에이전시가 됐습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => setFilm(true)}>엔딩 다시 보기</button></div> : <p className="sub">시즌 순위에서 세계 1위에 오르면 우리 회사의 기록으로 만든 엔딩이 열립니다. 엔딩을 본 뒤에도 게임은 계속됩니다.</p>}</Panel>
+      <Panel title="에이전시 연혁" flush><Timeline g={g} /></Panel>
+    </div>
+    {film && <Ending onClose={() => setFilm(false)} />}
+  </div>;
+}
+const Timeline = ({ g }: { g: GameState }) => <ol className="lg-time">{g.legacy.timeline.map((t, i) => <li key={i}><span className="num sub">{t.date.slice(0, 7).replace('-', '.')}</span><span>{t.text}</span></li>)}</ol>;
+
+/* ---------- 축하 연출 ---------- */
+/** 새 업적은 화면 위 알림으로, 승급과 엔딩은 창으로 하나씩 보여 준다 */
+export function Celebrate() {
+  const g = useGame(), { intro } = useApp(), q = g.legacy.queue[0];
+  const next = () => { act((s) => { s.legacy.queue.shift(); }, { silent: true }); };
+  if (!q || intro || g.gameOver) return null;
+  const key = `${q.type}${q.id}${g.legacy.queue.length}`;
+  if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
+  if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
+  return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
+}
+function Banner({ id, done }: { id: string; done: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null), a = ACHIEVEMENTS.find((x) => x.id === id), end = useRef(done);
+  useEffect(() => { end.current = done; });
+  useEffect(() => { try { ref.current?.showPopover?.(); } catch { /* 이미 열린 상태 */ } const t = setTimeout(() => end.current(), 4200); return () => clearTimeout(t); }, []);
+  return <button ref={ref} popover="manual" className="lg-banner" onClick={done}><span role="status"><Medal /><span><small>업적 달성</small><b>{a?.name ?? id}</b><span>{a?.desc}</span></span></span></button>;
+}
+function Promotion({ to, done }: { to: number; done: () => void }) {
+  const g = useGame(), G = GRADES[to];
+  return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up" aria-label="등급 상승" onCancel={(e) => { e.preventDefault(); done(); }}>
+    <i className="lg-rays" /><p className="lg-from">{to > 0 && `${GRADES[to - 1].id}등급에서 한 단계 위로`}</p><Emblem g={to} big /><h2>{G.name}</h2><p>{g.agency.name}, {G.id}등급 승급</p><p className="lg-fx">{gradeFx(to)}</p><button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
+}
+
+/* ---------- 엔딩: 짧은 다큐멘터리 뒤에 회사의 기록을 보여 준다 ---------- */
+const shot = (f: string) => `${import.meta.env.BASE_URL}prologue/${f}.webp`;
+const SCENE = 5200;
+/** 창립일부터의 운영 기간 */
+export function span(from: string, to: string) {
+  const [a, b] = [from, to].map((d) => d.split('-').map(Number));
+  const m = (b[0] - a[0]) * 12 + b[1] - a[1] - (b[2] < a[2] ? 1 : 0);
+  return m < 1 ? `${diffDays(from, to)}일` : `${m >= 12 ? `${Math.floor(m / 12)}년` : ''}${m % 12 ? `${m >= 12 ? ' ' : ''}${m % 12}개월` : ''}`;
+}
+export function Ending({ onClose }: { onClose: () => void }) {
+  const g = useGame(), L = g.legacy, a = g.agency, F = L.feats, best = bestPerson(g), star = best && g.players[best.id], first = L.people[0], day = L.ending ?? g.date;
+  const box = useRef<HTMLDialogElement>(null);
+  const scenes: { img: string; at?: string; dark?: boolean; body: React.ReactNode }[] = [
+    { img: 'field', body: <><p className="lg-year">{L.timeline[0].date.slice(0, 4)}</p><p>아무도 주목하지 않았던 재능을 발견하고,<br />그들의 가능성을 믿었던 당신.</p></> },
+    ...(first ? [{ img: 'talent', at: '40%', body: <><p className="lg-cap">{fmtDate(first.from)}, 첫 번째 계약</p><p className="lg-name">{first.name}</p><p>모든 이야기는 이 선수에게서 시작됐다.</p></> }] : []),
+    { img: 'contract', at: '66%', body: <><p className="lg-cap">{span(g.startDate, day)} 동안 성사한 계약</p><p className="lg-name">{won(F.total)}</p><p>함께한 선수 {L.people.length}명, 해외로 떠난 선수 {L.ids.abroad.length}명</p></> },
+    ...(best ? [{ img: 'office', dark: true, body: <>{star && <Portrait p={star} size={190} />}<p className="lg-cap">역대 최고의 소속 선수</p><p className="lg-name">{best.name}</p></> }] : []),
+    { img: 'night', at: '84%', body: <><AgencyLogo a={a} size={110} /><p className="lg-name">{a.name}</p><p>이제 당신의 이름은<br />야구 역사에 남았습니다.</p></> },
+  ];
+  const [n, setN] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 99 : 0));
+  const film = n < scenes.length;
+  useEffect(() => { if (box.current && !box.current.open) box.current.showModal(); }, []);
+  useEffect(() => { if (!film) { box.current?.scrollTo(0, 0); return; } const t = setTimeout(() => setN((x) => x + 1), SCENE); return () => clearTimeout(t); }, [n, film]);
+  const facts: [string, string][] = [['창립', `${g.startDate.slice(0, 4)}년`], ['운영 기간', span(g.startDate, g.date)], ['누적 계약 총액', won(F.total)], ['역대 소속 선수', `${L.people.length}명`], ['해외 진출 선수', `${L.ids.abroad.length}명`], ['현재 등급', `${GRADES[L.grade].id} ${GRADES[L.grade].name}`]];
+  const honors: [string, number][] = [['MVP', F.mvp], ['신인왕', F.roy], ['개인 타이틀', F.titles], ['베스트9', F.best], ['국가대표', F.nat], ['영구결번', L.ids.numbers.length], ['명예의 전당', L.ids.hof.length]];
+  return <dialog ref={box} className="lg-end" aria-label="엔딩" onCancel={(e) => { e.preventDefault(); if (film) setN(99); else onClose(); }}>
+    {film ? <div className="lg-film" onClick={() => setN(n + 1)}><div className="lg-shot" key={n}><img src={shot(scenes[n].img)} alt="" style={{ objectPosition: `${scenes[n].at ?? '50%'} 50%`, ...(scenes[n].dark ? { filter: 'brightness(.2) blur(3px)' } : {}) }} /><div className="lg-say">{scenes[n].body}</div></div><button className="btn" onClick={(e) => { e.stopPropagation(); setN(99); }}>건너뛰기</button></div>
+      : <div className="lg-book"><header style={{ backgroundImage: `linear-gradient(#070d1899, #070d18), url(${shot('night')})` }}><AgencyLogo a={a} size={96} /><h2>{a.name}</h2><p className="lg-cap">{fmtDate(day)}, 세계 1위 에이전시</p><blockquote>아무도 주목하지 않았던 재능을 발견하고, 그들의 가능성을 믿었던 당신.<br />이제 당신의 이름은 야구 역사에 남았습니다.</blockquote></header>
+        <dl className="lg-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        {best && <section><h3>역대 최고의 소속 선수</h3><div className="lg-best">{star && <Portrait p={star} size={112} />}<div><b>{best.name}</b><p className="sub">{best.pos}, 최고 OVR {best.peak}, 우리 회사와 {best.seasons}시즌{best.awards ? `, 함께한 동안 수상 ${best.awards}회` : ''}</p>{!!star?.awards.length && <p className="small">{star.awards.slice(-6).join(', ')}</p>}</div></div></section>}
+        <section><h3>소속 선수 수상 기록</h3><dl className="lg-honor">{honors.map(([k, v]) => <div key={k}><dd className="num">{v}</dd><dt>{k}</dt></div>)}</dl></section>
+        <section><h3>업적 {Object.keys(L.done).length} / {ACHIEVEMENTS.length}</h3><p>{ACHIEVEMENTS.filter((x) => L.done[x.id]).map((x) => x.name).join(', ')}</p></section>
+        <section><h3>에이전시 연혁</h3><Timeline g={g} /></section>
+        <footer><p className="sub">기록은 여기서 끝나지 않습니다. 지금 회사 그대로 계속 운영할 수 있습니다.</p><button className="btn pri big" onClick={onClose}>계속 운영하기</button></footer></div>}
+  </dialog>;
+}

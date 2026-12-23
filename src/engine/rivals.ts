@@ -1,11 +1,14 @@
 /** 경쟁 에이전시 50곳의 독립 활동 */
-import type { AgencySpecialty, AgencyStyle, GameState, Player, RivalAgency } from './types';
+import type { AgencySpecialty, AgencyStyle, Feats, GameState, Player, RivalAgency } from './types';
 import { AGENCY_NAMES } from './data/names';
 import { DIFF } from './data/config';
 import { addNews, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, rnd, shuffle } from './util';
 import { agencyDemand } from './value';
 import { feeOf, isPaid } from './finance';
 import { rivalSign } from './recruiting';
+import { emptyFeats, partsOf, scoreOf, type Parts } from './feats';
+import { GRADES, skillOf } from './legacy';
+import { AREA } from './world';
 
 const SPEC: AgencySpecialty[] = ['투수', '야수', '유망주', '베테랑', '스타', '종합'];
 const STYLE: AgencyStyle[] = ['공격적', '안정적', '관계 중시', '실리형'];
@@ -16,7 +19,7 @@ export function makeRivals(s: GameState): RivalAgency[] {
     return {
       id: nextId(s, 'r'), name, reputation, prevReputation: reputation, cash: Math.round(4000 + Math.pow(reputation, 2) * range(s, 8, 16)),
       specialty: pick(s, SPEC), negotiation: Math.round(clamp(reputation * 0.7 + gauss(s, 22, 10), 15, 98)), style: pick(s, STYLE),
-    };
+    } as RivalAgency;
   });
 }
 
@@ -88,23 +91,34 @@ export function rivalsMonthly(s: GameState) {
   }
 }
 
-/** 에이전시 순위. 플레이어 포함 51곳 */
-export function ranking(s: GameState) {
-  const stat: Record<string, { n: number; pay: number }> = {};
-  for (const p of Object.values(s.players)) {
-    if (!p.agencyId || p.status === '은퇴') continue;
-    const x = (stat[p.agencyId] ??= { n: 0, pay: 0 });
-    x.n++;
-    if (p.contract && (p.status === '프로' || p.status === '해외')) x.pay += p.contract.salary;
-  }
+export interface RankRow { id: string; name: string; area: string; reputation: number; specialty: string; style: string; n: number; pay: number; feats: Feats; parts: Parts; score: number; world: number; domestic: number }
+/** 국내 51곳과 해외 16곳의 현재 순위. 모두 같은 식으로 계산한 종합 점수 순서다. */
+export function worldRanking(s: GameState): RankRow[] {
+  const stat: Record<string, { n: number; pay: number; skill: number }> = {};
+  const add = (id: string, pay: number, skill: number) => { const x = (stat[id] ??= { n: 0, pay: 0, skill: 0 }); x.n++; x.pay += pay; x.skill += skill; };
+  for (const p of Object.values(s.players)) if (p.agencyId && p.agencyId !== 'overseas' && p.status !== '은퇴') add(p.agencyId, p.contract && (p.status === '프로' || p.status === '해외') ? p.contract.salary : 0, skillOf(p));
+  for (const x of s.world.stars) add(x.agencyId, x.salary, Math.max(0, x.ovr - 55));
   const rows = [
-    { id: 'me', name: s.agency.name, reputation: s.agency.reputation, specialty: '-', style: '-', cash: s.agency.cash, negotiation: 0 },
-    ...s.rivals,
-  ].map((r) => ({ ...r, n: stat[r.id]?.n ?? 0, pay: stat[r.id]?.pay ?? 0, score: r.reputation * 10 + Math.sqrt(stat[r.id]?.pay ?? 0) * 0.6 }));
-  rows.sort((a, b) => b.score - a.score || (a.id === 'me' ? 1 : -1));
-  return rows.map((r, i) => ({ ...r, rank: i + 1 }));
+    { id: 'me', name: s.agency.name, area: '국내', reputation: s.agency.reputation, specialty: '-', style: '-', feats: s.legacy.feats },
+    ...s.rivals.map((r) => ({ ...r, area: '국내', feats: r.feats ?? emptyFeats() })),
+    ...s.world.agencies.map((a) => ({ ...a, area: AREA[a.league], specialty: '스타', style: '-' })),
+  ].map(({ id, name, area, reputation, specialty, style, feats }) => {
+    const x = stat[id] ?? { n: 0, pay: 0, skill: 0 }, parts = partsOf(feats, reputation, x.skill);
+    return { id, name, area, reputation, specialty, style, feats, n: x.n, pay: x.pay, parts, score: scoreOf(parts), world: 0, domestic: 0 };
+  }).sort((a, b) => b.score - a.score || (a.id === 'me' ? 1 : b.id === 'me' ? -1 : a.id < b.id ? -1 : 1));
+  let home = 0;
+  rows.forEach((r, i) => { r.world = i + 1; if (r.area === '국내') r.domestic = ++home; });
+  return rows;
 }
-export const myRank = (s: GameState) => ranking(s).find((r) => r.id === 'me')!.rank;
+export const ranking = (s: GameState) => worldRanking(s).filter((r) => r.domestic).map((r) => ({ ...r, rank: r.domestic }));
+export const myRank = (s: GameState) => worldRanking(s).find((r) => r.id === 'me')!.domestic;
+/** 1월 1일: 지난 시즌의 순위를 확정한다 */
+export function confirmRanks(s: GameState, year: number) {
+  const rows = worldRanking(s), me = rows.find((r) => r.id === 'me')!, L = s.legacy;
+  L.prev = Object.fromEntries(rows.map((r) => [r.id, [r.domestic, r.world]]));
+  L.ranks.push({ year, domestic: me.domestic, world: me.world, score: Math.round(me.score * 10) / 10, grade: L.grade });
+  addNews(s, '업계', `${year}시즌 에이전시 순위 확정`, `국내 1위 ${rows.find((r) => r.domestic === 1)!.name}, 세계 1위 ${rows[0].name}. 우리 회사는 국내 ${me.domestic}위, 세계 ${me.world}위(${GRADES[L.grade].id}등급).`, { mine: true });
+}
 
 export function rivalsYearly(s: GameState) {
   const rows = ranking(s).filter((r) => r.id !== 'me');

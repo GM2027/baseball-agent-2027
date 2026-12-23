@@ -13,6 +13,7 @@ import {
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients, SPONSOR_FEE } from './management';
 import { finishMissions, leave, type Result } from './recruiting';
+import { checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
 export const maxAp = (s: GameState) => BASE_AP + s.agency.office * 4;
@@ -81,6 +82,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (s.gameOver) return { moved: false, stop: true, msg: s.gameOver };
   if (blockers(s).length) return { moved: false, stop: true, msg: '먼저 승인하거나 결정할 일이 있습니다.' };
   const inboxBefore = new Set(s.inbox.map((i) => i.id));
+  const grade = s.legacy.grade;
   s.date = addDays(s.date, 1);
   const md = s.date.slice(5), dow = weekday(s.date);
   let stop = false;
@@ -116,7 +118,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (s.post && !s.post.champion && playPost(s)) stop = true;
   if (md === '10-01') signRookies(s);
   if (md === '10-31') rookieDeadline(s, openNeg);
-  if (md === '11-01') { settleSeason(s); settleOverseas(s); stop = true; }
+  if (md === '11-01') { settleSeason(s); settleOverseas(s); recordSeason(s); stop = true; }
   if (md === '11-06') { retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
   if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); stop = true; }
   if (md === '11-10') postingNotice(s);
@@ -136,6 +138,10 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (agentContracts(s)) stop = true;
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
+
+  checkLegacy(s);
+  if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].id}등급으로 승급했습니다`); }
+  if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
   // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다
   const items = s.inbox.filter((i) => i.type !== 'sponsor' && !inboxBefore.has(i.id));

@@ -8,15 +8,15 @@ import { latestLine, lineText } from '../engine/stats';
 import { marketValue, visible } from '../engine/value';
 import { resolveInbox, upcoming } from '../engine/advance';
 import { expectedMonthlyFee, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
-import { GOALS, gradeOf, nextGrade, ORIGINS, PHILOSOPHY, setFirstGoal, SKILLS } from '../engine/founding';
+import { GOALS, ORIGINS, PHILOSOPHY, setFirstGoal, SKILLS } from '../engine/founding';
 import { missionLimit, recruitBlock, recruitChance, startMission, wishes } from '../engine/recruiting';
 import { moveOffice } from '../engine/management';
-import { ranking } from '../engine/rivals';
 import { activeNeg } from '../engine/negotiation';
 import { Confirm, Empty, Panel, Photo, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
 import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
 import { AgencyLogo, OfficePhoto } from './Brand';
+import { Feats, GradeCard, Ranks } from './Legacy';
 import { Games, Leaders, Past, Post, Standings } from './League';
 import { act, go, openPlayer, useGame } from './store';
 
@@ -57,18 +57,18 @@ function FirstSteps() {
 }
 
 export function Agency() {
-  const [tab, setTab] = useState<'now' | 'money' | 'office'>('now');
+  const [tab, setTab] = useState<'now' | 'rank' | 'feat' | 'money' | 'office'>('now');
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={setTab} tabs={[['now', '현황'], ['money', '수입·지출'], ['office', '사무실']]} />
-      {tab === 'now' && <Now />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
+    <div className="page"><Tabs label="에이전시" value={tab} onChange={setTab} tabs={[['now', '현황'], ['rank', '순위'], ['feat', '업적'], ['money', '수입·지출'], ['office', '사무실']]} />
+      {tab === 'now' && <Now open={setTab} />}{tab === 'rank' && <Ranks />}{tab === 'feat' && <Feats />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
 }
 
-function Now() {
+function Now({ open }: { open: (t: 'rank' | 'feat') => void }) {
   const g = useGame(), a = g.agency;
   const mine = clients(g).sort((x, y) => y.ovr - x.ovr);
-  const y = summarize(g, `${g.year}-01-01`, g.date), rank = ranking(g).find((r) => r.id === 'me')!.rank, next = nextGrade(a.reputation);
+  const y = summarize(g, `${g.year}-01-01`, g.date);
   const news = g.news.filter((n) => diffDays(n.date, g.date) <= 31).sort((p, q) => Number(q.mine) - Number(p.mine)).slice(0, 5);
   return (
     <div className="two">
@@ -81,8 +81,8 @@ function Now() {
       </div>
       <div className="stack">
         <Panel title="회사"><div className="stack">
-          <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b className="gold">{gradeOf(a.reputation)}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">업계 {rank}위 (51곳 중)</div></div></div>
-          <div><div className="row"><span className="sub small grow">명성 {a.reputation.toFixed(1)}</span>{next && <span className="sub small">{next.need}부터 {next.name}</span>}</div><div className="bar"><i style={{ width: `${a.reputation}%`, background: 'var(--fill)' }} /></div></div>
+          <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b>{a.name}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">명성 {a.reputation.toFixed(1)}</div></div></div>
+          <GradeCard open={open} />
           <details><summary>에이전트 능력</summary><div className="skills">{SKILLS.map(([k, label, hint]) => <div key={k} className="skill" title={hint}><span>{label}</span><span className="bar"><i style={{ width: `${g.agent.skills[k]}%` }} /></span><b className="num">{Math.floor(g.agent.skills[k])}</b></div>)}</div>
             <p className="sub small">{g.agent.origin && `이전 직업 ${ORIGINS[g.agent.origin].label}. `}{a.philosophy && `경영 철학 ${PHILOSOPHY[a.philosophy].label}(${PHILOSOPHY[a.philosophy].desc.replace(/\.$/, '')}). `}영입, 협상, 스카우팅을 할수록 오릅니다.</p></details></div></Panel>
         <Panel title="재정"><dl className="kv">
@@ -222,16 +222,12 @@ function PlayerList({ pool }: { pool: Pool }) {
 }
 
 /* ---------- 야구 뉴스 ---------- */
-type NewsTab = 'news' | 'table' | 'leaders' | 'games' | 'post' | 'past' | 'rivals';
+type NewsTab = 'news' | 'table' | 'leaders' | 'games' | 'post' | 'past';
 export function News() {
   const [tab, setTab] = useState<NewsTab>('news');
-  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, leaders: Leaders, games: Games, post: Post, past: Past, rivals: Rivals };
+  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, leaders: Leaders, games: Games, post: Post, past: Past };
   const View = view[tab];
-  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={setTab} tabs={[['news', '소식'], ['table', '순위'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['rivals', '경쟁 에이전시']]} /><View /></div>;
-}
-function Rivals() {
-  const g = useGame();
-  return <Panel title="경쟁 에이전시" extra={<span className="sub small">명성과 소속 선수 연봉 총액 기준</span>} flush><div className="scroll"><table><thead><tr><th className="r">순위</th><th>에이전시</th><th className="r">명성</th><th className="r">선수</th><th className="r">연봉 총액</th><th className="hm">전문 분야</th><th className="hm">영업 성향</th></tr></thead><tbody>{ranking(g).map((r) => <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r">{r.rank}</td><td className="b">{r.name}</td><td className="r">{r.reputation.toFixed(1)}</td><td className="r">{r.n}</td><td className="r">{won(r.pay)}</td><td className="hm">{r.specialty}</td><td className="hm">{r.style}</td></tr>)}</tbody></table></div></Panel>;
+  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={setTab} tabs={[['news', '소식'], ['table', '순위'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌']]} /><View /></div>;
 }
 const CATS: NewsCategory[] = ['리그', '드래프트', '계약', '선수', '부상', '업계', '에이전시'];
 function Feed() {

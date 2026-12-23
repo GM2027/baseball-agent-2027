@@ -12,6 +12,8 @@ import { feeOf, post } from './finance';
 import { effect } from './founding';
 import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
+import { recordAward } from './legacy';
+import { settleWorld } from './world';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
@@ -142,8 +144,15 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
 
 /** 시즌 결산 때 해외 성적을 커리어에 보관한다 (settleSeason에서 연 1회 호출) */
 export function settleOverseas(s: GameState) {
-  for (const p of Object.values(s.players)) {
-    if (!playing(s, p)) continue;
+  const abroad = Object.values(s.players).filter((p) => playing(s, p)), wins = settleWorld(s, abroad);
+  for (const p of abroad) {
+    const awards = wins.get(p.id) ?? [];
+    for (const a of awards) {
+      p.awards.push(`${s.year} ${a}`);
+      recordAward(s, p, a);
+      if (p.agencyId === 'me') { addReputation(s, a.endsWith('MVP') ? 6 : 2); addTrust(p, 2); }
+      addNews(s, '선수', `${p.name}, ${a} 수상`, `${teamName(p.overseas)}에서 이룬 성과다.`, { playerId: p.id });
+    }
     const c = p.contract!, club = teamName(p.overseas);
     const met = p.osBat ? p.osBat.pa >= 400 : p.osPit ? (p.pos === 'SP' ? p.osPit.outs >= 360 : p.osPit.g >= 45) : false;
     if (p.agencyId === 'me') {
@@ -152,7 +161,7 @@ export function settleOverseas(s: GameState) {
       if (met) { addTrust(p, 2); addReputation(s, 1); }
     }
     p.career.push({
-      year: s.year, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards: [],
+      year: s.year, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards,
       ...(p.osBat ? { osBat: p.osBat } : {}), ...(p.osPit ? { osPit: p.osPit } : {}),
     });
     p.fame = Math.round(clamp(p.fame + (met ? 5 : -2), 1, 100));

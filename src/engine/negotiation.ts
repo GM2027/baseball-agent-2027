@@ -12,6 +12,8 @@ import { feeOf, post } from './finance';
 import { effect, learn } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS } from './overseas';
+import { addDeal } from './feats';
+import { checkLegacy, recordDeal } from './legacy';
 
 /** 연평균 환산 금액. 인센티브는 달성 확률을 감안해 절반만 인정한다. */
 export const annual = (o: { salary: number; years: number; bonus: number; incentive: number }) =>
@@ -282,11 +284,13 @@ export function signDeal(s: GameState, negId: string, teamId: string): { ok: boo
   const ratio = annual(o) / wantOf(n, teamId);
   addTrust(p, clamp((ratio - 0.92) * 60, -5, 10) + 2);
   const total = totalOf(o);
+  recordDeal(s, p, n.kind, total, teamId);
   addReputation(s, clamp(Math.sqrt(total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3));
   const text = n.kind === '연봉' ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;
   learn(s, 'nego', 0.5);
   addNews(s, '계약', `${p.name}, ${josa(teamName(teamId), '과/와')} ${text}에 계약`, `${s.agency.name} ${s.agent.name} 에이전트가 협상을 맡았다. 계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}, 연간 인센티브 최대 ${won(o.incentive)}.${L && n.kind === '해외' ? ` ${josa(teamName(from), '은/는')} 포스팅 비용 ${won(tidy(total * L.postingFee))}을 받는다.` : ''}`, { playerId: p.id, teamId, mine: true });
   if (p.goal === 'FA 대박' && n.kind === 'FA' && ratio >= 1.02 && !p.goalDone) { p.goalDone = true; addTrust(p, 10); addReputation(s, 2); }
+  checkLegacy(s);
   return { ok: true, msg: `계약 체결: ${text}` };
 }
 
@@ -376,6 +380,7 @@ export function npcSign(s: GameState, p: Player, kind: NegotiationKind, startYea
   const t = shape(kind, best.ceiling * range(s, 0.9, 1), best.years, kind === 'FA' ? 0.35 : 0, 0);
   const from = p.formerTeam;
   applyContract(s, p, kind, best.teamId, t, startYear);
+  addDeal(s, p.agencyId, totalOf(t));
   if (kind === 'FA') {
     addNews(s, '계약', `FA ${p.name}, ${teamName(best.teamId)}${from === best.teamId ? ' 잔류' : '행'}`, `${t.years}년 총액 ${won(totalOf(t))}. ${rival ? `${josa(rival.name, '이/가')} 협상을 맡았다.` : ''}`, { playerId: p.id, teamId: best.teamId });
   }
@@ -391,6 +396,7 @@ export function npcOverseas(s: GameState, p: Player, posted: boolean): boolean {
   const t = shape('해외', best.ceiling * range(s, 0.9, 1), best.years, 0.12, 0, leagueOf(best.teamId)!.min);
   const from = teamName(p.teamId ?? p.formerTeam);
   applyContract(s, p, posted ? '해외' : 'FA', best.teamId, t, s.year + 1);
+  addDeal(s, p.agencyId, totalOf(t), leagueOf(best.teamId)!.id);
   addNews(s, '계약', `${p.name}, ${teamName(best.teamId)}행`, `${from} 출신 ${p.pos}. ${t.years}년 총액 ${won(totalOf(t))}에 ${posted ? '포스팅으로' : 'FA 자격으로'} 해외에 진출한다.`, { playerId: p.id });
   return true;
 }

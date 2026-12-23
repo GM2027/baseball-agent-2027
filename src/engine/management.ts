@@ -10,6 +10,7 @@ import { canPay, feeOf, post, rentOf, wageOf } from './finance';
 import { effect, learn } from './founding';
 import type { Result } from './recruiting';
 import { leave, rivalSign } from './recruiting';
+import { checkLegacy } from './legacy';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const SPONSOR_FEE = 15;
@@ -98,6 +99,8 @@ export function moveOffice(s: GameState, level: number): Result {
   const key = `office-lv${level}`;
   if (up && !s.done[key]) { s.done[key] = true; s.agency.reputation = Math.round(Math.min(100, s.agency.reputation + o.rep) * 10) / 10; }
   s.agency.office = level;
+  if (up) s.legacy.timeline.push({ date: s.date, text: `${o.name} 입주` });
   addNews(s, '에이전시', `${s.agency.name}, ${josa(o.name, '으로/로')} 이전`, `월 임대료 ${won(rentOf(s, level))}, 인건비 ${won(wageOf(s, level))}. 선수를 ${o.clients}명까지 관리할 수 있다.`, { mine: true });
+  checkLegacy(s);
   return { ok: true, msg: `${josa(o.name, '으로/로')} 이전했습니다.` };
 }

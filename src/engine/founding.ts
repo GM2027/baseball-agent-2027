@@ -1,4 +1,4 @@
-/** 창립 설정: 에이전트 경력·능력치, 회사 지역, 회사 등급과 첫 목표 */
+/** 창립 설정: 에이전트 경력·능력치, 회사 지역과 첫 목표 */
 import type { AgentOrigin, AgentSkills, FirstGoal, GameState, Philosophy, Player, SkillKey } from './types';
 import { TEAM } from './data/teams';
 import { addNews, addReputation, clamp } from './util';
@@ -33,22 +33,17 @@ export const REGIONS: { id: string; rent: number }[] = [
   { id: '서울', rent: 1.15 }, { id: '인천', rent: 1 }, { id: '수원', rent: 1 }, { id: '대전', rent: 0.9 }, { id: '대구', rent: 0.9 }, { id: '부산', rent: 0.95 }, { id: '창원', rent: 0.85 }, { id: '광주', rent: 0.85 },
 ];
 
-/* ---------- 회사 등급 ---------- */
-export const GRADES: [number, string][] = [[80, '업계 최정상'], [60, '명문 에이전시'], [40, '전국구 에이전시'], [20, '주목받는 에이전시'], [8, '신생 에이전시'], [0, '무명 에이전시']];
-export const gradeOf = (reputation: number) => GRADES.find(([min]) => reputation >= min)![1];
-/** 다음 등급까지 필요한 명성. 최고 등급이면 null */
-export const nextGrade = (reputation: number) => { const i = GRADES.findIndex(([min]) => reputation >= min); return i > 0 ? { name: GRADES[i - 1][1], need: GRADES[i - 1][0] } : null; };
-
 /* ---------- 능력치 효과와 성장 ---------- */
 const bonus = (s: GameState, k: SkillKey) => (s.agent.skills?.[k] ?? BASE) - BASE;
 const like = (s: GameState, p: Philosophy) => s.agency.philosophy === p;
 export const effect = {
-  nego: (s: GameState) => bonus(s, 'nego') * 0.0009 + (like(s, 'deal') ? 0.015 : 0),
+  // 회사 등급(F=0 … SS=7)이 오를 때마다 협상 상한 0.4%, 영입 보정 1이 더해진다
+  nego: (s: GameState) => bonus(s, 'nego') * 0.0009 + s.legacy.grade * 0.004 + (like(s, 'deal') ? 0.015 : 0),
   report: (s: GameState) => bonus(s, 'scout') * 0.25,
   mission: (s: GameState) => bonus(s, 'scout') * 0.35,
   recruit: (s: GameState, p: Player) => {
     const city = p.teamId ? TEAM[p.teamId]?.city : undefined;
-    return bonus(s, 'network') * 0.09 + (city && city === s.agency.region ? 3 : 0) + (city && city === s.agent.region ? 2 : 0) + (like(s, 'youth') && s.year - p.birthYear <= 23 ? 4 : 0);
+    return bonus(s, 'network') * 0.09 + s.legacy.grade + (city && city === s.agency.region ? 3 : 0) + (city && city === s.agent.region ? 2 : 0) + (like(s, 'youth') && s.year - p.birthYear <= 23 ? 4 : 0);
   },
   club: (s: GameState) => bonus(s, 'network') / 400,
   meet: (s: GameState) => bonus(s, 'care') * 0.03 + (like(s, 'care') ? 1 : 0),

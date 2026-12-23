@@ -7,6 +7,7 @@ import {
 import { agencyDemand } from './value';
 import { canPay, post } from './finance';
 import { checkFirstGoal, effect, learn } from './founding';
+import { checkLegacy, recordClient } from './legacy';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -80,6 +81,8 @@ function takeOn(s: GameState, p: Player, fee: number, years: number) {
     checkFirstGoal(s, p);
   }
   addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${years}년 계약, 수수료 ${fee}%.`, { playerId: p.id, mine: true });
+  recordClient(s, p);
+  checkLegacy(s);
 }
 
 export function propose(s: GameState, pid: string, fee: number, years: number): Result {

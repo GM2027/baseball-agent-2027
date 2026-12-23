@@ -22,6 +22,10 @@ export const whip = (p: PitLine) => (p.outs ? ((p.h + p.bb) * 3) / p.outs : 0);
 export const ip = (outs: number) => (outs % 3 ? `${Math.floor(outs / 3)}.${outs % 3}` : `${outs / 3}`);
 export const rate3 = (v: number) => (v >= 1 ? v.toFixed(3) : v.toFixed(3).slice(1));
 
+/** 시상에 쓰는 시즌 점수 */
+export const batScore = (b: BatLine) => (ops(b) - 0.68) * b.pa + b.sb * 0.25;
+export const pitScore = (p: PitLine) => ((5 - era(p)) * p.outs) / 9 + p.w * 2 + p.sv * 1.6 + p.hld * 0.7;
+
 /** 직전 시즌(또는 진행 중 시즌) 1군 기록 */
 export function latestLine(p: Player): { bat?: BatLine; pit?: PitLine } {
   if ((p.bat && p.bat.pa >= 50) || (p.pit && p.pit.outs >= 30)) return { bat: p.bat, pit: p.pit };

@@ -1,5 +1,6 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
 import { CARE_COST, DIFF, OFFICES } from './data/config';
+import { careFactor, rentFactor } from './founding';
 import { addNews, addReputation, addTrust, clients, nextId, won } from './util';
 
 /**
@@ -36,11 +37,13 @@ export function payCommissions(s: GameState) {
   }
 }
 
+/** 본사 지역과 경영 철학을 반영한 월 임대료 (난이도 배율 제외) */
+export const rentOf = (s: GameState, level: number) => Math.round(OFFICES[level].rent * rentFactor(s.agency.region, s.agency.philosophy));
 export function monthlyCosts(s: GameState) {
   const f = DIFF[s.difficulty].cost;
-  const rent = Math.round(OFFICES[s.agency.office].rent * f);
+  const rent = Math.round(OFFICES[s.agency.office].rent * rentFactor(s.agency.region, s.agency.philosophy) * f);
   const staff = s.agency.staff.reduce((n, x) => n + x.salary, 0);
-  const care = Math.round(clients(s).reduce((n, p) => n + CARE_COST + p.fame * 0.4, 0) * f);
+  const care = Math.round(clients(s).reduce((n, p) => n + CARE_COST + p.fame * 0.4, 0) * f * careFactor(s.agency.philosophy));
   return { rent, staff, care, total: rent + staff + care };
 }
 export function expectedMonthlyFee(s: GameState) {

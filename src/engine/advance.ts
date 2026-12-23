@@ -5,6 +5,7 @@ import { TEAMS } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
 import { isPayday, issueBill, payCommissions, post, feeOf, resolveBill } from './finance';
 import { npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
+import { learn } from './founding';
 import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
   declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
@@ -199,6 +200,7 @@ function sponsor(s: GameState, it: InboxItem, opt: string, done: (m: string) => 
   post(s, `sponsor:${it.id}`, '광고 수수료', fee, `${p.name} · ${it.data?.brand} 광고 계약 ${SPONSOR_FEE}%`, p.id);
   addTrust(p, 3);
   addReputation(s, 0.3);
+  learn(s, 'market', 0.3);
   p.fame = Math.min(100, p.fame + 1);
   addNews(s, '계약', `${p.name}, ${it.data?.brand} 광고 모델 발탁`, `${josa(s.agency.name, '이/가')} 계약을 주선했다.`, { playerId: p.id });
   return done('광고 계약을 승인했습니다.');

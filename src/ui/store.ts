@@ -4,9 +4,9 @@ import type { GameState } from '../engine/types';
 import * as db from '../save/db';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
-interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null }
+interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null }
 
-let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null };
+let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<AppState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -70,7 +70,16 @@ export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}):
   }
 }
 
-export function startGame(g: GameState) { commit(g); flush(); }
+/* 새 게임: 창립 연출이 끝나거나 건너뛰면 대시보드로 들어간다. savedAt이 null이면 아직 저장되지 않은 게임이다. */
+let introSaved: string | null = null;
+export function playIntro(g: GameState, savedAt: string | null) { introSaved = savedAt; set({ intro: g }); }
+export function enterIntro() {
+  const g = state.intro;
+  if (!g || state.game) return;
+  if (introSaved) openGame({ ...g, savedAt: introSaved }); else commit(g);
+  go('home');
+}
+export const endIntro = () => set({ intro: null });
 export function openGame(g: GameState) { dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null }); }
 export function exitGame() { flush(); set({ game: null }); }
 export function replaceGame(g: GameState) { commit(g); }

@@ -9,6 +9,7 @@ import { marketSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
 import { quickBat, quickPit } from './sim';
 import { feeOf, post } from './finance';
+import { effect } from './founding';
 import { createNegotiation, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 
@@ -59,7 +60,7 @@ export function postingBlock(s: GameState, p: Player): string | null {
 }
 export function postingChance(s: GameState, p: Player): number {
   const left = Math.max(0, (p.contract?.endYear ?? s.year) - s.year);
-  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + staffSkill(s, '계약 담당자') / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0), 0.15, 0.92);
+  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + staffSkill(s, '계약 담당자') / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0), 0.15, 0.92);
 }
 export function requestPosting(s: GameState, pid: string): Result {
   const p = s.players[pid];

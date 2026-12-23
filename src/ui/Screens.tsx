@@ -6,7 +6,8 @@ import { ageOf, clients, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, W
 import { avg, era, ip, latestLine, lineText, ops, rate3, whip } from '../engine/stats';
 import { marketValue, visible } from '../engine/value';
 import { phase, resolveInbox, upcoming } from '../engine/advance';
-import { expectedMonthlyFee, monthlyCosts, summarize } from '../engine/finance';
+import { expectedMonthlyFee, monthlyCosts, rentOf, summarize } from '../engine/finance';
+import { GOALS, ORIGINS, PHILOSOPHY, SKILLS } from '../engine/founding';
 import { missionLimit, recruitBlock, recruitChance, startMission, wishes } from '../engine/recruiting';
 import { fire, hire, moveOffice } from '../engine/management';
 import { ranking } from '../engine/rivals';
@@ -14,6 +15,8 @@ import { standings } from '../engine/season';
 import { Confirm, Empty, Panel, Photo, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
 import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
+import { AgencyLogo, AgentPhoto } from './Brand';
+import { goToGoal } from './Intro';
 import { act, go, openPlayer, useGame } from './store';
 
 /* ---------- 대시보드 ---------- */
@@ -55,6 +58,7 @@ export function Dashboard() {
     <div className="page"><div className="two">
       <div className="stack">
         {!mine.length && <Panel title="첫 선수를 찾아보세요"><p>선수 시장에서 조건에 맞는 선수를 고르고 계약을 제안하세요. 명성이 낮을 때는 2군 선수나 아마추어 유망주, 소속 에이전시가 없는 선수의 성공률이 높습니다.</p><div className="row" style={{ marginTop: 10 }}><button className="btn pri" onClick={() => go('market')}>선수 시장 열기</button><button className="btn" onClick={() => go('scout')}>유망주 발굴</button></div></Panel>}
+        {g.agency.firstGoal && !g.agency.firstGoalDone && <Panel title="첫 영입 목표" extra={<button className="btn sm pri" onClick={() => goToGoal(g.agency.firstGoal!)}>선수 찾기</button>}><b>{GOALS[g.agency.firstGoal].label}</b><p className="sub">{GOALS[g.agency.firstGoal].desc} 달성하면 명성이 오릅니다.</p></Panel>}
         <Inbox />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
           <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
@@ -93,6 +97,8 @@ export function Clients() {
 const PAGE = 40;
 const init = { q: '', status: '', pos: '', team: '', age: '', ovr: '', access: 'open', short: false };
 let kept = { ...init };
+/** 다른 화면에서 조건을 정해 선수 시장을 연다 */
+export const presetMarket = (p: Partial<typeof init>) => { kept = { ...init, ...p }; };
 /** 선수가 원하는 조건을 그대로 제시했을 때의 성공률 */
 const odds = (g: GameState, p: Player) => { const w = wishes(g, p); return recruitChance(g, p, w.fee, w.years); };
 export function Market() {
@@ -241,16 +247,20 @@ function Post() {
 /* ---------- 에이전시 경영 ---------- */
 export function AgencyView() {
   const g = useGame();
-  const [tab, setTab] = useState<'money' | 'staff' | 'office' | 'rank'>('money');
+  const [tab, setTab] = useState<'money' | 'staff' | 'office' | 'rank' | 'me'>('money');
   const [ask, setAsk] = useState<Ask | null>(null);
   const a = g.agency, o = OFFICES[a.office];
   return (
-    <div className="page"><Tabs label="에이전시 경영" value={tab} onChange={setTab} tabs={[['money', '재정'], ['staff', '직원'], ['office', '사무실'], ['rank', '업계 순위']]} />
+    <div className="page"><Tabs label="에이전시 경영" value={tab} onChange={setTab} tabs={[['money', '재정'], ['staff', '직원'], ['office', '사무실'], ['rank', '업계 순위'], ['me', '에이전트']]} />
       {tab === 'money' && <Money />}
       {tab === 'staff' && <div className="half">
         <Panel title={`직원 ${a.staff.length} / ${o.staff}명`} flush>{a.staff.length ? <ul className="items">{a.staff.map((x) => <li key={x.id} className="row"><div className="grow"><b>{x.name}</b> <span className="sub">{x.role}</span><div className="small num">능력 {x.skill} · 월급 {won(x.salary)}</div></div><button className="btn sm danger" onClick={() => setAsk({ title: `${x.name} 직원을 내보낼까요?`, body: `퇴직금으로 한 달 치 급여 ${won(x.salary)}을 지급합니다.`, yes: '퇴직 처리', danger: true, run: () => act((s) => fire(s, x.id)) })}>퇴직</button></li>)}</ul> : <Empty>아직 직원이 없습니다. 스카우터는 발굴, 계약 담당자는 연봉 협상, 홍보 담당자는 영입과 광고에 도움이 됩니다. 직원 1명당 주간 활동력도 2 늘어납니다.</Empty>}</Panel>
         <Panel title="지원자" extra={<span className="sub small">매월 1일 교체</span>} flush><ul className="items">{a.candidates.map((x) => <li key={x.id} className="row"><div className="grow"><b>{x.name}</b> <span className="sub">{x.role}</span><div className="small num">능력 {x.skill} · 월급 {won(x.salary)}</div></div><button className="btn sm" disabled={a.staff.length >= o.staff} onClick={() => setAsk({ title: `${x.name} ${x.role}, 채용할까요?`, body: `다음 달부터 매월 ${won(x.salary)}의 급여가 운영비 결재에 포함됩니다. 현재 자금은 ${won(a.cash)}입니다.`, yes: '채용', run: () => act((s) => hire(s, x.id)) })}>채용</button></li>)}</ul></Panel></div>}
-      {tab === 'office' && <Panel title="사무실" flush><div className="scroll"><table><thead><tr><th>규모</th><th className="r">월 임대료</th><th className="r">직원</th><th className="r">선수</th><th className="r">이전 비용</th><th /></tr></thead><tbody>{OFFICES.map((x, i) => <tr key={x.name} className={i === a.office ? 'me' : ''}><td className="b nw">{x.name}</td><td className="r">{won(x.rent)}</td><td className="r">{x.staff}명</td><td className="r">{x.clients}명</td><td className="r">{i > a.office ? won(x.price) : '-'}</td><td className="r">{i === a.office ? <span className="tag gold">사용 중</span> : <button className="btn sm" disabled={i > a.office && a.cash < x.price} onClick={() => setAsk({ title: `${josa(x.name, '으로/로')} 이전할까요?`, body: `${i > a.office ? `이전 비용 ${won(x.price)}을 지금 지출합니다. ` : ''}월 임대료는 ${won(x.rent)}입니다.`, yes: '이전', run: () => act((s) => moveOffice(s, i)) })}>이전</button>}</td></tr>)}</tbody></table></div></Panel>}
+      {tab === 'office' && <Panel title="사무실" flush><div className="scroll"><table><thead><tr><th>규모</th><th className="r">월 임대료</th><th className="r">직원</th><th className="r">선수</th><th className="r">이전 비용</th><th /></tr></thead><tbody>{OFFICES.map((x, i) => <tr key={x.name} className={i === a.office ? 'me' : ''}><td className="b nw">{x.name}</td><td className="r">{won(rentOf(g, i))}</td><td className="r">{x.staff}명</td><td className="r">{x.clients}명</td><td className="r">{i > a.office ? won(x.price) : '-'}</td><td className="r">{i === a.office ? <span className="tag gold">사용 중</span> : <button className="btn sm" disabled={i > a.office && a.cash < x.price} onClick={() => setAsk({ title: `${josa(x.name, '으로/로')} 이전할까요?`, body: `${i > a.office ? `이전 비용 ${won(x.price)}을 지금 지출합니다. ` : ''}월 임대료는 ${won(rentOf(g, i))}입니다.`, yes: '이전', run: () => act((s) => moveOffice(s, i)) })}>이전</button>}</td></tr>)}</tbody></table></div></Panel>}
+      {tab === 'me' && <div className="half">
+        <Panel title="에이전트"><div className="row" style={{ gap: 14, alignItems: 'flex-start' }}><AgentPhoto a={g.agent} size={104} /><dl className="kv grow"><dt>이름</dt><dd>{g.agent.name}</dd><dt>나이</dt><dd>{g.agent.age + g.year - Number(g.startDate.slice(0, 4))}세</dd>{g.agent.region && <><dt>출신 지역</dt><dd>{g.agent.region}</dd></>}{g.agent.origin && <><dt>이전 직업</dt><dd>{ORIGINS[g.agent.origin].label}</dd></>}</dl></div>
+          <div className="skills" style={{ marginTop: 14 }}>{SKILLS.map(([k, label, hint]) => <div key={k}><div className="skill"><span>{label}</span><span className="bar"><i style={{ width: `${g.agent.skills[k]}%` }} /></span><b className="num">{Math.floor(g.agent.skills[k])}</b></div><p className="sub small">{hint}</p></div>)}</div></Panel>
+        <Panel title="회사"><div className="row" style={{ gap: 14, alignItems: 'flex-start' }}><AgencyLogo a={a} size={64} /><dl className="kv grow"><dt>상호</dt><dd>{a.name}</dd>{a.region && <><dt>본사</dt><dd>{a.region}</dd></>}<dt>창립</dt><dd>{fmtDate(g.startDate)}</dd>{a.philosophy && <><dt>경영 철학</dt><dd>{PHILOSOPHY[a.philosophy].label}<div className="sub small">{PHILOSOPHY[a.philosophy].desc}</div></dd></>}</dl></div></Panel></div>}
       {tab === 'rank' && <Panel title="업계 순위" extra={<span className="sub small">명성과 소속 선수 연봉 총액 기준</span>} flush><div className="scroll"><table><thead><tr><th className="r">순위</th><th>에이전시</th><th className="r">명성</th><th className="r">선수</th><th className="r">연봉 총액</th><th className="r hm">자본</th><th className="hm">전문 분야</th><th className="hm">영업 성향</th><th className="r hm">협상력</th></tr></thead><tbody>{ranking(g).map((r) => <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r">{r.rank}</td><td className="b">{r.name}</td><td className="r">{r.reputation.toFixed(1)}</td><td className="r">{r.n}</td><td className="r">{won(r.pay)}</td><td className="r hm">{won(r.cash)}</td><td className="hm">{r.specialty}</td><td className="hm">{r.style}</td><td className="r hm">{r.negotiation || '-'}</td></tr>)}</tbody></table></div></Panel>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </div>

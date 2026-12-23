@@ -22,7 +22,7 @@ export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; pla
 
 const POS = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 
-export function applyRosterPatch(state: GameState, raw: unknown): { state: GameState; updated: number; added: number } {
+export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number } {
   const patch = raw as RosterPatch;
   if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players)) throw new Error('로스터 패치 파일이 아닙니다.');
   const s = structuredClone(state);
@@ -40,7 +40,9 @@ export function applyRosterPatch(state: GameState, raw: unknown): { state: GameS
     num(x.age, 15, 50, '나이'); num(x.pot, 20, 99, '잠재력'); num(x.salary, MIN_SALARY, 1000000, '연봉');
     num(x.endYear, s.year, s.year + 10, '계약 종료 연도'); num(x.fame, 0, 100, '인지도'); num(x.service, 0, 25, '1군 시즌');
     let p = x.id ? s.players[x.id] : x.match ? Object.values(s.players).find((q) => q.teamId === x.match!.teamId && q.name === x.match!.name) : undefined;
-    if ((x.id || x.match) && !p) throw new Error(`${at}: 대상 선수를 찾을 수 없습니다.`);
+    // 새 게임에서는 선수 id가 다른 게임의 것이므로, 맞는 프로 선수가 없으면 새로 추가한다
+    if (opt.create && x.name && x.pos && x.teamId && x.age !== undefined && p?.status !== '프로') p = undefined;
+    else if ((x.id || x.match) && !p) throw new Error(`${at}: 대상 선수를 찾을 수 없습니다.`);
     if (!p) {
       if (!x.name || !x.pos || !x.teamId || x.age === undefined) throw new Error(`${at}: 새 선수에는 name, pos, teamId, age가 필요합니다.`);
       p = makePlayer(s, new Set(), { pos: x.pos, age: x.age, ovr: 55, teamId: x.teamId });
@@ -56,7 +58,11 @@ export function applyRosterPatch(state: GameState, raw: unknown): { state: GameS
     }
     if (x.name) p.name = x.name.trim();
     if (x.age !== undefined) p.birthYear = s.year - x.age;
-    if (x.nationality) p.nationality = String(x.nationality);
+    if (x.nationality && x.nationality !== p.nationality) {
+      const home = (n: string) => n === '대한민국';
+      if (home(x.nationality) !== home(p.nationality)) { p.agencyId = home(x.nationality) ? null : 'overseas'; p.agent = null; delete p.faceId; delete p.rivalBid; }
+      p.nationality = String(x.nationality);
+    }
     if (x.hand) p.hand = String(x.hand);
     if (x.photo) p.photo = x.photo;
     if (x.fame !== undefined) p.fame = x.fame;

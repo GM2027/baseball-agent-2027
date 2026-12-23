@@ -86,3 +86,8 @@ export function useSort<K extends string>(init: K, desc = true) {
   );
   return { ...s, Th };
 }
+
+export function FileButton({ label, accept, onFile, pri }: { label: string; accept: string; onFile: (f: File) => void; pri?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return <><button className={`btn ${pri ? 'pri' : ''}`} onClick={() => ref.current?.click()}>{label}</button><input ref={ref} hidden type="file" accept={accept} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} /></>;
+}

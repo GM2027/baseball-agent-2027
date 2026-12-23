@@ -3,7 +3,22 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+
+export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
+export type AgentSkills = Record<SkillKey, number>;
+export type AgentOrigin = 'player' | 'scout' | 'front' | 'marketing' | 'rookie';
+export type Philosophy = 'care' | 'deal' | 'youth' | 'star' | 'lean';
+export type FirstGoal = 'prospect' | 'free' | 'pro';
+export interface AgentProfile {
+  name: string;
+  age: number;
+  skills: AgentSkills;
+  origin?: AgentOrigin;
+  region?: string;
+  faceId?: string;
+  photo?: string;
+}
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Position = 'SP' | 'RP' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF';
@@ -211,6 +226,15 @@ export interface Agency {
   ap: number;
   overdue: number;
   deferCount: number;
+  /** 'm1'~'m8' 기본 로고 또는 업로드한 이미지 데이터 */
+  logo?: string;
+  color?: string;
+  region?: string;
+  philosophy?: Philosophy;
+  firstGoal?: FirstGoal;
+  firstGoalDone?: boolean;
+  /** 첫 진입 때 영입 목표를 물어봐야 하는 상태 */
+  goalAsk?: boolean;
 }
 
 export type LedgerCategory =
@@ -316,7 +340,7 @@ export interface GameState {
   date: string;
   year: number;
   difficulty: Difficulty;
-  agent: { name: string; age: number };
+  agent: AgentProfile;
   agency: Agency;
   players: Record<string, Player>;
   teams: Record<string, TeamState>;

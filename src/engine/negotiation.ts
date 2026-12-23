@@ -7,6 +7,7 @@ import {
 } from './util';
 import { faYears, marketSalary, targetSalary, valueOvr } from './value';
 import { feeOf, post } from './finance';
+import { effect, learn } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS } from './overseas';
 
@@ -17,7 +18,7 @@ export const totalOf = (o: { salary: number; years: number; bonus: number; incen
   (o.salary + o.incentive) * o.years + o.bonus;
 
 export const negoPower = (s: GameState) =>
-  (1 + s.agency.reputation * 0.0006 + staffSkill(s, '계약 담당자') * 0.0008) * DIFF[s.difficulty].ceiling;
+  (1 + s.agency.reputation * 0.0006 + staffSkill(s, '계약 담당자') * 0.0008 + effect.nego(s)) * DIFF[s.difficulty].ceiling;
 
 export const activeContract = (s: GameState, p: Player) =>
   !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
@@ -195,6 +196,7 @@ export function counter(s: GameState, negId: string, teamId: string, t: Terms): 
   const err = validateTerms(n, o, t);
   if (err) return { ok: false, msg: err };
   const club = teamName(teamId);
+  learn(s, 'nego', 0.06);
   const ask = annual(t), cur = annual(o), ratio = ask / o.ceiling;
   const say = (text: string, ok = true) => { n.log.unshift({ date: s.date, text }); return { ok, msg: text }; };
   if (ratio <= 1 || ask <= cur) {
@@ -288,6 +290,7 @@ export function signDeal(s: GameState, negId: string, teamId: string): { ok: boo
   const total = totalOf(o);
   addReputation(s, clamp(Math.sqrt(total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3));
   const text = n.kind === '연봉' ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;
+  learn(s, 'nego', 0.5);
   addNews(s, '계약', `${p.name}, ${josa(teamName(teamId), '과/와')} ${text}에 계약`, `${s.agency.name} ${s.agent.name} 에이전트가 협상을 맡았다. 계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}, 연간 인센티브 최대 ${won(o.incentive)}.${L && n.kind === '해외' ? ` ${josa(teamName(from), '은/는')} 포스팅 비용 ${won(tidy(total * L.postingFee))}을 받는다.` : ''}`, { playerId: p.id, teamId, mine: true });
   if (p.goal === 'FA 대박' && n.kind === 'FA' && ratio >= 1.02 && !p.goalDone) { p.goalDone = true; addTrust(p, 10); addReputation(s, 2); }
   return { ok: true, msg: `계약 체결: ${text}` };

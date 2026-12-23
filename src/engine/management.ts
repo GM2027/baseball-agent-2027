@@ -7,7 +7,8 @@ import {
   addDays, addNews, addReputation, addTrust, chance, clamp, clients, diffDays, fmtShort, int, josa, nextId, pick, range, staffSkill, tidy, won,
 } from './util';
 import { targetSalary } from './value';
-import { canPay, feeOf, post } from './finance';
+import { canPay, feeOf, post, rentOf } from './finance';
+import { effect, learn } from './founding';
 import type { Result } from './recruiting';
 import { leave, rivalSign } from './recruiting';
 
@@ -32,7 +33,8 @@ export function meet(s: GameState, pid: string): Result {
   p.lastMeeting = s.date;
   const first = !p.favKnown;
   p.favKnown = true;
-  const gain = Math.round((range(s, 2.5, 6) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0)) * 10) / 10;
+  const gain = Math.round((range(s, 2.5, 6) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * 10) / 10;
+  learn(s, 'care', 0.08);
   addTrust(p, gain);
   return { ok: true, msg: `${josa(p.name, '과/와')} 면담했습니다. 신뢰도 +${gain}.${first ? ` 희망 구단은 ${p.favTeams.map(teamShort).join(', ')}입니다.` : ''}` };
 }
@@ -42,7 +44,8 @@ export function clubMeeting(s: GameState, pid: string): Result {
   const b = block.club(s, p); if (b) return no(b);
   s.agency.ap--;
   s.done[`club:${p.id}:${s.date.slice(0, 7)}`] = true;
-  const prob = clamp(0.3 + s.agency.reputation / 220 + staffSkill(s, '계약 담당자') / 400 + (p.ovr - 55) * 0.012, 0.15, 0.85);
+  const prob = clamp(0.3 + s.agency.reputation / 220 + staffSkill(s, '계약 담당자') / 400 + (p.ovr - 55) * 0.012 + effect.club(s), 0.15, 0.85);
+  learn(s, 'network', 0.15);
   if (chance(s, prob)) {
     p.favorUntil = addDays(s.date, 30);
     addTrust(p, 4);
@@ -58,6 +61,7 @@ export function train(s: GameState, pid: string): Result {
   p.trainUntil = addDays(s.date, 30);
   post(s, `train:${nextId(s, 't')}`, '훈련·재활 지원', -TRAIN_COST, `${p.name} 개인 훈련 지원`, p.id);
   addTrust(p, 2);
+  learn(s, 'care', 0.08);
   return { ok: true, msg: `${p.name}의 개인 훈련을 30일 동안 지원합니다.` };
 }
 
@@ -70,12 +74,13 @@ export function rehab(s: GameState, pid: string): Result {
   p.injury!.until = addDays(p.injury!.until, -cut);
   post(s, `rehab:${nextId(s, 't')}`, '훈련·재활 지원', -REHAB_COST, `${p.name} 재활 지원`, p.id);
   addTrust(p, 4);
+  learn(s, 'care', 0.08);
   return { ok: true, msg: `전문 재활로 복귀가 ${cut}일 앞당겨집니다.` };
 }
 
 const BRANDS = ['한결 은행', '비상 스포츠', '새참 식품', '푸른 음료', '모아 카드', '든든 보험', '바로 렌터카', '별빛 게임즈', '산들 화장품', '굿핏 의류', '온누리 통신', '정성 치킨'];
 export function sponsorOffer(s: GameState, p: Player): InboxItem {
-  const amount = Math.max(50, tidy(40 * Math.exp(p.fame * 0.065) * range(s, 0.7, 1.4) * (1 + staffSkill(s, '홍보 담당자') / 250)));
+  const amount = Math.max(50, tidy(40 * Math.exp(p.fame * 0.065) * range(s, 0.7, 1.4) * (1 + staffSkill(s, '홍보 담당자') / 250) * effect.sponsorPay(s)));
   const brand = pick(s, BRANDS);
   const it: InboxItem = {
     id: nextId(s, 'i'), type: 'sponsor', blocking: false, date: s.date, expires: addDays(s.date, 14), playerId: p.id, amount,
@@ -91,7 +96,8 @@ export function pitchSponsor(s: GameState, pid: string): Result {
   const b = block.sponsor(s, p); if (b) return no(b);
   s.agency.ap--;
   p.lastSponsorPitch = s.date;
-  if (chance(s, clamp(0.12 + p.fame / 110 + staffSkill(s, '홍보 담당자') / 300, 0.1, 0.9))) {
+  learn(s, 'market', 0.25);
+  if (chance(s, clamp(0.12 + p.fame / 110 + staffSkill(s, '홍보 담당자') / 300 + effect.sponsor(s), 0.1, 0.9))) {
     const it = sponsorOffer(s, p);
     return { ok: true, msg: `${it.title}이 도착했습니다. 대시보드의 결재함에서 확인하세요.` };
   }
@@ -103,7 +109,7 @@ export function monthlyClients(s: GameState) {
   const m = Number(s.date.slice(5, 7));
   for (const p of clients(s)) {
     const gap = p.lastMeeting ? diffDays(p.lastMeeting, s.date) : 999;
-    if (gap > 60) addTrust(p, p.priority === '세심한 관리' ? -4 : -2.5);
+    if (gap > 60) addTrust(p, (p.priority === '세심한 관리' ? -4 : -2.5) * effect.decay(s));
     if ((p.status === '프로' || p.status === '해외') && chance(s, clamp((p.fame - 15) / 420 + staffSkill(s, '홍보 담당자') / 900, 0, 0.35))) sponsorOffer(s, p);
     if (s.inbox.some((i) => i.type === 'issue' && i.playerId === p.id)) continue;
     const temper = p.personality === '다혈질' ? 1.6 : p.personality === '야심' ? 1.3 : p.personality === '낙천' ? 0.5 : 1;
@@ -156,6 +162,7 @@ export function resolveIssue(s: GameState, it: InboxItem, opt: string): Result {
   }
   s.agency.ap--;
   p.lastMeeting = s.date;
+  learn(s, 'care', 0.12);
   addTrust(p, 4);
   return { ok: true, msg: `${josa(p.name, '이/가')} 이야기를 듣고 마음을 풀었습니다. 신뢰도 +4.` };
 }
@@ -194,6 +201,6 @@ export function moveOffice(s: GameState, level: number): Result {
   if (cost) post(s, `office:${nextId(s, 'o')}`, '사무실 확장', -cost, `${o.name} 이전`);
   if (level > s.agency.office) addReputation(s, 2 * level);
   s.agency.office = level;
-  addNews(s, '에이전시', `${s.agency.name}, ${o.name}(으)로 이전`, `월 임대료 ${won(o.rent)}, 직원 ${o.staff}명, 선수 ${o.clients}명까지 수용합니다.`, { mine: true });
+  addNews(s, '에이전시', `${s.agency.name}, ${o.name}(으)로 이전`, `월 임대료 ${won(rentOf(s, level))}, 직원 ${o.staff}명, 선수 ${o.clients}명까지 수용합니다.`, { mine: true });
   return { ok: true, msg: `${josa(o.name, '으로/로')} 이전했습니다.` };
 }

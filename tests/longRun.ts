@@ -1,26 +1,27 @@
 /** 여러 시즌을 진행하며 매일 불변식을 검사한다. 시드별 파일로 나눠 병렬 실행한다. */
 import { expect } from 'vitest';
 import type { Difficulty, GameState } from '../src/engine/types';
-import { newGame } from '../src/engine/newGame';
+import { newGame, type NewGameOptions } from '../src/engine/newGame';
 import { START_CASH } from '../src/engine/data/config';
 import { addDays } from '../src/engine/util';
 import { play } from './bot';
 
-const start = (seed: number, difficulty: Difficulty) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty, slot: 1, seed });
-const ledgerOk = (s: GameState) => {
-  expect(s.agency.cash).toBe(START_CASH + s.ledger.reduce((n, l) => n + l.amount, 0));
+const start = (seed: number, difficulty: Difficulty, extra: Partial<NewGameOptions>) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty, slot: 1, seed, ...extra });
+const ledgerOk = (s: GameState, base: number) => {
+  expect(s.agency.cash).toBe(base + s.ledger.reduce((n, l) => n + l.amount, 0));
   expect(new Set(s.ledger.map((l) => l.key)).size).toBe(s.ledger.length);
 };
 
-export function longRun(seed: number, diff: Difficulty) {
-    const s = start(seed, diff);
+export function longRun(seed: number, diff: Difficulty, extra: Partial<NewGameOptions> = {}) {
+    const base = extra.capital ?? START_CASH;
+    const s = start(seed, diff, extra);
     let lastDate = s.date;
     let checked = 0;
     play(s, 365 * 3, (g) => {
       expect(g.date).toBe(addDays(lastDate, 1));
       lastDate = g.date;
       expect(g.year).toBe(Number(g.date.slice(0, 4)));
-      if (g.date.endsWith('-06')) ledgerOk(g);
+      if (g.date.endsWith('-06')) ledgerOk(g, base);
       // 정규시즌 종료일: 타자·투수 기록과 순위의 총합이 일치해야 한다
       if (g.post && !checked && g.schedule.every((x) => x.done)) {
         checked = 1;
@@ -58,5 +59,5 @@ export function longRun(seed: number, diff: Difficulty) {
       const n = Object.values(s.players).filter((p) => p.teamId === id).length;
       expect(n).toBeGreaterThan(38); expect(n).toBeLessThan(66);
     }
-    ledgerOk(s);
+    ledgerOk(s, base);
 }

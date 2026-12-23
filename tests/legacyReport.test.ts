@@ -4,9 +4,11 @@ import { newGame } from '../src/engine/newGame';
 import { play } from './bot';
 import { ACHIEVEMENTS, careerPoints, GRADES, myParts, myScore } from '../src/engine/legacy';
 import { worldRanking } from '../src/engine/rivals';
+import { features } from '../src/engine/features';
 import { clients, won } from '../src/engine/util';
 
 test.runIf(process.env.LEGACY)('legacy', () => {
+  features.global = process.env.GLOBAL === '1';
   const s = newGame({ agentName: '봇', agentAge: 35, agencyName: '봇 에이전시', difficulty: 'normal', slot: 1, seed: Number(process.env.LEGACY) });
   const top = () => worldRanking(s).slice(0, 4).map((r) => `${r.name}(${r.area}) ${r.score.toFixed(1)}[${Object.values(r.parts).map((v) => Math.round(v)).join('/')}]`).join(' ');
   const rows = ['시작 ' + top()], seen = new Set<string>(), pts: number[] = [];

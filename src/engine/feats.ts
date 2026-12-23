@@ -1,5 +1,6 @@
 /** 에이전시 실적과 종합 점수. 우리 회사, 국내 경쟁사, 해외 회사에 모두 같은 식을 쓴다. */
 import type { Feats, GameState } from './types';
+import { features } from './features';
 
 export const emptyFeats = (): Feats => ({ total: 0, deals: 0, mvp: 0, roy: 0, titles: 0, best: 0, nat: 0, abroad: 0, majors: 0 });
 export const featsOf = (s: GameState, id: string | null): Feats | undefined => (id === 'me' ? s.legacy.feats : id ? s.rivals.find((r) => r.id === id)?.feats : undefined);
@@ -27,4 +28,6 @@ const fill = (v: number, k: number) => 100 * (1 - Math.exp(-Math.max(0, v) / k))
 export const partsOf = (f: Feats, reputation: number, skill: number): Parts => ({
   play: fill(skill, 220), deal: 100 * Math.min(1, Math.pow(f.total / 2e8, 0.4)), award: fill(f.mvp * 5 + f.roy * 3 + f.titles * 2 + f.best + f.nat * 0.3, 60), abroad: fill(f.majors * 2 + (f.abroad - f.majors), 8), rep: reputation,
 });
-export const scoreOf = (p: Parts) => PARTS.reduce((n, [k, , w]) => n + p[k] * w, 0);
+/** 점수에 쓰는 항목과 비중. 해외 진출이 잠겨 있으면 그 비중을 나머지 항목에 비례해 나눈다. */
+export const activeParts = () => (features.global ? PARTS : PARTS.filter(([k]) => k !== 'abroad').map(([k, label, w, hint]) => [k, label, w / 0.9, hint] as (typeof PARTS)[number]));
+export const scoreOf = (p: Parts) => activeParts().reduce((n, [k, , w]) => n + p[k] * w, 0);

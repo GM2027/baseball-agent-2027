@@ -17,6 +17,9 @@ import { assignFaces, FACE_COUNT, REMOVED_FACES } from '../src/engine/faces';
 import { upgrade } from '../src/save/migrate';
 import { START_CASH } from '../src/engine/data/config';
 import { decide } from './bot';
+import { features } from '../src/engine/features';
+
+features.global = true;
 
 const start = (seed = 7) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty: 'normal', slot: 1, seed });
 function star(s: GameState, pos = 'SP'): Player {

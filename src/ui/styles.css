@@ -1,7 +1,3 @@
-/* 후원 버튼 전용 글꼴: 버튼에 쓰는 글자만 불러온다 (SIL OFL 1.1) */
-@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; src: url('/fonts/gowun-batang-117.woff2') format('woff2'); unicode-range: U+BC1C, U+D6C4; }
-@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; src: url('/fonts/gowun-batang-118.woff2') format('woff2'); unicode-range: U+AC1C, U+C790, U+C6D0; }
-@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; src: url('/fonts/gowun-batang-119.woff2') format('woff2'); unicode-range: U+D558, U+AE30; }
 /* 화면 모드: 기본은 다크. 시작화면과 창립 연출은 사진이 어두워 항상 다크 색을 쓴다. */
 :root, .title, .intro, .lg-up, .lg-end, .dlc {
   --bg: #0b1424; --panel: #111d32; --raise: #182842; --line: #24354f; --text: #eef1f5; --sub: #9dacc1; --gold: #d9b566; --gold-d: #3a3320; --fill: #d9b566;
@@ -130,7 +126,6 @@ dialog.narrow { width: min(440px, calc(100vw - 24px)); }
 .plate.gold { background-image: url('/ui/btn-gold.webp'); } .plate.silver { background-image: url('/ui/btn-silver.webp'); }
 .plate.cont { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 7%; } .plate.cont small { font-weight: 500; font-size: 12.5px; color: #e3cb92; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plate:hover:not(:disabled) { filter: brightness(1.25); } .plate:active:not(:disabled) { transform: translateY(1px); } .plate:disabled { opacity: .5; cursor: not-allowed; }
-.support { display: grid; place-items: center; aspect-ratio: 760 / 147; width: 100%; max-width: 320px; padding-left: 20px; background: url('/ui/btn-support.webp') center / 100% 100% no-repeat; color: #4d321c; font: 700 21px/1 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; text-decoration: none; white-space: nowrap; transition: filter .15s; } .title .support { position: absolute; z-index: 1; right: max(32px, env(safe-area-inset-right)); bottom: calc(32px + env(safe-area-inset-bottom)); width: 260px; font-size: 18px; } .support:hover { filter: brightness(1.06); } .support:active { transform: translateY(1px); }
 .title .links { display: flex; gap: 18px; font-size: 13px; color: #c4cfdb; flex-wrap: wrap; } .title a.txt, a.txt { color: #e3cb92; text-underline-offset: 3px; }
 .mybrand { display: flex; align-items: center; gap: 8px; padding: 0 10px 12px; font-size: 13px; line-height: 1.3; min-width: 0; }
 .alogo.tile { box-sizing: border-box; }
@@ -265,6 +260,6 @@ dialog.dlc { position: fixed; inset: 0; width: 100vw; max-width: none; height: 1
 @media (max-width: 760px) and (orientation: portrait) {
   .title .art { width: 250vw; left: -21vw; }
   .title::after { content: ''; position: absolute; inset: 60vw 0 0; background: linear-gradient(#1a232d00, #1a232d 60vw); pointer-events: none; }
-  .title .support { right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 220px; font-size: 16px; } .title .menu { margin: 0 auto; padding-top: 47vw; padding-bottom: 90px; width: calc(100vw - 40px); z-index: 1; } .title .menu > nav { max-width: none; }
+  .title .menu { margin: 0 auto; padding-top: 47vw; padding-bottom: 40px; width: calc(100vw - 40px); z-index: 1; } .title .menu > nav { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

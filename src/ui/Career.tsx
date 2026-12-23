@@ -4,7 +4,7 @@ import type { AgentOrigin, Difficulty, Philosophy } from '../engine/types';
 import { DIFF, OFFICES, START_DATE } from '../engine/data/config';
 import { agencyName, koreanName } from '../engine/data/names';
 import { TEAMS } from '../engine/data/teams';
-import { budget, budgetError, CAPITALS, HOMETOWNS, OFFICE_REP, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, RESERVE_MONTHS, SKILLS, START_CLIENTS, START_REPS } from '../engine/founding';
+import { budget, budgetError, CAPITALS, HOMETOWNS, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, RESERVE_MONTHS, SKILLS, START_CLIENTS, START_REPS } from '../engine/founding';
 import { newGame, validateNewGame, type NewGameOptions } from '../engine/newGame';
 import { applyRosterPatch, type RosterPatch } from '../engine/rosterPatch';
 import { fmtDate, won } from '../engine/util';
@@ -126,8 +126,8 @@ function AgencyStep({ d, set }: StepProps) {
       </section>
       <section className="cbox">
         <Group title="본사 지역" hint="임대료가 다르고, 연고 구단 선수를 영입하기 쉬워집니다." cls="regions">{REGIONS.map((r) => <Choice key={r.id} name="region" checked={d.region === r.id} onPick={() => set({ region: r.id })} art={<>{TEAMS.filter((t) => t.city === r.id).map((t) => <Logo key={t.id} id={t.id} size={22} />)}</>} title={r.id}>임대료 {Math.round(r.rent * 100)}%</Choice>)}</Group>
-        <Group title="초기 사무실" cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={d.office === i} onPick={() => set({ office: i })} art={<Building level={i} />} title={o.name}>
-          <span className="ospec"><span>시설비</span><b>{o.price ? won(o.price) : '없음'}</b><span>월 임대료</span><b>{won(Math.round(o.rent * f))}</b><span>직원 · 선수</span><b>{o.staff}명 · {o.clients}명</b><span>명성</span><b>+{OFFICE_REP[i]}</b></span></Choice>)}</Group>
+        <Group title="초기 사무실" hint="소형 사무실에서 시작합니다. 더 큰 사무실은 게임 중 에이전시 경영의 사무실 탭에서 이전할 수 있습니다." cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={d.office === i} disabled={i > 0} why="창립 후 이전 가능" onPick={() => set({ office: 0 })} art={<Building level={i} />} title={o.name}>
+          <span className="ospec"><span>이전 비용</span><b>{o.price ? won(o.price) : '없음'}</b><span>월 임대료</span><b>{won(Math.round(o.rent * f))}</b><span>직원 · 선수</span><b>{o.staff}명 · {o.clients}명</b></span></Choice>)}</Group>
         <Group title="경영 철학" cls="phils">{(Object.keys(PHILOSOPHY) as Philosophy[]).map((k) => <Choice key={k} name="phil" checked={d.philosophy === k} onPick={() => set({ philosophy: k })} art={PHIL_ART[k]} title={PHILOSOPHY[k].label}>{PHILOSOPHY[k].desc}</Choice>)}</Group>
       </section>
     </div>
@@ -153,10 +153,10 @@ function CareerStep({ d, set, saves }: StepProps) {
     <div className="cgrid">
       <section className="cbox">
         <Group title="난이도" cls="c3">{(Object.keys(DIFF) as Difficulty[]).map((k) => <Choice key={k} name="diff" checked={d.difficulty === k} disabled={!fits({ difficulty: k }) && d.difficulty !== k} why="고정비를 감당할 수 없음" onPick={() => set({ difficulty: k })} title={DIFF[k].label}>{DIFF[k].desc}</Choice>)}</Group>
-        <Group title="시작 자본금" hint={`${OFFICES[d.office].name} 시설비와 ${RESERVE_MONTHS}개월 고정비를 낼 수 있는 금액만 고를 수 있습니다.`} cls="c5">{CAPITALS.map((c) => <Choice key={c} name="cap" checked={d.capital === c} disabled={!fits({ capital: c })} why="자본금 부족" onPick={() => set({ capital: c })} title={won(c)} />)}</Group>
+        <Group title="시작 자본금" hint={`${RESERVE_MONTHS}개월 고정비를 낼 수 있는 금액만 고를 수 있습니다.`} cls="c5">{CAPITALS.map((c) => <Choice key={c} name="cap" checked={d.capital === c} disabled={!fits({ capital: c })} why="자본금 부족" onPick={() => set({ capital: c })} title={won(c)} />)}</Group>
         <Group title="초기 소속 선수" cls="c4">{START_CLIENTS.map((n) => <Choice key={n} name="cli" checked={d.startClients === n} disabled={!fits({ startClients: n })} why="자본금 부족" onPick={() => set({ startClients: n })} title={n ? `${n}명` : '없음'} />)}</Group>
-        <Group title="시작 명성" cls="c4">{START_REPS.map((n, i) => <Choice key={n} name="rep" checked={d.startRep === n} onPick={() => set({ startRep: n })} title={['무명', '신생', '유망', '유명'][i]}>명성 {n}{OFFICE_REP[d.office] ? ` + ${OFFICE_REP[d.office]}` : ''}</Choice>)}</Group>
-        <dl className="kv budget"><dt>시작 자본금</dt><dd className="num">{won(b.capital)}</dd><dt>사무실 시설비</dt><dd className="num">{b.office ? `-${won(b.office)}` : '없음'}</dd><dt className="b">창립 후 자금</dt><dd className="num gold b">{won(b.left)}</dd><dt>예상 월 고정비</dt><dd className="num">약 {won(b.monthly)}</dd></dl>
+        <Group title="시작 명성" cls="c4">{START_REPS.map((n, i) => <Choice key={n} name="rep" checked={d.startRep === n} onPick={() => set({ startRep: n })} title={['무명', '신생', '유망', '유명'][i]}>명성 {n}</Choice>)}</Group>
+        <dl className="kv budget"><dt>시작 자본금</dt><dd className="num">{won(b.capital)}</dd><dt>예상 월 고정비</dt><dd className="num">약 {won(b.monthly)}</dd></dl>
       </section>
       <section className="cbox">
         <Group title="로스터" cls="c2">
@@ -182,8 +182,8 @@ function ReportStep({ d, saves }: StepProps) {
       <div className="rgrid">
         {part('대표 에이전트', [['이름', d.agentName.trim()], ['나이', `${d.agentAge}세`], ['출신 지역', d.hometown], ['이전 직업', o.label], ...SKILLS.map(([k, l]) => [l, o.skills[k]] as [string, ReactNode])])}
         {part('회사', [['본사', d.region], ['사무실', OFFICES[d.office].name], ['정원', `직원 ${OFFICES[d.office].staff}명, 선수 ${OFFICES[d.office].clients}명`], ['경영 철학', PHILOSOPHY[d.philosophy].label], ['대표 색상', <i key="c" className="dot" style={{ background: d.color }} />]])}
-        {part('재정', [['시작 자본금', won(b.capital)], ['시설비', b.office ? won(b.office) : '없음'], ['창립 후 자금', <b key="b">{won(b.left)}</b>], ['예상 월 고정비', `약 ${won(b.monthly)}`]])}
-        {part('커리어', [['난이도', DIFF[d.difficulty].label], ['초기 소속 선수', d.startClients ? `${d.startClients}명` : '없음'], ['시작 명성', d.startRep + OFFICE_REP[d.office]], ['로스터', d.roster ? d.roster.file : '기본 로스터'], ['자동 저장', d.autosave ? '켜기' : '끄기'], ['저장 슬롯', `슬롯 ${d.slot}`]])}
+        {part('재정', [['시작 자본금', won(b.capital)], ['예상 월 고정비', `약 ${won(b.monthly)}`]])}
+        {part('커리어', [['난이도', DIFF[d.difficulty].label], ['초기 소속 선수', d.startClients ? `${d.startClients}명` : '없음'], ['시작 명성', d.startRep], ['로스터', d.roster ? d.roster.file : '기본 로스터'], ['자동 저장', d.autosave ? '켜기' : '끄기'], ['저장 슬롯', `슬롯 ${d.slot}`]])}
       </div>
       <p className="rnote">{old ? `게임을 시작하면 슬롯 ${d.slot}의 ${old.agency} 저장이 이 게임으로 바뀝니다.` : `게임을 시작하면 슬롯 ${d.slot}에 저장합니다.`}</p>
     </section>
@@ -202,8 +202,8 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
   useEffect(() => { latest.current = d; }, [d]);
   const set = (p: Partial<Draft>) => {
     const next = { ...latest.current, ...p };
-    // 사무실·지역을 바꿔 자본금이 모자라게 되면 고를 수 있는 가장 적은 금액으로 올린다
-    if (('office' in p || 'region' in p || 'philosophy' in p) && !budget(next).ok) next.capital = CAPITALS.find((c) => budget({ ...next, capital: c }).ok) ?? next.capital;
+    // 지역·철학을 바꿔 자본금이 모자라게 되면 고를 수 있는 가장 적은 금액으로 올린다
+    if (('region' in p || 'philosophy' in p) && !budget(next).ok) next.capital = CAPITALS.find((c) => budget({ ...next, capital: c }).ok) ?? next.capital;
     latest.current = next; setErr(''); setDraft(next);
   };
   const move = (to: number) => {

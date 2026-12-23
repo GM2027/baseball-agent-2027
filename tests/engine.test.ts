@@ -182,7 +182,7 @@ describe('재정', () => {
 
 describe('영입', () => {
   test('제안 → 계약 → 해지', () => {
-    const s = start(7, 'easy');
+    const s = start(7, 'easy'); s.agency.scope = 2;
     let signed = '';
     for (let w = 0; w < 6 && !signed; w++) {
       for (const p of Object.values(s.players)) {

@@ -2,15 +2,17 @@
  * 선수 요청. 실제 출장, 연봉, 관계 수치, 부상, 계약 기간을 보고 일어나며 사용자가 고를 때까지 알림함에 남는다.
  * 같은 선택도 성격과 상황에 따라 결과가 다르다. 계약, 지출, 이적은 여기서 저절로 확정되지 않는다.
  */
-import type { GameState, InboxItem, Personality, Player, RequestKind } from './types';
+import type { GameState, InboxItem, Personality, Player, Position, RequestKind } from './types';
 import { FEE_MIN } from './data/config';
 import { teamName } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, josa, nextId, pick, shuffle, teamSkill, won } from './util';
-import { valueOvr } from './value';
+import { calcOvr, valueOvr } from './value';
+import { era, ops } from './stats';
+import { married } from './needs';
 import { canPay, post } from './finance';
 import { effect } from './founding';
 import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
-import { activeNeg, availableKind, openNegotiation } from './negotiation';
+import { activeNeg, availableKind, openNegotiation, roleOf } from './negotiation';
 import { outlook, POSTING_SEASONS } from './overseas';
 import { leave, recruitChance, rivalSign, wishes, type Result } from './recruiting';
 import { appeal, rivalFee } from './rivals';
@@ -49,6 +51,17 @@ export function tradePartner(s: GameState, p: Player): Player | null {
   return pick(s, fav.length ? fav : list);
 }
 
+/** 올해 성적이 크게 부진한지. 표본이 충분할 때만 본다 */
+const slumping = (p: Player) => (p.pit ? p.pit.outs >= (p.pos === 'SP' ? 150 : 75) && era(p.pit) > 6.2 : p.bat ? p.bat.pa >= 120 && ops(p.bat) < 0.62 : false);
+const NEAR: Partial<Record<Position, Position[]>> = { C: ['1B'], SS: ['2B', '3B'], '2B': ['3B', 'SS'], '3B': ['1B', '2B'], CF: ['LF', 'RF'], LF: ['RF', '1B'], RF: ['LF', '1B'] };
+const RANK = { 주전: 3, '주전 경쟁': 2, 백업: 1, 육성: 0 };
+/** 지금 팀에서 자리가 막힌 야수가 옮기면 역할이 나아지는 포지션 */
+function newSpot(s: GameState, p: Player): Position | null {
+  const now = RANK[roleOf(s, p, p.teamId!)];
+  if (now > 1) return null;
+  const list = (NEAR[p.pos] ?? []).map((pos) => ({ pos, v: RANK[roleOf(s, { ...p, pos, ovr: Math.round(calcOvr(pos, p.ratings)) }, p.teamId!)] })).filter((x) => x.v > now).sort((a, b) => b.v - a.v);
+  return list[0]?.pos ?? null;
+}
 export const REQUESTS: Record<RequestKind, Kind> = {
   play: {
     every: 150, odds: 0.2, title: (p) => `${p.name}, 출전 기회 상담`,
@@ -231,6 +244,84 @@ export const REQUESTS: Record<RequestKind, Kind> = {
       } },
       show: { label: '함께한 성과로 설득', hint: '신뢰가 두터울수록 잘 통합니다', run: (s, p, d) => { if (chance(s, clamp((p.trust - 25) / 60 + s.agency.reputation / 400, 0.1, 0.95))) { delete p.rel?.suitor; return fx(s, p, '우리와 이룬 것들을 떠올리며 제안을 물리쳤습니다.', { trust: 5 }); } suitor(s, p, d); return fx(s, p, '마음이 흔들린 채로 돌아갔습니다.', { trust: -3 }); } },
       free: { label: '선수의 선택에 맡긴다', hint: '존중받는다고 느끼는 선수도, 서운해하는 선수도 있습니다', run: (s, p, d) => { const t = by(p, { 의리: 5, 신중: 2, 야심: -5, 다혈질: -4 }, 0); if (t <= 0) suitor(s, p, d); return fx(s, p, '충분히 비교해 보라고 했습니다.', { trust: t }); } },
+    },
+  },
+  first: {
+    every: 9999, odds: 0.9, title: (p) => `${p.name}, 첫 프로 계약의 기쁨`,
+    when: (s, p) => (p.story?.some((x) => x.k === 'pro' && diffDays(x.d, s.date) <= 45) ? {} : null),
+    body: () => '꿈꾸던 프로 유니폼을 입게 됐습니다. 첫걸음을 어떻게 함께할지 묻습니다.',
+    options: {
+      family: { label: '가족과 함께 축하한다', hint: '정이 많은 선수가 오래 기억합니다', run: (s, p) => fx(s, p, '가족과 함께 첫 계약을 축하했습니다.', { trust: by(p, { 의리: 6, 낙천: 5, 야심: 2 }, 4) }) },
+      plan: { label: '1군까지의 계획을 세운다', hint: '성실하고 목표가 큰 선수에게 어울립니다', run: (s, p) => fx(s, p, '1군에 오르기까지의 목표를 함께 정했습니다.', { trust: by(p, { 성실: 6, 야심: 6, 신중: 5, 낙천: 2 }, 3) }) },
+      press: { label: '언론에 소개한다', hint: '이름을 알리지만 부담스러워하는 선수도 있습니다', run: (s, p) => fx(s, p, '신인 인터뷰로 팬들에게 첫인사를 했습니다.', { trust: by(p, { 야심: 3, 낙천: 3, 신중: -2 }, 1), fame: 2 }) },
+    },
+  },
+  breakout: {
+    every: 9999, odds: 0.35, title: (p) => `${p.name}, 주전으로 도약`,
+    when: (s, p) => (active(s, p) && p.squad === '1군' && !p.injury && ageOf(s, p) <= 27 && p.service <= 4 && games(s, p.teamId) >= 40 && playShare(s, p) >= 0.6 && !slumping(p) ? {} : null),
+    body: (_s, p) => `${teamName(p.teamId)}에서 꾸준히 기회를 받고 있습니다. 높아진 관심을 어떻게 활용할까요?`,
+    options: {
+      focus: { label: '경기에만 집중하게 돕는다', hint: '구단이 반깁니다', run: (s, p) => fx(s, p, '외부 일정을 줄이고 경기에 집중했습니다.', { trust: by(p, { 성실: 4, 신중: 4, 야심: 0 }, 2), club: 3, rel: 1 }) },
+      media: { label: '인터뷰를 늘린다', hint: '인지도가 오르지만 피곤해하는 선수도 있습니다', run: (s, p) => fx(s, p, '새 얼굴로 여러 매체에 소개됐습니다.', { trust: by(p, { 야심: 4, 낙천: 3, 신중: -2, 성실: -1 }, 1), fame: 4 }) },
+      role: { label: '구단에 주전 자리를 확인받는다', hint: '선수는 든든해하지만 구단은 부담스러워합니다', run: (s, p) => fx(s, p, '구단과 앞으로의 기용 계획을 확인했습니다.', { trust: by(p, { 야심: 5, 다혈질: 4 }, 3), club: 1, rel: -2 }) },
+    },
+  },
+  award: {
+    every: 330, odds: 0.6, title: (p) => `${p.name}, 개인상 수상`,
+    when: (s, p) => (md(s) >= '11-02' && md(s) <= '12-20' && p.awards.some((a) => a.startsWith(`${s.year} `) && !/국가대표|영구결번/.test(a)) ? { t: p.awards.filter((a) => a.startsWith(`${s.year} `) && !/국가대표|영구결번/.test(a)).map((a) => a.slice(5)).slice(0, 2).join(', ') } : null),
+    body: (_s, _p, d) => `${d.t ?? '개인상'} 수상으로 최고의 한 해를 보냈습니다. 기쁨을 어떻게 나눌까요?`,
+    options: {
+      fans: { label: '팬들과 만나는 자리를 연다', hint: '인지도와 명성이 오릅니다', run: (s, p) => fx(s, p, '팬 사인회에서 수상의 기쁨을 나눴습니다.', { trust: by(p, { 낙천: 4, 신중: 0 }, 2), fame: 3, rep: 0.3 }) },
+      thank: { label: '구단과 동료에게 공을 돌린다', hint: '구단과의 관계가 좋아집니다', run: (s, p) => fx(s, p, '동료들에게 감사를 전했습니다.', { trust: by(p, { 의리: 5, 성실: 3, 야심: -1 }, 2), club: 4, rel: 3 }) },
+      raise: { label: '연봉 협상 자료로 준비한다', hint: '선수는 기대하지만 구단은 긴장합니다', run: (s, p) => fx(s, p, '수상 실적을 협상 자료로 정리했습니다.', { trust: by(p, { 야심: 5, 다혈질: 4, 의리: 0 }, 2), deal: 4, rel: -1 }) },
+    },
+  },
+  family: {
+    every: 9999, odds: 0.5, title: (p) => `${p.name}, 결혼 소식`,
+    when: (s, p) => (md(s) >= '11-10' && md(s) <= '12-28' && married(s, p) && !married({ year: s.year - 1 }, p) ? {} : null),
+    body: () => '올겨울 결혼을 앞두고 있습니다. 에이전시가 도울 일이 있을까요?',
+    options: {
+      gift: { label: '신혼집과 이사를 지원한다', hint: '회사 비용 200만 원', run: (s, p) => { const c = 200; if (!canPay(s, c)) return { no: `비용이 ${won(c - s.agency.cash)} 부족합니다.` }; post(s, `family:${p.id}:${s.date}`, '선수 관리비', -c, `${p.name} 신혼집 이사 지원`, p.id); return fx(s, p, '신혼집 마련을 도왔습니다.', { trust: by(p, { 의리: 8 }, 6) }); } },
+      time: { label: '비시즌 일정을 비워 준다', hint: '가족과 보낼 시간을 줍니다', run: (s, p) => fx(s, p, '광고와 행사 일정을 뒤로 미뤘습니다.', { trust: by(p, { 신중: 4, 의리: 4, 야심: 1 }, 3), fame: -1 }) },
+      news: { label: '축하 소식을 알린다', hint: '팬들이 반기지만 조용히 지내고 싶은 선수도 있습니다', run: (s, p) => fx(s, p, '팬들의 축하를 받았습니다.', { trust: by(p, { 낙천: 4, 야심: 3, 신중: -3 }, 1), fame: 2 }) },
+    },
+  },
+  fans: {
+    every: 500, odds: 0.05, title: (p) => `${p.name}, 높아진 인기`,
+    when: (s, p) => (active(s, p) && p.fame >= 42 && !p.injury ? {} : null),
+    body: (_s, p) => `인지도가 ${p.fame}까지 올랐습니다. 팬들의 관심에 어떻게 답할까요?`,
+    options: {
+      meet: { label: '팬 행사를 연다', hint: '활동력 1을 씁니다', run: (s, p) => { if (s.agency.ap < 1) return { no: '이번 주 활동력이 부족합니다. 월요일에 회복됩니다.' }; s.agency.ap--; return fx(s, p, '팬들과 즐거운 시간을 보냈습니다.', { trust: by(p, { 낙천: 4, 신중: -1 }, 2), fame: 3 }); } },
+      give: { label: '이름을 건 기부에 나선다', hint: '회사의 명성도 함께 오릅니다', run: (s, p) => fx(s, p, '유소년 야구에 기부했습니다.', { trust: by(p, { 의리: 4, 야심: -1 }, 2), rep: 0.3, fame: 1 }) },
+      quiet: { label: '사생활을 지켜 준다', hint: '조용한 선수가 고마워합니다', run: (s, p) => fx(s, p, '지나친 관심에서 선수를 보호했습니다.', { trust: by(p, { 신중: 5, 성실: 4, 야심: -3, 낙천: -1 }, 1) }) },
+    },
+  },
+  slump: {
+    every: 200, odds: 0.25, title: (p) => `${p.name}, 성적 부진으로 고민`,
+    when: (s, p) => (active(s, p) && !p.injury && games(s, p.teamId) >= 40 && md(s) <= '09-10' && slumping(p) ? {} : null),
+    body: (_s, p) => (p.pit ? `올해 ERA ${era(p.pit).toFixed(2)}로 고전하고 있습니다. 자신감을 잃은 모습입니다.` : p.bat ? `올해 OPS ${ops(p.bat).toFixed(3)}로 고전하고 있습니다. 자신감을 잃은 모습입니다.` : '성적이 오르지 않아 자신감을 잃은 모습입니다.'),
+    options: {
+      coach: { label: '심리 상담을 지원한다', hint: '회사 비용 150만 원. 경기력 기복을 가라앉힙니다', run: (s, p) => { const c = 150; if (!canPay(s, c)) return { no: `비용이 ${won(c - s.agency.cash)} 부족합니다.` }; post(s, `mind:${p.id}:${s.date}`, '훈련·재활 지원', -c, `${p.name} 심리 상담`, p.id); p.form = Math.max(p.form, 0); return fx(s, p, '상담을 받으며 마음을 다잡았습니다.', { trust: 4 }); } },
+      talk: { label: '직접 만나 이야기를 듣는다', hint: '활동력 1을 씁니다', run: (s, p) => { if (s.agency.ap < 1) return { no: '이번 주 활동력이 부족합니다. 월요일에 회복됩니다.' }; s.agency.ap--; return fx(s, p, '오래 이야기를 나누며 부담을 덜었습니다.', { trust: by(p, { 의리: 5, 낙천: 4, 야심: 1 }, 3) }); } },
+      trust: { label: '스스로 이겨 내도록 믿고 기다린다', hint: '간섭을 싫어하는 선수에게 통합니다', run: (s, p) => fx(s, p, '묵묵히 응원하기로 했습니다.', { trust: by(p, { 성실: 3, 다혈질: 2, 의리: -2, 신중: -1 }, 0) }) },
+    },
+  },
+  move: {
+    every: 700, odds: 0.12, title: (p) => `${p.name}, 포지션 변경 고민`,
+    when: (s, p) => { if (!active(s, p) || p.injury || p.nextContract || p.pos === 'SP' || p.pos === 'RP' || ageOf(s, p) < 23 || ageOf(s, p) > 33 || (md(s) > '03-10' && md(s) < '11-05')) return null; const to = newSpot(s, p); return to ? { to } : null; },
+    body: (_s, p, d) => `${teamName(p.teamId)}에는 같은 자리에 좋은 선수가 많습니다. ${p.pos} 대신 ${d.to ?? '다른'} 자리를 맡으면 기회가 늘 수 있습니다.`,
+    options: {
+      go: { label: '구단에 포지션 변경을 제안', hint: '받아들이면 바로 바뀝니다. 새 자리에 적응하느라 수비 능력이 조금 떨어집니다', run: (s, p, d) => {
+        const to = d.to as Position | undefined;
+        if (!to || !NEAR[p.pos]?.includes(to) || !active(s, p)) return fx(s, p, '그사이 팀 사정이 바뀌어 없던 일이 됐습니다.', {});
+        if (!chance(s, clamp(0.65 + pull(s, p), 0.35, 0.92))) return fx(s, p, '구단은 지금 자리에서 경쟁하기를 바랍니다.', { trust: 1, club: -2 });
+        const r = p.ratings as { defense: number }, was = p.ovr, from = p.pos;
+        r.defense = Math.max(20, r.defense - 4); p.pos = to; p.ovr = Math.round(calcOvr(to, p.ratings)); p.pot = Math.max(p.ovr, Math.min(99, p.pot + p.ovr - was));
+        addNews(s, '선수', `${p.name}, ${to}로 포지션 변경`, `${josa(teamName(p.teamId), '과/와')} 논의해 ${from}에서 자리를 옮기고 새 경쟁을 시작한다.`, { playerId: p.id });
+        return fx(s, p, `${to}로 자리를 옮겼습니다. 새 자리에서 OVR은 ${p.ovr}입니다.`, { trust: 3, club: 4 });
+      } },
+      stay: { label: '지금 자리에서 경쟁', hint: '자부심이 강한 선수가 좋아합니다', run: (s, p) => fx(s, p, '지금 자리에서 승부를 보기로 했습니다.', { trust: by(p, { 야심: 4, 다혈질: 3, 성실: 2, 신중: -1 }, 1) }) },
+      later: { label: '한 시즌 더 지켜본다', hint: '신중한 선수에게 어울립니다', run: (s, p) => fx(s, p, '시즌을 치르며 다시 생각하기로 했습니다.', { trust: by(p, { 신중: 3, 다혈질: -3, 야심: -2 }, 0) }) },
     },
   },
   crisis: {

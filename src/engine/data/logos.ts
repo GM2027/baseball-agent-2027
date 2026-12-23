@@ -40,6 +40,7 @@ export const LOGO_OF: Record<string, string> = {
   '긴가 매니지먼트': 'glo', '하쿠레이 에이전시': 'hzn', '아사나기 그룹': 'nami', '시라카와 스포츠': 'sumi', '카제노 스포츠': 'kno', '미야비 매니지먼트': 'mika',
   '츠키카게 에이전시': 'tiv', '호시조라 파트너스': 'cst', '세이류 스포츠': 'seno', '코하쿠 그룹': 'knt', '유구레 스포츠': 'yon', '하루카제 매니지먼트': 'vireo',
   '텐류 파트너스': 'tal', '시오사이 에이전시': 'umi', '카가리 스포츠': 'radian', '니지이로 웍스': 'nilo',
+  '스톤브리지 스포츠': 'stonebridge', '메이플 크라운 매니지먼트': 'maple-crown', '폭스 & 핀치': 'fox-finch', '오크 앤 올더': 'oak-alder', '코퍼 레인 파트너스': 'copper-lane', '그랜드 액시스': 'grand-axis', '이스트리지 스포츠': 'east-ridge', '링스웰 에이전시': 'lynxwell', '오리엘 하우스': 'oriel', '테세라 매니지먼트': 'tessera', '보리얼 스포츠': 'boreal', '피오르 파트너스': 'fjord', '키스톤 매니지먼트': 'keystone', '벨몬트 스포츠그룹': 'bellmont', '노바라 스포츠': 'novara', '시에라 컬렉티브': 'sierra', '아카디아 파트너스': 'arcadia', '아벤트 스포츠': 'avent', '야로우 & 선즈': 'yarrow', '아이더 에이전시': 'eider', '래티스 그룹': 'lattice', '크레스턴 매니지먼트': 'creston', '에이펙스 원': 'apex', '탤론 스포츠': 'talon', '베스타 에이전시': 'vesta', '재프르 하우스': 'zaffre', '드리프트 스포츠랩': 'drift', '아덴 파트너스': 'arden', '히노데 스포츠': 'helio', '아오조라 파트너스': 'zen', '코모레비 매니지먼트': 'evolet', '야마비코 에이전시': 'ryz', '미나토 그룹': 'nolix', '츠바사 스포츠': 'wyn', '시라나미 매니지먼트': 'fyn', '포모사 스포츠': 'flc', '위산 매니지먼트': 'alp', '마할리카 스포츠': 'rdn', '반데이라 스포츠': 'bnd', '센본 파트너스': 'qor',
 };
 const TAKEN = new Set(Object.values(LOGO_OF));
 export const SPARE_LOGOS = LOGOS.filter((x) => !TAKEN.has(x));

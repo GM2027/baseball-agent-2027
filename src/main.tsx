@@ -6,20 +6,21 @@ import { advance, blockers, maxAp, phase, upcoming, type Step } from './engine/a
 import { GRADES } from './engine/legacy';
 import { fmtDate, WEEK, weekday, won } from './engine/util';
 import { Modal, Toasts } from './ui/parts';
-import { act, cancelExit, exitGame, go, manualSave, requestExit, toast, useApp, useGame, useRoute, type View } from './ui/store';
+import { act, cancelExit, exitGame, go, manualSave, toast, useApp, useGame, useRoute, type View } from './ui/store';
 import { Agency, Clients, News, Scout } from './ui/Screens';
 import { Nego } from './ui/Nego';
 import { PlayerCard } from './ui/PlayerCard';
 import { Settings, Title } from './ui/Saves';
 import { Intro } from './ui/Intro';
-import { AgencyLogo } from './ui/Brand';
+import { Sidebar } from './ui/Sidebar';
 import { Celebrate } from './ui/Legacy';
 import { DraftDay } from './ui/Draft';
 import { SeasonAwards } from './ui/Annual';
 import { Tour } from './ui/Tour';
 import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
 
-const MENU: [View, string, string][] = [['home', '에이전시', '에이전시'], ['clients', '소속 선수', '선수'], ['scout', '선수 발굴', '발굴'], ['nego', '계약 협상', '협상'], ['news', '야구 뉴스', '뉴스']];
+/** 휴대폰 아래쪽 막대의 메뉴. PC는 ui/Sidebar.tsx */
+const MENU: [View, string][] = [['home', '에이전시'], ['clients', '선수'], ['scout', '발굴'], ['nego', '협상'], ['news', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
 const STEP: [Step, string][] = [['day', '하루'], ['week', '일주일'], ['month', '한 달']];
 
@@ -41,10 +42,9 @@ function Shell() {
     if (stop) go('home');
   };
   const next = upcoming(g, 1)[0];
-  const item = (v: View, t: string) => <button key={v} className="nav" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{t}{badge(v) > 0 && <span className="count">{badge(v)}</span>}</button>;
   return (
     <div className="app">
-      {!mob && <nav className="side" aria-label="주요 메뉴"><div className="brand">BASEBALL<br />AGENT <span>2027</span></div><div className="mybrand"><AgencyLogo a={g.agency} size={30} /><b>{g.agency.name}</b></div>{MENU.map(([v, t]) => item(v, t))}<div className="foot">{item('settings', '설정')}<button className="nav" onClick={requestExit}>타이틀 화면으로</button></div></nav>}
+      {!mob && <Sidebar view={view} badge={badge} />}
       <div className="main">
         {mob ? <MobileTop view={view} /> : <header className="top">
           <dl className="kpis" data-tour="kpis">
@@ -63,7 +63,7 @@ function Shell() {
           <Screen />
         </main>
       </div>
-      {mob && <MobileDock view={view} menu={MENU.map(([v, , t]) => [v, t])} badge={badge} steps={STEP} move={move} />}
+      {mob && <MobileDock view={view} menu={MENU} badge={badge} steps={STEP} move={move} />}
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
       {g.draft && !g.draft.seen && g.draft.year === g.year ? <DraftDay /> : <><Celebrate /><SeasonAwards /></>}
       {tour !== null && !g.gameOver && <Tour />}

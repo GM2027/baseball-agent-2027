@@ -6,8 +6,7 @@ import type { ClubOffer, Contract, GameState, Negotiation, NegotiationKind, Play
 import { DIFF, MIN_SALARY } from './data/config';
 import { TEAMS, teamName } from './data/teams';
 import {
-  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, fmtShort, josa, nextId, range, rnd, teamSkill, tidy, won, dealTotal,
-} from './util';
+  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, fmtShort, josa, nextId, range, rnd, teamSkill, tidy, won, dealTotal, rookieFade } from './util';
 import { faYears, marketOvr, marketSalary, targetSalary } from './value';
 import { closeYouth, stageForm } from './gems';
 import { standings } from './season';
@@ -68,7 +67,7 @@ export function payroll(s: GameState, teamId: string, year = s.year): number {
 }
 
 /** 같은 포지션에서 주전과 백업을 가르는 실력 */
-function depthOf(s: GameState, p: Player, teamId: string): { starter: number; depth: number } {
+export function depthOf(s: GameState, p: Player, teamId: string): { starter: number; depth: number } {
   const same = Object.values(s.players)
     .filter((x) => x.teamId === teamId && x.status === '프로' && x.pos === p.pos && x.id !== p.id && x.nationality === '대한민국')
     .map((x) => x.ovr).sort((a, b) => b - a);
@@ -420,7 +419,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   p.contract = c;
   storyDeal(s, p, kind, teamId, totalOf(t));
-  closeYouth(s, p); delete p.indie;
+  closeYouth(s, p); delete p.indie; delete p.retry; delete p.job;
   if (kind === 'FA') { p.hadFa = true; p.faService = 0; }
   if (leagueOf(teamId)) {
     const home = p.teamId ?? p.formerTeam; if (home) p.homeTeam = home;
@@ -448,6 +447,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
     n.log.unshift({ date: s.date, text: `${josa(p.name, '이/가')} 서명을 거부했습니다. (${c.reasons[0]})` });
     return { ok: false, msg: `${josa(p.name, '이/가')} 이 조건에 동의하지 않았습니다: ${c.reasons.join(', ')}` };
   }
+  const back = p.status === '무소속' && !p.faMarket && p.career.length > 0;
   const L = leagueOf(teamId), from = p.teamId, met = clubNeeds(s, p, n, o);
   applyContract(s, p, n.kind, teamId, o, n.startYear);
   n.status = '타결';
@@ -465,9 +465,12 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
     if (r.promise?.kind === 'raise' && n.kind !== '다년') { const kept = annual(o) >= r.promise.base * 1.1; delete r.promise; addTrust(p, kept ? 5 : -7); if (!kept) addNews(s, '선수', `${p.name}, 약속보다 적은 인상에 실망`, '다음 협상에서는 약속을 지켜야 신뢰를 되찾을 수 있다.', { playerId: p.id }); }
   }
   addClubRel(s, L ? null : teamId, 1.5);
+  // 갈 곳 없던 선수에게 새 팀을 찾아 주면 깊은 신뢰를 얻는다
+  if (back) { addTrust(p, 5); addReputation(s, 0.5); }
   const total = totalOf(o);
   recordDeal(s, p, n.kind, total, teamId, o.years, fairTotal(s, p, n.kind, teamId, o.years));
-  addReputation(s, clamp(Math.sqrt(total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3));
+  const rookies = n.kind === '신인' ? s.negotiations.filter((x) => x !== n && x.kind === '신인' && x.status === '타결' && x.startYear === n.startYear).length : 0;
+  addReputation(s, clamp(Math.sqrt(total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3) * rookieFade(rookies));
   const big = n.kind === 'FA' && total >= BIG_FA;
   if (big) s.legacy.queue.push({ type: 'deal', id: [p.id, teamId, o.years, total, from ?? p.formerTeam ?? ''].join('|') });
   const text = n.kind === '연봉' ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;

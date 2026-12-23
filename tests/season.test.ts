@@ -65,7 +65,7 @@ test('수수료, 요구 조건, 경쟁 제안이 성공률에 반영되고 단�
   expect([0.9, 0.6, 0.3, 0.15, 0.02].map(levelOf)).toEqual([0, 1, 2, 3, 4]);
 });
 test('거절이 되풀이되면 재협상 대기 기간이 길어진다', () => {
-  const s = make(), p = locals(s).filter((x) => x.fame >= 60 && x.agencyId)[0], wait: number[] = [];
+  const s = make(), p = locals(s).filter((x) => x.fame >= 60 && x.agencyId)[0], wait: number[] = []; s.agency.scope = 2;
   p.agent!.end = addDays(s.date, 5);
   for (let i = 0; i < 3; i++) {
     s.agency.ap = 10; delete p.recruitCooldown; delete p.rivalBid; delete p.promised;

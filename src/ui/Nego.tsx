@@ -17,7 +17,8 @@ import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
 import { Portrait } from './Portrait';
 import { useMobile } from './Mobile';
-import { act, useGame } from './store';
+import { act, openPlayer, useGame } from './store';
+import { jobless } from '../engine/rehire';
 
 export function Nego() {
   const g = useGame();
@@ -115,14 +116,14 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
       </div>
       {list.length ? <div className="scroll"><table className="bids"><thead><tr><th>구단</th><th className="r">기간</th><th className="r">연봉</th><th className="r">계약금</th><th className="r">인센티브(연)</th><th className="r">보장 금액</th><th className="r">최대 총액</th><th>예상 역할</th><th>선호도</th><th>선수 반응</th><th className="r">예상 수수료</th><th /></tr></thead>
         <tbody>{list.map((o) => { const c = consent(g, n, o), L = leagueOf(o.teamId), like = preference(g, p, o.teamId); return (
-          <tr key={o.teamId}><td className="club"><Team id={o.teamId} /><div className="sub small">{L ? `${L.name}, ` : ''}{fmtShort(o.expires)}까지{o.agreed ? ', 요구 수용' : o.final ? ', 최종안' : ''}</div></td>
+          <tr key={o.teamId}><td className="club"><Team id={o.teamId} /><div className="sub small">{L ? `${L.name}, ` : ''}{fmtShort(o.expires)}까지{o.agreed ? ', 요구 수용' : o.final ? ', 최종안' : ''}{o.trainee ? ', 육성선수 계약' : ''}</div></td>
             <Cell name="기간" v={`${o.years}년`} /><Cell name="연봉" v={won(o.salary)} hi={o.salary === top.salary} /><Cell name="계약금" v={o.bonus ? won(o.bonus) : '없음'} hi={!!o.bonus && o.bonus === top.bonus} /><Cell name="인센티브(연)" v={o.incentive ? won(o.incentive) : '없음'} />
             <Cell name="보장 금액" v={won(sure(o))} hi={sure(o) === top.sure} /><Cell name="최대 총액" v={won(totalOf(o))} hi={totalOf(o) === top.total} />
             <td data-l="예상 역할">{L ? '현지 경쟁' : roleOf(g, p, o.teamId)}</td><td data-l="선호도"><span className={like === '낮음' ? 'bad' : like === '보통' ? '' : 'good'}>{like}</span></td><td data-l="선수 반응"><span className={c.ok ? 'good' : 'bad'} title={c.reasons.join(', ')}>{c.label}</span></td>
             <Cell name="예상 수수료" v={won(feeAll(p, o))} hi={feeAll(p, o) === top.fee} />
             <td className="acts"><button className="btn sm pri" onClick={() => pick(o.teamId)}>협상·계약</button><button className="btn sm" onClick={() => setAsk({ title: `${teamName(o.teamId)}의 제안을 거절할까요?`, body: '이번 협상에서는 다시 제안하지 않습니다. 다른 구단과의 협상은 계속됩니다.', yes: '거절', danger: true, run: () => act((s) => rejectOffer(s, n.id, o.teamId)) })}>거절</button></td></tr>); })}</tbody></table></div>
         : <Empty>아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단의 제안이 도착하고, 그때 진행이 멈춥니다.</Empty>}
-      <div className="dfoot wait"><span className="sub small grow">기다리면 새 구단이 나서거나 조건이 오를 수 있지만, 제안이 만료되거나 구단이 물러날 수도 있습니다. 예상 역할은 구단의 계획이며 출전을 보장하지 않습니다.</span><button className="btn" onClick={() => act((s) => { const r = advance(s, 'week'); return { ok: r.days > 0, msg: r.msg }; })}>일주일 진행하며 기다리기</button></div>
+      <div className="dfoot wait"><span className="sub small grow">기다리면 새 구단이 나서거나 조건이 오를 수 있지만, 제안이 만료되거나 구단이 물러날 수도 있습니다. 예상 역할은 구단의 계획이며 출전을 보장하지 않습니다.</span>{jobless(p) && <button className="btn" onClick={() => openPlayer(p.id, 'deal')}>구단에 직접 알아보기</button>}<button className="btn" onClick={() => act((s) => { const r = advance(s, 'week'); return { ok: r.days > 0, msg: r.msg }; })}>일주일 진행하며 기다리기</button></div>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </>
   );

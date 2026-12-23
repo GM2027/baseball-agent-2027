@@ -29,13 +29,22 @@ it('세계 순위의 모든 회사에 나라와 국기가 있고, 나라가 다�
   expect(new Set(all).size).toBe(COUNTRIES.length);
   expect(rows.filter((r) => r.domestic).every((r) => countryOf(r.id) === '대한민국')).toBe(true);
 });
+it('해외 회사가 50곳이던 저장에 새 회사만 더하고 기존 회사와 선수는 그대로 둔다', () => {
+  const s = make(), ids = (l: string, n: number) => Array.from({ length: n }, (_, i) => `W${l}${i + 1}`), keep = new Set([...ids('AMB', 32), ...ids('JPL', 18)]);
+  s.world.agencies = s.world.agencies.filter((a) => keep.has(a.id)); s.world.stars = s.world.stars.filter((x) => keep.has(x.agencyId));
+  const old = structuredClone(s.world), u = upgrade(s);
+  expect(u.world.agencies).toHaveLength(90); expect(u.world.agencies.slice(0, 50)).toEqual(old.agencies); expect(u.world.stars.slice(0, old.stars.length)).toEqual(old.stars);
+  expect(new Set(u.world.stars.map((x) => x.id)).size).toBe(u.world.stars.length); expect(u.world.agencies.every((a) => a.base)).toBe(true);
+  expect(upgrade(u)).toEqual(u);
+  const rep = (w: typeof old) => w.agencies.map((a) => a.reputation).sort((a, b) => b - a)[0]; expect(rep(u.world)).toBe(rep(old));
+});
 describe('등급과 순위', () => {
-  it('신생 에이전시로 시작하고, 국내 31곳과 해외 50곳이 한 줄로 순위에 오른다', () => {
+  it('신생 에이전시로 시작하고, 국내 31곳과 해외 90곳이 한 줄로 순위에 오른다', () => {
     const s = make(), rng = s.rng, rows = worldRanking(s);
     expect(s.legacy).toMatchObject({ grade: 0, queue: [], done: {}, ranks: [] });
     expect(rows.map((r) => r.world)).toEqual(rows.map((_, i) => i + 1));
     expect(rows.filter((r) => r.domestic)).toHaveLength(31);
-    expect(rows).toHaveLength(81);
+    expect(rows).toHaveLength(121);
     expect(rows.every((r, i) => !i || rows[i - 1].score >= r.score)).toBe(true);
     // 순위를 보는 것만으로는 난수가 움직이지 않고, 같은 상태면 같은 결과가 나온다
     expect(worldRanking(s)).toEqual(rows);
@@ -54,7 +63,7 @@ describe('등급과 순위', () => {
   });
   it('이전 저장의 경쟁사 이름과 뉴스를 조사까지 맞춰 새 이름으로 바꾼다', () => {
     const names = [...AGENCY_NAMES, ...WORLD_AGENCIES.AMB, ...WORLD_AGENCIES.JPL];
-    expect([names.length, new Set(names).size]).toEqual([100, 100]);
+    expect([names.length, new Set(names).size]).toEqual([140, 140]);
     expect(Object.values(RENAMED).every((n) => names.includes(n))).toBe(true);
     expect(Object.keys(RENAMED).some((n) => names.includes(n))).toBe(false);
     const s = make();
@@ -71,11 +80,11 @@ describe('등급과 순위', () => {
     // 내 회사 이름과 같은 경쟁사는 그대로 둔다
     s.agency.name = '아르케 스포츠'; expect(upgrade(structuredClone(s)).rivals[0].name).toBe(back['아르케 스포츠']);
   });
-  it('해외 회사가 16곳이던 저장에는 34곳을 더하고, 있던 회사와 선수는 그대로 둔다', () => {
+  it('해외 회사가 16곳이던 저장에는 74곳을 더하고, 있던 회사와 선수는 그대로 둔다', () => {
     const s = make(), w = s.world!, keep = new Set(w.agencies.filter((x) => Number(x.id.slice(4)) <= (x.league === 'AMB' ? 10 : 6)).map((x) => x.id));
     w.agencies = w.agencies.filter((x) => keep.has(x.id)); w.stars = w.stars.filter((x) => keep.has(x.agencyId));
     const before = structuredClone(w), u = upgrade(structuredClone(s)), z = u.world!;
-    expect([before.agencies.length, z.agencies.length]).toEqual([16, 50]);
+    expect([before.agencies.length, z.agencies.length]).toEqual([16, 90]);
     expect(z.agencies.slice(0, 16)).toEqual(before.agencies);
     expect(z.stars.slice(0, before.stars.length)).toEqual(before.stars);
     expect(z.rng).toBe(before.rng);

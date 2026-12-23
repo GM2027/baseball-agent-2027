@@ -61,7 +61,8 @@ export function monthlyClients(s: GameState) {
 export function moveOffice(s: GameState, level: number): Result {
   const o = OFFICES[level];
   if (!o || level === s.agency.office) return no('이미 사용 중인 사무실입니다.');
-  if (clients(s).length > o.clients) return no(`이 사무실에서는 선수를 ${o.clients}명까지만 관리할 수 있습니다.`);
+  // 정원이 줄기 전의 저장은 정원을 넘길 수 있다. 넓히는 이전은 막지 않는다
+  if (level < s.agency.office && clients(s).length > o.clients) return no(`이 사무실에서는 선수를 ${o.clients}명까지만 관리할 수 있습니다.`);
   const up = level > s.agency.office, cost = up ? o.price : 0;
   if (!canPay(s, cost)) return no(`이전 비용이 ${won(cost - s.agency.cash)} 부족합니다.`);
   if (cost) post(s, `office:${nextId(s, 'o')}`, '사무실 확장', -cost, `${o.name} 이전`);

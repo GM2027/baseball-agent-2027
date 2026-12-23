@@ -108,6 +108,8 @@ export function addReputation(s: GameState, v: number) {
   const next = v > 0 ? cur + v * 0.65 * (1 + s.legacy.grade * 0.03) * (1 - cur / 108) ** 2 : cur + v;
   s.agency.reputation = Math.round(clamp(next, 0, 100) * 10) / 10;
 }
+/** 한 해에 여러 신인을 맡으면 뒤로 갈수록 화제가 줄어든다. k는 올해 먼저 나온 우리 선수 수 */
+export const rookieFade = (k: number) => 1 / (1 + k * 0.25);
 export function addTrust(p: Player, v: number) {
   p.trust = clamp(Math.round((p.trust + v) * 10) / 10, 0, 100);
 }

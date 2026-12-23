@@ -41,10 +41,12 @@ export function payCommissions(s: GameState) {
 export const rentOf = (s: GameState, level: number) => Math.round(OFFICES[level].rent * rentFactor(s.agency.region, s.agency.philosophy) * DIFF[s.difficulty].cost);
 /** 전담팀 월 인건비 */
 export const wageOf = (s: GameState, level: number) => Math.round(OFFICES[level].wage * DIFF[s.difficulty].cost);
+/** 아마추어와 연봉 5,000만 원 이하 선수는 관리비가 절반이다. 신인을 키우는 회사가 손해 보지 않게 한다 */
+const careOf = (p: Player) => (CARE_COST + p.fame * 0.4) * (p.status === '아마추어' || (p.contract && p.contract.salary <= 5000) ? 0.5 : 1);
 export function monthlyCosts(s: GameState) {
   const f = DIFF[s.difficulty].cost;
   const rent = rentOf(s, s.agency.office), staff = wageOf(s, s.agency.office);
-  const care = Math.round(clients(s).reduce((n, p) => n + CARE_COST + p.fame * 0.4, 0) * f * careFactor(s.agency.philosophy));
+  const care = Math.round(clients(s).reduce((n, p) => n + careOf(p), 0) * f * careFactor(s.agency.philosophy));
   return { rent, staff, care, total: rent + staff + care };
 }
 export function expectedMonthlyFee(s: GameState) {

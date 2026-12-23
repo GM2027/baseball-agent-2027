@@ -16,13 +16,13 @@ const STEPS: Step[] = [
 ];
 
 export function Tour() {
-  const g = useGame(), { tour } = useApp(), { player, view } = useRoute();
+  const g = useGame(), { tour } = useApp(), { player } = useRoute();
   const at = tour ?? 0, s = STEPS[at], last = at === STEPS.length - 1;
   const n = clients(g).length, base = useRef({ at: -1, n, date: g.date }), hole = useRef<HTMLDivElement>(null);
   const move = (to: number) => {
     if (to >= STEPS.length) { setTour(null); return; }
     const v = STEPS[to].view;
-    if (v && v !== view) go(v);
+    if (v) go(v);
     setTour(to);
   };
   const skip = () => { setTour(null); toast('안내를 마쳤습니다. 설정에서 다시 볼 수 있습니다.', 'ok'); };

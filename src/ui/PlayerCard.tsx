@@ -26,6 +26,8 @@ import { Market } from './Market';
 import { stageText, youthStage } from '../engine/gems';
 import { bodyOf, pitchOf } from '../engine/profile';
 import { board, eligible, expectAt, expectText } from '../engine/draft';
+import { jobless } from '../engine/rehire';
+import { Rehire } from './Rehire';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -236,6 +238,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       </div>
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
+      {jobless(p) && <Rehire p={p} ask={ask} />}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>

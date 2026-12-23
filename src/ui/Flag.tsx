@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 const HQ: Record<string, string> = {
   AMB2: '캐나다', AMB3: '영국', AMB6: '이탈리아', AMB7: '호주', AMB8: '캐나다', AMB9: '영국', AMB10: '푸에르토리코', AMB12: '캐나다', AMB15: '네덜란드', AMB17: '독일', AMB19: '캐나다', AMB20: '도미니카 공화국',
   AMB21: '멕시코', AMB22: '프랑스', AMB24: '호주', AMB25: '영국', AMB26: '베네수엘라', AMB27: '뉴질랜드', AMB29: '파나마', AMB30: '콜롬비아', AMB31: '그리스', JPL9: '대만', JPL11: '대만', JPL14: '브라질', JPL15: '대만',
+  AMB34: '캐나다', AMB35: '영국', AMB36: '아일랜드', AMB40: '영국', AMB41: '프랑스', AMB42: '이탈리아', AMB43: '스웨덴', AMB44: '노르웨이', AMB46: '벨기에', AMB47: '이탈리아', AMB48: '스페인', AMB49: '캐나다', AMB50: '스페인', AMB51: '아일랜드', AMB52: '체코', AMB53: '스위스', AMB57: '그리스', AMB58: '프랑스', AMB59: '호주', AMB60: '독일', JPL26: '대만', JPL27: '대만', JPL28: '필리핀', JPL29: '브라질',
 };
 export function countryOf(agencyId: string): string {
   const m = agencyId.match(/^W((AMB|JPL)\d+)$/);
@@ -35,6 +36,11 @@ const FLAGS: Record<string, ReactNode> = {
   그리스: <>{R(0, 0, 30, 20, '#fff')}{[0, 2, 4, 6, 8].map((i) => <rect key={i} y={(i * 20) / 9} width={30} height={20 / 9} fill="#0d5eaf" />)}{R(0, 0, 11.1, 11.1, '#0d5eaf')}<path d="M5.550 0v11.100M0 5.550h11.100" stroke="#fff" strokeWidth="2.200" /></>,
   대만: <>{R(0, 0, 30, 20, '#fe0000')}{R(0, 0, 15, 10, '#000095')}<circle cx="7.500" cy="5" r="3.200" fill="#fff" /><circle cx="7.500" cy="5" r="2" fill="#000095" /><circle cx="7.500" cy="5" r="1.600" fill="#fff" /></>,
   브라질: <>{R(0, 0, 30, 20, '#009739')}<path d="M15 2 28 10 15 18 2 10z" fill="#fedd00" /><circle cx="15" cy="10" r="4.200" fill="#012169" /><path d="M11 9.200q4.500-.8 8 2.200" stroke="#fff" strokeWidth=".9" fill="none" /></>,
+  스페인: H('#aa151b', '#f1bf00', '#aa151b', 5, 15), 벨기에: V('#111', '#fdda24', '#ef3340'), 아일랜드: V('#169b62', '#fff', '#ff883e'),
+  스웨덴: <>{R(0, 0, 30, 20, '#006aa7')}<path d="M0 10h30M11 0v20" stroke="#fecc02" strokeWidth="4" /></>, 노르웨이: <>{R(0, 0, 30, 20, '#ba0c2f')}<path d="M0 10h30M11 0v20" stroke="#fff" strokeWidth="6" /><path d="M0 10h30M11 0v20" stroke="#00205b" strokeWidth="3" /></>,
+  스위스: <>{R(0, 0, 30, 20, '#da291c')}<path d="M15 4v12M9 10h12" stroke="#fff" strokeWidth="4" /></>,
+  체코: <>{R(0, 0, 30, 10, '#fff')}{R(0, 10, 30, 10, '#d7141a')}<path d="M0 0 15 10 0 20z" fill="#11457e" /></>,
+  필리핀: <>{R(0, 0, 30, 10, '#0038a8')}{R(0, 10, 30, 10, '#ce1126')}<path d="M0 0 16 10 0 20z" fill="#fff" /><circle cx="5.500" cy="10" r="2.200" fill="#fcd116" /></>,
 };
 export const COUNTRIES = Object.keys(FLAGS);
-export const Country = ({ id, short }: { id: string; short?: boolean }) => { const c = countryOf(id); return <span className="nation" title={c}><svg viewBox="0 0 30 20" width="24" height="16" role="img" aria-label={c}>{FLAGS[c]}</svg><span className={short ? 'hm' : ''}>{c}</span></span>; };
+export const Country = ({ id, short }: { id: string; short?: boolean }) => { const c = countryOf(id); return <span className="nation" title={c}><svg viewBox="0 0 30 20" width="18" height="12" role="img" aria-label={c}>{FLAGS[c]}</svg><span className={short ? 'hm' : ''}>{c}</span></span>; };

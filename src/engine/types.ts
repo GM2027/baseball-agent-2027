@@ -110,7 +110,7 @@ export interface Relation {
   farewell?: number; keepOn?: number;
 }
 export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client';
-export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis';
+export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move';
 
 /** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
 export type NeedKey = 'pay' | 'fee' | 'long' | 'play' | 'pos' | 'metro' | 'local' | 'win' | 'abroad' | 'pro' | 'care' | 'ad' | 'family' | 'stay';
@@ -271,6 +271,8 @@ export interface Player {
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 독립리그에서 뛰며 다시 나갈 드래프트의 해 */
   retry?: number;
+  /** 새 팀을 찾는 소속 선수의 구직 기록: 구단·리그별 제안 날짜, 기다리는 테스트, 테스트를 본 날짜 */
+  job?: { pitch: Record<string, string>; test?: { t: string; d: string }; tested?: Record<string, string> };
   /** 무소속일 때 경기에 나서는 독립리그 팀 */
   indie?: string;
   /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
@@ -380,6 +382,8 @@ export interface Agency {
   philosophy?: Philosophy;
   firstGoal?: FirstGoal;
   firstGoalDone?: boolean;
+  /** 영입할 수 있게 된 범위. 1 프로, 2 FA·무소속까지. 성장 단계가 내려가도 줄지 않는다 */
+  scope?: number;
   /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
   autoPay?: boolean;
 }
@@ -416,6 +420,8 @@ export interface ClubOffer {
   final: boolean;
   /** 우리 요구를 구단이 수용한 상태 */
   agreed: boolean;
+  /** 입단 테스트로 받은 육성선수 계약 */
+  trainee?: true;
   expires: string;
 }
 export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';

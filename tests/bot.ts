@@ -1,12 +1,14 @@
 /** 테스트용 자동 플레이어: UI와 같은 공개 함수만 사용한다. */
 import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
-import { propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
+import { eligible } from '../src/engine/draft';
+import { recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, salaryTalk, signDeal } from '../src/engine/negotiation';
 import { clients, hash01, weekday } from '../src/engine/util';
 import { withPlan } from '../src/engine/options';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
+import { expectedMonthlyFee, monthlyCosts, rentOf, wageOf } from '../src/engine/finance';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
 import { valueOvr } from '../src/engine/value';
 
@@ -43,7 +45,7 @@ export function negotiate(s: GameState) {
 export function recruit(s: GameState, reserve = 1500) {
   const cap = OFFICES[s.agency.office].clients;
   const list = Object.values(s.players)
-    .filter((p) => p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p) && (p.status === '프로' || p.pot > 72))
+    .filter((p) => p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p) && (p.status === '프로' || p.pot > 72 || (recruitScope(s) < 1 && eligible(p))))
     .map((p) => ({ p, w: wishes(s, p) }))
     .map((x) => ({ ...x, v: recruitChance(s, x.p, x.w.fee, x.w.years) * Math.exp((valueOvr(x.p) - 50) / 9) }))
     .sort((a, b) => b.v - a.v);
@@ -65,12 +67,14 @@ export function play(s: GameState, days: number, check?: (s: GameState) => void)
         if (p.trust < 60 && s.agency.ap > 0) meet(s, p.id);
       }
       const nx = OFFICES[s.agency.office + 1];
-      if (nx && s.agency.cash > nx.price * 1.8 + nx.rent * 8 && clients(s).length >= OFFICES[s.agency.office].clients - 2) moveOffice(s, s.agency.office + 1);
+      // 옮긴 뒤의 고정비를 예상 수수료와 자금으로 2년 버틸 수 있을 때만 넓힌다
+      const lv = s.agency.office + 1, gap = nx ? (monthlyCosts(s).care + rentOf(s, lv) + wageOf(s, lv)) * 12 - expectedMonthlyFee(s) * 10 : 0;
+      if (nx && s.agency.cash - nx.price > gap * 2 && s.agency.cash > nx.price * 1.8 + nx.rent * 8 && clients(s).length >= OFFICES[s.agency.office].clients - 2) moveOffice(s, s.agency.office + 1);
     }
     decide(s);
     if (blockers(s).length) throw new Error(`막힌 결재: ${blockers(s).map((b) => b.title).join(',')}`);
     const r = nextDay(s);
     if (!r.moved && !s.gameOver) throw new Error('진행 불가: ' + r.msg);
-    check?.(s);
+    if (r.moved) check?.(s);
   }
 }

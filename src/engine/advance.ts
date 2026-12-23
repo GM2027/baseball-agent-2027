@@ -22,7 +22,8 @@ import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
 import { draftPreview, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
-import { finishMissions, leave, type Result } from './recruiting';
+import { finishMissions, leave, recruitScope, type Result } from './recruiting';
+import { rehireDay } from './rehire';
 import { checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
@@ -152,6 +153,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '11-10') postingNotice(s);
   if (md === '11-25') npcExodus(s);
   winterMarket(s);
+  rehireDay(s);
   if (md === '01-31' || (md.endsWith('-01') && md >= '03-01' && md < '11-01')) salaryDeadline(s, openNeg);
 
   let fresh = openDue(s);
@@ -174,6 +176,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   ensureMarket(s);
   checkLegacy(s);
   if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
+  const scope = recruitScope(s);
+  if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '프로 선수 영입 시작' : 'FA·무소속 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 구단 소속 프로 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 모든 국내 선수에게 계약을 제안할 수 있습니다.', { mine: true }); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
   // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다

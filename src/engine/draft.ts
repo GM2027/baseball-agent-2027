@@ -5,7 +5,7 @@
 import { COLLEGES } from './data/names';
 import { TEAMS, teamName } from './data/teams';
 import type { DraftPick, GameState, InboxItem, Player, Position } from './types';
-import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick } from './util';
+import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick, rookieFade } from './util';
 import { closeAll, closeYouth, INDIE, stageForm } from './gems';
 import { standings } from './season';
 import { recordFirstPick } from './legacy';
@@ -79,6 +79,7 @@ export function runDraft(s: GameState) {
   // 학교를 떠나기 전에 올해 아마추어 성적을 기록으로 남긴다
   closeAll(s, '아마추어');
   const pool = new Set(Object.values(s.players).filter((p) => eligible(p, s.year))), d = depths(s), picks: DraftPick[] = [];
+  let mine = 0;
   const form = new Map([...pool].map((p) => [p.id, clamp(stageForm(p) ?? 0, -2, 2)]));
   for (let r = 1; r <= DRAFT_ROUNDS; r++) {
     order.forEach((tid, i) => {
@@ -101,7 +102,7 @@ export function runDraft(s: GameState) {
       if (p.agencyId === 'me') {
         const up = r < ex[0], down = r > ex[1];
         note(s, 'drafted', p, `${teamName(tid)} ${r}라운드 ${i + 1}순위`);
-        addReputation(s, r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5);
+        addReputation(s, (r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5) * rookieFade(mine++));
         if (up) { addTrust(p, 3); p.fame = Math.min(50, p.fame + 2); } else if (down) addTrust(p, -1);
         addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.`, { playerId: p.id, teamId: tid });
       }

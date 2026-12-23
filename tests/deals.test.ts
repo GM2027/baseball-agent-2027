@@ -133,10 +133,10 @@ describe('해외 구단의 관심', () => {
 });
 
 describe('해외 현지 선수', () => {
-  test('리그마다 있고, 영입할 수 있고, 계약이 끝나면 현지 구단과 협상한다', () => {
+  test('리그마다 있고, 새로 영입할 수는 없지만 맡고 있던 선수는 계약이 끝나면 현지 구단과 협상한다', () => {
     const s = start(), list = Object.values(s.players).filter(isNative);
     for (const l of Object.keys(LEAGUES)) expect(list.filter((p) => leagueOf(p.overseas)?.id === l).length).toBeGreaterThanOrEqual(6);
-    expect(list.some((p) => !recruitBlock(s, p))).toBe(true);
+    expect(list.every((p) => recruitBlock(s, p))).toBe(true);
     const p = own(s, list.filter((x) => leagueOf(x.overseas)?.id === 'TWL').sort((a, b) => b.ovr - a.ovr)[0]);
     p.birthYear = s.year - 27; p.contract!.endYear = 2027; s.date = '2027-11-09';
     expect(availableKind(s, p)).toEqual({ kind: '해외', startYear: 2028 });

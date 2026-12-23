@@ -94,14 +94,15 @@ function newYear(w: World, year: number) {
 /** 소속 선수의 연봉 총액에 어울리는 명성 */
 function fame(w: World): [WorldAgency, number][] {
   const paid = (a: WorldAgency) => w.stars.reduce((n, x) => n + (x.agencyId === a.id ? x.salary : 0), 0);
-  const mean = w.agencies.reduce((n, a) => n + paid(a), 0) / w.agencies.length || 1;
+  // 작은 회사가 늘어도 기준이 내려가지 않게 상위 50곳의 평균과 비교한다
+  const top = w.agencies.map(paid).sort((a, b) => b - a).slice(0, 50), mean = top.reduce((n, v) => n + v, 0) / top.length || 1;
   return w.agencies.map((a) => [a, clamp(30 + Math.sqrt(paid(a) / mean) * 34, 20, 96)]);
 }
 
 /** 상위 회사(미국 10곳, 일본 6곳)는 크게, 나머지는 선수 몇 명만 둔 작은 회사로 시작한다 */
 const START: Record<MajorId, (i: number) => { n: number; rep: number }> = {
-  AMB: (i) => (i < 10 ? { n: 10 - Math.round(i * 0.5), rep: 74 - i * 4 } : { n: Math.max(1, 5 - Math.round((i - 10) * 0.2)), rep: 36 - (i - 10) * 0.9 }),
-  JPL: (i) => (i < 6 ? { n: 7 - Math.round(i * 0.5), rep: 60 - i * 4 } : { n: Math.max(1, 4 - Math.round((i - 6) * 0.28)), rep: 34 - (i - 6) * 1.5 }),
+  AMB: (i) => (i < 10 ? { n: 10 - Math.round(i * 0.5), rep: 74 - i * 4 } : { n: Math.max(1, 5 - Math.round((i - 10) * 0.2)), rep: Math.max(12, 36 - (i - 10) * 0.9) }),
+  JPL: (i) => (i < 6 ? { n: 7 - Math.round(i * 0.5), rep: 60 - i * 4 } : { n: Math.max(1, 4 - Math.round((i - 6) * 0.28)), rep: Math.max(12, 34 - (i - 6) * 1.5) }),
 };
 /** 아직 없는 회사를 만들고 첫 소속 선수를 채운다 */
 function found(w: World, from: number, has: (id: string) => boolean) {
@@ -113,13 +114,13 @@ function found(w: World, from: number, has: (id: string) => boolean) {
   });
 }
 /**
- * 해외 회사가 16곳이던 저장에 새 회사를 더한다. 기존 회사와 선수, 난수는 바꾸지 않는다.
+ * 해외 회사가 적던 저장(16곳, 50곳)에 새 회사를 더한다. 기존 회사와 선수, 난수는 바꾸지 않는다.
  * 지난 시즌의 상은 이미 기존 회사가 받았으므로, 새 회사는 계약 실적만 쌓고 수상은 앞으로의 시즌부터 받는다.
  */
 export function fillWorld(w: World, id: string, year: number) {
   const old = new Set(w.agencies.map((a) => a.id));
   if (old.size >= AGENCIES.AMB.length + AGENCIES.JPL.length) return;
-  const side: World = { rng: Math.floor(hash01(id + 'world2') * 2 ** 31), seq: w.seq, agencies: [], stars: [], settled: 0 };
+  const side: World = { rng: Math.floor(hash01(id + (old.size > 16 ? `world${old.size}` : 'world2')) * 2 ** 31), seq: w.seq, agencies: [], stars: [], settled: 0 };
   found(side, year - PAST, (x) => old.has(x));
   for (let y = year - PAST; y < year; y++) newYear(side, y + 1);
   w.seq = side.seq; w.agencies.push(...side.agencies); w.stars.push(...side.stars);

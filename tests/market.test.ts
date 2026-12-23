@@ -74,7 +74,7 @@ test('고교, 대학, 독립리그 선수도 시즌 성적이 쌓이고 기록�
   expect(Object.values(s.players).filter((p) => p.status === '아마추어').every((p) => !p.minorBat && !p.minorPit)).toBe(true);
 }, 60000);
 test('발굴 의뢰는 보고서와 알림을 남기고, 능력치는 바꾸지 않는다', () => {
-  const s = make(5);
+  const s = make(5); s.agency.scope = 2;
   expect(startMission(s, '무소속').ok).toBe(true);
   const snap = Object.fromEntries(Object.values(s.players).map((p) => [p.id, [p.ovr, p.pot]]));
   while (s.missions.length && s.date.slice(5) < '01-31') nextDay(s);

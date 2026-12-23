@@ -1,0 +1,67 @@
+/** PC 왼쪽 메뉴. 같은 종류의 화면을 묶고, 탭 안에 있던 화면도 바로 연다. 휴대폰은 Mobile.tsx의 아래쪽 막대를 쓴다 */
+import type { ReactNode } from 'react';
+import { OFFICES } from '../engine/data/config';
+import { GRADES } from '../engine/legacy';
+import { clients } from '../engine/util';
+import { AgencyLogo } from './Brand';
+import { ICON } from './Mobile';
+import { goTab, requestExit, useGame, useTab, type View } from './store';
+
+const more = {
+  money: <path d="M4 7h16v11H4zM4 11h16M15 15h2" />,
+  office: <path d="M5 20V5h9v15M14 10h5v10M3 20h18M8 9h3M8 12.500h3M8 16h3" />,
+  report: <path d="M5 20h15M7.500 16v-4M12 16V7M16.500 16v-6.500" />,
+  rank: <path d="M4 20v-6h5v6M9 20V8h6v12M15 20v-8h5v8M3 20h18" />,
+  award: <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.500H5c0 3 1 4.500 3.400 4.800M16 5.500h3c0 3-1 4.500-3.400 4.800M12 13v4M8.500 20h7M10 17h4" />,
+  feat: <path d="m12 4 2.400 4.900 5.400.8-3.900 3.800.9 5.400-4.800-2.500-4.800 2.500.9-5.400L4.200 9.700l5.400-.8z" />,
+  table: <path d="M4 6h16M4 12h16M4 18h16M9 6v12" />,
+  games: <path d="M5 6h14v14H5zM5 10.500h14M9 3.500v4M15 3.500v4" />,
+  draft: <path d="M9 5h9v15H6V5h3M9 3.500h6v3H9zM9 12l2 2 4-4" />,
+  school: <path d="m3 9 9-4 9 4-9 4zM7 11v5c3 2.200 7 2.200 10 0v-5M21 9v5" />,
+  exit: <path d="M13 4H6v16h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" />,
+};
+/** also는 메뉴에 따로 없지만 이 줄에 속하는 탭 */
+interface Row { v: View; tab?: string; also?: string[]; name: string; icon: ReactNode }
+const GROUPS: [string, Row[]][] = [
+  ['회사', [
+    { v: 'home', tab: 'now', name: '에이전시 현황', icon: ICON.home },
+    { v: 'home', tab: 'money', name: '수입·지출', icon: more.money },
+    { v: 'home', tab: 'office', name: '사무실', icon: more.office },
+    { v: 'home', tab: 'report', name: '연간 보고서', icon: more.report },
+  ]],
+  ['선수', [
+    { v: 'clients', name: '소속 선수', icon: ICON.clients },
+    { v: 'scout', name: '선수 발굴', icon: ICON.scout },
+    { v: 'nego', name: '계약 협상', icon: ICON.nego },
+  ]],
+  ['야구', [
+    { v: 'news', tab: 'news', name: '소식', icon: ICON.news },
+    { v: 'news', tab: 'table', also: ['leaders', 'past'], name: '순위·기록', icon: more.table },
+    { v: 'news', tab: 'games', also: ['post'], name: '일정·결과', icon: more.games },
+    { v: 'news', tab: 'draft', name: '드래프트', icon: more.draft },
+    { v: 'news', tab: 'school', name: '고교야구', icon: more.school },
+  ]],
+  ['평가', [
+    { v: 'home', tab: 'rank', name: '에이전시 순위', icon: more.rank },
+    { v: 'home', tab: 'award', name: '시상식', icon: more.award },
+    { v: 'home', tab: 'feat', name: '업적', icon: more.feat },
+  ]],
+];
+const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+
+export function Sidebar({ view, badge }: { view: View; badge: (v: View) => number }) {
+  const g = useGame(), home = useTab('home'), news = useTab('news');
+  const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
+  const item = (r: Row) => {
+    const n = !r.tab || r.tab === 'now' ? badge(r.v) : 0;
+    return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{clients(g).length}/{OFFICES[g.agency.office].clients}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
+  };
+  return (
+    <nav className="side" aria-label="주요 메뉴">
+      <div className="brand">BASEBALL AGENT <span>2027</span></div>
+      <button className="mybrand" onClick={() => goTab('home', 'now')}><AgencyLogo a={g.agency} size={38} /><span><b>{g.agency.name}</b><small>{GRADES[g.legacy.grade].name}</small></span></button>
+      <div className="navs">{GROUPS.map(([name, rows]) => <div className="navg" role="group" aria-label={name} key={name}><h2>{name}</h2>{rows.map(item)}</div>)}</div>
+      <div className="foot">{item({ v: 'settings', name: '설정', icon: ICON.settings })}<button className="nav" onClick={requestExit}><Svg>{more.exit}</Svg><span className="grow">타이틀 화면으로</span></button></div>
+    </nav>
+  );
+}

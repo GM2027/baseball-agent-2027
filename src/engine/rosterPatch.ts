@@ -42,7 +42,9 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
     num(x.endYear, s.year, s.year + 10, '계약 종료 연도'); num(x.fame, 0, 100, '인지도'); num(x.service, 0, 25, '1군 시즌');
     let p = x.id ? s.players[x.id] : x.match ? Object.values(s.players).find((q) => q.teamId === x.match!.teamId && q.name === x.match!.name) : undefined;
     // 새 게임에서는 선수 id가 다른 게임의 것이므로, 맞는 프로 선수가 없으면 새로 추가한다
-    if (opt.create && x.name && x.pos && x.teamId && x.age !== undefined && p?.status !== '프로') p = undefined;
+    const full = x.name && x.pos && x.teamId && x.age !== undefined, arm = (v?: string) => v === 'SP' || v === 'RP';
+    if (opt.create && x.id && !full) throw new Error(`${at}: 새 게임에 적용할 때는 name, pos, teamId, age가 모두 필요합니다.`);
+    if (opt.create && full && (p?.status !== '프로' || (!x.ratings && arm(x.pos) !== arm(p.pos)))) p = undefined;
     else if ((x.id || x.match) && !p) throw new Error(`${at}: 대상 선수를 찾을 수 없습니다.`);
     if (!p) {
       if (!x.name || !x.pos || !x.teamId || x.age === undefined) throw new Error(`${at}: 새 선수에는 name, pos, teamId, age가 필요합니다.`);

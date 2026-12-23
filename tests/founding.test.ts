@@ -50,6 +50,11 @@ describe('창립 설정', () => {
     const names = new Set(Object.values(s.players).map((p) => p.name));
     expect(roster.players.every((x) => names.has(x.name!))).toBe(true);
     advance(s, 'week');
+    // 새 게임의 선수는 매번 다르므로 id만 적힌 항목은 엉뚱한 선수를 바꾸지 않게 거절한다
+    const { id, name } = roster.players[0];
+    expect(() => newGame({ ...base, roster: { ...roster, players: [{ id, name }] } })).toThrow('모두 필요');
+    const bare = roster.players.slice(0, 60).map((x) => ({ id: x.id, name: x.name, pos: x.pos === 'SP' ? 'CF' as const : 'SP' as const, teamId: x.teamId, age: x.age }));
+    expect(() => newGame({ ...base, roster: { ...roster, players: bare } })).not.toThrow();
   });
   it('버전 2 저장의 학교 이름을 선수와 뉴스에서 함께 바꾼다', () => {
     const old = structuredClone(newGame(base));

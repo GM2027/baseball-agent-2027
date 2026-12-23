@@ -11,7 +11,7 @@ import { go, openPlayer, useGame, type View } from './store';
 const QUERY = '(max-width: 760px)';
 export const useMobile = () => useSyncExternalStore((f) => { const m = matchMedia(QUERY); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(QUERY).matches);
 
-const ICON: Record<View, ReactNode> = {
+export const ICON: Record<View, ReactNode> = {
   home: <path d="M4 20V9l8-5 8 5v11M4 20h16M9.500 20v-5h5v5M9 11h.01M15 11h.01" />,
   clients: <><circle cx="12" cy="8" r="3.600" /><path d="M4.500 20c.6-4 3.700-6 7.500-6s6.900 2 7.500 6" /></>,
   scout: <><circle cx="11" cy="11" r="6" /><path d="m15.500 15.500 4.500 4.500" /></>,

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgentOrigin, Difficulty, Philosophy } from '../engine/types';
 import { DIFF, OFFICES, START_DATE } from '../engine/data/config';
-import { koreanName } from '../engine/data/names';
+import { agencyName, koreanName } from '../engine/data/names';
 import { TEAMS } from '../engine/data/teams';
 import { budget, budgetError, CAPITALS, HOMETOWNS, OFFICE_REP, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, RESERVE_MONTHS, SKILLS, START_CLIENTS, START_REPS } from '../engine/founding';
 import { newGame, validateNewGame, type NewGameOptions } from '../engine/newGame';
@@ -86,8 +86,9 @@ function Building({ level }: { level: number }) {
   );
 }
 
-/** 선수와 같은 이름 목록에서 뽑는다. 게임 난수와는 무관하며, 방금 나온 이름은 다시 나오지 않는다. */
-const randomName = (now: string) => koreanName({ rng: Math.floor(Math.random() * 2 ** 31) }, new Set([now]));
+/** 랜덤 이름은 게임 난수와 무관하며, 방금 나온 이름은 다시 나오지 않는다. */
+const dice = () => ({ rng: Math.floor(Math.random() * 2 ** 31) });
+const randomName = (now: string) => koreanName(dice(), new Set([now]));
 
 /* ---------- 단계 ---------- */
 interface StepProps { d: Draft; set: (p: Partial<Draft>) => void; saves: db.SaveMeta[] }
@@ -117,7 +118,7 @@ function AgencyStep({ d, set }: StepProps) {
     <div className="cgrid">
       <section className="cbox">
         <div className="who brandcard" style={{ borderColor: d.color }}><AgencyLogo a={{ name: d.agencyName, logo: d.logo, color: d.color }} size={88} /><div className="grow"><b className="bname">{d.agencyName.trim() || '회사 이름'}</b><div className="sub">대한민국 {d.region}</div></div></div>
-        <label className="field"><span>회사 이름</span><input autoFocus maxLength={20} autoComplete="off" value={d.agencyName} onChange={(e) => set({ agencyName: e.target.value })} /></label>
+        <div className="field"><label htmlFor="agency-name">회사 이름</label><div className="withbtn"><input id="agency-name" autoFocus maxLength={20} autoComplete="off" value={d.agencyName} onChange={(e) => set({ agencyName: e.target.value })} /><button type="button" className="btn" onClick={() => set({ agencyName: agencyName(dice(), d.agencyName) })}>랜덤 이름</button></div></div>
         <Group title="회사 로고" cls="logos">{LOGOS.map((l, i) => <label key={l} className="choice pic"><input type="radio" className="sr" name="logo" checked={d.logo === l} onChange={() => set({ logo: l })} /><AgencyLogo a={{ name: d.agencyName, logo: l, color: d.color }} size={48} /><span className="sr">로고 {i + 1}</span></label>)}</Group>
         <div className="row"><FileButton label="로고 업로드" accept="image/*" onFile={upload} />{d.logo.startsWith('data:') && <button className="btn" onClick={() => set({ logo: LOGOS[0] })}>업로드한 로고 지우기</button>}</div>
         <Group title="대표 색상" cls="colors">{COLORS.map((c, i) => <label key={c} className="choice swatch"><input type="radio" className="sr" name="color" checked={d.color === c} onChange={() => set({ color: c })} /><i style={{ background: c }} /><span className="sr">색상 {i + 1}</span></label>)}

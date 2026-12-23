@@ -1,4 +1,5 @@
 /** 시상, 결산, 드래프트, 은퇴·방출, FA, 연도 전환 */
+import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
 import { teamName, TEAMS } from './data/teams';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
@@ -146,7 +147,7 @@ export function runDraft(s: GameState) {
     if (p.agencyId === 'me') {
       toFree(s, p);
       addNews(s, '드래프트', `${p.name}, 드래프트 미지명`, '무소속 신분이 됐습니다. 계약 협상에서 입단 테스트를 볼 구단을 찾을 수 있습니다.', { playerId: p.id });
-    } else if (p.school!.level === '고교' && chance(s, 0.5)) p.school = { name: pick(s, ['한라대', '백두대', '중앙체대', '동방대', '서림대', '남해대', '해동대', '새빛대']), level: '대학', grade: 0 };
+    } else if (p.school!.level === '고교' && chance(s, 0.5)) p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 };
     else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);
     else delete s.players[p.id];
   }
@@ -164,7 +165,7 @@ export function signRookies(s: GameState) {
 export function refuseRookie(s: GameState, p: Player) {
   const hs = p.school?.level === '고교';
   delete p.draft;
-  if (hs) { p.school = { name: '한라대', level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
+  if (hs) { p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   addTrust(p, -8);
   addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id });

@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;

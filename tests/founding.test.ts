@@ -9,6 +9,8 @@ import { advance } from '../src/engine/advance';
 import { exportRoster } from '../src/engine/rosterPatch';
 import { clients } from '../src/engine/util';
 import { upgrade } from '../src/save/migrate';
+import { SAVE_VERSION } from '../src/engine/types';
+import { COLLEGES, HIGH_SCHOOLS } from '../src/engine/data/names';
 
 const base: NewGameOptions = { agentName: '창립', agentAge: 40, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 7 };
 const full: NewGameOptions = { ...base, origin: 'front', hometown: '부산', region: '부산', office: 2, philosophy: 'lean', capital: 150000, startClients: 5, startRep: 25, color: '#1f4e8c', logo: 'm3' };
@@ -78,11 +80,22 @@ describe('창립 설정', () => {
     expect(roster.players.every((x) => names.has(x.name!))).toBe(true);
     advance(s, 'week');
   });
+  it('버전 2 저장의 학교 이름을 선수와 뉴스에서 함께 바꾼다', () => {
+    const old = structuredClone(newGame(base));
+    const [a, b] = Object.values(old.players).filter((p) => p.school);
+    a.school!.name = '동래제일고'; b.school!.name = '한라대'; old.version = 2;
+    old.news[0].body = '동래제일고 졸업 예정 선수가 한라대 진학을 택했다.';
+    const s = upgrade(old), known = new Set([...HIGH_SCHOOLS, ...COLLEGES]);
+    expect(s.players[a.id].school!.name).toBe('부산고');
+    expect(s.players[b.id].school!.name).toBe('연세대');
+    expect(s.news[0].body).toBe('부산고 졸업 예정 선수가 연세대 진학을 택했다.');
+    expect(Object.values(s.players).every((p) => !p.school || known.has(p.school.name))).toBe(true);
+  });
   it('버전 1 저장은 기준 능력치를 받고 나머지는 그대로다', () => {
     const old = structuredClone(newGame(base)) as unknown as { version: number; agent: { skills?: unknown }; agency: { cash: number } };
     old.version = 1; delete old.agent.skills;
     const s = upgrade(old);
-    expect(s.version).toBe(2);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.agent.skills).toEqual(neutralSkills());
     expect(s.agency.cash).toBe(old.agency.cash);
   });

@@ -3,13 +3,25 @@ import { SAVE_VERSION } from '../engine/types';
 import { assignFaces } from '../engine/faces';
 import { neutralSkills } from '../engine/founding';
 
+const SCHOOLS: Record<string, string> = {
+  한강고: '서울고', 북악고: '덕수고', 동래제일고: '부산고', 금정고: '경남고', 달구벌고: '경북고', 수성상고: '대구상원고', 무등고: '광주제일고', 빛고을고: '광주동성고', 한밭고: '대전고', 대덕고: '북일고',
+  미추홀고: '인천고', 송도제일고: '동산고', 화성고: '유신고', 팔달고: '장안고', 마산포고: '마산용마고', 가야고: '김해고', 온고을고: '전주고', 청풍고: '세광고', 치악고: '강릉고', 비사벌고: '군산상일고',
+  한라대: '연세대', 백두대: '고려대', 중앙체대: '한양대', 동방대: '동국대', 서림대: '성균관대', 남해대: '동의대', 해동대: '동아대', 새빛대: '원광대',
+};
+const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
+
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 3으로 올릴 때: 2: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 4로 올릴 때: 3: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 1 → 2: 에이전트 능력치. 효과가 0인 기준값을 주어 기존 게임의 균형을 바꾸지 않는다
   1: (s) => { const a = s.agent; if (isObj(a)) a.skills ??= neutralSkills(); },
+  // 2 → 3: 가상 학교 이름을 실제 학교 이름으로. 선수와 지난 뉴스에 같은 규칙을 적용한다
+  2: (s) => {
+    if (isObj(s.players)) for (const p of Object.values(s.players)) if (isObj(p) && isObj(p.school) && typeof p.school.name === 'string') p.school.name = SCHOOLS[p.school.name] ?? p.school.name;
+    if (Array.isArray(s.news)) for (const n of s.news) if (isObj(n)) for (const k of ['title', 'body']) if (typeof n[k] === 'string') n[k] = n[k].replace(SCHOOL_RE, (x) => SCHOOLS[x]);
+  },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

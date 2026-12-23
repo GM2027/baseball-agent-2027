@@ -107,13 +107,13 @@ dialog.narrow { width: min(440px, calc(100vw - 24px)); }
 .title { position: relative; min-height: 100dvh; background: #1a232d; overflow: hidden; }
 .title .art { --w: max(100vw, 177.7dvh); position: absolute; top: 0; left: 0; width: var(--w); height: auto; aspect-ratio: 1672 / 941; max-width: none; }
 .title .menu { --w: max(100vw, 177.7dvh); position: relative; margin-left: calc(var(--w) * .097); padding-top: calc(var(--w) * .186); width: min(calc(var(--w) * .36), 460px); min-width: 300px; display: grid; gap: 12px; padding-bottom: 28px; }
-.title .menu > nav { display: grid; gap: 8px; max-width: 320px; }
+.title .menu, .title .menu > nav { grid-template-columns: minmax(0, 1fr); align-content: start; } .title .menu > nav { display: grid; gap: 8px; max-width: 320px; }
 .title .btn { min-height: 44px; justify-content: space-between; background: #142030e8; border-color: #41566f; } .title .btn.pri { background: var(--gold); border-color: var(--gold); }
 .title .btn small { font-weight: 500; opacity: .85; }
-.plate { aspect-ratio: 7 / 1; width: 100%; border: 0; padding: 0 9% 0 13%; background: none center / 100% 100% no-repeat; color: #f4f1ea; font-weight: 700; font-size: 17px; text-align: left; cursor: pointer; transition: filter .15s; }
+.plate { aspect-ratio: 7 / 1; width: 100%; align-self: start; border: 0; padding: 0 9% 0 13%; background: none center / 100% 100% no-repeat; color: #f4f1ea; font-weight: 700; font-size: 17px; text-align: left; cursor: pointer; transition: filter .15s; }
 .plate.gold { background-image: url('/ui/btn-gold.webp'); } .plate.silver { background-image: url('/ui/btn-silver.webp'); }
 .plate:hover:not(:disabled) { filter: brightness(1.25); } .plate:active:not(:disabled) { transform: translateY(1px); } .plate:disabled { opacity: .5; cursor: not-allowed; }
-.support { display: grid; place-items: center; aspect-ratio: 760 / 147; width: 100%; max-width: 320px; padding-left: 7%; background: url('/ui/btn-support.webp') center / 100% 100% no-repeat; color: #4d321c; font: 700 21px/1 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; text-decoration: none; white-space: nowrap; transition: filter .15s; } .title .support { max-width: none; } .support:hover { filter: brightness(1.06); } .support:active { transform: translateY(1px); }
+.support { display: grid; place-items: center; aspect-ratio: 760 / 147; width: 100%; max-width: 320px; padding-left: 7%; background: url('/ui/btn-support.webp') center / 100% 100% no-repeat; color: #4d321c; font: 700 21px/1 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; text-decoration: none; white-space: nowrap; transition: filter .15s; } .title .support { position: absolute; z-index: 1; right: max(24px, env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 260px; font-size: 18px; } .support:hover { filter: brightness(1.06); } .support:active { transform: translateY(1px); }
 .title .links { display: flex; gap: 18px; font-size: 13px; color: #c4cfdb; flex-wrap: wrap; } .title a.txt, a.txt { color: #e3cb92; text-underline-offset: 3px; }
 .diff { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .diff legend { font-size: 12.5px; color: var(--sub); padding: 0 0 4px; }
 .diff label { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; } .diff label:has(:checked) { border-color: var(--gold); background: var(--gold-d); } .diff input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--gold); }
@@ -194,6 +194,6 @@ dialog.narrow { width: min(440px, calc(100vw - 24px)); }
 @media (max-width: 760px) and (orientation: portrait) {
   .title .art { width: 250vw; left: -21vw; }
   .title::after { content: ''; position: absolute; inset: 60vw 0 0; background: linear-gradient(#1a232d00, #1a232d 60vw); pointer-events: none; }
-  .title .menu { margin: 0 auto; padding-top: 47vw; width: calc(100vw - 40px); z-index: 1; } .title .menu > nav { max-width: none; }
+  .title .support { right: 20px; width: 220px; font-size: 16px; } .title .menu { margin: 0 auto; padding-top: 47vw; padding-bottom: 90px; width: calc(100vw - 40px); z-index: 1; } .title .menu > nav { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

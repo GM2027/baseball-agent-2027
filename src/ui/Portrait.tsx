@@ -4,12 +4,16 @@ import type { Look, Player } from '../engine/types';
 import { TEAM } from '../engine/data/teams';
 import { leagueOf } from '../engine/data/overseas';
 import { LOOK, LOOK_RANGE } from '../engine/faces';
+import { hash01 } from '../engine/util';
 import { act } from './store';
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
 
-/** 현재 소속에 맞는 유니폼 파일. 소속 구단이 없으면 무소속 유니폼을 쓴다. */
-export function kitOf(p: Pick<Player, 'teamId' | 'overseas'>, kit: Look['kit']): string {
+/** 학교 유니폼 가짓수 (public/kit/HS1~) */
+export const SCHOOL_KITS = 7;
+/** 현재 소속에 맞는 유니폼 파일. 아마추어는 학교마다 정해진 유니폼을, 소속이 없으면 무소속 유니폼을 쓴다. */
+export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school'>, kit: Look['kit']): string {
+  if (p.status === '아마추어' && p.school) return `HS${1 + Math.floor(hash01(p.school.name + 'kit') * SCHOOL_KITS)}`;
   const id = p.teamId && TEAM[p.teamId] ? p.teamId : leagueOf(p.overseas)?.id;
   return id ? `${id}-${kit}` : 'FREE';
 }
@@ -44,9 +48,9 @@ export function Wardrobe({ p }: { p: Player }) {
       <Portrait p={p} size={176} look={l} />
       {p.photo ? <p className="sub small">등록한 사진을 표시하고 있습니다. 사진을 삭제하면 구단 유니폼 이미지로 돌아갑니다.</p> : (
         <div className="stack grow" style={{ gap: 9 }}>
-          <div className="row" role="group" aria-label="유니폼">
+          {kitOf(p, 'home') !== kitOf(p, 'away') && <div className="row" role="group" aria-label="유니폼">
             {(['home', 'away'] as const).map((k) => <button key={k} className={`btn sm ${l.kit === k ? 'pri' : ''}`} aria-pressed={l.kit === k} onClick={() => pick({ kit: k })}>{k === 'home' ? '홈' : '원정'}</button>)}
-          </div>
+          </div>}
           {draft ? <>
             {(Object.keys(LOOK_RANGE) as (keyof typeof LOOK_RANGE)[]).map((k) => { const [min, max, step, label] = LOOK_RANGE[k]; return (
               <label key={k} className="slide"><span className="sub small">{label}</span><input type="range" min={min} max={max} step={step} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })} /><span className="num small r">{k === 's' ? `${Math.round(draft[k] * 100)}%` : draft[k]}</span></label>); })}

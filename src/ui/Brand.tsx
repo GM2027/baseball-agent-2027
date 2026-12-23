@@ -1,6 +1,5 @@
-/** 에이전시 로고와 에이전트 프로필 이미지 */
-import { useState, type ReactNode } from 'react';
-import type { AgentProfile } from '../engine/types';
+/** 에이전시 로고 */
+import type { ReactNode } from 'react';
 
 export const COLORS = ['#c9a24f', '#1f4e8c', '#8e2435', '#1f6b55', '#5b4796', '#c2571f', '#3b4656', '#0f7a8a'];
 export const DEFAULT_COLOR = COLORS[0];
@@ -31,16 +30,6 @@ export function AgencyLogo({ a, size }: { a: { name: string; logo?: string; colo
       <g transform="translate(6 6) scale(.75)">{MARKS[logo] ?? <text x="24" y="26" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="34" fontWeight="800">{[...(a.name.trim() || 'A')][0]}</text>}</g>
     </svg>
   );
-}
-
-/** 기본 제공 에이전트 얼굴 */
-export const AGENT_FACES = ['y025', 'y019', 'y055', 'v004', 'v018', 'v040', 'v028', 'v044'];
-export function AgentPhoto({ a, size }: { a: Pick<AgentProfile, 'faceId' | 'photo'>; size: number }) {
-  const [broken, setBroken] = useState(false);
-  const box = { width: size, height: size };
-  const src = (p: string) => `${import.meta.env.BASE_URL}${p}.webp`;
-  if (a.photo) return <img className="portrait" style={box} src={a.photo} alt="" />;
-  return <span className="portrait" style={box} aria-hidden="true"><img src={src('face/bg')} alt="" /><img src={src(`face/${broken || !a.faceId ? 'none' : a.faceId}`)} alt="" onError={() => setBroken(true)} /><img src={src('kit/SUIT')} alt="" /></span>;
 }
 
 /** 업로드한 로고를 잘리지 않게 줄인다. 투명 배경을 유지한다. */

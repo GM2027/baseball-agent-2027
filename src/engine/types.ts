@@ -16,8 +16,6 @@ export interface AgentProfile {
   skills: AgentSkills;
   origin?: AgentOrigin;
   region?: string;
-  faceId?: string;
-  photo?: string;
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

@@ -4,7 +4,7 @@ import './ui/styles.css';
 import { advance, blockers, maxAp, phase, upcoming } from './engine/advance';
 import { fmtDate, WEEK, weekday, won } from './engine/util';
 import { Modal, Toasts } from './ui/parts';
-import { act, exitGame, go, toast, useApp, useGame, useRoute, type View } from './ui/store';
+import { act, cancelExit, exitGame, go, manualSave, requestExit, toast, useApp, useGame, useRoute, type View } from './ui/store';
 import { AgencyView, Clients, Dashboard, League, Market, News, Scouting } from './ui/Screens';
 import { Nego } from './ui/Nego';
 import { PlayerCard } from './ui/PlayerCard';
@@ -17,7 +17,7 @@ const SCREEN: Record<View, () => ReactNode> = { home: Dashboard, clients: Client
 
 function Shell() {
   const g = useGame();
-  const { saveError, intro } = useApp();
+  const { saveError, intro, leaving } = useApp();
   const { view, player } = useRoute();
   const [more, setMore] = useState(false);
   const Screen = SCREEN[view] ?? Dashboard;
@@ -33,7 +33,7 @@ function Shell() {
   const item = ([v, t]: [View, string], cls = 'nav') => <button key={v} className={cls} aria-current={view === v ? 'page' : undefined} onClick={() => { setMore(false); go(v); }}>{t}{badge(v) > 0 && <span className="count">{badge(v)}</span>}</button>;
   return (
     <div className="app">
-      <nav className="side" aria-label="주요 메뉴"><div className="brand">BASEBALL<br />AGENT <span>2027</span></div><div className="mybrand"><AgencyLogo a={g.agency} size={30} /><b>{g.agency.name}</b></div>{MENU.map((m) => item(m))}</nav>
+      <nav className="side" aria-label="주요 메뉴"><div className="brand">BASEBALL<br />AGENT <span>2027</span></div><div className="mybrand"><AgencyLogo a={g.agency} size={30} /><b>{g.agency.name}</b></div>{MENU.map((m) => item(m))}<button className="nav exit" onClick={requestExit}>타이틀 화면으로</button></nav>
       <div className="main">
         <header className="top">
           <dl className="kpis">
@@ -53,10 +53,12 @@ function Shell() {
         </main>
       </div>
       <nav className="bottom" aria-label="모바일 메뉴">{([['home', '홈'], ['clients', '선수'], ['market', '시장'], ['nego', '협상']] as [View, string][]).map((m) => item(m, ''))}<button aria-expanded={more} onClick={() => setMore(true)}>전체</button></nav>
-      {more && <Modal label="전체 메뉴" narrow onClose={() => setMore(false)}><div className="dbody" style={{ gap: 2 }}>{MENU.map((m) => item(m))}</div><div className="dfoot"><button className="btn" onClick={() => setMore(false)}>닫기</button></div></Modal>}
+      {more && <Modal label="전체 메뉴" narrow onClose={() => setMore(false)}><div className="dbody" style={{ gap: 2 }}>{MENU.map((m) => item(m))}</div><div className="dfoot"><button className="btn grow" onClick={() => { setMore(false); requestExit(); }}>타이틀 화면으로</button><button className="btn" onClick={() => setMore(false)}>닫기</button></div></Modal>}
       {player && g.players[player] && <PlayerCard key={player} id={player} />}
       {g.agency.goalAsk && !intro && !g.gameOver && <GoalAsk />}
-      {g.gameOver && <Modal label="폐업" narrow onClose={() => undefined}><div className="dbody"><h2>에이전시 폐업</h2><p>{g.gameOver}</p><p className="sub">이전 저장을 불러오거나 새 게임을 시작할 수 있습니다.</p></div><div className="dfoot"><button className="btn pri" onClick={exitGame}>시작화면으로</button></div></Modal>}
+      {leaving && <Modal label="타이틀 화면으로 나가기" narrow onClose={cancelExit}><div className="dbody"><h2>저장하고 나갈까요?</h2><p>자동 저장이 꺼져 있습니다. 저장하지 않으면 마지막 저장 이후의 진행이 사라집니다.</p></div>
+        <div className="dfoot" style={{ flexWrap: 'wrap' }}><button className="btn" onClick={cancelExit}>취소</button><button className="btn danger" onClick={() => void exitGame()}>저장하지 않고 나가기</button><button className="btn pri" onClick={() => void manualSave(g.slot).then((ok) => { if (ok) void exitGame(); })}>저장하고 나가기</button></div></Modal>}
+      {g.gameOver && <Modal label="폐업" narrow onClose={() => undefined}><div className="dbody"><h2>에이전시 폐업</h2><p>{g.gameOver}</p><p className="sub">이전 저장을 불러오거나 새 게임을 시작할 수 있습니다.</p></div><div className="dfoot"><button className="btn pri" onClick={() => void exitGame(true)}>시작화면으로</button></div></Modal>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import * as db from '../save/db';
 import { makeRosterZip, readRosterZip } from '../save/rosterZip';
 import { Career, newDraft, type Draft } from './Career';
 import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
-import { autosaveOn, download, exitGame, go, manualSave, openGame, replaceGame, setAutosave, shrinkPhoto, toast, useApp, useGame } from './store';
+import { autosaveOn, download, go, manualSave, openGame, replaceGame, requestExit, setAutosave, shrinkPhoto, toast, useApp, useGame } from './store';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -70,7 +70,7 @@ export function Title() {
       <div className="menu">
         <h1 className="sr">BASEBALL AGENT 2027</h1>
         <nav aria-label="시작 메뉴">
-          {last && <button className="btn pri" onClick={() => void loadKey(last.key)}>이어하기 <small>{last.agency}, {fmtDate(last.date)}</small></button>}
+          {last && <button className="plate gold cont" onClick={() => void loadKey(last.key)}>이어하기<small>{last.agency}, {fmtDate(last.date)}</small></button>}
           <button className="plate gold" disabled={!saves} onClick={() => { setDraft(draft ?? newDraft(saves ?? [])); setOpen('new'); }}>새 게임</button>
           <button className="plate silver" disabled={!saves} onClick={() => setOpen('load')}>불러오기</button>
         </nav>
@@ -112,7 +112,7 @@ export function Settings() {
         <Panel title="자동 저장"><label className="row"><input type="checkbox" checked={autosaveOn()} onChange={(e) => setAutosave(e.target.checked)} />행동하거나 날짜를 진행할 때마다 저장</label><p className={`small ${saveError ? 'bad' : 'sub'}`} style={{ marginTop: 6 }}>{saveError ? `저장 오류: ${saveError}` : savedAt ? `마지막 저장 ${when(savedAt)}` : ''}</p></Panel>
         <Panel title="저장 파일"><p className="sub" style={{ marginBottom: 10 }}>브라우저 데이터를 지우면 저장도 사라집니다. 중요한 게임은 파일로 보관하세요.</p><div className="row"><button className="btn" onClick={() => download(`${stamp}.json`, db.toJson(g), 'application/json')}>JSON 내보내기</button><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => setAsk({ title: '저장 파일을 불러올까요?', body: '빈 슬롯에 저장한 뒤 그 게임으로 이동합니다. 현재 게임은 자동 저장에 남습니다.', yes: '불러오기', run: () => void importJson(f) })} /></div></Panel>
         <Panel title="로스터 패치"><p className="sub" style={{ marginBottom: 10 }}>ZIP 파일로 선수 이름, 소속, 능력치, 연봉, 사진을 바꾸거나 선수를 추가합니다. 양식에는 현재 로스터와 작성 방법이 들어 있습니다.</p><div className="row"><FileButton pri label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={(f) => void roster(f)} /><button className="btn" onClick={() => download('baseball-agent-roster.zip', makeRosterZip(g) as BlobPart, 'application/zip')}>양식 ZIP 내려받기</button></div></Panel>
-        <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>난이도 {DIFF[g.difficulty].label} · 버전 1.2.3</p><div className="row"><button className="btn" onClick={() => { exitGame(); go('home'); }}>시작화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
+        <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>난이도 {DIFF[g.difficulty].label} · 버전 1.2.4</p><div className="row"><button className="btn" onClick={requestExit}>타이틀 화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
       </div>
     </div><Confirm ask={ask} onClose={() => setAsk(null)} /></div>
   );

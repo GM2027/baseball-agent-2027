@@ -4,9 +4,9 @@ import type { GameState } from '../engine/types';
 import * as db from '../save/db';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
-interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null }
+interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean }
 
-let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null };
+let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null, leaving: false };
 const subs = new Set<() => void>();
 const set = (p: Partial<AppState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -81,13 +81,31 @@ export function enterIntro() {
 }
 export const endIntro = () => set({ intro: null });
 export function openGame(g: GameState) { dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null }); }
-export function exitGame() { flush(); set({ game: null }); }
+/** 시작화면으로 나간다. 자동 저장이 켜져 있으면 저장이 끝난 뒤에 나가고, 실패하면 게임에 남는다(force 제외). */
+export async function exitGame(force = false) {
+  clearTimeout(timer);
+  if (dirty && state.game && autosaveOn()) {
+    dirty = false;
+    try { await write(state.game, 'auto'); } catch (e) {
+      dirty = true;
+      set({ saveError: (e as Error).message });
+      if (!force) { toast('저장하지 못해 나가지 않았습니다. 설정에서 JSON으로 내보내 두세요.', 'bad'); return; }
+    }
+  }
+  dirty = false;
+  set({ game: null, leaving: false });
+  go('home');
+}
+/** 저장되지 않은 진행이 있으면 먼저 묻는다 */
+export function requestExit() { if (dirty && !autosaveOn()) set({ leaving: true }); else void exitGame(); }
+export const cancelExit = () => set({ leaving: false });
 export function replaceGame(g: GameState) { commit(g); }
 
 export async function manualSave(slot: number): Promise<boolean> {
   if (!state.game) return false;
   if (slot !== state.game.slot) set({ game: { ...state.game, slot } });
-  try { await write(state.game!, 'manual'); toast(`슬롯 ${slot}에 저장했습니다.`, 'ok'); return true; } catch (e) { toast(`저장하지 못했습니다: ${(e as Error).message}`, 'bad'); return false; }
+  dirty = false;
+  try { await write(state.game!, 'manual'); toast(`슬롯 ${slot}에 저장했습니다.`, 'ok'); return true; } catch (e) { dirty = true; toast(`저장하지 못했습니다: ${(e as Error).message}`, 'bad'); return false; }
 }
 
 /* ---------- 해시 라우팅: 뒤로 가기로 선수 창이 닫힌다 ---------- */

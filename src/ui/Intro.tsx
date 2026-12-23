@@ -4,7 +4,7 @@ import type { FirstGoal, GameState } from '../engine/types';
 import { OFFICES } from '../engine/data/config';
 import { GOALS, ORIGINS, setFirstGoal } from '../engine/founding';
 import { fmtDate } from '../engine/util';
-import { AgencyLogo, AgentPhoto } from './Brand';
+import { AgencyLogo } from './Brand';
 import { Modal } from './parts';
 import { act, endIntro, enterIntro, go } from './store';
 import { presetMarket } from './Screens';
@@ -31,7 +31,7 @@ export function Intro({ g }: { g: GameState }) {
         <div className="paper"><h3>법인 설립 등기</h3><dl><dt>상호</dt><dd>{a.name}</dd><dt>본점</dt><dd>대한민국 {a.region}</dd><dt>대표자</dt><dd>{g.agent.name}</dd><dt>설립일</dt><dd>{fmtDate(g.startDate)}</dd></dl><i /><i className="s" /><span className="seal" style={{ color: a.color }}><AgencyLogo a={a} size={58} /></span></div>
       </div>
       <div className={on(2)}><AgencyLogo a={a} size={148} /><p className="iname">{a.name}</p></div>
-      <div className={on(3)}><AgentPhoto a={g.agent} size={168} /><p className="iname sm">{g.agent.name}</p><p className="isub">대표 에이전트{g.agent.origin && `, ${ORIGINS[g.agent.origin].label}`}</p><p className="isub gold">{fmtDate(g.startDate)} 창립</p></div>
+      <div className={on(3)}><p className="iname">{g.agent.name}</p><p className="isub">대표 에이전트{g.agent.origin && `, ${ORIGINS[g.agent.origin].label}`}</p><p className="isub gold">{fmtDate(g.startDate)} 창립</p></div>
       <div className={`${on(4)} office`}><img src={`${import.meta.env.BASE_URL}title.webp`} alt="" /><p className="isub">{a.region} {OFFICES[a.office].name}</p></div>
       {scene < 5 && <button ref={skip} className="btn skip" onClick={leave}>건너뛰기</button>}
     </div>

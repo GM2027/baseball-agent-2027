@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgentOrigin, Difficulty, Philosophy } from '../engine/types';
 import { DIFF, OFFICES, START_DATE } from '../engine/data/config';
+import { koreanName } from '../engine/data/names';
 import { TEAMS } from '../engine/data/teams';
 import { budget, budgetError, CAPITALS, HOMETOWNS, OFFICE_REP, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, RESERVE_MONTHS, SKILLS, START_CLIENTS, START_REPS } from '../engine/founding';
 import { newGame, validateNewGame, type NewGameOptions } from '../engine/newGame';
@@ -9,25 +10,25 @@ import { applyRosterPatch, type RosterPatch } from '../engine/rosterPatch';
 import { fmtDate, won } from '../engine/util';
 import * as db from '../save/db';
 import { readRosterZip } from '../save/rosterZip';
-import { AGENT_FACES, AgencyLogo, AgentPhoto, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
+import { AgencyLogo, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
 import { Confirm, FileButton, Logo, type Ask } from './parts';
 import { autosaveOn, playIntro, setAutosave, shrinkPhoto, toast } from './store';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export interface Draft {
-  agentName: string; agentAge: string; agentFace: string; agentPhoto: string; hometown: string; origin: AgentOrigin;
+  agentName: string; agentAge: string; hometown: string; origin: AgentOrigin;
   agencyName: string; logo: string; color: string; region: string; office: number; philosophy: Philosophy;
   difficulty: Difficulty; capital: number; startClients: number; startRep: number; autosave: boolean; slot: number;
   roster: { file: string; patch: RosterPatch; updated: number; added: number } | null;
 }
 export const newDraft = (saves: db.SaveMeta[]): Draft => ({
-  agentName: '', agentAge: '32', agentFace: AGENT_FACES[0], agentPhoto: '', hometown: '서울', origin: 'player',
+  agentName: '', agentAge: '32', hometown: '서울', origin: 'player',
   agencyName: '', logo: LOGOS[0], color: DEFAULT_COLOR, region: '서울', office: 0, philosophy: 'care',
   difficulty: 'normal', capital: 5000, startClients: 0, startRep: 0, autosave: autosaveOn(), slot: db.SLOTS.find((s) => !saves.some((m) => m.slot === s)) ?? 1, roster: null,
 });
 const toOptions = (d: Draft): NewGameOptions => ({
-  agentName: d.agentName, agentAge: Number(d.agentAge), origin: d.origin, hometown: d.hometown, agentFace: d.agentPhoto ? undefined : d.agentFace, agentPhoto: d.agentPhoto || undefined,
+  agentName: d.agentName, agentAge: Number(d.agentAge), origin: d.origin, hometown: d.hometown,
   agencyName: d.agencyName, logo: d.logo, color: d.color, region: d.region, office: d.office, philosophy: d.philosophy,
   difficulty: d.difficulty, capital: d.capital, startClients: d.startClients, startRep: d.startRep, slot: d.slot, roster: d.roster?.patch,
 });
@@ -85,24 +86,20 @@ function Building({ level }: { level: number }) {
   );
 }
 
+/** 선수와 같은 이름 목록에서 뽑는다. 게임 난수와는 무관하며, 방금 나온 이름은 다시 나오지 않는다. */
+const randomName = (now: string) => koreanName({ rng: Math.floor(Math.random() * 2 ** 31) }, new Set([now]));
+
 /* ---------- 단계 ---------- */
 interface StepProps { d: Draft; set: (p: Partial<Draft>) => void; saves: db.SaveMeta[] }
 
 function AgentStep({ d, set }: StepProps) {
   const o = ORIGINS[d.origin];
-  const upload = (f: File) => { shrinkPhoto(f).then((agentPhoto) => set({ agentPhoto }), (e) => toast(msg(e), 'bad')); };
   return (
     <div className="cgrid">
       <section className="cbox">
-        <div className="who"><AgentPhoto key={d.agentFace} a={{ faceId: d.agentFace, photo: d.agentPhoto || undefined }} size={132} />
-          <div className="stack grow" style={{ gap: 10 }}>
-            <label className="field"><span>에이전트 이름</span><input autoFocus maxLength={12} autoComplete="off" value={d.agentName} onChange={(e) => set({ agentName: e.target.value })} /></label>
-            <div className="pair"><label className="field"><span>나이 (20~70세)</span><input type="number" inputMode="numeric" min={20} max={70} value={d.agentAge} onChange={(e) => set({ agentAge: e.target.value })} /></label>
-              <label className="field"><span>출신 지역</span><select value={d.hometown} onChange={(e) => set({ hometown: e.target.value })}>{HOMETOWNS.map((h) => <option key={h}>{h}</option>)}</select></label></div>
-          </div></div>
-        <Group title="프로필 이미지" cls="faces">{AGENT_FACES.map((f, i) => (
-          <label key={f} className="choice pic"><input type="radio" className="sr" name="face" checked={!d.agentPhoto && d.agentFace === f} onChange={() => set({ agentFace: f, agentPhoto: '' })} /><AgentPhoto a={{ faceId: f }} size={64} /><span className="sr">프로필 {i + 1}</span></label>))}</Group>
-        <div className="row"><FileButton label="사진 업로드" accept="image/*" onFile={upload} />{d.agentPhoto && <button className="btn" onClick={() => set({ agentPhoto: '' })}>업로드한 사진 지우기</button>}</div>
+        <div className="field"><label htmlFor="agent-name">에이전트 이름</label><div className="withbtn"><input id="agent-name" autoFocus maxLength={12} autoComplete="off" value={d.agentName} onChange={(e) => set({ agentName: e.target.value })} /><button type="button" className="btn" onClick={() => set({ agentName: randomName(d.agentName) })}>랜덤 이름</button></div></div>
+        <div className="pair"><label className="field"><span>나이 (20~70세)</span><input type="number" inputMode="numeric" min={20} max={70} value={d.agentAge} onChange={(e) => set({ agentAge: e.target.value })} /></label>
+          <label className="field"><span>출신 지역</span><select value={d.hometown} onChange={(e) => set({ hometown: e.target.value })}>{HOMETOWNS.map((h) => <option key={h}>{h}</option>)}</select></label></div>
       </section>
       <section className="cbox">
         <Group title="이전 직업" cls="origins">{(Object.keys(ORIGINS) as AgentOrigin[]).map((k) => <Choice key={k} name="origin" checked={d.origin === k} onPick={() => set({ origin: k })} art={ORIGIN_ART[k]} title={ORIGINS[k].label}>{ORIGINS[k].desc}</Choice>)}</Group>
@@ -180,7 +177,7 @@ function ReportStep({ d, saves }: StepProps) {
   const part = (title: string, rows: [string, ReactNode][]) => <div><h3>{title}</h3><dl className="kv">{rows.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>;
   return (
     <section className="report">
-      <header><AgencyLogo a={{ name: d.agencyName, logo: d.logo, color: d.color }} size={72} /><div className="grow"><h2>{d.agencyName.trim()}</h2><p>창립 보고서, {fmtDate(START_DATE)}</p></div><AgentPhoto a={{ faceId: d.agentFace, photo: d.agentPhoto || undefined }} size={84} /></header>
+      <header><AgencyLogo a={{ name: d.agencyName, logo: d.logo, color: d.color }} size={72} /><div className="grow"><h2>{d.agencyName.trim()}</h2><p>창립 보고서, {fmtDate(START_DATE)}</p></div></header>
       <div className="rgrid">
         {part('대표 에이전트', [['이름', d.agentName.trim()], ['나이', `${d.agentAge}세`], ['출신 지역', d.hometown], ['이전 직업', o.label], ...SKILLS.map(([k, l]) => [l, o.skills[k]] as [string, ReactNode])])}
         {part('회사', [['본사', d.region], ['사무실', OFFICES[d.office].name], ['정원', `직원 ${OFFICES[d.office].staff}명, 선수 ${OFFICES[d.office].clients}명`], ['경영 철학', PHILOSOPHY[d.philosophy].label], ['대표 색상', <i key="c" className="dot" style={{ background: d.color }} />]])}

@@ -19,7 +19,7 @@ import { maxAp } from './advance';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
   /* 창립 설정. 생략하면 기본값(소형 사무실, 자본금 5,000만 원, 무명)으로 시작한다 */
-  origin?: AgentOrigin; hometown?: string; agentFace?: string; agentPhoto?: string;
+  origin?: AgentOrigin; hometown?: string;
   logo?: string; color?: string; region?: string; office?: number; philosophy?: Philosophy;
   capital?: number; startClients?: number; startRep?: number;
   /** 시작할 때 적용할 로스터 패치 */
@@ -47,7 +47,7 @@ export function newGame(o: NewGameOptions): GameState {
     startDate: START_DATE, date: START_DATE, year: START_YEAR, difficulty: o.difficulty,
     agent: {
       name: o.agentName.trim(), age: o.agentAge, skills: o.origin ? { ...ORIGINS[o.origin].skills } : neutralSkills(),
-      ...(o.origin ? { origin: o.origin } : {}), ...(o.hometown ? { region: o.hometown } : {}), ...(o.agentFace ? { faceId: o.agentFace } : {}), ...(o.agentPhoto ? { photo: o.agentPhoto } : {}),
+      ...(o.origin ? { origin: o.origin } : {}), ...(o.hometown ? { region: o.hometown } : {}),
     },
     agency: { name: o.agencyName.trim(), cash: o.capital ?? START_CASH, reputation: (o.startRep ?? 0) + OFFICE_REP[o.office ?? 0], office: o.office ?? 0, staff: [], candidates: [], ap: 0, overdue: 0, deferCount: 0,
       ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}), ...(o.philosophy ? { philosophy: o.philosophy } : {}), ...(o.origin ? { goalAsk: true } : {}),

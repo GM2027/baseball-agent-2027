@@ -18,7 +18,7 @@ export function preloadPrologue() {
 /** 3초짜리 장면 다섯 개. 움직임은 모두 CSS 애니메이션이고, 게임 상태는 건드리지 않는다. */
 const LENGTH = 15000;
 const FADE = 1400;
-const LINES = ['모든 전설에는 시작이 있다.', '2027년, 당신의 도전이 시작된다.', '세상이 아직 발견하지 못한 재능.', '그 가능성을 미래로 바꾸는 사람.', '이제, 당신의 시대가 시작된다.'];
+const LINES = ['해 뜨기 전부터 공을 던지는 선수가 있다.', '작은 사무실에 오늘 첫 불이 켜졌다.', '아무도 모르는 이름을 수첩에 적는다.', '선수의 내일을 걸고 협상 테이블에 앉는다.', '2027년, 첫 계약을 따내러 갈 시간이다.'];
 export function Intro({ g }: { g: GameState }) {
   const [phase, setPhase] = useState<'load' | 'play' | 'out'>('load');
   const [mute, setMute] = useState(false);

@@ -13,10 +13,10 @@ export const FIRST_SQUAD = { SP: 5, RP: 8, C: 2, IF: 7, OF: 6 } as const;
 
 /** 사무실 등급. crew는 전담팀 인원, wage는 전담팀 월 인건비, team은 전담팀 실력(영입·협상·스카우팅·관리에 자동 반영), rep은 처음 입주할 때 오르는 명성 */
 export const OFFICES = [
-  { name: '소형 사무실', rent: 80, crew: 0, wage: 0, team: 0, clients: 8, price: 0, rep: 0 },
-  { name: '중형 사무실', rent: 160, crew: 3, wage: 120, team: 45, clients: 15, price: 3000, rep: 3 },
-  { name: '대형 오피스', rent: 800, crew: 8, wage: 800, team: 65, clients: 25, price: 25000, rep: 6 },
-  { name: '프리미엄 사옥', rent: 2300, crew: 16, wage: 2100, team: 85, clients: 40, price: 100000, rep: 10 },
+  { name: '소형 사무실', rent: 110, crew: 0, wage: 0, team: 0, clients: 8, price: 0, rep: 0 },
+  { name: '중형 사무실', rent: 170, crew: 3, wage: 130, team: 45, clients: 15, price: 3500, rep: 3 },
+  { name: '대형 오피스', rent: 1100, crew: 8, wage: 1100, team: 65, clients: 25, price: 33000, rep: 6 },
+  { name: '프리미엄 사옥', rent: 3100, crew: 16, wage: 2900, team: 85, clients: 40, price: 130000, rep: 10 },
 ] as const;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */
 export const CARE_COST = 5;
@@ -30,3 +30,5 @@ export const DIFF: Record<Difficulty, { label: string; desc: string; recruit: nu
 export const BASE_AP = 10;
 export const REPORT_COST = 60;
 export const MISSION_COST = 300;
+/** 발굴 의뢰 한 번에 찾아오는 선수 수 */
+export const MISSION_FINDS = 5;

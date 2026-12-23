@@ -84,6 +84,7 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
       p.ovr = Math.round(calcOvr(p.pos, p.ratings));
       // 편집으로 바뀐 만큼은 성장으로 보이지 않게 한다
       if (p.lastOvr !== undefined) p.lastOvr += p.ovr - was;
+      delete p.yr;
     }
     p.pot = clamp(x.pot ?? p.pot, p.ovr, 99);
     if (x.teamId && p.status === '프로') { p.teamId = x.teamId; if (p.contract) p.contract.teamId = x.teamId; }

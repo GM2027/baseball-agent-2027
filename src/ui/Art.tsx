@@ -16,7 +16,7 @@ const Medal = () => <svg className="lg-medal on" viewBox="0 0 40 40" width="40" 
 /** 업적 아이콘. 파일 이름은 업적 id와 같다 */
 export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; size?: number; now?: boolean }) => <span className="feat" data-on={on} style={{ width: size, height: size }}><Art src={`feat/${id}`} w={size} h={size} now={now} instead={<Medal />} /></span>;
 
-export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey'] as const;
+export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening'] as const;
 type ArtName = (typeof NEWS_ART)[number];
 const CLUBS = new RegExp(OVERSEAS_CLUBS.map((c) => c.name).join('|')), ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
@@ -37,7 +37,8 @@ const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   [/./, 'interview', ['선수']],
   [/영입$|재계약$|계약$|선택$/, 'join', ['에이전시', '업계']],
   [/보고서|업적|목표 달성|이전$|인정$/, 'chat', ['에이전시']],
-  [/개업|로 성장$|하락$|영입 시작$/, 'brief', ['에이전시']],
+  [/ 개업$/, 'opening', ['에이전시']],
+  [/로 성장$|하락$|영입 시작$/, 'brief', ['에이전시']],
   [/순위 확정$|하락세$/, 'studio', ['업계']],
   [/설립$/, 'brief', ['업계']],
   [/./, 'nego', ['에이전시', '업계']],
@@ -58,9 +59,9 @@ export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
   return RULES.find(([re, , cats]) => (!cats || cats.includes(x.category)) && re.test(x.title))?.[1] ?? 'league';
 }
 /** 좁은 화면에서 좌우를 잘라 보여 줄 때 가운데에 둘 곳 */
-const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%' };
+const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%' };
 /** 16:9 사진. 주요 소식 자리에 먼저 쓴다 */
-const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey']);
+const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening']);
 export const hasPhoto = (x: Pick<NewsItem, 'category' | 'title'>) => PHOTO.has(newsArt(x));
 export const NewsThumb = ({ x, cls, now }: { x: Pick<NewsItem, 'category' | 'title'>; cls: string; now?: boolean }) => <Art src={`news/${newsArt(x)}`} w={760} h={hasPhoto(x) ? 428 : 210} at={FOCUS[newsArt(x)]} cls={cls} now={now} />;
 

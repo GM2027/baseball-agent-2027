@@ -78,7 +78,7 @@ test('발굴 의뢰는 보고서와 알림을 남기고, 능력치는 바꾸지 
   expect(startMission(s, '무소속').ok).toBe(true);
   const snap = Object.fromEntries(Object.values(s.players).map((p) => [p.id, [p.ovr, p.pot]]));
   while (s.missions.length && s.date.slice(5) < '01-31') nextDay(s);
-  expect(s.finds).toHaveLength(3);
+  expect(s.finds).toHaveLength(5);
   for (const f of s.finds) { const p = s.players[f.pid]; expect([p.ovr, p.pot]).toEqual(snap[p.id]); expect(p.scout).toBeGreaterThanOrEqual(60); }
   const it = s.inbox.find((i) => i.title.startsWith('무소속 발굴 보고서'))!;
   expect(it.options[0].id).toBe('report');

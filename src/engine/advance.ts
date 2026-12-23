@@ -20,11 +20,11 @@ import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests 
 import { dailyFirsts, yearlyArcs } from './story';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
-import { draftPreview, resolvePath, runDraft, toFree } from './draft';
+import { draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { rehireDay } from './rehire';
-import { checkLegacy, GRADES, recordSeason } from './legacy';
+import { buzz, checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
 export const maxAp = (s: GameState) => BASE_AP + s.agency.office * 4;
@@ -121,6 +121,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     rivalsMonthly(s);
     // 명성은 가만히 두면 잊힌다. 높을수록 지키기 어렵다
     addReputation(s, -s.agency.reputation * 0.009 * (0.6 + s.agency.reputation / 60));
+    addReputation(s, buzz(s));
     monthlyClients(s);
     nagRequests(s);
     monthlyAdapt(s);
@@ -135,6 +136,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));
   cupDay(s);
+  if (md === '08-01') recoNotice(s);
   if (md === '09-06') draftPreview(s);
   if (md === '09-13') { runDraft(s); stop = true; }
   if (s.date === closingDay(s)) { startPostseason(s); stop = true; }

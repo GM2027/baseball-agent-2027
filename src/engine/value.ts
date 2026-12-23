@@ -112,7 +112,7 @@ export function estimateLast(p: Player, year: number): number {
   if (age >= 32) return Math.min(95, Math.round(p.ovr + (age - 31) * 0.68 * h));
   if (age > 30) return p.ovr;
   const f = clamp(0.35 * p.dev, 0, 0.45);
-  return Math.max(20, Math.round(p.ovr - clamp(((p.pot - p.ovr) * f) / (1 - f), 0, 9) * h));
+  return Math.max(20, p.ovr - clamp(Math.round(clamp(((p.pot - p.ovr) * f) / (1 - f), 0, 9) * h), 1, 5));
 }
 
 /** 이 선수를 맡으려면 필요한 에이전시 명성 수준 */

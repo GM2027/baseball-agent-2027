@@ -1,33 +1,35 @@
 /** 운영 매니저가 안내하는 튜토리얼. 화면을 옮겨 가며 설명만 하고, 날짜·계약·자금은 플레이어가 직접 누를 때만 바뀐다. */
 import { useEffect, useRef } from 'react';
 import { clients } from '../engine/util';
-import { go, setTour, toast, useApp, useGame, useRoute, type View } from './store';
+import { goTab, setTour, toast, useApp, useGame, useRoute, type View } from './store';
 
 /** spot은 밝게 남겨 둘 곳 (data-tour). 없는 이름이면 화면 전체를 어둡게 하거나 그대로 둔다 */
-interface Step { spot: string; view?: View; title: string; body: string; todo?: string }
+interface Step { spot: string; view?: View; tab?: string; title: string; body: string; todo?: string }
 const STEPS: Step[] = [
   { spot: 'hello', view: 'home', title: '첫 출근을 환영합니다', body: '{name} 대표님, 반갑습니다. 에이전시 운영 매니저입니다. 선수와 계약하고, 구단과 협상해 받은 수수료로 회사를 키우는 것이 우리 일입니다. 제가 차례로 안내해 드릴게요.' },
-  { spot: 'kpis', title: '자금과 활동력', body: '대표님이 늘 챙기셔야 할 숫자입니다. 영입 제안과 스카우팅에는 활동력이 들고, 활동력은 매주 월요일에 다시 찹니다. 자금이 바닥나면 문을 닫게 되니 함께 살펴봐 주세요.' },
-  { spot: 'list', view: 'scout', title: '첫 선수 영입하기', body: '제가 추린 선수 명단입니다. 성공률은 선수가 원하는 조건을 그대로 맞췄을 때의 확률이에요. 앞으로 얼마나 클지는 저도 알 수 없으니 OVR, 나이, 성적, 스카우트 평가를 보고 판단해 주세요.', todo: '영입을 누르고 조건을 확인한 뒤 계약을 제안해 보세요.' },
-  { spot: 'advance', title: '날짜 진행하기', body: '날짜는 이 버튼을 누르실 때만 지나갑니다. 새 제안이나 승인하실 일이 생기면 그날 멈추고 알려 드릴게요.', todo: '하루나 일주일을 진행해 보세요.' },
+  { spot: 'kpis', title: '자금과 활동력', body: '대표님이 늘 챙기셔야 할 숫자입니다. 영입 제안과 스카우팅에는 활동력이 들고, 활동력은 매주 월요일에 다시 찹니다. 임대료와 인건비가 매달 나가고, 정산을 석 달 연달아 미루면 문을 닫게 되니 여유를 남겨 두세요.' },
+  { spot: 'mission', view: 'scout', title: '스카우팅으로 선수 찾기', body: '아직 저희가 아는 선수는 한 명도 없습니다. 스카우팅을 맡기면 일주일쯤 뒤 선수 다섯 명의 보고서가 도착해요. 신생 에이전시는 고교와 대학 유망주, 독립리그 선수부터 영입할 수 있습니다.', todo: '고교나 대학 발굴을 시작해 보세요. 비용 300만 원과 활동력 2가 듭니다.' },
+  { spot: 'advance', title: '날짜 진행하기', body: '날짜는 이 버튼을 누르실 때만 지나갑니다. 보고서가 도착하거나 승인하실 일이 생기면 그날 멈추고 알려 드릴게요.', todo: '발굴 보고서가 도착할 때까지 날짜를 진행해 보세요.' },
+  { spot: 'list', view: 'scout', title: '첫 선수 영입하기', body: '찾아낸 선수가 여기에 모입니다. 난이도는 선수가 원하는 조건을 그대로 맞췄을 때를 기준으로 했어요. 고교생은 보호자의 동의도 필요하니 먼저 만나 보시면 좋습니다. 얼마나 클지는 저도 알 수 없으니 OVR, 나이, 성적을 보고 판단해 주세요.', todo: '영입을 누르고 조건을 확인한 뒤 계약을 제안해 보세요.' },
   { spot: 'inbox', view: 'home', title: '처리할 일 확인하기', body: '매달 1일의 운영비 결재, 광고 제안, 계약 만료 알림을 여기에 모아 두겠습니다. 승인이 필요한 일은 먼저 처리해 주셔야 날짜를 진행할 수 있습니다.' },
-  { spot: 'nego', view: 'nego', title: '구단과 협상하기', body: '소속 선수에게 온 구단의 제안을 여기서 비교하고 고르시면 됩니다. 마지막 확인을 누르셔야 계약이 맺어지고, 계약금과 연봉의 일부가 수수료로 들어옵니다.' },
-  { spot: 'grade', view: 'home', title: '세계 1위를 향해', body: '계약과 선수의 성적이 쌓이면 회사가 성장하고 순위가 오릅니다. 세계 1위까지 함께 가 보시죠. 제 안내가 다시 필요하시면 설정에서 불러 주세요.' },
+  { spot: 'nego', view: 'nego', title: '구단과 협상하기', body: '소속 선수에게 온 구단의 제안을 여기서 비교하고 고르시면 됩니다. 단장마다 성향이 다르고 저희와의 지난 거래를 기억하니, 상대에 맞춰 요구해 보세요. 마지막 확인을 누르셔야 계약이 맺어지고, 계약금과 연봉의 일부가 수수료로 들어옵니다.' },
+  { spot: 'draft', view: 'news', tab: 'draft', title: '드래프트 준비하기', body: '신인 드래프트는 9월 13일입니다. 8월 1일부터는 소속 유망주를 구단 세 곳까지 추천하실 수 있어요. 포지션이 필요한 구단일수록 반응이 좋고, 지명은 구단이 정합니다.' },
+  { spot: 'grade', view: 'home', title: '세계 1위를 향해', body: '계약과 선수의 성적이 쌓이면 회사가 성장해 프로 선수와 FA 선수까지 영입할 수 있습니다. 세계 1위까지 함께 가 보시죠. 제 안내를 다시 보거나 효과음을 끄시려면 설정을 열어 주세요.' },
 ];
 
 export function Tour() {
   const g = useGame(), { tour } = useApp(), { player } = useRoute();
   const at = tour ?? 0, s = STEPS[at], last = at === STEPS.length - 1;
-  const n = clients(g).length, base = useRef({ at: -1, n, date: g.date }), hole = useRef<HTMLDivElement>(null);
+  const n = clients(g).length, wait = g.missions.length, base = useRef({ at: -1, n, date: g.date, wait }), hole = useRef<HTMLDivElement>(null);
   const move = (to: number) => {
     if (to >= STEPS.length) { setTour(null); return; }
-    const v = STEPS[to].view;
-    if (v) go(v);
+    const { view, tab } = STEPS[to];
+    if (view) goTab(view, tab);
     setTour(to);
   };
   const skip = () => { setTour(null); toast('안내를 마쳤습니다. 설정에서 다시 볼 수 있습니다.', 'ok'); };
   useEffect(() => {
-    base.current = { at, n, date: g.date };
+    base.current = { at, n, date: g.date, wait };
     const root = document.documentElement;
     root.dataset.tourStep = s.spot;
     const f = requestAnimationFrame(() => document.querySelector(`main [data-tour=${s.spot}]`)?.scrollIntoView({ block: 'start' }));
@@ -54,7 +56,7 @@ export function Tour() {
   useEffect(() => {
     const b = base.current;
     if (player || b.at !== at) return;
-    if ((s.spot === 'list' && n > b.n) || (s.spot === 'advance' && g.date !== b.date)) move(at + 1);
+    if ((s.spot === 'list' && n > b.n) || (s.spot === 'mission' && wait > b.wait) || (s.spot === 'advance' && g.date !== b.date && !wait)) move(at + 1);
   });
   if (player) return null;
   return <>

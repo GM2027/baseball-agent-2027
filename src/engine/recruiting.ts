@@ -1,6 +1,6 @@
 /** 선수 영입·갱신·해지와 스카우팅 */
 import type { GameState, Player, ScoutMission } from './types';
-import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, OFFICES, REPORT_COST } from './data/config';
+import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, MISSION_FINDS, OFFICES, REPORT_COST } from './data/config';
 import {
   addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, range, rnd, shuffle, teamSkill, won,
 } from './util';
@@ -23,16 +23,20 @@ const no = (msg: string): Result => ({ ok: false, msg });
 export const RENEW_WINDOW = 120;
 const APPROACH_WINDOW = 90;
 
-/** 영입할 수 있는 범위: 0 고교·대학 유망주, 1 프로 선수까지, 2 FA·무소속까지. 한 번 넓어지면 줄지 않는다 */
+/** 영입할 수 있는 범위: 0 고교·대학 유망주와 독립리그 선수, 1 프로 선수까지, 2 FA·무소속까지. 한 번 넓어지면 줄지 않는다 */
 export const recruitScope = (s: GameState) => Math.max(Math.min(2, s.legacy.grade), s.agency.scope ?? 0);
 export const scopeText = (need: 1 | 2) => `${need === 1 ? '프로 선수는' : 'FA·무소속 선수는'} ${need === 1 ? '지역' : '유망'} 에이전시 단계부터 영입할 수 있습니다.`;
+/** 구단과 계약하지 않고 독립리그에서 뛰는 선수. 처음부터 영입할 수 있다 */
+export const indie = (p: Player) => p.status === '무소속' && !!p.indie && !p.faMarket;
+/** 스카우팅(발굴 의뢰, 제보, 대회 소식, 리포트)으로 알아낸 선수인지. 발굴 화면에는 이 선수들만 나오고, 알아내야 영입을 제안할 수 있다 */
+export const found = (p: Player) => p.agencyId === 'me' || p.scout > 0;
 /** 영입·갱신 제안이 가능한 상태인지 */
 export function recruitBlock(s: GameState, p: Player): string | null {
   if (p.status === '은퇴') return '은퇴한 선수입니다.';
   if (p.nationality !== '대한민국' && !isNative(p)) return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
   if (p.agencyId !== 'me') {
     if (p.status === '해외') return '해외 구단 소속 선수는 영입할 수 없습니다.';
-    const need = p.status === '프로' ? 1 : p.status === '무소속' ? 2 : 0;
+    const need = p.status === '프로' ? 1 : p.status === '무소속' && !indie(p) ? 2 : 0;
     if (need && recruitScope(s) < need) return scopeText(need as 1 | 2);
   }
   if (p.recruitCooldown && p.recruitCooldown > s.date) return `재협상 대기 중입니다. ${fmtShort(p.recruitCooldown)} 이후 다시 제안할 수 있습니다.`;
@@ -248,7 +252,7 @@ export function scoutReport(s: GameState, pid: string): Result {
 }
 
 export const missionLimit = (s: GameState) => 1 + s.agency.office;
-export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : focus === '2군' && recruitScope(s) < 1 ? scopeText(1) : focus === '무소속' && recruitScope(s) < 2 ? scopeText(2) : null);
+export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : (focus === '1군' || focus === '2군') && recruitScope(s) < 1 ? scopeText(1) : focus === '무소속' && recruitScope(s) < 2 ? scopeText(2) : null);
 export function startMission(s: GameState, focus: ScoutMission['focus']): Result {
   const lock = missionLock(s, focus); if (lock) return no(lock);
   if (s.missions.length >= missionLimit(s)) return no('동시에 진행할 수 있는 발굴 수를 넘었습니다.');
@@ -269,16 +273,21 @@ export function finishMissions(s: GameState): boolean {
   for (const m of due) {
     // 해외 스카우팅이 있던 때 시작한 의뢰는 비용을 돌려준다
     if (m.focus === '해외') { post(s, `refund:${m.id}`, '스카우팅', 100, '해외 스카우팅 취소 환불'); addNews(s, '에이전시', '해외 스카우팅 취소', '이제 국내 선수만 영입할 수 있어 의뢰 비용을 돌려받았습니다.', { mine: true }); continue; }
-    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && p.scout < 70 && !recruitBlock(s, p)
-      && (m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 25 : p.status === '아마추어' && p.school?.level === m.focus));
+    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && !found(p) && !recruitBlock(s, p)
+      && (m.focus === '독립리그' ? indie(p) : m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '1군' ? p.status === '프로' && p.squad === '1군' : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 28 : p.status === '아마추어' && p.school?.level === m.focus));
     const noise = 16 - m.quality * 0.13;
-    const found = pool.map((p) => ({ p, v: (m.focus === '무소속' ? p.ovr * 0.7 + p.pot * 0.3 : p.pot) + (stageForm(p) ?? 0) * 3 + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => x.p);
-    for (const p of found) addFind(s, p, '의뢰', 60 + m.quality * 0.35);
-    if (found.length) s.inbox.unshift({
-      id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), title: `${m.focus} 발굴 보고서 ${found.length}건 도착`,
-      body: found.map((p) => `${p.name}(${kindOf(s, p)}, ${p.pos}, ${ageOf(s, p)}세, OVR ${p.ovr})`).join(', '), options: [{ id: 'report', label: '보고서 보기', primary: true }, { id: 'ok', label: '확인' }],
+    // 눈에 띄는 선수 둘과, 지금 우리 회사가 영입할 만한 선수를 함께 찾아온다
+    const top = pool.map((p) => ({ p, v: (m.focus === '1군' ? p.ovr : m.focus === '무소속' || m.focus === '독립리그' ? p.ovr * 0.7 + p.pot * 0.3 : p.pot) + (stageForm(p) ?? 0) * 3 + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => x.p);
+    const last = (p: Player) => !p.school || p.school.grade === (p.school.level === '고교' ? 3 : 4);
+    const near = shuffle(s, pool.filter((p) => !top.includes(p))).sort((a, b) => Number(last(b)) - Number(last(a))).slice(0, 12 + Math.round(m.quality / 8))
+      .map((p) => ({ p, v: wishOdds(s, p) * 45 + p.ovr * 0.6 + (stageForm(p) ?? 0) * 2 + range(s, -noise, noise) * 0.4 })).sort((a, b) => b.v - a.v).slice(0, MISSION_FINDS - top.length).map((x) => x.p);
+    const list = [...top, ...near];
+    for (const p of list) addFind(s, p, '의뢰', 60 + m.quality * 0.35);
+    if (list.length) s.inbox.unshift({
+      id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), title: `${m.focus} 발굴 보고서 ${list.length}건 도착`,
+      body: list.map((p) => `${p.name}(${kindOf(s, p)}, ${p.pos}, ${ageOf(s, p)}세, OVR ${p.ovr})`).join(', '), options: [{ id: 'report', label: '보고서 보기', primary: true }, { id: 'ok', label: '확인' }],
     });
-    addNews(s, '에이전시', `${m.focus} 선수 발굴 완료`, found.length ? `${found.map((p) => `${p.name}(${p.pos}, ${ageOf(s, p)}세)`).join(', ')} 선수를 관심 선수로 등록했습니다.` : '새로 확인할 만한 선수가 없었습니다.', { mine: true, playerId: found[0]?.id });
+    addNews(s, '에이전시', `${m.focus} 선수 발굴 완료`, list.length ? `${list.map((p) => `${p.name}(${p.pos}, ${ageOf(s, p)}세)`).join(', ')} 선수를 찾았습니다. 선수 발굴 화면에서 살펴보고 영입을 제안할 수 있습니다.` : '새로 확인할 만한 선수가 없었습니다.', { mine: true, playerId: list[0]?.id });
   }
   return true;
 }

@@ -1,8 +1,8 @@
 /** 테스트용 자동 플레이어: UI와 같은 공개 함수만 사용한다. */
 import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
-import { eligible } from '../src/engine/draft';
-import { recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
+import { eligible, recoClubs, recommend } from '../src/engine/draft';
+import { found, missionLimit, missionLock, startMission, recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, salaryTalk, signDeal } from '../src/engine/negotiation';
 import { clients, hash01, weekday } from '../src/engine/util';
 import { withPlan } from '../src/engine/options';
@@ -44,8 +44,14 @@ export function negotiate(s: GameState) {
 
 export function recruit(s: GameState, reserve = 1500) {
   const cap = OFFICES[s.agency.office].clients;
-  const list = Object.values(s.players)
-    .filter((p) => p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p) && (p.status === '프로' || p.pot > 72 || (recruitScope(s) < 1 && eligible(p))))
+  const known = Object.values(s.players).filter((p) => found(p) && p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p));
+  // 제안할 선수가 모자라면 사용자처럼 발굴부터 한다
+  if (known.length < 6 && clients(s).length < cap && s.missions.length < missionLimit(s) && s.agency.cash > reserve + 500) {
+    const kinds = (recruitScope(s) ? (['1군', '1군', '2군', '대학', '무소속'] as const) : (['고교', '대학', '고교', '대학', '독립리그'] as const)).filter((k) => !missionLock(s, k));
+    startMission(s, kinds[Math.floor(hash01(s.date) * kinds.length)]);
+  }
+  const list = known
+    .filter((p) => p.status !== '아마추어' || p.pot > 72 || recruitScope(s) < 1)
     .map((p) => ({ p, w: wishes(s, p) }))
     .map((x) => ({ ...x, v: recruitChance(s, x.p, x.w.fee, x.w.years) * Math.exp((valueOvr(x.p) - 50) / 9) }))
     .sort((a, b) => b.v - a.v);
@@ -65,11 +71,12 @@ export function play(s: GameState, days: number, check?: (s: GameState) => void)
       for (const p of clients(s)) {
         if (p.agent!.end < `${s.year + (s.date.slice(5) > '09' ? 1 : 0)}-06-01` && !recruitBlock(s, p)) { const w = wishes(s, p); propose(s, p.id, w.fee, w.years); }
         if (p.trust < 60 && s.agency.ap > 0) meet(s, p.id);
+        if (eligible(p, s.year)) for (const x of recoClubs(s, p).filter((c) => !c.block).sort((a, b) => b.fit - a.fit).slice(0, 1)) recommend(s, p.id, x.id);
       }
       const nx = OFFICES[s.agency.office + 1];
-      // 옮긴 뒤의 고정비를 예상 수수료와 자금으로 2년 버틸 수 있을 때만 넓힌다
+      // 옮긴 뒤의 고정비를 예상 수수료와 자금으로 3년(프로 선수를 영입할 수 있으면 2년) 버틸 수 있을 때만 넓힌다
       const lv = s.agency.office + 1, gap = nx ? (monthlyCosts(s).care + rentOf(s, lv) + wageOf(s, lv)) * 12 - expectedMonthlyFee(s) * 10 : 0;
-      if (nx && s.agency.cash - nx.price > gap * 2 && s.agency.cash > nx.price * 1.8 + nx.rent * 8 && clients(s).length >= OFFICES[s.agency.office].clients - 2) moveOffice(s, s.agency.office + 1);
+      if (nx && s.agency.cash - nx.price > gap * (recruitScope(s) ? 2 : 3) && s.agency.cash > nx.price * 1.5 + nx.rent * 6 && clients(s).length >= OFFICES[s.agency.office].clients - 2) moveOffice(s, s.agency.office + 1);
     }
     decide(s);
     if (blockers(s).length) throw new Error(`막힌 결재: ${blockers(s).map((b) => b.title).join(',')}`);

@@ -5,7 +5,8 @@ import { assignFaces } from './faces';
 import { SAVE_VERSION } from './types';
 import { MIN_SALARY, OFFICES, START_CASH, START_DATE, START_YEAR } from './data/config';
 import { TEAMS } from './data/teams';
-import { addDays, addNews, ageOf, chance, gauss, int, range, won } from './util';
+import { addDays, addNews, ageOf, chance, gauss, int, pick, range, won } from './util';
+import { INDIE } from './gems';
 import { faYears, marketSalary, targetSalary } from './value';
 import { contract, makeHistory, makeTeamRoster } from './playerGen';
 import { addAmateurs, addForeigners } from './offseason';
@@ -83,6 +84,7 @@ export function newGame(o: NewGameOptions): GameState {
     if (!chance(s, 0.7) || p.ovr > 64) continue;
     makeHistory(s, p, START_YEAR);
     p.status = '무소속'; p.teamId = null; p.contract = null; p.hadFa = false; p.releasedYear = START_YEAR - 1;
+    if (ageOf(s, p) <= 32) p.indie = pick(s, INDIE);
     s.players[p.id] = p;
   }
   for (const p of Object.values(s.players)) {
@@ -104,6 +106,8 @@ export function newGame(o: NewGameOptions): GameState {
   ensureBase(s); ensureTally(s);
   ensureNatives(s);
   ensureMarket(s);
+  // 새 게임은 지난해 말 능력치에서 시작한다. 시작 전의 추정 성장을 첫 시즌 성장에 더해 보이지 않게 한다
+  for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;
   addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(START_CASH)}, 소속 선수는 아직 없다.`, { mine: true });

@@ -217,7 +217,7 @@ describe('영입', () => {
     const due = s.missions[0].due;
     while (s.date < due) nextDay(s);
     expect(s.missions).toHaveLength(0);
-    expect(Object.values(s.players).filter((p) => p.shortlist)).toHaveLength(3);
+    expect(Object.values(s.players).filter((p) => p.shortlist)).toHaveLength(5);
     ledgerOk(s);
   });
 });

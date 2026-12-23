@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../engine/types';
 import * as db from '../save/db';
+import { play, soundOf } from './sound';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
 interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean; /** 튜토리얼 단계. 저장하지 않는다 */ tour: number | null; /** LIVE EDITOR. 기억하지 않으며 게임을 나가면 꺼진다 */ edit: boolean }
@@ -66,8 +67,9 @@ export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}):
   if (!state.game) return undefined;
   const next = structuredClone(state.game);
   try {
-    const r = fn(next);
+    const was = state.game, r = fn(next);
     commit(next);
+    if (!opt.silent) { const x = soundOf(was, next, !!r && typeof r === 'object' && 'ok' in r && r.ok === false); if (x) play(x); }
     if (!opt.silent && r && typeof r === 'object' && 'msg' in r) {
       const x = r as { ok?: boolean; msg: string };
       toast(x.msg, x.ok === false ? 'bad' : 'ok');

@@ -87,8 +87,11 @@ export function recover(s: GameState) {
     if (long) {
       const r = p.ratings as unknown as Record<string, number>;
       const k = isPitcher(p) ? 'velocity' : 'speed';
+      const was = p.ovr;
       r[k] = clamp(r[k] - range(s, 1, 4) * (care === 'rest' ? 0.5 : care === 'rush' ? 1.4 : 1), 20, 99);
       refreshOvr(s, p);
+      // 큰 부상으로 잃은 만큼은 한 해의 성장 폭으로 메워지지 않는다
+      if (p.yr) p.yr.v += p.ovr - was;
     }
     p.injury = null;
     if (care === 'rush' && chance(s, 0.25)) {
@@ -145,8 +148,25 @@ export function refreshOvr(s: GameState, p: Player) {
   p.ovr = Math.round(calcOvr(p.pos, p.ratings));
   if (p.pot < p.ovr || ageOf(s, p) >= 31) p.pot = p.ovr;
 }
+/** 한 해(2~10월)에 오르는 OVR의 최소와 최대. 최소는 30세까지, 최대는 모두에게 적용한다 */
+export const GROW_MIN = 1, GROW_MAX = 5, GROW_AGE = 30;
+/** 한 해의 성장을 정한 폭 안에 맞춘다. OVR은 능력치의 가중 평균이라 모든 능력치를 같은 만큼 옮긴다 */
+function yearlyRange(s: GameState, p: Player, r: Record<string, number>, age: number, month: number) {
+  if (p.yr?.y !== s.year) p.yr = { y: s.year, v: p.ovr };
+  const move = (to: number, up: boolean) => {
+    // 20이나 99에 걸린 능력치가 있으면 한 번에 닿지 않으므로 되풀이한다
+    for (let i = 0; i < 6; i++) {
+      const gap = to - calcOvr(p.pos, p.ratings);
+      if (up ? gap <= 0.005 : gap >= -0.005) return;
+      for (const k of Object.keys(r)) r[k] = Math.round(clamp(r[k] + gap, 20, 99) * 100) / 100;
+    }
+  };
+  move(p.yr.v + GROW_MAX, false);
+  if (age <= GROW_AGE) move(Math.min(97, p.yr.v + (GROW_MIN * (month - 1)) / 9), true);
+}
 /** 훈련은 구단이 맡는다. 나이, 잠재력, 출전 기회, 부상, 성적에 따라 매달 능력치가 변한다. */
 export function monthlyGrowth(s: GameState) {
+  const month = Number(s.date.slice(5, 7));
   for (const p of Object.values(s.players)) {
     if (p.status === '은퇴') continue;
     const age = ageOf(s, p);
@@ -168,6 +188,7 @@ export function monthlyGrowth(s: GameState) {
       const d = delta * (delta < 0 ? (phys ? 1.5 : 0.85) : 1);
       r[k] = Math.round(clamp(r[k] + d + gauss(s, 0, 0.12), 20, 99) * 100) / 100;
     }
+    yearlyRange(s, p, r, age, month);
     const before = p.ovr;
     refreshOvr(s, p);
     if (p.agencyId === 'me' && p.ovr >= before + 2) addNews(s, '선수', `${p.name}, 눈에 띄는 성장`, `능력치가 ${before}에서 ${p.ovr}(으)로 올랐다.`, { playerId: p.id });

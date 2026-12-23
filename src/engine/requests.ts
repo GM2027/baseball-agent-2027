@@ -316,7 +316,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
         if (!to || !NEAR[p.pos]?.includes(to) || !active(s, p)) return fx(s, p, '그사이 팀 사정이 바뀌어 없던 일이 됐습니다.', {});
         if (!chance(s, clamp(0.65 + pull(s, p), 0.35, 0.92))) return fx(s, p, '구단은 지금 자리에서 경쟁하기를 바랍니다.', { trust: 1, club: -2 });
         const r = p.ratings as { defense: number }, was = p.ovr, from = p.pos;
-        r.defense = Math.max(20, r.defense - 4); p.pos = to; p.ovr = Math.round(calcOvr(to, p.ratings)); p.pot = Math.max(p.ovr, Math.min(99, p.pot + p.ovr - was));
+        r.defense = Math.max(20, r.defense - 4); p.pos = to; p.ovr = Math.round(calcOvr(to, p.ratings)); p.pot = Math.max(p.ovr, Math.min(99, p.pot + p.ovr - was)); if (p.yr) p.yr.v += p.ovr - was;
         addNews(s, '선수', `${p.name}, ${to}로 포지션 변경`, `${josa(teamName(p.teamId), '과/와')} 논의해 ${from}에서 자리를 옮기고 새 경쟁을 시작한다.`, { playerId: p.id });
         return fx(s, p, `${to}로 자리를 옮겼습니다. 새 자리에서 OVR은 ${p.ovr}입니다.`, { trust: 3, club: 4 });
       } },

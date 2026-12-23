@@ -9,9 +9,10 @@ import { Career, newDraft, type Draft } from './Career';
 import { readPatch, saveForm, TitleRoster } from './RosterZip';
 import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
 import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, setAutosave, setEdit, setTheme, themeOf, toast, useApp, useGame } from './store';
+import { setVolume, volumeOf } from './sound';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
-export const VERSION = '1.14.0';
+export const VERSION = '1.15.0';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSaves() {
@@ -83,6 +84,7 @@ export function Title() {
       {open === 'load' && <Modal label="불러오기" onClose={() => setOpen(null)}><div className="dhead"><h2 className="grow">불러오기</h2><FileButton label="JSON 파일 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div style={{ overflowY: 'auto' }}><SlotList saves={saves ?? []} reload={() => void reload()} /></div></Modal>}
       {open === 'set' && <Modal label="설정" onClose={() => setOpen(null)} narrow><div className="dhead"><h2 className="grow">설정</h2><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div className="dbody">
         <div><h3 style={{ marginBottom: 8 }}>화면 모드</h3><ThemeSwitch /></div>
+        <div><h3 style={{ marginBottom: 8 }}>효과음</h3><SoundSwitch /></div>
         <div><h3 style={{ marginBottom: 8 }}>자동 저장</h3><AutoSwitch /></div>
         <div><h3 style={{ marginBottom: 8 }}>저장 파일</h3><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /></div>
         <div><h3 style={{ marginBottom: 8 }}>로스터 패치</h3><TitleRoster saves={saves ?? []} onNew={(roster) => { setDraft({ ...(draft ?? newDraft(saves ?? [])), roster }); setOpen('new'); }} /></div>
@@ -93,6 +95,7 @@ export function Title() {
 
 /* ---------- 설정 ---------- */
 function ThemeSwitch() { useApp(); return <div className="row" role="group" aria-label="화면 모드">{(['dark', 'light'] as const).map((t) => <button key={t} className={`btn ${themeOf() === t ? 'pri' : ''}`} aria-pressed={themeOf() === t} onClick={() => setTheme(t)}>{t === 'dark' ? '다크 모드' : '라이트 모드'}</button>)}</div>; }
+function SoundSwitch() { useApp(); const [v, set] = useState(volumeOf()); return <div className="row" role="group" aria-label="효과음">{([['off', '끄기'], ['low', '작게'], ['on', '보통']] as const).map(([k, t]) => <button key={k} className={`btn ${v === k ? 'pri' : ''}`} aria-pressed={v === k} onClick={() => { setVolume(k); set(k); }}>{t}</button>)}</div>; }
 function AutoSwitch() { useApp(); return <label className="row"><input type="checkbox" checked={autosaveOn()} onChange={(e) => setAutosave(e.target.checked)} />행동하거나 날짜를 진행할 때마다 저장</label>; }
 export function Settings() {
   const g = useGame();
@@ -121,6 +124,7 @@ export function Settings() {
       </Panel>
       <div className="stack">
         <Panel title="화면 모드"><ThemeSwitch /></Panel>
+        <Panel title="효과음"><SoundSwitch /><p className="sub small" style={{ marginTop: 6 }}>계약 체결, 지명, 회사 성장, 업적, 결재 요청에 짧은 소리가 납니다.</p></Panel>
         <Panel title="난이도"><div className="row" role="group" aria-label="난이도">{(Object.keys(DIFF) as Difficulty[]).map((k) => <button key={k} className={`btn ${g.difficulty === k ? 'pri' : ''}`} aria-pressed={g.difficulty === k} onClick={() => act((s) => { s.difficulty = k; })}>{DIFF[k].label}</button>)}</div><p className="sub small" style={{ marginTop: 6 }}>{DIFF[g.difficulty].desc}</p></Panel>
         <Panel title="자동 저장"><AutoSwitch /><p className={`small ${saveError ? 'bad' : 'sub'}`} style={{ marginTop: 6 }}>{saveError ? `저장 오류: ${saveError}` : savedAt ? `마지막 저장 ${when(savedAt)}` : ''}</p></Panel>
         <Panel title="저장 파일"><p className="sub" style={{ marginBottom: 10 }}>브라우저 데이터를 지우면 저장도 사라집니다. 중요한 게임은 파일로 보관하세요.</p><div className="row"><button className="btn" onClick={() => download(`${stamp}.json`, db.toJson(g), 'application/json')}>JSON 내보내기</button><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => setAsk({ title: '저장 파일을 불러올까요?', body: '빈 슬롯에 저장한 뒤 그 게임으로 이동합니다. 현재 게임은 자동 저장에 남습니다.', yes: '불러오기', run: () => void importJson(f) })} /></div></Panel>

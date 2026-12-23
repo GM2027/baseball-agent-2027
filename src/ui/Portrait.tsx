@@ -25,8 +25,9 @@ const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
 
 /** 학교 유니폼 가짓수 (public/kit/HS1~) */
 export const SCHOOL_KITS = 12;
-/** 현재 소속에 맞는 유니폼 파일. 아마추어는 학교마다 정해진 유니폼을, 소속이 없으면 무소속 유니폼을 쓴다. */
-export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school'>, kit: Look['kit']): string {
+/** 현재 소속에 맞는 유니폼 파일. 아마추어는 학교마다 정해진 유니폼을, 드래프트에서 지명되면 그날부터 구단 유니폼을, 소속이 없으면 무소속 유니폼을 쓴다. */
+export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school' | 'draft'>, kit: Look['kit']): string {
+  if (p.status === '아마추어' && p.draft && TEAM[p.draft.teamId]) return `${p.draft.teamId}-${kit}`;
   if (p.status === '아마추어' && p.school) return `HS${1 + Math.floor(hash01(p.school.name + 'kit') * SCHOOL_KITS)}`;
   const id = p.teamId && TEAM[p.teamId] ? p.teamId : leagueOf(p.overseas)?.id;
   return id ? `${id}-${kit}` : 'FREE';

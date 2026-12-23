@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/types';
 import { ageOf, clubOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
-import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, keepLine, myScore, progress } from '../engine/legacy';
+import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, buzz, keepLine, myScore, progress } from '../engine/legacy';
 import { sizeOf, worldRanking, type RankRow } from '../engine/rivals';
 import { AgencyLogo, RivalLogo } from './Brand';
 import { Empty, Logo, Modal, Panel, PLink, Tabs, Team } from './parts';
@@ -13,6 +13,7 @@ import { Ceremony } from './Annual';
 import { Emblem, FeatIcon } from './Art';
 import { Country } from './Flag';
 import { act, closePlayer, useApp, useGame } from './store';
+import { play } from './sound';
 
 /** 단계 기준 사이의 진행률 */
 function step(g: GameState) {
@@ -43,7 +44,7 @@ export function Ranks() {
         <tbody>{list.map((r) => { const now = home ? r.domestic : r.world, old = g.legacy.prev[r.id]?.[at], d = old ? old - now : 0; return <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{now}</td><td className="r">{d ? <span className={d > 0 ? 'good' : 'bad'}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span> : <span className="sub">-</span>}</td><td><span className="who1">{r.id === 'me' ? <AgencyLogo a={g.agency} size={24} /> : <RivalLogo r={{ ...r, logo: g.rivals.find((x) => x.id === r.id)?.logo }} size={24} />}<button className="link" onClick={() => setPick(r.id)}>{r.name}</button></span></td>{!home && <td><Country id={r.id} short /></td>}<td className="r">{r.score.toFixed(1)}</td><td className="r hm">{r.n}</td><td className="r">{won(r.feats.total >= 1e6 ? Math.round(r.feats.total / 1e4) * 1e4 : r.feats.total)}</td><td className="r hm">{r.feats.mvp}</td><td className="r hm">{r.feats.abroad}</td></tr>; })}</tbody></table></div>
     </Panel>
     <div className="stack">
-      <Panel title="우리 회사 점수" extra={<b className="num gold">{v.toFixed(1)}점</b>}><div className="stack" style={{ gap: 10 }}><Score row={me} /><p className="sub small">{next ? `${next.min}점이 되면 ${next.name}로 성장합니다. ` : ''}현재 효과: {gradeFx(grade)}.</p><p className={`small ${grade && v < keepLine(grade) ? 'bad' : 'sub'}`}>{grade ? `새해 평가에서 ${keepLine(grade)}점보다 낮으면 한 단계 내려갑니다. ` : ''}지난 계약과 수상은 새해마다 10%씩 덜 반영되고 명성도 조금씩 줄어, 새 실적이 없으면 순위가 내려갑니다.</p></div></Panel>
+      <Panel title="우리 회사 점수" extra={<b className="num gold">{v.toFixed(1)}점</b>}><div className="stack" style={{ gap: 10 }}><Score row={me} /><p className="sub small">{next ? `${next.min}점이 되면 ${next.name}로 성장합니다. ` : ''}현재 효과: {gradeFx(grade)}.{buzz(g) > 0 && ' 꾸준히 프로 선수를 맡아 온 덕에 입소문이 나 매달 명성이 조금씩 오르고 있습니다.'}</p><p className={`small ${grade && v < keepLine(grade) ? 'bad' : 'sub'}`}>{grade ? `새해 평가에서 ${keepLine(grade)}점보다 낮으면 한 단계 내려갑니다. ` : ''}지난 계약과 수상은 새해마다 10%씩 덜 반영되고 명성도 조금씩 줄어, 새 실적이 없으면 순위가 내려갑니다.</p></div></Panel>
       <Panel title="시즌별 확정 순위" extra={<span className="sub small">매년 1월 1일 확정</span>} flush>{past.length ? <table><thead><tr><th>시즌</th><th className="r">국내</th><th className="r">세계</th><th className="r">점수</th><th className="r">평가</th></tr></thead><tbody>{past.map((r) => <tr key={r.year}><td>{r.year}</td><td className="r">{r.domestic}위</td><td className="r">{r.world ? `${r.world}위` : '-'}</td><td className="r">{r.world ? r.score.toFixed(1) : '-'}</td><td className="r b">{r.world ? GRADES[r.grade].name : '-'}</td></tr>)}</tbody></table> : <Empty>첫 시즌이 끝나고 새해가 되면 순위가 확정됩니다. 변동 표시는 그때부터 나옵니다.</Empty>}</Panel>
       <Panel title="성장 단계" extra={<span className="sub small">뒤로 갈수록 어렵습니다</span>} flush><table><tbody>{GRADES.map((x, i) => <tr key={x.name} className={i === grade ? 'me' : ''}><td className="b"><span className="who1"><Emblem grade={i} size={34} /><span>{x.name}<small className="sub small nx">{i ? `수락 확률 +${i * 2}%p, 금액 한도 +${(i * 1.2).toFixed(1)}%` : '시작 단계'}</small></span></span></td><td className="r">{x.min}점</td></tr>)}</tbody></table></Panel>
     </div>
@@ -103,6 +104,7 @@ export function Celebrate() {
 function Banner({ id, done }: { id: string; done: () => void }) {
   const ref = useRef<HTMLButtonElement>(null), a = ACHIEVEMENTS.find((x) => x.id === id), end = useRef(done);
   useEffect(() => { end.current = done; });
+  useEffect(() => { play('award'); }, []);
   useEffect(() => { try { ref.current?.showPopover?.(); } catch { /* 이미 열린 상태 */ } const t = setTimeout(() => end.current(), 4200); return () => clearTimeout(t); }, []);
   return <button ref={ref} popover="manual" className="lg-banner" onClick={done}><span role="status"><FeatIcon id={id} on now /><span><small>업적 달성</small><b>{a?.name ?? id}</b><span>{a?.desc}</span></span></span></button>;
 }
@@ -121,6 +123,7 @@ function BigDeal({ id, done }: { id: string; done: () => void }) {
 }
 function Promotion({ to, done }: { to: number; done: () => void }) {
   const g = useGame(), G = GRADES[to];
+  useEffect(() => { const t = setTimeout(() => play('up'), 250); return () => clearTimeout(t); }, []);
   return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up" aria-label="회사 성장" onCancel={(e) => { e.preventDefault(); done(); }}>
     <i className="lg-rays" /><p className="lg-from">{to > 0 && `${GRADES[to - 1].name}에서 한 단계 위로`}</p><span className="lg-emblem glow"><Emblem grade={to} size={176} now /></span><h2>{G.name}</h2><p>{g.agency.name}</p><p className="lg-fx">{gradeFx(to)}</p><button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
 }

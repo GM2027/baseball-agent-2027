@@ -1,6 +1,7 @@
 /**
  * 신인 드래프트. 지명은 구단이 능력, 올해 성적, 포지션 수요, 내부 스카우팅 평가로 결정한다.
- * 에이전트는 지명 결과를 바꿀 수 없다. 예상 라운드와 관심 구단은 공개된 사실(OVR, 성적, 수요)로만 계산한다.
+ * 에이전트는 8월부터 구단에 선수를 추천해 평가를 조금 올릴 수 있지만 결과를 정하지는 못한다.
+ * 예상 라운드와 관심 구단, 추천 반응은 공개된 사실(OVR, 성적, 수요, 관계)로만 계산한다.
  */
 import { COLLEGES } from './data/names';
 import { TEAMS, teamName } from './data/teams';
@@ -10,6 +11,8 @@ import { closeAll, closeYouth, INDIE, stageForm } from './gems';
 import { standings } from './season';
 import { recordFirstPick } from './legacy';
 import { note } from './report';
+import { clubRel } from './relations';
+import { gmOf, remember } from './gm';
 
 export const DRAFT_DAY = '09-13';
 export const DRAFT_ROUNDS = 8;
@@ -54,8 +57,50 @@ export function clubPlans(s: GameState, list = board(s)): ClubPlan[] {
   const d = depths(s);
   return standings(s).map((t) => t.id).reverse().map((id) => ({
     id, needs: [...POS].sort((a, b) => want(d[id], b) - want(d[id], a)).slice(0, 3),
-    likes: list.slice(0, 60).map((p) => ({ p, v: openValue(p) + want(d[id], p.pos) * 1.3 + hash01(id + p.id + s.year) * 7 })).sort((a, b) => b.v - a.v).slice(0, 5).map((x) => x.p),
+    likes: list.slice(0, 60).map((p) => ({ p, v: openValue(p) + want(d[id], p.pos) * 1.3 + hash01(id + p.id + s.year) * 7 + recoBoost(s, p, id) })).sort((a, b) => b.v - a.v).slice(0, 5).map((x) => x.p),
   }));
+}
+
+/* ---------- 드래프트 전 추천: 8월 1일부터 전날까지 ---------- */
+export const RECO_OPEN = '08-01', RECO_MAX = 3;
+type React = 1 | 2 | 3;
+const BOOST: Record<React, number> = { 3: 2.6, 2: 1.5, 1: 0.3 }, REACT: Record<React, string> = { 3: '적극 검토', 2: '검토 중', 1: '관심 낮음' };
+const recoTo = (s: GameState, p: Player) => (p.reco?.y === s.year ? p.reco.to : {});
+/** 추천을 받은 구단이 지명할 때 더하는 평가 */
+const recoBoost = (s: GameState, p: Player, t: string) => BOOST[recoTo(s, p)[t]] ?? 0;
+/** 추천한 구단에 지명됐을 때 계약금 한도가 오르는 비율 */
+export const recoBonus = (p: Player, t: string) => ({ 3: 1.05, 2: 1.025, 1: 1 })[p.draft && p.reco?.y === p.draft.year ? p.reco.to[t] ?? 1 : 1];
+export const recoLeft = (s: GameState, p: Player) => RECO_MAX - Object.keys(recoTo(s, p)).length;
+export function recoBlock(s: GameState, p: Player, t: string): string | null {
+  const done = recoTo(s, p)[t];
+  if (done) return REACT[done];
+  if (p.agencyId !== 'me' || s.done[`draft:${s.year}`] || !eligible(p, s.year)) return '추천할 수 없음';
+  return s.date.slice(5) < RECO_OPEN ? '8월 1일부터' : !recoLeft(s, p) ? '횟수 모두 사용' : s.agency.ap < 1 ? '활동력 부족' : null;
+}
+const level = (v: number): React => (v >= 0.6 ? 3 : v >= 0.36 ? 2 : 1);
+/** 구단별 예상 반응. 지명 순서대로 */
+export function recoClubs(s: GameState, p: Player): { id: string; order: number; fit: number; odds: '높음' | '보통' | '낮음'; why: string[]; block: string | null }[] {
+  const d = depths(s), at = board(s).indexOf(p), form = stageForm(p) ?? 0;
+  return standings(s).map((t) => t.id).reverse().map((id, i) => {
+    const need = Math.min(2, want(d[id], p.pos)) / 2, rel = clubRel(s, id) - 50;
+    const fit = clamp(0.14 + need * 0.34 + clamp(form / 2, -0.6, 1) * 0.16 + (at < 0 ? 0 : at < 30 ? 0.24 : at < 80 ? 0.16 : at < 130 ? 0.07 : 0) + rel / 200 + s.legacy.grade * 0.02, 0.05, 0.95);
+    const why = [need >= 0.6 ? `${p.pos} 보강 필요` : need < 0.2 ? `${p.pos} 자원 충분` : '', form >= 0.8 ? '올해 성적 우수' : form <= -0.8 ? '올해 성적 부진' : '', rel >= 6 ? '우리와 좋은 관계' : rel <= -6 ? '우리와 서먹한 관계' : ''].filter(Boolean);
+    return { id, order: i + 1, fit, odds: (['낮음', '보통', '높음'] as const)[level(fit) - 1], why, block: recoBlock(s, p, id) };
+  });
+}
+/** 구단에 선수를 추천한다. 활동력 1. 구단은 자기 사정을 보고 반응하며 지명을 약속하지 않는다 */
+export function recommend(s: GameState, pid: string, t: string): { ok: boolean; msg: string } {
+  const p = s.players[pid], b = p ? recoBlock(s, p, t) : '선수를 찾을 수 없습니다.';
+  if (b) return { ok: false, msg: b };
+  const r = level(recoClubs(s, p).find((x) => x.id === t)!.fit + gauss(s, 0, 0.1)), who = `${teamName(t)} ${gmOf(t)!.name} 단장`;
+  s.agency.ap--;
+  p.reco = { y: s.year, to: { ...recoTo(s, p), [t]: r } };
+  return { ok: true, msg: r === 3 ? `${josa(who, '이/가')} ${p.name} 선수를 적극 검토하겠다고 했습니다.` : r === 2 ? `${josa(who, '이/가')} ${p.name} 선수를 명단에 올려 살펴보겠다고 했습니다.` : `${josa(who, '은/는')} 지금은 다른 선수를 먼저 보고 있다고 했습니다.` };
+}
+/** 8월 1일: 추천을 시작할 수 있다고 알린다 */
+export function recoNotice(s: GameState) {
+  const n = myProspects(s).length;
+  if (n) s.inbox.unshift({ id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: `${s.year}-${DRAFT_DAY}`, title: `드래프트 유망주 ${n}명, 구단에 추천할 수 있습니다`, body: `9월 12일까지 선수마다 구단 ${RECO_MAX}곳에 추천할 수 있습니다. 포지션이 필요한 구단일수록 반응이 좋습니다.`, options: [{ id: 'draft', label: '구단에 추천하기', primary: true }, { id: 'ok', label: '확인' }] });
 }
 
 /** 드래프트 일주일 전: 소속 유망주의 예상 지명과 관심 구단을 정리해 알린다 */
@@ -86,7 +131,7 @@ export function runDraft(s: GameState) {
       let best: Player | null = null, bv = -1e9;
       for (const p of pool) {
         // 성장 가능성에 대한 구단의 판단에는 오차가 있다
-        const v = p.pot * 0.58 + p.ovr * 0.55 + form.get(p.id)! * 1.1 + want(d[tid], p.pos) * (r <= 2 ? 0.9 : 2.3) + gauss(s, 0, 2.2);
+        const v = p.pot * 0.58 + p.ovr * 0.55 + form.get(p.id)! * 1.1 + recoBoost(s, p, tid) + want(d[tid], p.pos) * (r <= 2 ? 0.9 : 2.3) + gauss(s, 0, 2.2);
         if (v > bv) { bv = v; best = p; }
       }
       if (!best) return;
@@ -100,11 +145,12 @@ export function runDraft(s: GameState) {
       p.fame = Math.round(clamp(p.fame + (r === 1 ? 16 - i : r <= 3 ? 4 : 1), 0, 50));
       if (r === 1 && !i && p.agencyId === 'me') recordFirstPick(s, p);
       if (p.agencyId === 'me') {
-        const up = r < ex[0], down = r > ex[1];
+        const up = r < ex[0], down = r > ex[1], told = recoTo(s, p)[tid] ?? 0;
+        if (told > 1) remember(s, tid, `추천받은 ${p.name} 지명`, 0.6);
         note(s, 'drafted', p, `${teamName(tid)} ${r}라운드 ${i + 1}순위`);
         addReputation(s, (r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5) * rookieFade(mine++));
         if (up) { addTrust(p, 3); p.fame = Math.min(50, p.fame + 2); } else if (down) addTrust(p, -1);
-        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.`, { playerId: p.id, teamId: tid });
+        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}${told > 1 ? '우리가 추천했던 구단입니다. ' : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.`, { playerId: p.id, teamId: tid });
       }
     });
   }

@@ -8,6 +8,8 @@ import { board, clubPlans, DRAFT_DAY, DRAFT_ROUNDS, draftScore, expectAt, expect
 import { CUPS, ROUND } from '../engine/cups';
 import { Empty, Logo, Modal, Panel, PLink, Team } from './parts';
 import { Portrait } from './Portrait';
+import { RecoButton } from './Reco';
+import { play } from './sound';
 import { act, go, openPlayer, useGame } from './store';
 
 /* ---------- 드래프트 ---------- */
@@ -32,8 +34,8 @@ function Before() {
   const list = useMemo(() => board(g), [g]), plans = useMemo(() => clubPlans(g, list), [g, list]), mine = list.filter((p) => p.agencyId === 'me');
   const shown = club ? plans.find((x) => x.id === club)!.likes : list.slice(0, n);
   return <>
-    <Panel title={`우리 유망주 ${mine.length}명`} extra={<span className="sub small">{fmtShort(`${g.year}-${DRAFT_DAY}`)} 드래프트, 지명은 구단이 정합니다</span>} flush>
-      {mine.length ? <ul className="items">{mine.map((p) => { const c = plans.filter((x) => x.likes.includes(p)); return <li key={p.id} className="row"><Portrait p={p} size={44} /><div className="grow"><PLink p={p} /> <span className="sub small">{p.pos}, {p.school?.name ?? p.indie}, OVR {p.ovr}</span><div className="small">예상 {expectText(expectAt(list.indexOf(p)))}</div></div><span className="small">{c.length ? <>{c.slice(0, 3).map((x) => <span key={x.id} style={{ marginLeft: 8 }}><Team id={x.id} /></span>)}</> : <span className="sub">관심 구단 없음</span>}</span></li>; })}</ul>
+    <Panel title={`우리 유망주 ${mine.length}명`} extra={<span className="sub small">{fmtShort(`${g.year}-${DRAFT_DAY}`)} 드래프트, 지명은 구단이 정합니다</span>} tour="draft" flush>
+      {mine.length ? <ul className="items">{mine.map((p) => { const c = plans.filter((x) => x.likes.includes(p)); return <li key={p.id} className="row"><Portrait p={p} size={44} /><div className="grow"><PLink p={p} /> <span className="sub small">{p.pos}, {p.school?.name ?? p.indie}, OVR {p.ovr}</span><div className="small">예상 {expectText(expectAt(list.indexOf(p)))}</div></div><span className="small">{c.length ? <>{c.slice(0, 3).map((x) => <span key={x.id} style={{ marginLeft: 8 }}><Team id={x.id} /></span>)}</> : <span className="sub">관심 구단 없음</span>}</span><RecoButton p={p} /></li>; })}</ul>
         : <Empty>올해 드래프트에 나가는 소속 선수가 없습니다. 고교 3학년과 대학 4학년 선수를 영입하면 이곳에 나옵니다.</Empty>}</Panel>
     <div className="two">
       <Panel title={club ? `${teamName(club)}의 관심 선수` : `드래프트 참가 명단 ${list.length}명`} extra={<select aria-label="구단별 관심 선수" style={{ width: 'auto' }} value={club} onChange={(e) => setClub(e.target.value)}><option value="">전체 명단</option>{plans.map((x) => <option key={x.id} value={x.id}>{teamName(x.id)}</option>)}</select>} flush>
@@ -58,6 +60,7 @@ function Show({ onClose }: { onClose: () => void }) {
   const g = useGame(), list = g.draft!.picks, [i, setI] = useState(0), end = i >= list.length;
   const x = list[Math.min(i, list.length - 1)], me = x?.by === 'me', first = i === 0, p = x && g.players[x.id];
   useEffect(() => { if (end) return; const t = setTimeout(() => setI(i + 1), first ? 4200 : me ? 3600 : x.r === 1 ? 1500 : x.r <= 3 ? 650 : 280); return () => clearTimeout(t); }, [i, end]); // eslint-disable-line
+  useEffect(() => { if (!end) play(me ? 'pick' : 'tick'); }, [i]); // eslint-disable-line
   const jump = () => { const n = list.findIndex((y, k) => k > i && y.r > x.r); setI(n < 0 ? list.length : n); };
   const r = end ? DRAFT_ROUNDS : x.r, mine = list.filter((y) => y.by === 'me'), here = list.filter((y, k) => y.r === r && (end || k <= i));
   return <Modal label={`${g.draft!.year} 신인 드래프트`} onClose={onClose}>

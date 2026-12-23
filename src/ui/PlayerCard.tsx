@@ -5,7 +5,7 @@ import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
-import { propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
+import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
@@ -28,6 +28,7 @@ import { bodyOf, pitchOf } from '../engine/profile';
 import { board, eligible, expectAt, expectText } from '../engine/draft';
 import { jobless } from '../engine/rehire';
 import { Rehire } from './Rehire';
+import { RecoButton } from './Reco';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -195,6 +196,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
   const prob = sure ? 1 : recruitChance(g, p, fee, years);
   const needs = agencyNeeds(g, p, fee, w.fee), meetNo = visitBlock(g, p);
   const rival = p.rivalBid && g.rivals.find((r) => r.id === p.rivalBid!.agencyId);
+  if (!stop && !found(p)) return <div className="stack"><p>아직 스카우팅하지 않은 선수입니다. 리포트를 작성하거나 발굴 의뢰로 찾아내면 영입을 제안할 수 있습니다.</p><div className="row"><button className="btn pri" disabled={g.agency.ap < 1 || g.agency.cash < REPORT_COST} onClick={() => act((s) => scoutReport(s, p.id))}>스카우팅 리포트 작성 · {won(REPORT_COST)}</button><span className="sub small">활동력 1. 작성하면 선수 발굴 목록에도 나옵니다.</span></div></div>;
   return (
     <div className="stack">
       <dl className="kv" style={{ maxWidth: 380 }}>
@@ -239,6 +241,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
       {jobless(p) && <Rehire p={p} ask={ask} />}
+      {eligible(p, g.year) && !g.done[`draft:${g.year}`] && <div className="row"><div className="grow"><b>드래프트 구단 추천</b><div className="sub small">8월 1일부터 드래프트 전날까지 구단 세 곳에 선수를 소개합니다. 활동력 1</div></div><RecoButton p={p} /></div>}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>

@@ -324,6 +324,8 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
 @media (prefers-reduced-motion: reduce) { .dr-now { animation: none; } }
 
 /* 재취업 계획 (v1.14) */
+.gm { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; background: var(--raise); border: 1px solid var(--line2); border-radius: 10px; } .gm-say { margin: 6px 0 4px; font-size: 15.5px; } .gm details { margin-top: 6px; font-size: 13px; } .gm ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.items > li.reco { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .rehire { padding: 14px; border: 1px solid var(--line2); border-radius: 10px; } .rehire .items { margin: 6px 0 8px; } .rehire .items > li.job { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; }
 @media (max-width: 760px) { .rehire { padding: 12px; } .rehire .items > li.job { grid-template-columns: 1fr 1fr; } .rehire .job > div { grid-column: 1 / -1; } }
 

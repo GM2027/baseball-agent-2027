@@ -183,6 +183,8 @@ export interface Player {
   growth: GrowthType;
   /** 개인별 성장 속도 */
   dev: number;
+  /** 올해 성장을 시작할 때의 OVR. 한 해에 오르는 폭을 1~5로 맞추는 기준 */
+  yr?: { y: number; v: number };
   goal: CareerGoal;
   goalDone: boolean;
   priority: AgentPriority;
@@ -269,6 +271,8 @@ export interface Player {
   youth?: YouthRecord[];
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
+  /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */
+  reco?: { y: number; to: Record<string, 1 | 2 | 3> };
   /** 독립리그에서 뛰며 다시 나갈 드래프트의 해 */
   retry?: number;
   /** 새 팀을 찾는 소속 선수의 구직 기록: 구단·리그별 제안 날짜, 기다리는 테스트, 테스트를 본 날짜 */
@@ -288,6 +292,8 @@ export interface TeamState {
   cap: number;
   /** 우리 회사와의 관계 0~100. 없으면 50 */
   rel?: number;
+  /** 단장이 기억하는 우리와의 지난 거래. 최근 것이 앞 */
+  memo?: { d: string; t: string; v: number }[];
 }
 
 export interface GameResult { d: string; h: string; a: string; hs: number; as: number; done: boolean }
@@ -422,6 +428,8 @@ export interface ClubOffer {
   agreed: boolean;
   /** 입단 테스트로 받은 육성선수 계약 */
   trainee?: true;
+  /** 단장이 마지막으로 한 말 */
+  say?: string;
   expires: string;
 }
 export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';
@@ -478,7 +486,7 @@ export interface NewsItem {
   read: boolean;
 }
 
-export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군' | '무소속' | '해외'; due: string; quality: number }
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '독립리그' | '1군' | '2군' | '무소속' | '해외'; due: string; quality: number }
 
 export interface SeasonSummary {
   year: number;

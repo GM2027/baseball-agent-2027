@@ -35,6 +35,15 @@ function gradeUp(s: GameState) {
   L.queue.push({ type: 'grade', id: `${g}` });
   addNews(s, '에이전시', `${s.agency.name}, ${G.name}로 성장`, `업계의 평가가 한 단계 올랐다. ${gradeFx(g)}.`, { mine: true });
 }
+/**
+ * 입소문: 성장이 늦은 작은 회사가 매달 얻는 명성. 신생은 2년째, 지역은 3년째부터 맡은 프로 선수 수만큼 이름이 알려진다.
+ * 제때 성장한 회사에는 해당하지 않는다.
+ */
+export function buzz(s: GameState): number {
+  const g = s.legacy.grade, since = Number(s.legacy.timeline[0]?.date.slice(0, 4) ?? s.year);
+  if (g > 1 || s.legacy.top > g || s.year - since < g + 1) return 0;
+  return Math.min(8, clients(s).filter((p) => p.status === '프로').length) * (g ? 0.32 : 0.4);
+}
 /** 단계를 지키는 데 필요한 점수 */
 export const keepLine = (grade: number) => (grade ? GRADES[grade].min - 1 : 0);
 /** 새해 평가. 모든 회사의 지난 실적이 조금씩 옅어진 뒤 우리 단계를 다시 본다 */

@@ -1,4 +1,4 @@
-import type { BatRatings, PitRatings, Player, Position, Ratings } from './types';
+import type { BatLine, BatRatings, PitLine, PitRatings, Player, Position, Ratings } from './types';
 import { MAX_SALARY, MIN_SALARY } from './data/config';
 import { ageOf, clamp, hash01, isPitcher, tidy } from './util';
 import { era, latestLine, ops } from './stats';
@@ -18,8 +18,8 @@ export function calcOvr(pos: Position, r: Ratings): number {
 }
 
 /** 성적을 OVR 척도로 환산. 표본이 부족하면 null */
-export function perfOvr(p: Player): { v: number; w: number } | null {
-  const { bat, pit } = latestLine(p);
+export const perfOvr = (p: Player) => lineOvr(p, latestLine(p));
+function lineOvr(p: Player, { bat, pit }: { bat?: BatLine; pit?: PitLine }): { v: number; w: number } | null {
   if (isPitcher(p)) {
     if (!pit || pit.outs < 45) return null;
     const base = p.pos === 'RP' ? 4.1 : 4.4;
@@ -38,18 +38,44 @@ export function valueOvr(p: Player): number {
   return p.ovr * (1 - w) + clamp(perf.v, p.ovr - 12, p.ovr + 12) * w;
 }
 
+/** 최근 세 시즌의 성적. 가까운 시즌과 많이 뛴 시즌을 크게 보므로 한 시즌 반짝 활약에 크게 흔들리지 않는다 */
+export function recentPerf(p: Player): { v: number; w: number; share: number } | null {
+  const list = [...(p.bat || p.pit || p.osBat || p.osPit ? [{ bat: p.bat ?? p.osBat, pit: p.pit ?? p.osPit }] : []), ...p.career.slice(-3).reverse().map((c) => ({ bat: c.bat ?? c.osBat, pit: c.pit ?? c.osPit }))].slice(0, 3);
+  let v = 0, w = 0, share = 0;
+  list.forEach((l, i) => { const r = lineOvr(p, l); if (r) { const k = [1, 0.6, 0.35][i] * r.w; v += r.v * k; w += k; share = Math.max(share, r.w); } });
+  return w ? { v: v / w, w: Math.min(1, w / 1.35), share } : null;
+}
+/** 최근 세 시즌 성적까지 반영한 시장의 실력 평가 */
+export function marketOvr(p: Player): number {
+  const r = recentPerf(p);
+  return r ? p.ovr * (1 - r.w * 0.35) + clamp(r.v, p.ovr - 12, p.ovr + 12) * r.w * 0.35 : p.ovr;
+}
+
+type Clock = { year: number; demand?: Record<string, number> };
+export type PartKey = 'ability' | 'perf' | 'play' | 'age' | 'hurt' | 'honor' | 'fame' | 'demand' | 'fa';
+export const PART_NAME: Record<PartKey, string> = { ability: '능력치', perf: '최근 3시즌 성적', play: '출전 빈도', age: '나이', hurt: '부상 이력', honor: '수상·국가대표', fame: '인지도', demand: '포지션 수요', fa: 'FA 자격' };
+/** 시장이 연봉을 매길 때 곱하는 값. 모두 공개된 사실이다 */
+export function marketParts(s: Clock, p: Player): Record<PartKey, number> {
+  const age = ageOf(s, p), r = recentPerf(p);
+  const since = (d: string) => Number(d.slice(0, 4)) >= s.year - 2;
+  const awards = p.awards.filter(since), nat = awards.filter((a) => a.endsWith('국가대표')).length;
+  return {
+    ability: Math.exp((p.ovr - 62) * 0.118), perf: Math.exp((marketOvr(p) - p.ovr) * 0.118),
+    play: p.service ? 0.95 + (r?.share ?? 0) * 0.07 : 1,
+    age: age <= 31 ? 1 : clamp(1 - (age - 31) * 0.07, 0.35, 1),
+    hurt: 1 - Math.min(0.15, p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0) / 2600),
+    honor: 1 + Math.min(0.09, nat * 0.015 + (awards.length - nat) * 0.02),
+    fame: 0.92 + p.fame / 650, demand: s.demand?.[p.pos] ?? 1, fa: p.faMarket || faLeft(p) === 0 ? 1.02 : 1,
+  };
+}
 /** 자유 시장(FA) 기준 연봉 */
-export function marketSalary(s: { year: number }, p: Player): number {
-  const v = valueOvr(p);
-  const age = ageOf(s, p);
-  const ageF = age <= 31 ? 1 : clamp(1 - (age - 31) * 0.07, 0.35, 1);
-  const raw = 1800 + 9000 * Math.exp((v - 62) * 0.118) * ageF * (0.92 + p.fame / 650);
-  return clamp(tidy(raw), MIN_SALARY, MAX_SALARY);
+export function marketSalary(s: Clock, p: Player): number {
+  return clamp(tidy(1800 + 9000 * Object.values(marketParts(s, p)).reduce((a, b) => a * b, 1)), MIN_SALARY, MAX_SALARY);
 }
 
 const SERVICE_F = [0.14, 0.2, 0.28, 0.36, 0.45, 0.55, 0.65, 0.74, 0.82];
 /** 보류권을 가진 원소속구단과의 적정 연봉 */
-export function targetSalary(s: { year: number }, p: Player): number {
+export function targetSalary(s: Clock, p: Player): number {
   const m = marketSalary(s, p);
   if (p.hadFa) return m;
   const f = SERVICE_F[clamp(p.service, 0, 8)];
@@ -67,8 +93,10 @@ export function faYears(s: { year: number }, p: Player): number {
   const a = ageOf(s, p);
   return a <= 29 ? 5 : a <= 33 ? 4 : a <= 35 ? 3 : a <= 37 ? 2 : 1;
 }
-/** 화면에 보여 주는 시장 가치: FA 시장 연봉 × 기대 계약 기간. 잠재력은 비공개이므로 반영하지 않는다 */
-export function marketValue(s: { year: number }, p: Player): number {
+/** 화면에 보여 주는 시장 가치. 정기 평가를 받은 선수는 그 값을 쓴다 */
+export const marketValue = (s: Clock, p: Player) => (p.status !== '은퇴' && p.status !== '아마추어' && p.mv?.length ? p.mv.at(-1)!.v : estimate(s, p));
+/** 지금 기준으로 계산한 예상 FA 총액: FA 시장 연봉 × 기대 계약 기간. 잠재력은 비공개이므로 반영하지 않는다 */
+export function estimate(s: Clock, p: Player): number {
   if (p.status === '은퇴') return 0;
   // 1군 수준에 못 미치는 선수는 최저 연봉만큼의 가치도 온전히 인정받지 못한다
   const merit = clamp((valueOvr(p) - 34) / 20, 0.05, 1);

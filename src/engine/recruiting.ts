@@ -11,6 +11,7 @@ import { checkLegacy, recordClient } from './legacy';
 import { addDealSat, startRelation } from './relations';
 import { appeal, noteMove, rivalFee } from './rivals';
 import { storyClient } from './story';
+import { addFind, kindOf, stageForm } from './gems';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -199,9 +200,9 @@ export function startMission(s: GameState, focus: ScoutMission['focus']): Result
   const q = Math.min(100, teamSkill(s) + effect.mission(s));
   learn(s, 'scout', 0.35);
   const id = nextId(s, 'm');
-  post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 유망주 발굴`);
+  post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 선수 발굴`);
   s.missions.push({ id, focus, quality: q, due: addDays(s.date, Math.round(8 - q / 25)) });
-  return { ok: true, msg: `${focus} 유망주 발굴을 시작했습니다. ${fmtShort(s.missions[s.missions.length - 1].due)}에 결과가 나옵니다.` };
+  return { ok: true, msg: `${focus} 선수 발굴을 시작했습니다. ${fmtShort(s.missions[s.missions.length - 1].due)}에 결과가 나옵니다.` };
 }
 
 export function finishMissions(s: GameState): boolean {
@@ -209,12 +210,16 @@ export function finishMissions(s: GameState): boolean {
   if (!due.length) return false;
   s.missions = s.missions.filter((m) => m.due > s.date);
   for (const m of due) {
-    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && p.scout < 70
-      && (m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 25 : p.status === '아마추어' && p.school?.level === m.focus));
+    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && p.scout < 70 && !recruitBlock(s, p)
+      && (m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 25 : p.status === '아마추어' && p.school?.level === m.focus));
     const noise = 16 - m.quality * 0.13;
-    const found = pool.map((p) => ({ p, v: p.pot + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => x.p);
-    for (const p of found) { p.scout = Math.max(p.scout, Math.round(60 + m.quality * 0.35)); p.shortlist = true; }
-    addNews(s, '에이전시', `${m.focus} 유망주 발굴 완료`, found.length ? `${found.map((p) => `${p.name}(${p.pos}, ${ageOf(s, p)}세)`).join(', ')} 선수를 관심 선수로 등록했습니다.` : '새로 확인할 만한 선수가 없었습니다.', { mine: true, playerId: found[0]?.id });
+    const found = pool.map((p) => ({ p, v: (m.focus === '무소속' ? p.ovr * 0.7 + p.pot * 0.3 : p.pot) + (stageForm(p) ?? 0) * 3 + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => x.p);
+    for (const p of found) addFind(s, p, '의뢰', 60 + m.quality * 0.35);
+    if (found.length) s.inbox.unshift({
+      id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), title: `${m.focus} 발굴 보고서 ${found.length}건 도착`,
+      body: found.map((p) => `${p.name}(${kindOf(s, p)}, ${p.pos}, ${ageOf(s, p)}세, OVR ${p.ovr})`).join(', '), options: [{ id: 'report', label: '보고서 보기', primary: true }, { id: 'ok', label: '확인' }],
+    });
+    addNews(s, '에이전시', `${m.focus} 선수 발굴 완료`, found.length ? `${found.map((p) => `${p.name}(${p.pos}, ${ageOf(s, p)}세)`).join(', ')} 선수를 관심 선수로 등록했습니다.` : '새로 확인할 만한 선수가 없었습니다.', { mine: true, playerId: found[0]?.id });
   }
   return true;
 }

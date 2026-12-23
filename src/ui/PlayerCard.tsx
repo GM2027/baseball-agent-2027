@@ -7,7 +7,7 @@ import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { propose, recruitBlock, recruitChance, scoutReport, signCost, terminate, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
-import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
+import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { assess } from '../engine/scouting';
@@ -15,6 +15,8 @@ import { clubRel, moodLevel, trustLevel } from '../engine/relations';
 import { arcOf, timelineOf } from '../engine/story';
 import { adNext, adsOf } from '../engine/ads';
 import { CompanyLogo } from './Brand';
+import { Market } from './Market';
+import { stageText, youthStage } from '../engine/gems';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -39,8 +41,8 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2><span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{p.faMarket ? 'FA' : p.status}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
         {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}{edit && p.status !== '은퇴' && <button className="btn sm" onClick={() => setEditing(true)}>편집</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
@@ -81,6 +83,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             </dl>
           </div>
         )}
+        {tab === 'info' && (p.status === '프로' || p.status === '해외' || p.status === '무소속') && <Market key={p.id} p={p} />}
         {tab === 'record' && <Records p={p} />}
         {tab === 'deal' && (mine ? <Manage p={p} ask={setAsk} /> : <Recruit p={p} />)}
       </div>
@@ -117,7 +120,7 @@ function Records({ p }: { p: Player }) {
   const rows: { key: string; label: string; team: string | null; line?: BatLine | PitLine; sub?: boolean; ovr?: number }[] = [];
   const add = (key: string, label: string, team: string | null, line?: BatLine | PitLine, sub?: boolean, ovr?: number) => { if (line) rows.push({ key, label, team, line, sub, ovr }); };
   add('c', '올해', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
-  add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
+  if (p.status === '프로') add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
   add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
   add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true, p.ovr);
   [...p.career].reverse().forEach((c) => {
@@ -126,6 +129,7 @@ function Records({ p }: { p: Player }) {
     add(`${c.year}m`, `${c.year} 2군`, c.teamId, pit ? c.minorPit : c.minorBat, true);
   });
   const t = pit ? total.pit : total.bat;
+  const g = useGame(), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];
   const cells = (l: BatLine | PitLine) => (pit ? pitCells(l as PitLine) : batCells(l as BatLine));
   return (
     <>
@@ -139,6 +143,7 @@ function Records({ p }: { p: Player }) {
           </tbody>
         </table></div>
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
+      {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
       <div className="half">
         <div><h3>수상</h3><p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
         <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>

@@ -11,6 +11,7 @@ import { contract, makePlayer } from './playerGen';
 import { calcOvr, ratingKeys } from './value';
 import { clamp } from './util';
 import { assignFaces } from './faces';
+import { refreshValue } from './market';
 
 export interface PatchPlayer {
   id?: string;
@@ -88,6 +89,7 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
       if (x.salary !== undefined) p.contract.salary = Math.round(x.salary);
       if (x.endYear !== undefined) p.contract.endYear = x.endYear;
     }
+    refreshValue(s, p);
   });
   assignFaces(s);
   return { state: s, updated, added };

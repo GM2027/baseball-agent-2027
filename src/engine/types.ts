@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;
@@ -111,6 +111,14 @@ export interface AdContract {
   cond: AdCond; status: '진행' | '종료' | '해지'; earned: number; fee: number; bonus?: boolean;
 }
 
+/** 시장 가치 평가 한 번. k: 0 시즌 초, 1 중반, 2 종료. v: 예상 FA 총액(만원) */
+export interface MarketPoint { y: number; k: 0 | 1 | 2; v: number }
+/** 고교, 대학, 독립리그에서 보낸 시즌. q는 성적의 수준(0이 보통) */
+export interface YouthRecord { y: number; at: string; ovr: number; t: string; q?: number }
+export type FindKind = '무명 고교' | '대학야구' | '독립리그' | '드래프트 미지명' | '프로 방출' | '장기 미계약' | '2군 저평가';
+/** 발굴 보고서. ovr은 발견했을 때의 값이고, 나머지 내용은 선수의 현재 기록에서 읽는다 */
+export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by: '의뢰' | '제보' }
+
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
 
@@ -205,6 +213,11 @@ export interface Player {
   /** 커리어의 중요한 순간과 현재 성장 스토리 유형 */
   story?: { d: string; k: StoryKind; t: string }[];
   arc?: string;
+  /** 정기 평가한 시장 가치. 지난 해는 시즌 종료 평가만 남긴다 */
+  mv?: MarketPoint[];
+  youth?: YouthRecord[];
+  /** 무소속일 때 경기에 나서는 독립리그 팀 */
+  indie?: string;
   /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
   retired?: number;
   alumni?: boolean;
@@ -279,7 +292,7 @@ export interface Legacy {
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -356,6 +369,10 @@ export interface Negotiation {
   floor: number;
   wantYears: number;
   offers: ClubOffer[];
+  /** 우리가 거절했거나 철회한 구단. 이 협상에는 다시 나타나지 않는다 */
+  no?: string[];
+  /** 알림함에 마지막으로 알린 제안 수 */
+  said?: number;
   log: { date: string; text: string }[];
 }
 
@@ -390,7 +407,7 @@ export interface NewsItem {
   read: boolean;
 }
 
-export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군'; due: string; quality: number }
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군' | '무소속'; due: string; quality: number }
 
 export interface SeasonSummary {
   year: number;
@@ -429,6 +446,9 @@ export interface GameState {
   news: NewsItem[];
   ledger: LedgerEntry[];
   missions: ScoutMission[];
+  finds: Find[];
+  /** 포지션별 시장 수요. 1이 보통 */
+  demand?: Record<string, number>;
   history: SeasonSummary[];
   /** 연 1회 이벤트의 중복 실행 방지 */
   done: Record<string, true>;

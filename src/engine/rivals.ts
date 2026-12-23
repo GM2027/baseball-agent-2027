@@ -54,7 +54,7 @@ export function renameAgencies(s: GameState) {
   for (const n of s.news) if (n.category === '업계' || n.category === '계약') { n.title = fix(n.title); n.body = fix(n.body); }
 }
 
-const fits = (s: GameState, r: RivalAgency, p: Player) => {
+export const fits = (s: GameState, r: RivalAgency, p: Player) => {
   switch (r.specialty) {
     case '투수': return isPitcher(p);
     case '야수': return !isPitcher(p);

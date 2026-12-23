@@ -6,7 +6,8 @@ import { PARTS } from '../engine/feats';
 import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, myScore, progress } from '../engine/legacy';
 import { sizeOf, worldRanking, type RankRow } from '../engine/rivals';
 import { AgencyLogo, RivalLogo } from './Brand';
-import { Empty, Modal, Panel, PLink, Tabs, Team } from './parts';
+import { Empty, Logo, Modal, Panel, PLink, Tabs, Team } from './parts';
+import { TEAM, teamName } from '../engine/data/teams';
 import { Portrait } from './Portrait';
 import { act, closePlayer, useApp, useGame } from './store';
 
@@ -93,6 +94,7 @@ export function Celebrate() {
   const key = `${q.type}${q.id}${g.legacy.queue.length}`;
   if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
   if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
+  if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
   return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
 }
 function Banner({ id, done }: { id: string; done: () => void }) {
@@ -100,6 +102,19 @@ function Banner({ id, done }: { id: string; done: () => void }) {
   useEffect(() => { end.current = done; });
   useEffect(() => { try { ref.current?.showPopover?.(); } catch { /* 이미 열린 상태 */ } const t = setTimeout(() => end.current(), 4200); return () => clearTimeout(t); }, []);
   return <button ref={ref} popover="manual" className="lg-banner" onClick={done}><span role="status"><Medal /><span><small>업적 달성</small><b>{a?.name ?? id}</b><span>{a?.desc}</span></span></span></button>;
+}
+/** 대형 FA 발표 */
+function BigDeal({ id, done }: { id: string; done: () => void }) {
+  const g = useGame(), [pid, team, years, total, from] = id.split('|'), p = g.players[pid], sum = Number(total), [v, setV] = useState(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(sum); return; }
+    const t0 = performance.now() + 900; let f = 0;
+    const tick = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 1300)); setV(Math.round((sum * (1 - (1 - k) ** 3)) / 100) * 100); if (k < 1) f = requestAnimationFrame(tick); else setV(sum); };
+    f = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(f);
+  }, [sum]);
+  return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up lg-deal" aria-label="대형 FA 계약 발표" onCancel={(e) => { e.preventDefault(); done(); }}>
+    <i className="lg-rays" /><p className="lg-from">대형 FA 계약 발표</p><span className="lg-emblem">{p && <Portrait p={p} size={128} />}{TEAM[team] && <Logo id={team} size={64} />}</span><h2>{p?.name ?? '선수'}</h2><p>{from && from !== team ? `${teamName(from)} → ` : ''}{teamName(team)}{from === team ? ' 잔류' : ''}</p><p className="lg-sum num" aria-label={won(sum)}>{years}년 {won(v)}</p><p className="lg-fx">{g.agency.name} {g.agent.name} 에이전트가 협상을 맡았습니다</p><button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
 }
 function Promotion({ to, done }: { to: number; done: () => void }) {
   const g = useGame(), G = GRADES[to];

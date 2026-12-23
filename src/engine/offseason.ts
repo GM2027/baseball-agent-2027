@@ -7,7 +7,7 @@ import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { feeOf, post, summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
-import { activeNeg, npcSign, sweeten } from './negotiation';
+import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
 import { standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
@@ -15,6 +15,7 @@ import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFirstPick } from './legacy';
 import { rolloverWorld } from './world';
 import { storyRelease, storySeason } from './story';
+import { closeAll } from './gems';
 
 const SERVICE_DAYS = 145;
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
@@ -88,6 +89,7 @@ export function settleSeason(s: GameState) {
     p.seasonAwards = []; p.regDays = 0; p.form = 0;
     delete p.bat; delete p.pit; delete p.minorBat; delete p.minorPit;
   }
+  closeAll(s, '무소속');
   s.history.unshift({
     year: s.year, champion, awards, standings: standings(s).map((t) => ({ teamId: t.id, w: t.w, l: t.l, t: t.t })),
     agencyRank: myRank(s), revenue: 0, expense: 0,
@@ -118,6 +120,8 @@ export const DRAFT_ROUNDS = 8;
 export function runDraft(s: GameState) {
   if (s.done[`draft:${s.year}`]) return;
   s.done[`draft:${s.year}`] = true;
+  // 학교를 떠나기 전에 올해 아마추어 성적을 기록으로 남긴다
+  closeAll(s, '아마추어');
   const pool = new Set(Object.values(s.players).filter(eligible));
   const order = standings(s).map((t) => t.id).reverse();
   const count: Record<string, Record<string, number>> = {};
@@ -195,7 +199,8 @@ export function retireAndRelease(s: GameState) {
     if (!retire && age >= 34 && !(locked && age < 40)) retire = chance(s, clamp((age - 34) * 0.06 + (60 - p.ovr) * 0.045, 0, 0.95) * (mine && p.rel?.keepOn === s.year ? 0.5 : 1));
     // 선수와 함께 은퇴를 준비하기로 한 경우
     if (mine && p.rel?.farewell === s.year && !locked) retire = true;
-    if (jobless) retire = !mine || age >= 30 || (p.releasedYear ?? 0) <= s.year - 2;
+    // 독립리그에서 뛰는 젊은 선수는 한 해 더 도전한다
+    if (jobless) retire = mine ? age >= 30 || (p.releasedYear ?? 0) <= s.year - 2 : !(p.indie && age <= 27 && (p.releasedYear ?? 0) >= s.year - 1);
     if (!retire) continue;
     if (mine || (p.service >= 7 && p.fame >= 45)) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
@@ -203,7 +208,7 @@ export function retireAndRelease(s: GameState) {
       if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); leave(s, p); }
       p.status = '은퇴'; p.teamId = null; p.contract = null; p.nextContract = null; p.agencyId = null; p.agent = null; p.injury = null;
       for (const c of p.career) { delete c.minorBat; delete c.minorPit; }
-      delete p.faMarket; delete p.recent;
+      delete p.faMarket; delete p.recent; delete p.indie;
     } else delete s.players[p.id];
   }
   hallOfFame(s);
@@ -235,9 +240,18 @@ export function declareFa(s: GameState, p: Player) {
   p.faMarket = true;
   toFree(s, p);
 }
+/** 리그 평균 연봉이 오르면 이듬해 샐러리캡도 따라 오른다. 한 해에 최대 15%이고 내리지는 않는다 */
+function raiseCap(s: GameState) {
+  const list = Object.values(s.teams), avg = (f: (id: string) => number) => list.reduce((n, t) => n + f(t.id), 0) / list.length;
+  const pay = avg((id) => payroll(s, id)), cap = avg((id) => s.teams[id].cap);
+  for (const t of list) t.cap = Math.round(clamp(pay * 1.2 * (t.cap / cap), t.cap, t.cap * 1.15) / 1000) * 1000;
+  const next = avg((id) => s.teams[id].cap);
+  if (next > cap * 1.01) addNews(s, '리그', `샐러리캡 ${Math.round((next / cap - 1) * 100)}% 인상`, `리그 평균 연봉 상승에 맞춰 구단별 총연봉 한도를 평균 ${won(Math.round(next / 1000) * 1000)}으로 올렸다.`);
+}
 export function openFaMarket(s: GameState) {
   if (s.done[`fa:${s.year}`]) return;
   s.done[`fa:${s.year}`] = true;
+  raiseCap(s);
   const names: string[] = [];
   for (const p of pros(s)) {
     if (!canDeclareFa(s, p)) continue;

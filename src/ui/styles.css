@@ -253,3 +253,22 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
   .title .menu { margin: 0 auto; padding-top: 47vw; padding-bottom: 28px; width: calc(100vw - 40px); z-index: 1; } .title .menu > nav { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* 시장 가치 (v1.10) */
+.mk { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); } .mk-top { display: flex; flex-wrap: wrap; gap: 8px 30px; } .mk-top > div { display: grid; } .mk-top b { font-size: 17px; }
+.mk figure { margin: 0; min-width: 0; } .mk figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; } .mk svg { display: block; touch-action: pan-y; } .mk svg text { fill: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mk .ax { stroke: var(--line); } .mk .hair { stroke: var(--line3); stroke-dasharray: 3 3; } .mk polyline { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; } .mk circle { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
+.mk-num { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 3px 18px; padding-top: 6px; font-size: 13px; } .mk-num > span { display: flex; justify-content: space-between; } .mk-why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .mk-why .tag { color: var(--text); }
+.youth dt { white-space: normal; }
+/* 발굴 보고서 */
+.fd { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 1px; background: var(--row); } .fd > li { background: var(--panel); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-rows: auto auto 1fr auto; }
+.fd-hd { display: flex; gap: 12px; align-items: center; } .fd-name { font-size: 17px; font-weight: 700; } .fd-ovr { display: grid; justify-items: center; line-height: 1.2; } .fd-ovr b { font-size: 24px; } .fd .kv dd { text-align: left; } .fd-ft { gap: 8px; } .fd-ft > span:first-child:not(.tag) { flex-basis: 100%; }
+/* FA 제안 비교 */
+.bids { font-size: 13.5px; } .bids td, .bids th { white-space: nowrap; padding-left: 7px; padding-right: 7px; } .bids .acts { text-align: right; } .bids .acts .btn { display: block; width: 100%; padding: 2px 9px; } .bids .acts .btn + .btn { margin-top: 5px; } .dfoot.wait { align-items: center; gap: 14px; justify-content: space-between; }
+@media (max-width: 1400px) {
+  .bids thead { display: none; } .bids, .bids tbody { display: grid; } .bids tbody { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; padding: 12px; } .bids tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; border: 1px solid var(--line2); border-radius: 8px; padding: 10px 12px; }
+  .bids td { display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 3px 0; font-size: 13px; } .bids td[data-l]::before { content: attr(data-l); color: var(--sub); font-weight: 400; } .bids td.club, .bids td.acts { grid-column: 1 / -1; font-size: 14px; } .bids td:is([data-l='보장 금액'], [data-l='최대 총액'], [data-l='예상 수수료']) { grid-column: 1 / -1; } .bids td.acts { justify-content: stretch; padding-top: 8px; } .bids .acts .btn { flex: 1; margin: 0 !important; padding: 7px; }
+}
+@media (max-width: 760px) { .dfoot.wait { flex-wrap: wrap; } .dfoot.wait .btn { width: 100%; } .mk-top b { font-size: 15px; } }
+/* 대형 FA 발표 */
+.lg-deal .lg-emblem { position: relative; } .lg-deal .lg-emblem .logo { position: absolute; right: -26px; bottom: -8px; filter: drop-shadow(0 4px 10px #000a); } .lg-deal .lg-sum { font-size: 27px; font-weight: 800; color: #e3cb92; margin: 6px 0; }

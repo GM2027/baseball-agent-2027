@@ -18,6 +18,7 @@ import { Portrait } from './Portrait';
 import { AgencyLogo, OfficePhoto, CompanyLogo } from './Brand';
 import { COND, payPlan } from '../engine/ads';
 import { Feats, GradeCard, Ranks } from './Legacy';
+import { Finds } from './Finds';
 import { Games, Leaders, Past, Post, Standings } from './League';
 import { act, go, openPlayer, useGame } from './store';
 
@@ -26,6 +27,8 @@ function Inbox() {
   const g = useGame();
   const [ask, setAsk] = useState<Ask | null>(null);
   const run = (it: InboxItem, opt: string) => {
+    if (opt === 'report') { act((s) => resolveInbox(s, it.id, opt), { silent: true }); openScout('finds'); return; }
+    if (opt === 'nego') { go('nego'); return; }
     if (opt === 'open') { if (it.type === 'notice') act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); openPlayer(it.playerId!, 'deal'); return; }
     act((s) => resolveInbox(s, it.id, opt));
   };
@@ -152,10 +155,10 @@ export function Clients() {
 
 /* ---------- 선수 발굴 ---------- */
 const PAGE = 40;
-type Pool = 'amateur' | 'pro' | 'free' | 'star';
-const POOLS: [Pool, string][] = [['amateur', '고교·대학 유망주'], ['pro', '프로 선수'], ['free', 'FA·무소속'], ['star', '관심 선수']];
+type Pool = 'amateur' | 'pro' | 'free' | 'star' | 'finds';
+const POOLS: [Pool, string][] = [['amateur', '고교·대학 유망주'], ['pro', '프로 선수'], ['free', 'FA·무소속'], ['star', '관심 선수'], ['finds', '발굴 보고서']];
 const inPool: Record<Pool, (p: Player) => boolean> = {
-  amateur: (p) => p.status === '아마추어', pro: (p) => p.status === '프로' || p.status === '해외', free: (p) => p.status === '무소속', star: (p) => !!p.shortlist && p.status !== '은퇴',
+  amateur: (p) => p.status === '아마추어', pro: (p) => p.status === '프로' || p.status === '해외', free: (p) => p.status === '무소속', star: (p) => !!p.shortlist && p.status !== '은퇴', finds: () => false,
 };
 const init = { q: '', pos: '', team: '', age: '', ovr: '', open: true };
 let kept = { pool: 'amateur' as Pool, f: { ...init } };
@@ -168,14 +171,14 @@ const odds = (g: GameState, p: Player) => { const w = wishes(g, p); return recru
 export function Scout() {
   const [pool, setPool0] = useState(kept.pool);
   const setPool = (p: Pool) => { kept.pool = p; setPool0(p); };
-  return <div className="page"><Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'pro' ? <Missions kinds={['2군']} /> : null}<PlayerList key={pool} pool={pool} /></div>;
+  return <div className="page"><Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'pro' ? <Missions kinds={['2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'finds' ? <Missions kinds={['고교', '대학', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
 }
-function Missions({ kinds }: { kinds: ('고교' | '대학' | '2군')[] }) {
+function Missions({ kinds }: { kinds: ('고교' | '대학' | '2군' | '무소속')[] }) {
   const g = useGame();
   const why = g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < MISSION_COST ? '자금이 부족합니다.' : '';
   const full = g.missions.length >= missionLimit(g);
   return (
-    <section className="panel mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 눈여겨볼 선수 3명을 관심 선수로 등록합니다. 비용 ${won(MISSION_COST)}, 활동력 2`}{why && <span className="gold"> {why}</span>}</p></div>
+    <section className="panel mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 눈여겨볼 선수 3명의 발굴 보고서가 도착합니다. 비용 ${won(MISSION_COST)}, 활동력 2`}{why && <span className="gold"> {why}</span>}</p></div>
       {kinds.map((k) => <button key={k} className="btn" disabled={full || !!why} onClick={() => act((s) => startMission(s, k))}>{k} 발굴 시작</button>)}</section>
   );
 }
@@ -217,7 +220,7 @@ function PlayerList({ pool }: { pool: Pool }) {
       {list.length ? <div className="scroll fit"><table><thead><tr><th><span className="sr">관심</span></th><th>선수</th><th>소속</th><Th k="age" cls="r hm">나이</Th><Th k="ovr" cls="r">OVR</Th><Th k="up" cls="r">변화</Th>{pool !== 'amateur' && <Th k="salary" cls="r hm">연봉</Th>}<Th k="value" cls="r hm">시장 가치</Th><Th k="chance" cls="r">성공률</Th><th className="hm">에이전시</th><th /></tr></thead>
         <tbody>{list.slice(at * PAGE, at * PAGE + PAGE).map(({ p }) => { const no = !!recruitBlock(g, p); return (
           <tr key={p.id}><td><button className="link star" aria-label={`${p.name} 관심 선수`} aria-pressed={!!p.shortlist} onClick={() => act((s) => { s.players[p.id].shortlist = !p.shortlist; })}><span className={p.shortlist ? 'gold' : 'sub'}>{p.shortlist ? '★' : '☆'}</span></button></td>
-            <td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? <span className="nw">{p.school.name} <span className="sub small hm">{p.school.grade}학년</span></span> : <><Team id={clubOf(p)} /> <span className="sub small hm">{p.status === '프로' ? p.squad : p.faMarket ? 'FA' : ''}</span></>}</td><td className="r hm">{ageOf(g, p)}</td><td className="r b">{p.ovr}</td><td className="r"><Delta p={p} /></td>{pool !== 'amateur' && <td className="r hm">{p.contract ? won(p.contract.salary) : '-'}</td>}<td className="r hm">{won(marketValue(g, p))}</td><td className="r">{no ? <span className="sub">-</span> : `${Math.round(odds(g, p) * 100)}%`}</td><td className="hm small">{agencyLabel(g, p)}</td>
+            <td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? <span className="nw">{p.school.name} <span className="sub small hm">{p.school.grade}학년</span></span> : <><Team id={clubOf(p)} /> <span className="sub small hm">{p.status === '프로' ? p.squad : p.faMarket ? 'FA' : p.indie ?? ''}</span></>}</td><td className="r hm">{ageOf(g, p)}</td><td className="r b">{p.ovr}</td><td className="r"><Delta p={p} /></td>{pool !== 'amateur' && <td className="r hm">{p.contract ? won(p.contract.salary) : '-'}</td>}<td className="r hm">{won(marketValue(g, p))}</td><td className="r">{no ? <span className="sub">-</span> : `${Math.round(odds(g, p) * 100)}%`}</td><td className="hm small">{agencyLabel(g, p)}</td>
             <td className="r">{no ? <button className="btn sm" onClick={() => openPlayer(p.id)}>보기</button> : <button className="btn sm pri" onClick={() => openPlayer(p.id, 'deal')}>영입</button>}</td></tr>); })}</tbody></table></div>
         : <Empty>{star ? '관심 선수가 없습니다. 스카우팅을 시작하거나 목록에서 별표를 누르세요.' : '조건에 맞는 선수가 없습니다. 조건을 줄이거나 초기화해 보세요.'}</Empty>}
       {pages > 1 && <div className="body row" style={{ justifyContent: 'center' }}><button className="btn sm" disabled={!at} onClick={() => setPage(at - 1)}>이전</button><span className="num">{at + 1} / {pages}</span><button className="btn sm" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>다음</button></div>}

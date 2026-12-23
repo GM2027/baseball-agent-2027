@@ -15,6 +15,8 @@ import { monthlyClients } from './management';
 import { AD_FEE, dailyAds, resolveAd } from './ads';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
+import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
+import { ensureMarket, revalue, setDemand } from './market';
 import { finishMissions, leave, type Result } from './recruiting';
 import { checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
@@ -100,6 +102,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (dow === 1) {
     s.agency.ap = maxAp(s);
     rivalsWeekly(s);
+    rivalsOnFinds(s);
+    youthWeek(s);
     weeklyForm(s);
     if (s.date >= openingDay(s) && s.date <= closingDay(s)) TEAMS.forEach((t) => setSquad(s, t.id, true));
   }
@@ -126,8 +130,12 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '10-01') signRookies(s);
   if (md === '10-31') rookieDeadline(s, openNeg);
   if (md === '11-01') { settleSeason(s); settleOverseas(s); recordSeason(s); stop = true; }
+  // 시장 가치 정기 평가. 계약 금액과 재정은 바뀌지 않는다
+  if (s.date === openingDay(s)) revalue(s, 0); else if (md === '07-10') revalue(s, 1); else if (md === '11-02') revalue(s, 2);
+  if (md === '03-20') joinIndie(s);
+  if (md.endsWith('-15')) monthlyTip(s);
   if (md === '11-06') { retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
-  if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); stop = true; }
+  if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); setDemand(s); stop = true; }
   if (md === '11-10') postingNotice(s);
   if (md === '11-25') npcExodus(s);
   winterMarket(s);
@@ -149,6 +157,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
 
+  // 오늘 프로가 된 선수에게 첫 시장 가치를 매긴다
+  ensureMarket(s);
   checkLegacy(s);
   if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }

@@ -5,7 +5,7 @@ import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
-import { propose, recruitBlock, recruitChance, recruitFactors, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
+import { propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
@@ -24,6 +24,8 @@ import { agencyNeeds, needsOf, nowNeeds } from '../engine/needs';
 import { Factors, Level, NeedList } from './Needs';
 import { Market } from './Market';
 import { stageText, youthStage } from '../engine/gems';
+import { bodyOf, pitchOf } from '../engine/profile';
+import { board, eligible, expectAt, expectText } from '../engine/draft';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -41,7 +43,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const { edit } = useApp(), [editing, setEditing] = useState(false);
   if (!p) return null;
-  const open = known(p, g.year);
+  const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
       <div className="dhead">
@@ -76,6 +78,9 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             <dl className="kv" style={{ alignContent: 'start' }}>
               <dt>시장 가치</dt><dd className="num b">{won(marketValue(g, p))}</dd>
               <dt>인지도</dt><dd className="num">{p.status === '아마추어' && !p.draft ? '프로 지명 후 공개' : p.fame}</dd>
+              <dt>신체</dt><dd className="num">{body.cm}cm, {body.kg}kg</dd>
+              {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
+              {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>계약</dt><dd>{p.contract ? <>{p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
@@ -167,6 +172,7 @@ function Records({ p }: { p: Player }) {
         </table></div>
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
       {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
+      {!!p.cups?.length && <div><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
       <div className="half">
         <div><h3>수상</h3>{(['mvp', 'glove'] as const).some((k) => p.awards.some((a) => cupOf(a) === k)) && <div className="shelf2">{(['mvp', 'glove'] as const).map((k) => { const list = p.awards.filter((a) => cupOf(a) === k); return !!list.length && <div key={k}><Cup kind={k} h={84} /><span><b>{k === 'mvp' ? 'MVP' : '베스트9'} {list.length}회</b><span className="sub small num">{list.map((a) => a.slice(0, 4)).join(', ')}</span></span></div>; })}</div>}<p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
         <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>
@@ -192,6 +198,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
       <dl className="kv" style={{ maxWidth: 380 }}>
         {!stop && <><dt>{renew ? '재계약 난이도' : '영입 난이도'}</dt><dd className="b"><Level odds={prob} /></dd></>}
         <dt>선수의 요구</dt><dd>수수료 {w.fee}% 이하, {w.years}년</dd>
+        {!renew && minor(p) && <><dt>보호자 동의</dt><dd>필요 <span className="sub small">{p.tie ? '만난 적이 있어 받기 쉽습니다' : '먼저 만나면 받기 쉽습니다'}</span></dd></>}
         <dt>중요하게 보는 것</dt><dd>{p.priority}</dd>
         {!renew && <><dt>현 에이전시</dt><dd>{agencyLabel(g, p)}{p.agent ? <span className="sub small"> ({fmtDate(p.agent.end)}까지)</span> : ''}</dd></>}
       </dl>

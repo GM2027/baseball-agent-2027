@@ -14,7 +14,7 @@ import { recruitBlock, rivalSign } from './recruiting';
 import { fits } from './rivals';
 
 const local = (p: Player) => p.nationality === '대한민국';
-const INDIE = ['한강 챌린저스', '중원 프런티어', '남해 웨이브', '백두 파이오니어'];
+export const INDIE = ['한강 챌린저스', '중원 프런티어', '남해 웨이브', '백두 파이오니어'];
 
 /* ---------- 고교·대학·독립리그 경기 ---------- */
 /** 지금 뛰는 아마추어·독립리그 무대. 프로 선수는 null */

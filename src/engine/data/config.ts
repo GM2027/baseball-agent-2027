@@ -28,5 +28,5 @@ export const DIFF: Record<Difficulty, { label: string; desc: string; recruit: nu
 };
 /** 주간 기본 활동력 */
 export const BASE_AP = 10;
-export const REPORT_COST = 20;
-export const MISSION_COST = 100;
+export const REPORT_COST = 60;
+export const MISSION_COST = 300;

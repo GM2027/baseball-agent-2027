@@ -1,5 +1,5 @@
 /** 에이전시(첫 화면), 소속 선수, 선수 발굴, 야구 뉴스 */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { FirstGoal, InboxItem, NewsCategory, Player, AdCond, ScoutMission } from '../engine/types';
 import { MISSION_COST, OFFICES } from '../engine/data/config';
 import { TEAMS } from '../engine/data/teams';
@@ -23,6 +23,7 @@ import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
 import { NewsThumb } from './Art';
 import { Finds } from './Finds';
+import { DraftInfo, HighSchool } from './Draft';
 import { Games, Leaders, Past, Post, Standings } from './League';
 import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
 import { act, go, openPlayer, useGame } from './store';
@@ -35,6 +36,7 @@ function Inbox({ open }: { open: (t: 'report') => void }) {
     if (opt === 'report') { act((s) => resolveInbox(s, it.id, opt), { silent: true }); openScout('finds'); return; }
     if (opt === 'annual') { act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); open('report'); return; }
     if (opt === 'nego') { go('nego'); return; }
+    if (opt === 'draft') { act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); newsTab = 'draft'; go('news'); return; }
     if (opt === 'open') { if (it.type === 'notice') act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); openPlayer(it.playerId!, 'deal'); return; }
     act((s) => resolveInbox(s, it.id, opt));
   };
@@ -52,7 +54,7 @@ function Inbox({ open }: { open: (t: 'report') => void }) {
           <div className="hd"><b className="who1">{it.type === 'sponsor' && it.data?.brand && <CompanyLogo name={String(it.data.brand)} size={30} />}<span>{it.title}</span></b>{it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null}</div>
           <p className="sub">{it.body}</p>
           {it.type === 'sponsor' && !!it.data?.pays && <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]}</p>}
-          {it.type === 'request' ? <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(it, o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div> : <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(it, o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
+          {it.type === 'request' || it.type === 'path' ? <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(it, o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div> : <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(it, o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
             {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>}
         </li>
       ))}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 월 정산이 이곳에 도착합니다.</Empty>}
@@ -244,12 +246,15 @@ function PlayerList({ pool }: { pool: Pool }) {
 }
 
 /* ---------- 야구 뉴스 ---------- */
-type NewsTab = 'news' | 'table' | 'leaders' | 'games' | 'post' | 'past';
+type NewsTab = 'news' | 'table' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'school';
+/** 다른 화면에서 정해 둔 첫 탭. 한 번 쓰면 소식으로 돌아간다 */
+let newsTab: NewsTab = 'news';
 export function News() {
-  const [tab, setTab] = useState<NewsTab>('news');
-  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, leaders: Leaders, games: Games, post: Post, past: Past };
+  const [tab, setTab] = useState<NewsTab>(newsTab);
+  useEffect(() => { newsTab = 'news'; }, []);
+  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, school: HighSchool };
   const View = view[tab];
-  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={setTab} tabs={[['news', '소식'], ['table', '순위'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌']]} /><View /></div>;
+  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={setTab} tabs={[['news', '소식'], ['table', '순위'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['school', '고교야구']]} /><View /></div>;
 }
 const CATS: NewsCategory[] = ['리그', '드래프트', '계약', '선수', '부상', '업계', '에이전시'];
 function Feed() {

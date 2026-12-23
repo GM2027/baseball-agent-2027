@@ -51,7 +51,7 @@ export function newGame(o: NewGameOptions): GameState {
     agency: { name: o.agencyName.trim(), cash: START_CASH, reputation: 0, office: 0, ap: 0, overdue: 0, deferCount: 0,
       ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}),
     },
-    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], finds: [], history: [], honors: [], reports: [], done: {},
+    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], finds: [], cups: [], history: [], honors: [], reports: [], done: {},
   } as unknown as GameState;
   s.rivals = makeRivals(s);
   fillRivals(s);

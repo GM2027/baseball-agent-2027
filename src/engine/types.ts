@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export type AgentOrigin = 'player' | 'scout' | 'front' | 'marketing' | 'rookie';
 export type Philosophy = 'care' | 'deal' | 'youth' | 'star' | 'lean';
@@ -149,7 +149,16 @@ export interface MarketPoint { y: number; k: 0 | 1 | 2; v: number }
 export interface YouthRecord { y: number; at: string; ovr: number; t: string; q?: number }
 export type FindKind = '무명 고교' | '대학야구' | '독립리그' | '드래프트 미지명' | '프로 방출' | '장기 미계약' | '2군 저평가';
 /** 발굴 보고서. ovr은 발견했을 때의 값이고, 나머지 내용은 선수의 현재 기록에서 읽는다 */
-export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by: '의뢰' | '제보' }
+export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by: '의뢰' | '제보' | '대회' }
+
+/** 고교야구 대회 경기. r은 0(16강)~3(결승), pid와 t는 승리 팀에서 가장 잘한 선수와 그날 기록 */
+export interface CupGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
+/** next, alive, lines는 대회가 열리는 동안만 쓴다. best의 첫 선수가 MVP */
+export interface Cup { id: string; name: string; y: number; next?: string; alive: string[]; games: CupGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; win?: string; lose?: string; best: { pid: string; name: string; school: string; pos: string; t: string }[] }
+/** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
+export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string }
+/** 최근 드래프트. out은 지명받지 못한 소속 선수 */
+export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string; name: string }[]; seen?: true }
 
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
@@ -258,6 +267,10 @@ export interface Player {
   /** 정기 평가한 시장 가치. 지난 해는 시즌 종료 평가만 남긴다 */
   mv?: MarketPoint[];
   youth?: YouthRecord[];
+  /** 고교야구 대회별 성적 */
+  cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
+  /** 독립리그에서 뛰며 다시 나갈 드래프트의 해 */
+  retry?: number;
   /** 무소속일 때 경기에 나서는 독립리그 팀 */
   indie?: string;
   /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
@@ -428,7 +441,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path';
 export interface InboxItem {
   id: string;
   type: InboxType;
@@ -499,6 +512,8 @@ export interface GameState {
   ledger: LedgerEntry[];
   missions: ScoutMission[];
   finds: Find[];
+  cups: Cup[];
+  draft?: DraftLog;
   /** 포지션별 시장 수요. 1이 보통 */
   demand?: Record<string, number>;
   history: SeasonSummary[];

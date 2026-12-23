@@ -21,7 +21,7 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 11로 올릴 때: 10: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 12로 올릴 때: 11: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 2 → 3: 가상 학교 이름을 실제 학교 이름으로. 선수와 지난 뉴스에 같은 규칙을 적용한다
@@ -52,6 +52,8 @@ const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
     if (isObj(s.agency) && typeof s.agency.logo === 'string') s.agency.logo = newLogo(s.agency.logo);
     if (Array.isArray(s.rivals)) for (const r of s.rivals) if (isObj(r)) delete r.logo;
   },
+  // 10 → 11: 고교야구 대회 기록. 드래프트 기록은 다음 드래프트부터 남는다
+  10: (s) => { s.cups ??= []; },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -67,7 +69,7 @@ export function upgrade(input: unknown): GameState {
     STEPS[s.version as number]?.(s);
     s.version = (s.version as number) + 1;
   }
-  const arrays = ['rivals', 'schedule', 'negotiations', 'inbox', 'news', 'ledger', 'missions', 'history', 'ads', 'finds', 'honors', 'reports'];
+  const arrays = ['rivals', 'schedule', 'negotiations', 'inbox', 'news', 'ledger', 'missions', 'history', 'ads', 'finds', 'cups', 'honors', 'reports'];
   const bad = (what: string) => new Error(`저장 파일이 손상됐습니다. (${what})`);
   for (const k of arrays) if (!Array.isArray(s[k])) throw bad(k);
   for (const k of ['players', 'teams', 'agency', 'agent', 'done']) if (!isObj(s[k])) throw bad(k);

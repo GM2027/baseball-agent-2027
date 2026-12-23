@@ -43,7 +43,7 @@ function Card({ f, p }: { f: Find; p: Player }) {
   return (
     <li>
       <div className="fd-hd"><Portrait p={p} size={64} /><div className="grow"><div className="row"><button className="link fd-name" onClick={() => openPlayer(p.id)}>{p.name}</button><span className="tag">{p.pos}</span><span className="tag gold">{f.kind}</span></div>
-        <div className="sub small">{club(p)}, {ageOf(g, p)}세</div><div className="sub small">{fmtDate(f.d)} {f.by === '의뢰' ? '발굴 의뢰' : '스카우트 제보'}</div></div>
+        <div className="sub small">{club(p)}, {ageOf(g, p)}세</div><div className="sub small">{fmtDate(f.d)} {f.by === '의뢰' ? '발굴 의뢰' : f.by === '대회' ? '고교야구 대회' : '스카우트 제보'}</div></div>
         <div className="fd-ovr"><span className="sub small">OVR</span><b className="num">{p.ovr}</b>{p.ovr !== f.ovr && <span className={`small num ${p.ovr > f.ovr ? 'good' : 'bad'}`}>{p.ovr > f.ovr ? '+' : ''}{p.ovr - f.ovr}</span>}</div></div>
       <dl className="kv">
         <dt>최근 성적</dt><dd>{line}{form !== null && form >= 1 && <span className="good small"> 돋보임</span>}</dd>

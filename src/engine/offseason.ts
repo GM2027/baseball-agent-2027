@@ -1,8 +1,8 @@
-/** 시상, 결산, 드래프트, 은퇴·방출, FA, 연도 전환 */
+/** 시상, 결산, 은퇴·방출, FA, 연도 전환 */
 import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
 import { teamName, TEAMS } from './data/teams';
-import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
+import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
 import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { summarize } from './finance';
@@ -12,12 +12,13 @@ import { standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
-import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFirstPick } from './legacy';
+import { gradeReview, hallOfFame, onRetire, pickNational, recordAward } from './legacy';
 import { rolloverWorld } from './world';
 import { payIncentives } from './options';
 import { fillNatives } from './foreign';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
+import { MIN_POS, toFree } from './draft';
 import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
 
@@ -113,59 +114,7 @@ function checkGoal(s: GameState, p: Player, champion: string) {
   if (p.goal === old) p.goal = pick(s, ['주전 확보', '개인 타이틀', '우승', 'FA 대박'] as const);
 }
 
-/* ---------- 9월: 신인 드래프트 ---------- */
-export const eligible = (p: Player) => p.status === '아마추어' && !p.draft && ((p.school?.level === '고교' && p.school.grade === 3) || (p.school?.level === '대학' && p.school.grade === 4));
-const MIN_POS: Record<string, number> = { SP: 9, RP: 11, C: 3, '1B': 2, '2B': 2, '3B': 2, SS: 3, LF: 2, CF: 2, RF: 2 };
-export const DRAFT_ROUNDS = 8;
-
-export function runDraft(s: GameState) {
-  if (s.done[`draft:${s.year}`]) return;
-  s.done[`draft:${s.year}`] = true;
-  // 학교를 떠나기 전에 올해 아마추어 성적을 기록으로 남긴다
-  closeAll(s, '아마추어');
-  const pool = new Set(Object.values(s.players).filter(eligible));
-  const order = standings(s).map((t) => t.id).reverse();
-  const count: Record<string, Record<string, number>> = {};
-  for (const t of TEAMS) count[t.id] = {};
-  for (const p of pros(s)) if (p.teamId && p.nationality === '대한민국' && ageOf(s, p) <= 35) count[p.teamId][p.pos] = (count[p.teamId][p.pos] ?? 0) + 1;
-  const first: string[] = [];
-  for (let r = 1; r <= DRAFT_ROUNDS; r++) {
-    order.forEach((tid, i) => {
-      let best: Player | null = null, bv = -1e9;
-      for (const p of pool) {
-        const need = Math.max(0, (MIN_POS[p.pos] ?? 2) + 1 - (count[tid][p.pos] ?? 0));
-        const v = p.pot * 0.6 + p.ovr * 0.55 + need * (r <= 2 ? 1 : 2.6) + gauss(s, 0, 2.2);
-        if (v > bv) { bv = v; best = p; }
-      }
-      if (!best) return;
-      const p = best as Player;
-      pool.delete(p);
-      count[tid][p.pos] = (count[tid][p.pos] ?? 0) + 1;
-      p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid, ...(p.agencyId ? { by: p.agencyId } : {}) };
-      p.fame = Math.round(clamp(p.fame + (r === 1 ? 16 - i : r <= 3 ? 4 : 1), 0, 50));
-      if (r === 1 && !i && p.agencyId === 'me') recordFirstPick(s, p);
-      if (r === 1) first.push(`${i + 1}. ${p.name}(${teamName(tid)})`);
-      if (p.agencyId === 'me') {
-        note(s, 'drafted', p, `${teamName(tid)} ${r}라운드 ${i + 1}순위`);
-        addReputation(s, r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5);
-        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, '구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.', { playerId: p.id, teamId: tid });
-      }
-    });
-  }
-  addNews(s, '드래프트', `${s.year} 신인 드래프트, 전체 1순위 ${first[0]?.slice(3) ?? '-'}`, `1라운드: ${first.join(', ')}`);
-  for (const p of pool) {
-    if (p.agencyId === 'me') {
-      toFree(s, p);
-      addNews(s, '드래프트', `${p.name}, 드래프트 미지명`, '무소속 신분이 됐습니다. 계약 협상에서 입단 테스트를 볼 구단을 찾을 수 있습니다.', { playerId: p.id });
-    } else if (p.school!.level === '고교' && chance(s, 0.5)) p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 };
-    else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);
-    else delete s.players[p.id];
-  }
-}
-export function toFree(s: GameState, p: Player) {
-  p.status = '무소속'; p.teamId = null; p.contract = null; p.nextContract = null; p.releasedYear = s.year;
-  delete p.school;
-}
+/* ---------- 신인 계약 (드래프트는 draft.ts) ---------- */
 export function signRookies(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.status === '아마추어' && p.draft?.year === s.year && !p.contract && p.agencyId !== 'me') npcSign(s, p, '신인', s.year + 1);

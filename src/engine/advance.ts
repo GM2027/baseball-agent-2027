@@ -11,7 +11,7 @@ import { optionDay, resolveOption } from './options';
 import { note } from './report';
 import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
-  declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
+  declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, salaryDeadline, settleSeason, signRookies, winterMarket,
 } from './offseason';
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients } from './management';
@@ -19,6 +19,8 @@ import { AD_FEE, dailyAds, resolveAd } from './ads';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
+import { cupDay } from './cups';
+import { draftPreview, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { finishMissions, leave, type Result } from './recruiting';
 import { checkLegacy, GRADES, recordSeason } from './legacy';
@@ -131,6 +133,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   playDay(s);
   dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));
+  cupDay(s);
+  if (md === '09-06') draftPreview(s);
   if (md === '09-13') { runDraft(s); stop = true; }
   if (s.date === closingDay(s)) { startPostseason(s); stop = true; }
   if (s.post && !s.post.champion && playPost(s)) stop = true;
@@ -210,6 +214,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
     }
     case 'sponsor': return it.data?.pays ? resolveAd(s, it, opt, done) : sponsor(s, it, opt, done);
     case 'option': return resolveOption(s, p!, String(it.data?.act), opt, done);
+    case 'path': return done(resolvePath(s, it, opt));
     case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }

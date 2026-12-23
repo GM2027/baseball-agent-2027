@@ -50,6 +50,11 @@ export function wishes(s: GameState, p: Player): { fee: number; years: number } 
   return { fee: clamp(Math.round(fee * 2) / 2, FEE_MIN, FEE_MAX), years };
 }
 
+/** 고교생은 미성년자라 보호자의 동의가 있어야 계약할 수 있다 */
+export const minor = (p: Player) => p.status === '아마추어' && p.school?.level === '고교';
+/** 보호자의 마음. 직접 만났는지, 회사가 얼마나 자랐는지, 수수료가 과하지 않은지를 본다 */
+const guardian = (s: GameState, p: Player, over: number) => (minor(p) ? clamp((p.tie ? 3 + p.tie * 0.03 : -3) + s.legacy.grade * 0.8 - Math.max(0, over) * 1.5, -6, 7) : 0);
+
 export const signCost = (p: Player) => (p.agencyId === 'me' ? 0 : Math.round((20 + agencyDemand(p) * 7) / 10) * 10);
 
 /** 영입 가능성을 만드는 요인. 더한 값이 클수록 쉽다. 화면에도 같은 목록을 보여 준다 */
@@ -80,6 +85,7 @@ export function recruitFactors(s: GameState, p: Player, fee: number, years: numb
     if (p.rivalBid) add('경쟁 에이전시', -5 - Math.max(0, fee - p.rivalBid.fee) * 2 - (p.rivalBid.others?.length ?? 0) * 1.5);
   }
   const over = fee - w.fee;
+  if (p.agencyId !== 'me') add('보호자 동의', guardian(s, p, over));
   add('수수료', over > 0 ? -over * (p.priority === '낮은 수수료' ? 9 : 6) : Math.min(7, -over * 2.5));
   // 강한 신뢰가 있으면 긴 계약도 흔쾌히 받아들인다
   if (!(p.agencyId === 'me' && p.trust >= 80 && years > w.years)) add('계약 기간', -Math.abs(years - w.years) * (p.priority === '짧은 계약' || p.priority === '장기 동행' ? 6 : 3));
@@ -124,7 +130,7 @@ function takeOn(s: GameState, p: Player, fee: number, years: number) {
     addReputation(s, clamp(0.3 + agencyDemand(p) / 18, 0.3, 4));
     checkFirstGoal(s, p);
   }
-  addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${years}년 계약, 수수료 ${fee}%.`, { playerId: p.id, mine: true });
+  addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${minor(p) ? '보호자의 동의를 받아 ' : ''}${years}년 계약, 수수료 ${fee}%.`, { playerId: p.id, mine: true });
   recordClient(s, p);
   checkLegacy(s);
 }
@@ -167,7 +173,7 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
   const roll = rnd(s);
   if (roll < prob) {
     takeOn(s, p, fee, years);
-    return { ok: true, msg: `${josa(p.name, '과/와')} ${years}년, 수수료 ${fee}% 계약을 맺었습니다.` };
+    return { ok: true, msg: `${minor(p) ? '보호자의 동의를 받아 ' : ''}${josa(p.name, '과/와')} ${years}년, 수수료 ${fee}% 계약을 맺었습니다.` };
   }
   const w = wishes(s, p);
   if (roll < recruitChance(s, p, w.fee, w.years)) {
@@ -187,7 +193,7 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
     }
   }
   if (mine) { addTrust(p, -2); return no(`${josa(p.name, '이/가')} 재계약을 보류했습니다. 신뢰도를 높인 뒤 다시 제안하세요.`); }
-  return no(`${josa(p.name, '이/가')} 제안을 거절했습니다.${demand > s.agency.reputation + 20 ? ' 에이전시 명성이 더 필요해 보입니다.' : ''} ${fmtShort(p.recruitCooldown)}까지는 다시 제안할 수 없습니다.`);
+  return no(`${josa(p.name, '이/가')} 제안을 거절했습니다.${demand > s.agency.reputation + 20 ? ' 에이전시 명성이 더 필요해 보입니다.' : minor(p) && !p.tie ? ' 보호자가 아직 우리 회사를 잘 모릅니다. 먼저 만나 보세요.' : ''} ${fmtShort(p.recruitCooldown)}까지는 다시 제안할 수 없습니다.`);
 }
 
 export function rivalSign(s: GameState, p: Player, rid: string, fee?: number) {

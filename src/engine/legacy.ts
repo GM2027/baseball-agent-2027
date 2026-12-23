@@ -6,13 +6,13 @@ import { addNews, clients, hash01, won } from './util';
 import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
 import { addAward, addDeal, emptyFeats, partsOf, scoreOf } from './feats';
-import { makeWorld } from './world';
+import { fillWorld, makeWorld } from './world';
 import { features } from './features';
 
-/* ---------- 등급 ---------- */
-export const GRADES: { id: string; name: string; min: number }[] = [
-  { id: 'F', name: '신생 에이전시', min: 0 }, { id: 'E', name: '지역 에이전시', min: 7 }, { id: 'D', name: '유망 에이전시', min: 16 }, { id: 'C', name: '중견 에이전시', min: 27 },
-  { id: 'B', name: '유명 에이전시', min: 39 }, { id: 'A', name: '국내 최고 에이전시', min: 52 }, { id: 'S', name: '글로벌 에이전시', min: 64 }, { id: 'SS', name: '전설적인 에이전시', min: 75 },
+/* ---------- 성장 단계. 화면에는 이름만 보인다 ---------- */
+export const GRADES: { name: string; min: number }[] = [
+  { name: '신생 에이전시', min: 0 }, { name: '지역 에이전시', min: 7 }, { name: '유망 에이전시', min: 16 }, { name: '중견 에이전시', min: 27 },
+  { name: '유명 에이전시', min: 39 }, { name: '국내 최고 에이전시', min: 52 }, { name: '글로벌 에이전시', min: 64 }, { name: '전설적인 에이전시', min: 75 },
 ];
 export const gradeFx = (g: number) => `영입 경쟁력 +${g}, 협상 능력 +${(g * 0.4).toFixed(1)}%, 명성 획득 +${g * 3}%`;
 export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) : 0);
@@ -20,7 +20,7 @@ export const myParts = (s: GameState) => partsOf(s.legacy.feats, s.agency.reputa
 export const myScore = (s: GameState) => scoreOf(myParts(s));
 
 const story = (s: GameState, text: string) => { s.legacy.timeline.push({ date: s.date, text }); };
-/** 등급은 점수가 기준을 넘는 즉시 오르고, 새해에 기준보다 3점 넘게 모자랄 때만 한 단계 내려간다 */
+/** 단계는 점수가 기준을 넘는 즉시 오르고, 새해에 기준보다 3점 넘게 모자랄 때만 한 단계 내려간다 */
 function gradeUp(s: GameState) {
   const L = s.legacy, v = myScore(s);
   let g = L.grade;
@@ -28,13 +28,13 @@ function gradeUp(s: GameState) {
   if (g === L.grade) return;
   L.grade = g;
   const G = GRADES[g];
-  if (g > L.top) { L.top = g; story(s, `${G.id}등급 달성, ${G.name}`); }
+  if (g > L.top) { L.top = g; story(s, `${G.name}로 성장`); }
   L.queue.push({ type: 'grade', id: `${g}` });
-  addNews(s, '에이전시', `${s.agency.name}, ${G.id}등급으로 승급`, `이제 ${G.name}로 불린다. ${gradeFx(g)}.`, { mine: true });
+  addNews(s, '에이전시', `${s.agency.name}, ${G.name}로 성장`, `업계의 평가가 한 단계 올랐다. ${gradeFx(g)}.`, { mine: true });
 }
 export function gradeReview(s: GameState) {
   const L = s.legacy;
-  if (L.grade && myScore(s) < GRADES[L.grade].min - 3) { L.grade--; addNews(s, '에이전시', `${s.agency.name}, ${GRADES[L.grade].id}등급으로 조정`, '새해 업계 평가에서 종합 점수가 기준에 미치지 못했다.', { mine: true }); }
+  if (L.grade && myScore(s) < GRADES[L.grade].min - 3) { L.grade--; addNews(s, '에이전시', `${s.agency.name}, ${GRADES[L.grade].name}로 조정`, '새해 업계 평가에서 종합 점수가 기준에 미치지 못했다.', { mine: true }); }
 }
 
 /* ---------- 업적 ---------- */
@@ -69,6 +69,17 @@ export function progress(s: GameState, a: Achievement): number {
   if (!isRank(a)) return Math.min(1, v / a.goal);
   const all = 1 + s.rivals.length + (a.id === 'world1' ? s.world.agencies.length : 0);
   return v ? (all - v) / (all - 1) : 0;
+}
+
+/** 예전 기록에 남은 등급 글자(F~SS)를 단계 이름으로 바꾼다. 여러 번 불러도 결과가 같다 */
+export function dropLetters(s: GameState) {
+  const ids = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'], name = (x: string) => GRADES[ids.indexOf(x)].name, G = '(SS|[A-FS])등급';
+  for (const t of s.legacy.timeline) t.text = t.text.replace(new RegExp(`^${G} 달성, .*$`), (_m, x: string) => `${name(x)}로 성장`);
+  for (const n of s.news) {
+    if (!n.mine || !/(에이전시|업계)/.test(n.category)) continue;
+    n.title = n.title.replace(new RegExp(`, ${G}으로 승급$`), (_m, x: string) => `, ${name(x)}로 성장`).replace(new RegExp(`, ${G}으로 조정$`), (_m, x: string) => `, ${name(x)}로 조정`).replace(new RegExp(`^지난 기록으로 ${G} 인정$`), (_m, x: string) => `지난 기록으로 ${name(x)}로 인정`);
+    n.body = n.body.replace(new RegExp(`\\(${G}\\)\\.$`), (_m, x: string) => `(${name(x)}).`);
+  }
 }
 
 /** 새로 이룬 업적과 등급을 기록한다. 하루에 한 번, 그리고 계약을 맺은 직후에 부른다. */
@@ -175,7 +186,7 @@ function rivalFeats(s: GameState) {
 }
 /** key가 같으면 해외 에이전시의 출발점도 같다 */
 export function ensureLegacy(s: GameState, key = s.id) {
-  if (!s.world) s.world = makeWorld(key, s.year);
+  if (!s.world) s.world = makeWorld(key, s.year); else fillWorld(s.world, key, s.year);
   if (s.rivals.some((r) => !r.feats)) rivalFeats(s);
   if (s.legacy) return;
   const L: Legacy = s.legacy = {
@@ -205,5 +216,5 @@ export function ensureLegacy(s: GameState, key = s.id) {
   for (const a of got) L.done[a.id] = a.id === 'client' ? L.people[0].from : s.date;
   for (const a of got) L.timeline.push({ date: L.done[a.id], text: a.name });
   L.timeline.sort((a, b) => a.date.localeCompare(b.date));
-  addNews(s, '에이전시', `지난 기록으로 ${GRADES[L.grade].id}등급 인정`, `장부와 소속 선수의 기록을 확인해 업적 ${got.length}개를 등록했다. 앞으로의 계약과 수상은 모두 자동으로 기록된다.`, { mine: true });
+  addNews(s, '에이전시', `지난 기록으로 ${GRADES[L.grade].name}로 인정`, `장부와 소속 선수의 기록을 확인해 업적 ${got.length}개를 등록했다. 앞으로의 계약과 수상은 모두 자동으로 기록된다.`, { mine: true });
 }

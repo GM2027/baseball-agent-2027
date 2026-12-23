@@ -141,7 +141,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md.endsWith('-01')) issueBill(s);
 
   checkLegacy(s);
-  if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].id}등급으로 승급했습니다`); }
+  if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
   // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다

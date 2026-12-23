@@ -2,7 +2,8 @@ import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
 import { assignFaces } from '../engine/faces';
 import { neutralSkills } from '../engine/founding';
-import { ensureLegacy } from '../engine/legacy';
+import { renameAgencies } from '../engine/rivals';
+import { dropLetters, ensureLegacy } from '../engine/legacy';
 
 const SCHOOLS: Record<string, string> = {
   한강고: '서울고', 북악고: '덕수고', 동래제일고: '부산고', 금정고: '경남고', 달구벌고: '경북고', 수성상고: '대구상원고', 무등고: '광주제일고', 빛고을고: '광주동성고', 한밭고: '대전고', 대덕고: '북일고',
@@ -65,5 +66,7 @@ export function upgrade(input: unknown): GameState {
   assignFaces(g);
   // 4 → 5: 등급, 업적, 해외 에이전시. 검사를 마친 기록에서 되살린다
   ensureLegacy(g);
+  dropLetters(g);
+  renameAgencies(g);
   return g;
 }

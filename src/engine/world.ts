@@ -6,7 +6,7 @@
 import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
 import { LEAGUES, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
 import { MAX_SALARY } from './data/config';
-import { foreignName } from './data/names';
+import { foreignName, WORLD_AGENCIES as AGENCIES } from './data/names';
 import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
 import { batScore, emptyBat, emptyPit, era, avg, lineText, pitScore } from './stats';
 import { makeRatings } from './playerGen';
@@ -14,10 +14,6 @@ import { calcOvr } from './value';
 import { quickBat, quickPit } from './sim';
 import { addAward, emptyFeats } from './feats';
 
-const AGENCIES: Record<LeagueId, string[]> = {
-  AMB: ['그랜드 리버티 스포츠', '노던 크라운 매니지먼트', '이스트게이트 그룹', '블루 리지 스포츠', '하버라이트 에이전시', '골드코스트 베이스볼', '아이언우드 파트너스', '선셋 다이아몬드', '킹스브리지 스포츠', '레드록 매니지먼트'],
-  JPL: ['하나비 스포츠', '후지미 파트너스', '간토 베이스볼', '나니와 스포츠', '미나미 에이전시', '유키노 매니지먼트'],
-};
 export const AREA: Record<LeagueId, string> = { AMB: '미국', JPL: '일본' };
 const JP_LAST = ['아사히나', '쿠로사와', '히라오카', '미즈시마', '나루세', '카자마', '토키와', '세리자와', '유즈키', '하야미', '모치즈키', '시라이시'];
 const JP_FIRST = ['렌지', '다이고', '신야', '코헤이', '마사토', '유마', '타쿠미', '이오리', '카이토', '소스케', '하루키', '류노스케'];
@@ -90,19 +86,47 @@ function newYear(w: World, year: number) {
       w.stars.push(makeStar(w, x.league, best.id, year, true));
     } else sign(w, x, year);
   }
+  for (const [a, fair] of fame(w)) a.reputation = Math.round(clamp(a.reputation + (fair - a.reputation) * 0.25, 5, 97) * 10) / 10;
+}
+/** 소속 선수의 연봉 총액에 어울리는 명성 */
+function fame(w: World): [WorldAgency, number][] {
   const paid = (a: WorldAgency) => w.stars.reduce((n, x) => n + (x.agencyId === a.id ? x.salary : 0), 0);
   const mean = w.agencies.reduce((n, a) => n + paid(a), 0) / w.agencies.length || 1;
-  for (const a of w.agencies) a.reputation = Math.round(clamp(a.reputation + (clamp(30 + Math.sqrt(paid(a) / mean) * 34, 20, 96) - a.reputation) * 0.25, 5, 97) * 10) / 10;
+  return w.agencies.map((a) => [a, clamp(30 + Math.sqrt(paid(a) / mean) * 34, 20, 96)]);
+}
+
+/** 상위 회사(미국 10곳, 일본 6곳)는 크게, 나머지는 선수 몇 명만 둔 작은 회사로 시작한다 */
+const START: Record<LeagueId, (i: number) => { n: number; rep: number }> = {
+  AMB: (i) => (i < 10 ? { n: 10 - Math.round(i * 0.5), rep: 74 - i * 4 } : { n: Math.max(1, 5 - Math.round((i - 10) * 0.2)), rep: 36 - (i - 10) * 0.9 }),
+  JPL: (i) => (i < 6 ? { n: 7 - Math.round(i * 0.5), rep: 60 - i * 4 } : { n: Math.max(1, 4 - Math.round((i - 6) * 0.28)), rep: 34 - (i - 6) * 1.5 }),
+};
+/** 아직 없는 회사를 만들고 첫 소속 선수를 채운다 */
+function found(w: World, from: number, has: (id: string) => boolean) {
+  for (const league of Object.keys(AGENCIES) as LeagueId[]) AGENCIES[league].forEach((name, i) => {
+    const id = `W${league}${i + 1}`, { n, rep } = START[league](i);
+    if (has(id)) return;
+    w.agencies.push({ id, name, league, reputation: rep, feats: emptyFeats() });
+    for (let k = 0; k < n; k++) w.stars.push(makeStar(w, league, id, from, false));
+  });
+}
+/**
+ * 해외 회사가 16곳이던 저장에 새 회사를 더한다. 기존 회사와 선수, 난수는 바꾸지 않는다.
+ * 지난 시즌의 상은 이미 기존 회사가 받았으므로, 새 회사는 계약 실적만 쌓고 수상은 앞으로의 시즌부터 받는다.
+ */
+export function fillWorld(w: World, id: string, year: number) {
+  const old = new Set(w.agencies.map((a) => a.id));
+  if (old.size >= AGENCIES.AMB.length + AGENCIES.JPL.length) return;
+  const side: World = { rng: Math.floor(hash01(id + 'world2') * 2 ** 31), seq: w.seq, agencies: [], stars: [], settled: 0 };
+  found(side, year - PAST, (x) => old.has(x));
+  for (let y = year - PAST; y < year; y++) newYear(side, y + 1);
+  w.seq = side.seq; w.agencies.push(...side.agencies); w.stars.push(...side.stars);
+  for (const [a, fair] of fame(w)) if (!old.has(a.id)) a.reputation = Math.round(fair * 10) / 10;
 }
 
 export function makeWorld(id: string, year: number): World {
   const w: World = { rng: Math.floor(hash01(id + 'world') * 2 ** 31), seq: 0, agencies: [], stars: [], settled: year - 1 };
   const from = year - PAST;
-  for (const league of Object.keys(AGENCIES) as LeagueId[]) AGENCIES[league].forEach((name, i) => {
-    const n = league === 'AMB' ? 10 - Math.round(i * 0.5) : 7 - Math.round(i * 0.5), a: WorldAgency = { id: `W${league}${i + 1}`, name, league, reputation: 74 - i * 4 - (league === 'JPL' ? 14 : 0), feats: emptyFeats() };
-    w.agencies.push(a);
-    for (let k = 0; k < n; k++) w.stars.push(makeStar(w, league, a.id, from, false));
-  });
+  found(w, from, () => false);
   for (let y = from; y < year; y++) { season(w, [], y); newYear(w, y + 1); }
   return w;
 }

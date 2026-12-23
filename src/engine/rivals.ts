@@ -1,6 +1,6 @@
 /** 경쟁 에이전시 50곳의 독립 활동 */
 import type { AgencySpecialty, AgencyStyle, Feats, GameState, Player, RivalAgency } from './types';
-import { AGENCY_NAMES } from './data/names';
+import { AGENCY_NAMES, RENAMED } from './data/names';
 import { DIFF } from './data/config';
 import { addNews, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, rnd, shuffle } from './util';
 import { agencyDemand } from './value';
@@ -21,6 +21,16 @@ export function makeRivals(s: GameState): RivalAgency[] {
       specialty: pick(s, SPEC), negotiation: Math.round(clamp(reputation * 0.7 + gauss(s, 22, 10), 15, 98)), style: pick(s, STYLE),
     } as RivalAgency;
   });
+}
+
+/** 이전 저장의 경쟁사 이름과 지난 뉴스를 새 이름으로 바꾼다. id는 그대로라 소속 선수와 기록은 변하지 않는다 */
+export function renameAgencies(s: GameState) {
+  const all = [...s.rivals, ...(s.world?.agencies ?? [])], me = s.agency.name;
+  const done = all.filter((a) => RENAMED[a.name] && a.name !== me && RENAMED[a.name] !== me).map((a) => { const old = a.name; a.name = RENAMED[old]; return old; });
+  if (!done.length) return;
+  const re = new RegExp(`(${done.join('|')})(과|와|이|가|을|를|은|는)?(?=[\\s,.]|\\(|$)`, 'g'), pair: Record<string, string> = { 과: '과/와', 와: '과/와', 이: '이/가', 가: '이/가', 을: '을/를', 를: '을/를', 은: '은/는', 는: '은/는' };
+  const fix = (t: string) => t.replace(re, (_m, n: string, j?: string) => (j ? josa(RENAMED[n], pair[j]) : RENAMED[n]));
+  for (const n of s.news) if (n.category === '업계' || n.category === '계약') { n.title = fix(n.title); n.body = fix(n.body); }
 }
 
 const fits = (s: GameState, r: RivalAgency, p: Player) => {
@@ -92,7 +102,7 @@ export function rivalsMonthly(s: GameState) {
 }
 
 export interface RankRow { id: string; name: string; area: string; reputation: number; specialty: string; style: string; n: number; pay: number; feats: Feats; parts: Parts; score: number; world: number; domestic: number }
-/** 국내 51곳과 해외 16곳의 현재 순위. 모두 같은 식으로 계산한 종합 점수 순서다. */
+/** 국내 51곳과 해외 50곳의 현재 순위. 모두 같은 식으로 계산한 종합 점수 순서다. */
 export function worldRanking(s: GameState): RankRow[] {
   const stat: Record<string, { n: number; pay: number; skill: number }> = {};
   const add = (id: string, pay: number, skill: number) => { const x = (stat[id] ??= { n: 0, pay: 0, skill: 0 }); x.n++; x.pay += pay; x.skill += skill; };
@@ -117,7 +127,7 @@ export function confirmRanks(s: GameState, year: number) {
   const rows = worldRanking(s), me = rows.find((r) => r.id === 'me')!, L = s.legacy;
   L.prev = Object.fromEntries(rows.map((r) => [r.id, [r.domestic, r.world]]));
   L.ranks.push({ year, domestic: me.domestic, world: me.world, score: Math.round(me.score * 10) / 10, grade: L.grade });
-  addNews(s, '업계', `${year}시즌 에이전시 순위 확정`, `국내 1위 ${rows.find((r) => r.domestic === 1)!.name}, 세계 1위 ${rows[0].name}. 우리 회사는 국내 ${me.domestic}위, 세계 ${me.world}위(${GRADES[L.grade].id}등급).`, { mine: true });
+  addNews(s, '업계', `${year}시즌 에이전시 순위 확정`, `국내 1위 ${rows.find((r) => r.domestic === 1)!.name}, 세계 1위 ${rows[0].name}. 우리 회사는 국내 ${me.domestic}위, 세계 ${me.world}위(${GRADES[L.grade].name}).`, { mine: true });
 }
 
 export function rivalsYearly(s: GameState) {

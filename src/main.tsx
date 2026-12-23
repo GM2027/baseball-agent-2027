@@ -46,7 +46,7 @@ function Shell() {
           <dl className="kpis">
             <div className="kpi"><dt>{phase(g)}</dt><dd className="num">{fmtDate(g.date)} ({WEEK[weekday(g.date)]})</dd></div>
             <div className="kpi"><dt>자금</dt><dd className="num gold">{won(g.agency.cash)}</dd></div>
-            <div className="kpi"><dt>명성<span className="hm"> · {GRADES[g.legacy.grade].id}등급</span></dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
+            <div className="kpi"><dt>명성<span className="hm"> · {GRADES[g.legacy.grade].name}</span></dt><dd className="num">{g.agency.reputation.toFixed(1)}</dd></div>
             <div className="kpi"><dt>활동력</dt><dd className="num">{g.agency.ap}/{maxAp(g)}</dd></div>
             <button className="gear" aria-label="설정" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M10.300 3h3.400l.5 2.600 1.700 1 2.500-.9 1.700 2.900-2 1.700v2l2 1.700-1.700 2.900-2.500-.9-1.700 1-.5 2.600h-3.400l-.5-2.600-1.700-1-2.500.9-1.700-2.900 2-1.700v-2l-2-1.700 1.700-2.900 2.500.9 1.700-1z" /><circle cx="12" cy="11.300" r="2.700" fill="none" stroke="currentColor" strokeWidth="1.800" /></svg></button>
           </dl>

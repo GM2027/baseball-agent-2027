@@ -200,7 +200,7 @@ details > summary { cursor: pointer; color: var(--sub); font-weight: 600; width:
 @keyframes fade { from { opacity: 0; } } @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 /* 등급, 순위, 업적 */
-.lg-emblem { flex: none; width: 52px; height: 58px; display: grid; place-items: center; padding-bottom: 4px; font-size: 22px; font-weight: 800; color: #1c1706; background: linear-gradient(160deg, #f3dc9c, #d9b566 45%, #a97f2c); clip-path: polygon(50% 0, 100% 16%, 100% 66%, 50% 100%, 0 66%, 0 16%); } .lg-emblem.big { width: 150px; height: 168px; font-size: 64px; padding-bottom: 12px; }
+.lg-emblem { display: block; }
 .lg-bar { display: block; height: 8px; border-radius: 4px; } .lg-bar > i { background: var(--fill); border-radius: 4px; transition: width .6s ease-out; }
 .lg-quick { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; } .lg-quick button { display: grid; text-align: left; padding: 7px 10px; background: var(--raise); border: 1px solid var(--line2); border-radius: 8px; cursor: pointer; } .lg-quick button:hover { border-color: var(--gold); }
 .lg-score { display: grid; gap: 9px; } .lg-score > div { display: grid; grid-template-columns: 108px 1fr 30px; gap: 10px; align-items: center; } .lg-score b { text-align: right; }

@@ -1,7 +1,11 @@
+import { josa } from '../src/engine/util';
+import { WORLD_AGENCIES } from '../src/engine/data/names';
+import { RENAMED } from '../src/engine/data/names';
+import { AGENCY_NAMES } from '../src/engine/data/names';
 /** 등급, 순위, 업적, 엔딩, 이전 저장 변환 */
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../src/engine/newGame';
-import { ACHIEVEMENTS, careerPoints, checkLegacy, GRADES, gradeReview, hallOfFame, HOF_POINTS, HOF_WAIT, myScore, onRetire, progress, recordAward, recordClient, recordDeal, recordFirstPick } from '../src/engine/legacy';
+import { ACHIEVEMENTS, careerPoints, checkLegacy, dropLetters, GRADES, gradeReview, hallOfFame, HOF_POINTS, HOF_WAIT, myScore, onRetire, progress, recordAward, recordClient, recordDeal, recordFirstPick } from '../src/engine/legacy';
 import { confirmRanks, worldRanking } from '../src/engine/rivals';
 import { settleWorld } from '../src/engine/world';
 import { nextDay, blockers } from '../src/engine/advance';
@@ -16,18 +20,59 @@ const make = (seed = 11) => newGame({ agentName: '기록', agentAge: 40, agencyN
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국');
 const mine = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { fee: 5, since: s.date, end: '2035-01-01' } as Player['agent']; recordClient(s, p); return p; };
 
+const worldOf = (s: GameState) => s.world!.agencies;
 describe('등급과 순위', () => {
-  it('F등급으로 시작하고, 국내 51곳과 해외 16곳이 한 줄로 순위에 오른다', () => {
+  it('신생 에이전시로 시작하고, 국내 51곳과 해외 50곳이 한 줄로 순위에 오른다', () => {
     const s = make(), rng = s.rng, rows = worldRanking(s);
     expect(s.legacy).toMatchObject({ grade: 0, queue: [], done: {}, ranks: [] });
     expect(rows.map((r) => r.world)).toEqual(rows.map((_, i) => i + 1));
     expect(rows.filter((r) => r.domestic)).toHaveLength(51);
-    expect(rows).toHaveLength(67);
+    expect(rows).toHaveLength(101);
     expect(rows.every((r, i) => !i || rows[i - 1].score >= r.score)).toBe(true);
     // 순위를 보는 것만으로는 난수가 움직이지 않고, 같은 상태면 같은 결과가 나온다
     expect(worldRanking(s)).toEqual(rows);
     expect(s.rng).toBe(rng);
     expect(make().world).toEqual(s.world);
+  });
+  it('예전 저장에 남은 등급 글자를 이름으로 바꾸고, 다른 기록은 건드리지 않는다', () => {
+    const s = make(), base = { ...s.news[0], category: '에이전시' as const, mine: true, body: '' };
+    s.legacy.timeline.push({ date: s.date, text: 'SS등급 달성, 전설적인 에이전시' });
+    s.news = [{ ...base, title: '회사, E등급으로 승급' }, { ...base, title: '회사, F등급으로 조정' }, { ...base, title: '지난 기록으로 D등급 인정' }, { ...base, category: '업계', title: '순위', body: '세계 3위(A등급).' }, { ...base, mine: false, title: 'A등급으로 승급' }];
+    dropLetters(s);
+    expect(s.legacy.timeline.at(-1)!.text).toBe('전설적인 에이전시로 성장');
+    expect(s.news.map((n) => n.title)).toEqual(['회사, 지역 에이전시로 성장', '회사, 신생 에이전시로 조정', '지난 기록으로 유망 에이전시로 인정', '순위', 'A등급으로 승급']);
+    expect(s.news[3].body).toBe('세계 3위(국내 최고 에이전시).');
+    const once = structuredClone(s); dropLetters(s); expect(s).toEqual(once);
+  });
+  it('이전 저장의 경쟁사 이름과 뉴스를 조사까지 맞춰 새 이름으로 바꾼다', () => {
+    const names = [...AGENCY_NAMES, ...WORLD_AGENCIES.AMB, ...WORLD_AGENCIES.JPL];
+    expect([names.length, new Set(names).size]).toEqual([100, 100]);
+    expect(Object.values(RENAMED).every((n) => names.includes(n))).toBe(true);
+    expect(Object.keys(RENAMED).some((n) => names.includes(n))).toBe(false);
+    const s = make(), w = worldOf(s), back = Object.fromEntries(Object.entries(RENAMED).map(([o, n]) => [n, o])), want = [...s.rivals, ...w].map((r) => [r.id, r.name]);
+    for (const r of [...s.rivals, ...w]) r.name = back[r.name] ?? r.name;
+    s.news = [{ ...s.news[0], category: '업계', title: '김, 노스스타 에이전시와 계약', body: '인필드 컴퍼니가 새 고객을 확보했다.' }, { ...s.news[0], category: '업계', title: '김, 골든 배트(으)로 이적', body: '태양 스포츠가' }];
+    const agencies = Object.values(s.players).map((p) => p.agencyId), u = upgrade(structuredClone(s));
+    expect([...u.rivals, ...worldOf(u)].map((r) => [r.id, r.name])).toEqual(want);
+    expect(Object.values(u.players).map((p) => p.agencyId)).toEqual(agencies);
+    expect([u.news[0].title, u.news[0].body, u.news[1].title]).toEqual([`김, ${josa(RENAMED['노스스타 에이전시'], '과/와')} 계약`, `${josa(RENAMED['인필드 컴퍼니'], '이/가')} 새 고객을 확보했다.`, `김, ${RENAMED['골든 배트']}(으)로 이적`]);
+    expect(upgrade(structuredClone(u))).toEqual(u);
+    // 내 회사 이름과 같은 경쟁사는 그대로 둔다
+    s.agency.name = '아르케 스포츠'; expect(upgrade(structuredClone(s)).rivals[0].name).toBe(back['아르케 스포츠']);
+  });
+  it('해외 회사가 16곳이던 저장에는 34곳을 더하고, 있던 회사와 선수는 그대로 둔다', () => {
+    const s = make(), w = s.world!, keep = new Set(w.agencies.filter((x) => Number(x.id.slice(4)) <= (x.league === 'AMB' ? 10 : 6)).map((x) => x.id));
+    w.agencies = w.agencies.filter((x) => keep.has(x.id)); w.stars = w.stars.filter((x) => keep.has(x.agencyId));
+    const before = structuredClone(w), u = upgrade(structuredClone(s)), z = u.world!;
+    expect([before.agencies.length, z.agencies.length]).toEqual([16, 50]);
+    expect(z.agencies.slice(0, 16)).toEqual(before.agencies);
+    expect(z.stars.slice(0, before.stars.length)).toEqual(before.stars);
+    expect(z.rng).toBe(before.rng);
+    expect(new Set(z.stars.map((x) => x.id)).size).toBe(z.stars.length);
+    expect(z.agencies.slice(16).every((x) => x.feats.total > 0 && x.feats.mvp === 0)).toBe(true);
+    expect(u.rng).toBe(s.rng);
+    expect(upgrade(structuredClone(u))).toEqual(u);
+    settleWorld(u, []); expect(z.stars.every((x) => x.last?.startsWith('2027년'))).toBe(true);
   });
   it('실적이 쌓이면 승급해 영입과 협상에 도움이 되고, 연출과 뉴스는 한 번만 나온다', () => {
     const s = make(), p = pros(s).find((x) => !x.agencyId)!;
@@ -43,7 +88,7 @@ describe('등급과 순위', () => {
     s.agency.reputation = 70;
     checkLegacy(s); checkLegacy(s);
     expect(s.legacy.queue.filter((q) => q.type === 'grade')).toHaveLength(1);
-    expect(s.news.filter((n) => n.title.includes('승급'))).toHaveLength(1);
+    expect(s.news.filter((n) => n.title.endsWith(`${GRADES[up].name}로 성장`))).toHaveLength(1);
     // 점수가 크게 떨어져도 한 해에 한 단계만 내려간다
     s.agency.reputation = 0; s.legacy.feats.total = 0; s.legacy.feats.mvp = 0;
     gradeReview(s);

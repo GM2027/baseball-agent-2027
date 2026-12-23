@@ -5,13 +5,13 @@ import { ageOf, clubOf, fmtDate, won } from '../engine/util';
 import { teamName } from '../engine/data/teams';
 import { latestLine, lineText } from '../engine/stats';
 import { opinion, stageForm, stageText, strengths, watchers, youthStage } from '../engine/gems';
-import { recruitBlock, recruitChance, signCost, wishes } from '../engine/recruiting';
+import { recruitBlock, signCost, wishOdds } from '../engine/recruiting';
 import { Empty, Panel } from './parts';
 import { Portrait } from './Portrait';
+import { Level } from './Needs';
 import { act, openPlayer, useGame } from './store';
 
 const club = (p: Player) => youthStage(p)?.at ?? (p.status === '은퇴' ? '은퇴' : `${teamName(clubOf(p))}${p.status === '프로' ? ` ${p.squad}` : ''}`);
-const level = (v: number) => (v >= 0.6 ? '높음' : v >= 0.3 ? '보통' : '낮음');
 /** 능력치 변화: 학교와 프로에서 남긴 기록에 지금 값을 더한다 */
 function growth(g: GameState, p: Player): [number, number][] {
   const m = new Map<number, number>();
@@ -35,8 +35,8 @@ export function Finds() {
 }
 
 function Card({ f, p }: { f: Find; p: Player }) {
-  const g = useGame(), { good, bad } = strengths(p), rivals = watchers(g, p), block = recruitBlock(g, p), w = wishes(g, p);
-  const odds = recruitChance(g, p, w.fee, w.years), l = latestLine(p), form = stageForm(p), years = growth(g, p);
+  const g = useGame(), { good, bad } = strengths(p), rivals = watchers(g, p), block = recruitBlock(g, p);
+  const odds = wishOdds(g, p), l = latestLine(p), form = stageForm(p), years = growth(g, p);
   const last = p.career.at(-1), now = l.bat || l.pit ? lineText(l.bat, l.pit) : '';
   const line = stageText(p) || (now && now !== '1군 기록 없음' ? now : last?.minorBat || last?.minorPit ? `${last.year}년 2군 ${lineText(last.minorBat, last.minorPit)}` : '이번 시즌 출전 기록이 없습니다.');
   const mine = p.agencyId === 'me', owner = p.agencyId && !mine ? g.rivals.find((r) => r.id === p.agencyId)?.name ?? '다른 에이전시' : null;
@@ -52,7 +52,7 @@ function Card({ f, p }: { f: Find; p: Player }) {
         <dt>다른 에이전시</dt><dd>{owner ? `${owner} 소속` : rivals.length ? <span className={rivals.length >= 3 ? 'bad' : ''}>{rivals[0].name}{rivals.length > 1 ? ` 외 ${rivals.length - 1}곳` : ''} 관심</span> : '관심 없음'}</dd>
       </dl>
       <p>{opinion(g, p)}</p>
-      <div className="row fd-ft">{mine ? <span className="tag gold">우리 소속 선수</span> : block ? <span className="sub small">{p.status === '은퇴' ? '은퇴한 선수입니다.' : block}</span> : <span className="small">영입 가능성 <b>{level(odds)}</b> <span className="num sub">{Math.round(odds * 100)}%, 영입 비용 {won(signCost(p))}</span></span>}<span className="grow" />
+      <div className="row fd-ft">{mine ? <span className="tag gold">우리 소속 선수</span> : block ? <span className="sub small">{p.status === '은퇴' ? '은퇴한 선수입니다.' : block}</span> : <span className="small">영입 난이도 <b><Level odds={odds} /></b> <span className="num sub">{Math.round(odds * 100)}%, 영입 비용 {won(signCost(p))}</span></span>}<span className="grow" />
         <button className="btn sm" onClick={() => act((s) => { s.finds = s.finds.filter((x) => x.pid !== f.pid); }, { silent: true })}>지우기</button>
         <button className={`btn sm ${mine || block ? '' : 'pri'}`} onClick={() => openPlayer(p.id, mine || block ? 'info' : 'deal')}>{mine || block ? '선수 정보' : '영입 협상'}</button></div>
     </li>

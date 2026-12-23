@@ -240,7 +240,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     body: (s, p) => `더는 믿기 어렵다며 계약을 끝내자고 합니다. 남은 계약은 ${left(s, p)}일이고, 우리가 동의하지 않으면 계약은 유지됩니다.`,
     options: {
       sorry: { label: '사과하고 관리 계획을 다시 세운다', hint: '활동력 2를 씁니다. 마음을 돌릴 가장 확실한 방법입니다', run: (s, p) => { if (s.agency.ap < 2) return { no: '활동력 2가 필요합니다. 월요일에 회복됩니다.' }; s.agency.ap -= 2; return fx(s, p, '부족했던 점을 인정하고 새 계획을 약속했습니다.', { trust: by(p, { 다혈질: 9, 의리: 14, 낙천: 14 }, 11) }); } },
-      part: { label: '합의하고 계약을 끝낸다', hint: '선수가 떠납니다. 되돌릴 수 없습니다', run: (s, p) => { const name = p.name; leave(s, p); addReputation(s, -0.5); addNews(s, '에이전시', `${josa(name, '과/와')} 합의로 계약 종료`, '서로의 앞날을 응원하며 헤어졌다.', { playerId: p.id, mine: true }); return `${josa(name, '과/와')} 합의로 헤어졌습니다. (명성 -0.5)`; } },
+      part: { label: '합의하고 계약을 끝낸다', hint: '선수가 떠납니다. 되돌릴 수 없습니다', run: (s, p) => { const name = p.name; leave(s, p, '합의 해지'); addReputation(s, -0.5); addNews(s, '에이전시', `${josa(name, '과/와')} 합의로 계약 종료`, '서로의 앞날을 응원하며 헤어졌다.', { playerId: p.id, mine: true }); return `${josa(name, '과/와')} 합의로 헤어졌습니다. (명성 -0.5)`; } },
       hold: { label: '남은 계약을 지키자고 한다', hint: '떠나지는 않지만 관계는 더 나빠질 수 있습니다', run: (s, p) => fx(s, p, '계약은 유지됩니다.', { trust: by(p, { 신중: 1, 의리: 1, 다혈질: -4 }, -2), rep: -0.3 }) },
     },
   },

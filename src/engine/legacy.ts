@@ -7,6 +7,7 @@ import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
 import { addAward, addDeal, emptyFeats, partsOf, scoreOf } from './feats';
 import { fillWorld, makeWorld } from './world';
+import { note } from './report';
 
 /* ---------- 성장 단계. 화면에는 이름만 보인다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
@@ -102,9 +103,10 @@ export function careerPoints(p: Player): number {
 export function recordClient(s: GameState, p: Player) {
   if (!person(s, p.id)) s.legacy.people.push({ id: p.id, name: p.name, pos: p.pos, from: s.date, seasons: 0, peak: p.ovr, points: careerPoints(p), awards: 0 });
 }
-export function recordDeal(s: GameState, p: Player, kind: string, total: number, teamId: string) {
+export function recordDeal(s: GameState, p: Player, kind: string, total: number, teamId: string, years = 1, fair = 0) {
+  s.tally?.deals.push({ id: p.id, name: p.name, k: kind, team: teamId, y: years, v: Math.round(total) });
   const L = leagueOf(teamId)?.id, k = s.legacy;
-  addDeal(s, 'me', total, L);
+  addDeal(s, 'me', total, L, fair);
   if (kind === 'FA') k.bigFa = Math.max(k.bigFa, total);
   if (L) add(k.ids.abroad, p.id);
   if (L === 'AMB') add(k.ids.majors, p.id);
@@ -113,6 +115,7 @@ export function recordDeal(s: GameState, p: Player, kind: string, total: number,
 export function recordAward(s: GameState, p: Player, name: string) {
   addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name);
   if (p.agencyId !== 'me') return;
+  note(s, 'awards', p, name);
   if (name.endsWith('MVP')) add(s.legacy.ids.mvp, p.id); else if (name.endsWith('신인왕')) add(s.legacy.ids.roy, p.id);
   const x = person(s, p.id); if (x) x.awards++;
 }
@@ -125,7 +128,7 @@ export function pickNational(s: GameState) {
   const team = SQUAD.flatMap(([pos, n]) => all.filter((x) => pos.includes(x.p.pos)).slice(0, n)).map((x) => x.p);
   for (const p of team) {
     p.awards.push(`${s.year} 국가대표`);
-    if (p.agencyId === 'me') { s.legacy.feats.nat++; add(s.legacy.ids.nat, p.id); addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id }); }
+    if (p.agencyId === 'me') { s.legacy.feats.nat++; note(s, 'nat', p); add(s.legacy.ids.nat, p.id); addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id }); }
     else { const f = s.rivals.find((r) => r.id === p.agencyId)?.feats; if (f) f.nat++; }
   }
   if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다.`);

@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;
@@ -97,11 +97,36 @@ export interface Relation {
   exit?: string;
   /** 마음에 둔 다른 에이전시. 우리와의 계약이 끝나야 옮긴다 */
   suitor?: { agencyId: string; fee: number };
+  /** 마지막으로 확인한 요구 조건과 결혼 여부. 달라지면 소식으로 알린다 */
+  needs?: string; wed?: boolean;
   /** 은퇴하기로 한 해, 더 뛰기로 한 해 */
   farewell?: number; keepOn?: number;
 }
 export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client';
 export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis';
+
+/** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
+export type NeedKey = 'pay' | 'fee' | 'long' | 'play' | 'pos' | 'metro' | 'local' | 'win' | 'abroad' | 'pro' | 'care' | 'ad' | 'family' | 'stay';
+export interface Need { k: NeedKey; must: boolean }
+
+/** 한 해 실적을 세는 출발점: 시작할 때의 누적 실적, 떠난 선수 수, 자유 계약의 총액과 시세 */
+export interface YearBase { f: Feats; lost: number; t: number; fair: number }
+export type GalaKey = 'agent' | 'rookie' | 'scout' | 'nego' | 'agency' | 'world';
+/** parts는 gala.ts의 CRITERIA 순서로 0~100점 */
+export interface GalaRow { id: string; name: string; area: string; parts: number[]; score: number }
+export interface Honor { year: number; win: { k: GalaKey; id: string; name: string; agent: string; score: number }[]; top: GalaRow[]; world: GalaRow[]; me: GalaRow & { rank: number; of: number } }
+
+export interface Named { id: string; name: string; t?: string }
+export interface DealNote { id: string; name: string; k: string; team: string; y: number; v: number }
+/** 올해 일어난 일의 집계. 새해에 연간 보고서로 굳힌다 */
+export interface Tally { year: number; partial?: true; cash: number; rep: number; grade: number; joined: Named[]; left: Named[]; renewed: number; failed: number; deals: DealNote[]; awards: Named[]; nat: Named[]; drafted: Named[]; retired: Named[]; released: Named[] }
+/** 연간 결산 보고서. [a, b]는 [시작, 끝] 또는 [건수, 금액], plan은 추정이다 */
+export interface AnnualReport {
+  year: number; partial?: true; grade: [number, number]; rep: [number, number]; cash: [number, number]; revenue: number; expense: number; by: Record<string, number>; fees: number;
+  joined: Named[]; left: Named[]; renewed: number; failed: number; kinds: Record<string, [number, number]>; ads: [number, number]; top?: DealNote;
+  n: number; debut: Named[]; drafted: Named[]; nat: Named[]; awards: Named[]; abroad: Named[]; ovr: [number, number]; retired: Named[]; released: Named[]; grown?: Named; best?: Named;
+  plan: { agents: Named[]; clubs: Named[]; fa: Named[]; watch: Named[]; sure: number; maybe: number; cost: number; goals: string[] };
+}
 
 export type AdCond = 'club' | 'first' | 'award';
 /** 승인한 광고 계약. earned는 선수가, fee는 우리 회사가 지금까지 받은 금액 */
@@ -150,7 +175,7 @@ export interface Player {
   fame: number;
   /** 아마추어 학교 정보 */
   school?: { name: string; level: '고교' | '대학'; grade: number };
-  draft?: { year: number; round: number; pick: number; teamId: string };
+  draft?: { year: number; round: number; pick: number; teamId: string; /** 지명 당시의 에이전시 */ by?: string };
   college: boolean;
 
   contract: Contract | null;
@@ -167,6 +192,12 @@ export interface Player {
   trust: number;
   /** 영입·갱신 제안을 다시 할 수 있는 날짜 */
   recruitCooldown?: string;
+  /** 우리 제안을 거절한 횟수와 마지막 날짜. 되풀이할수록 오래 기다려야 한다 */
+  refused?: { n: number; d: string };
+  /** 영입 전에 쌓은 관계 0~100과 마지막으로 만난 날 */
+  tie?: number; tieAt?: string;
+  /** 지금 에이전시에 합류한 날 */
+  joined?: string;
   /** 영입 경쟁 중인 에이전시의 제안 */
   rivalBid?: { agencyId: string; fee: number; date: string; others?: { agencyId: string; fee: number }[] };
   /** 선수가 직접 제시한 조건. 그대로 다시 제안하면 성사된다. */
@@ -270,16 +301,19 @@ export interface RivalAgency {
   moves: { d: string; t: string }[];
   /** 자금난을 겪은 횟수. 해마다 하나씩 줄어든다 */
   trouble?: number;
+  base?: YearBase;
 }
 
 /** 에이전시의 누적 실적. total은 체결한 구단 계약 총액(만원) */
 export interface Feats { total: number; deals: number; mvp: number; roy: number; titles: number; best: number; nat: number; abroad: number; majors: number }
 /** 해외 에이전시와 그 소속 선수 */
-export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats }
+export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats; base?: YearBase }
 export interface WorldStar {
   id: string; name: string; pos: Position; born: number; league: 'AMB' | 'JPL'; club: string; agencyId: string; ratings: Ratings; ovr: number; salary: number;
   /** 계약 마지막 해, 받은 상, 데뷔한 해, 지난 시즌 성적 */
   end: number; titles: number; debut: number; last?: string;
+  /** 지난해의 OVR과 지난 시즌 성적 점수 */
+  prev?: number; pts?: number;
 }
 export interface World { rng: number; seq: number; agencies: WorldAgency[]; stars: WorldStar[]; settled: number }
 
@@ -288,11 +322,11 @@ export interface Person { id: string; name: string; pos: string; from: string; s
 export interface Legacy {
   /** 현재 등급과 지금까지의 최고 등급 (0=F … 7=SS) */
   grade: number; top: number;
-  feats: Feats; bigFa: number;
+  feats: Feats; bigFa: number; base?: YearBase;
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending' | 'deal'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -450,6 +484,9 @@ export interface GameState {
   /** 포지션별 시장 수요. 1이 보통 */
   demand?: Record<string, number>;
   history: SeasonSummary[];
+  honors: Honor[];
+  reports: AnnualReport[];
+  tally?: Tally;
   /** 연 1회 이벤트의 중복 실행 방지 */
   done: Record<string, true>;
   gameOver?: string;

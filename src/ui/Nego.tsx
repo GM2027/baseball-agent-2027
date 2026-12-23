@@ -8,6 +8,8 @@ import { feeOf } from '../engine/finance';
 import { leagueOf } from '../engine/data/overseas';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, unsignedFa, walkRisk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
 import { Confirm, Empty, Panel, PLink, Team, type Ask } from './parts';
+import { clubNeeds, needsOf } from '../engine/needs';
+import { NeedList } from './Needs';
 import { Portrait } from './Portrait';
 import { act, useGame } from './store';
 
@@ -53,6 +55,7 @@ function Deal({ n }: { n: Negotiation }) {
     <section className="panel deal">
       <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {n.kind} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
       <ol className="dsteps">{STEPS.map((t, i) => <li key={t} aria-current={i === at ? 'step' : undefined} data-done={i < at}><b>{i + 1}</b>{t}</li>)}</ol>
+      {at === 0 && n.kind !== '신인' && !!needsOf(g, p).length && <div className="body needbox"><h3>요구 조건</h3><NeedList p={p} list={needsOf(g, p)} /></div>}
       {at === 0 && (openMarket(n) ? <Bids n={n} pick={(id) => { setOpen(id); setStep(1); }} /> : <Offers n={n} pick={(id) => { setOpen(id); setStep(1); }} />)}
       {at === 1 && o && <Bargain n={n} o={o} back={() => setStep(0)} next={() => setStep(2)} />}
       {at === 2 && o && <Final n={n} o={o} back={() => setStep(1)} />}
@@ -115,12 +118,13 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
 }
 
 function Bargain({ n, o, back, next }: { n: Negotiation; o: ClubOffer; back: () => void; next: () => void }) {
-  const g = useGame();
+  const g = useGame(), p = g.players[n.playerId];
   const c = consent(g, n, o);
   return (
     <>
       <div className="body stack">
         <div className="offer"><Team id={o.teamId} /><b>{desc(n, o)}</b><span className="small">선수 반응: <span className={c.ok ? 'good' : 'bad'}>{c.label}</span> <span className="sub">({c.reasons.join(', ')})</span></span></div>
+        {clubNeeds(g, p, n, o).some((x) => x.ok !== null) && <div><NeedList p={p} list={clubNeeds(g, p, n, o).filter((x) => x.ok !== null)} /><p className="sub small">출전 기회와 주전 자리는 구단의 현재 계획입니다. 계약으로 보장하지 않습니다.</p></div>}
         {o.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}{!c.ok && (n.deadline ? ' 선수가 아직 망설이고 있습니다. 마감이 가까워지면 마음이 바뀔 수 있습니다.' : ' 선수가 받아들이지 않습니다. 다른 구단의 제안을 살펴보세요.')}</p> : <>
           <p>더 좋은 조건을 한 번 요구할 수 있습니다. 거절당하면 지금 제안이 최종안이 됩니다.{openMarket(n) && ' 무리하게 요구하면 구단이 제안을 거둬들일 수 있습니다.'} 선수 희망은 연평균 {won(wantOf(n, o.teamId))}입니다.</p>
           <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, o, k); return (

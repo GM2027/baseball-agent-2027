@@ -1,5 +1,5 @@
 /** 에이전시 실적과 종합 점수. 우리 회사, 국내 경쟁사, 해외 회사에 모두 같은 식을 쓴다. */
-import type { Feats, GameState } from './types';
+import type { Feats, GameState, YearBase } from './types';
 
 export const emptyFeats = (): Feats => ({ total: 0, deals: 0, mvp: 0, roy: 0, titles: 0, best: 0, nat: 0, abroad: 0, majors: 0 });
 export const featsOf = (s: GameState, id: string | null): Feats | undefined => (id === 'me' ? s.legacy.feats : id ? s.rivals.find((r) => r.id === id)?.feats : undefined);
@@ -8,11 +8,14 @@ export function addAward(f: Feats | undefined, name: string) {
   if (!f) return;
   if (name.endsWith('MVP')) f.mvp++; else if (name.endsWith('신인왕')) f.roy++; else if (name.startsWith('베스트9')) f.best++; else f.titles++;
 }
-/** 체결한 구단 계약 */
-export function addDeal(s: GameState, agencyId: string | null, total: number, league?: string) {
+export const baseOf = (s: GameState, id: string | null): YearBase | undefined => (id === 'me' ? s.legacy.base : id ? s.rivals.find((r) => r.id === id)?.base : undefined);
+/** 체결한 구단 계약. fair는 여러 구단이 경쟁하는 계약의 시세이고, 협상 실력을 평가할 때만 쓴다 */
+export function addDeal(s: GameState, agencyId: string | null, total: number, league?: string, fair = 0) {
   const f = featsOf(s, agencyId);
   if (!f) return;
   f.total += Math.round(total); f.deals++;
+  const b = fair > 0 ? baseOf(s, agencyId) : undefined;
+  if (b) { b.t += Math.round(total); b.fair += Math.round(fair); }
   if (league) { f.abroad++; if (league === 'AMB') f.majors++; }
 }
 

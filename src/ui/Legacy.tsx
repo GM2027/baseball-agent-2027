@@ -9,6 +9,7 @@ import { AgencyLogo, RivalLogo } from './Brand';
 import { Empty, Logo, Modal, Panel, PLink, Tabs, Team } from './parts';
 import { TEAM, teamName } from '../engine/data/teams';
 import { Portrait } from './Portrait';
+import { Ceremony } from './Annual';
 import { act, closePlayer, useApp, useGame } from './store';
 
 const Medal = ({ on = true }: { on?: boolean }) => <svg className={`lg-medal${on ? ' on' : ''}`} viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M12 3h6l4 11h-6zM28 3h-6l-4 11h6z" /><circle cx="20" cy="25" r="11" /><path className="in" d="m20 18 2.200 4.500 5 .7-3.600 3.500.9 4.900-4.500-2.300-4.500 2.300.9-4.900-3.600-3.500 5-.7z" /></svg>;
@@ -95,6 +96,7 @@ export function Celebrate() {
   if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
   if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
   if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
+  if (q.type === 'gala') return <Ceremony key={key} year={Number(q.id)} done={next} />;
   return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
 }
 function Banner({ id, done }: { id: string; done: () => void }) {

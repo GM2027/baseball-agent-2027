@@ -66,7 +66,8 @@ function agentContracts(s: GameState): boolean {
     const left = diffDays(s.date, p.agent!.end);
     if (left <= 0) {
       const next = p.rel?.suitor;
-      leave(s, p);
+      leave(s, p, '계약 만료');
+      if (s.tally) s.tally.failed++;
       addReputation(s, -0.5);
       addNews(s, '에이전시', `${josa(p.name, '과/와')}의 에이전트 계약 만료`, '갱신하지 않아 자유로운 신분이 됐습니다.', { playerId: p.id, mine: true });
       joinSuitor(s, p, next);

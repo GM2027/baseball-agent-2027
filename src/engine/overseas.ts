@@ -10,6 +10,7 @@ import { emptyBat, emptyPit, lineText } from './stats';
 import { quickBat, quickPit } from './sim';
 import { feeOf, post } from './finance';
 import { effect } from './founding';
+import { hasNeed } from './needs';
 import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
@@ -83,7 +84,7 @@ export function requestPosting(s: GameState, pid: string): Result {
   // 원소속구단과 진행하던 연봉 협상은 포스팅 기간 동안 멈춘다
   s.negotiations.forEach((n) => { if (n.playerId === pid && n.status === '진행') n.status = '종료'; });
   const n = createNegotiation(s, p, '해외', s.year + 1);
-  addTrust(p, 4);
+  addTrust(p, hasNeed(s, p, 'abroad') ? 7 : 4);
   addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id });
   return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건.` };
 }

@@ -15,6 +15,8 @@ import { makeSchedule, setSquad } from './season';
 import { payroll } from './negotiation';
 import { maxAp } from './advance';
 import { ensureLegacy } from './legacy';
+import { ensureBase } from './gala';
+import { ensureTally } from './report';
 import { ensureMarket } from './market';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
@@ -48,7 +50,7 @@ export function newGame(o: NewGameOptions): GameState {
     agency: { name: o.agencyName.trim(), cash: START_CASH, reputation: 0, office: 0, ap: 0, overdue: 0, deferCount: 0,
       ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}),
     },
-    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], finds: [], history: [], done: {},
+    players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], finds: [], history: [], honors: [], reports: [], done: {},
   } as unknown as GameState;
   s.rivals = makeRivals(s);
   fillRivals(s);
@@ -98,6 +100,7 @@ export function newGame(o: NewGameOptions): GameState {
   for (const p of Object.values(s.players)) if (p.status === '프로' && p.contract!.endYear < START_YEAR) p.squad = p.ovr >= 59 ? '1군' : '2군';
   assignFaces(s);
   ensureLegacy(s, `${seed}`);
+  ensureBase(s); ensureTally(s);
   ensureMarket(s);
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;

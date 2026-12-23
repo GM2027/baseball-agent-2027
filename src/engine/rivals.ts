@@ -10,6 +10,7 @@ import { emptyFeats, partsOf, scoreOf, type Parts } from './feats';
 import { GRADES, skillOf } from './legacy';
 import { AREA } from './world';
 import { REGIONS } from './founding';
+import { newBase, prizePull } from './gala';
 
 const SPEC: AgencySpecialty[] = ['투수', '야수', '유망주', '베테랑', '스타', '종합'];
 const STYLE: AgencyStyle[] = ['공격적', '안정적', '관계 중시', '실리형'];
@@ -73,7 +74,7 @@ export const rivalFee = (s: GameState, r: RivalAgency, p: Player) =>
 export function appeal(s: GameState, p: Player, r: RivalAgency, fee: number): number {
   const gap = r.reputation - agencyDemand(p);
   return clamp(gap * 0.3, -15, 9) - (fee - 5.5) * (p.priority === '낮은 수수료' ? 4.5 : 2.5) + r.negotiation * 0.05 + (fits(s, r, p) ? 5 : 0) + (p.priority === '에이전시 명성' ? r.reputation * 0.08 : 0)
-    + (p.priority === '세심한 관리' && r.style === '관계 중시' ? 5 : 0) + (p.personality === '야심' ? r.reputation * 0.05 : 0) + (ageOf(s, p) <= 23 ? r.scouting * 0.05 : 0);
+    + (p.priority === '세심한 관리' && r.style === '관계 중시' ? 5 : 0) + (p.personality === '야심' ? r.reputation * 0.05 : 0) + (ageOf(s, p) <= 23 ? r.scouting * 0.05 : 0) + prizePull(s, r.id);
 }
 
 /** 선수에게 어울리는 에이전시를 고른다 */
@@ -113,7 +114,7 @@ export function rivalsDaily(s: GameState) {
     }
     if (p.agencyId && p.agencyId !== 'me' && p.agent && p.agent.end <= s.date) {
       if (chance(s, 0.35 + p.trust / 200)) rivalSign(s, p, p.agencyId, p.agent.fee);
-      else { p.agencyId = null; p.agent = null; }
+      else { const b = s.rivals.find((r) => r.id === p.agencyId)?.base; if (b) b.lost++; p.agencyId = null; p.agent = null; delete p.joined; }
     }
   }
 }
@@ -203,7 +204,7 @@ function openAndClose(s: GameState, count: Record<string, number>) {
     while (taken.has(name)) name = agencyName(s, s.agency.name);
     s.done[`agency:${name}`] = true;
     const reputation = int(s, 12, 30);
-    s.rivals.push({ id: nextId(s, 'r'), name, reputation, prevReputation: reputation, cash: int(s, 6000, 14000), specialty: pick(s, SPEC), negotiation: int(s, 25, 60), style: pick(s, STYLE), feats: emptyFeats(), founded: s.year } as RivalAgency);
+    s.rivals.push({ id: nextId(s, 'r'), name, reputation, prevReputation: reputation, cash: int(s, 6000, 14000), specialty: pick(s, SPEC), negotiation: int(s, 25, 60), style: pick(s, STYLE), feats: emptyFeats(), base: newBase(emptyFeats()), founded: s.year } as RivalAgency);
     fillRivals(s);
     addNews(s, '업계', `${name} 설립`, `${s.rivals.at(-1)!.region}에 새 에이전시가 문을 열었다. 전문 분야는 ${s.rivals.at(-1)!.specialty}다.`);
   }

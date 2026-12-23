@@ -5,7 +5,7 @@ import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
-import { propose, recruitBlock, recruitChance, scoutReport, signCost, terminate, wishes } from '../engine/recruiting';
+import { propose, recruitBlock, recruitChance, recruitFactors, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
@@ -15,6 +15,8 @@ import { clubRel, moodLevel, trustLevel } from '../engine/relations';
 import { arcOf, timelineOf } from '../engine/story';
 import { adNext, adsOf } from '../engine/ads';
 import { CompanyLogo } from './Brand';
+import { agencyNeeds, needsOf, nowNeeds } from '../engine/needs';
+import { Factors, Level, NeedList } from './Needs';
 import { Market } from './Market';
 import { stageText, youthStage } from '../engine/gems';
 import { PlayerEditor } from './Editor';
@@ -83,6 +85,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             </dl>
           </div>
         )}
+        {tab === 'info' && !!needsOf(g, p).length && <div><h3>요구 조건</h3><NeedList p={p} list={mine ? nowNeeds(g, p) : needsOf(g, p)} /><p className="sub small">나이, 계약, 부상, 결혼 같은 상황에 따라 달라집니다.{mine && ' 채워 주면 신뢰도가 오르고, 필수 조건을 놓치면 떨어집니다.'} 출전 기회와 주전 자리는 구단이 정하므로 보장할 수 없습니다.</p></div>}
         {tab === 'info' && (p.status === '프로' || p.status === '해외' || p.status === '무소속') && <Market key={p.id} p={p} />}
         {tab === 'record' && <Records p={p} />}
         {tab === 'deal' && (mine ? <Manage p={p} ask={setAsk} /> : <Recruit p={p} />)}
@@ -162,14 +165,18 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
   const cost = signCost(p);
   const sure = p.promised && fee <= p.promised.fee && years === p.promised.years && diffDays(p.promised.date, g.date) <= 7;
   const prob = sure ? 1 : recruitChance(g, p, fee, years);
+  const needs = agencyNeeds(g, p, fee, w.fee), meetNo = visitBlock(g, p);
   const rival = p.rivalBid && g.rivals.find((r) => r.id === p.rivalBid!.agencyId);
   return (
     <div className="stack">
       <dl className="kv" style={{ maxWidth: 380 }}>
+        {!stop && <><dt>{renew ? '재계약 난이도' : '영입 난이도'}</dt><dd className="b"><Level odds={prob} /></dd></>}
         <dt>선수의 요구</dt><dd>수수료 {w.fee}% 이하, {w.years}년</dd>
         <dt>중요하게 보는 것</dt><dd>{p.priority}</dd>
         {!renew && <><dt>현 에이전시</dt><dd>{agencyLabel(g, p)}{p.agent ? <span className="sub small"> ({fmtDate(p.agent.end)}까지)</span> : ''}</dd></>}
       </dl>
+      {!!needs.length && <div><h3>요구 조건</h3><NeedList p={p} list={needs} /><p className="sub small">우리 회사가 도울 능력이 있는지로 판단합니다. 능력을 키우거나 수수료를 낮추면 채울 수 있습니다.</p></div>}
+      {!renew && p.nationality === '대한민국' && <div className="row"><div className="grow"><b>관계 쌓기</b> <span className="num sub">{p.tie ?? 0} / 100</span><div className="sub small">만나서 이야기를 나눕니다. 가까워질수록 영입이 쉬워집니다. 2주에 한 번, 활동력 1</div></div><button className="btn sm" disabled={!!meetNo} onClick={() => act((s) => visit(s, p.id))}>{meetNo ?? '만나기'}</button></div>}
       {rival && <p className="warn">{josa(rival.name, '이/가')} 수수료 {p.rivalBid!.fee}%를 제시했습니다. {p.rivalBid!.others && ` ${p.rivalBid!.others.map((o) => `${g.rivals.find((r) => r.id === o.agencyId)?.name ?? '다른 회사'}(${o.fee}%)`).join(', ')}도 경쟁하고 있습니다.`} 오늘 안에 다시 제안하지 않으면 선수를 놓칩니다.</p>}
       {p.promised && !stop && <p className="warn">선수가 수수료 {p.promised.fee}%, {p.promised.years}년이면 계약하겠다고 했습니다.</p>}
       {stop ? <p className="sub">{stop}</p> : (
@@ -181,6 +188,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
           </button>
         </div>
       )}
+      {!stop && !sure && <Factors list={recruitFactors(g, p, fee, years)} />}
       {!stop && <p className="sub small">활동력 1 사용{cost ? `, 성사되면 영입 비용 ${won(cost)} 지출` : ''}. 현재 활동력 {g.agency.ap}, 자금 {won(g.agency.cash)}.</p>}
     </div>
   );

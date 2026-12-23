@@ -3,6 +3,7 @@ import type { GameState, Personality, Player, Relation } from './types';
 import { leagueOf } from './data/overseas';
 import { addTrust, ageOf, clamp, clients, isPitcher } from './util';
 import { marketSalary, targetSalary } from './value';
+import { markNeeds, monthlyNeeds } from './needs';
 
 export const TRUST_LEVELS: [number, string][] = [[80, '강한 신뢰'], [60, '신뢰'], [40, '보통'], [20, '불만'], [0, '계약 해지 위기']];
 export const trustLevel = (v: number) => TRUST_LEVELS.find(([min]) => v >= min)![1];
@@ -53,7 +54,7 @@ export function clubAim(s: GameState, p: Player): number {
   if (g >= 30) v += clamp((t.w / Math.max(1, t.w + t.l) - 0.5) * 70, -10, 12);
   return r1(v);
 }
-export function startRelation(s: GameState, p: Player) { p.rel = { deal: dealAim(s, p), club: clubAim(s, p), asked: {} }; }
+export function startRelation(s: GameState, p: Player) { p.rel = { deal: dealAim(s, p), club: clubAim(s, p), asked: {} }; markNeeds(s, p); }
 /** 이 시스템 이전의 저장: 지금 상황에서 계산한 값으로 시작한다 */
 export function ensureRelations(s: GameState) { for (const p of clients(s)) if (!p.rel) startRelation(s, p); }
 
@@ -68,5 +69,6 @@ export function monthlyRelations(s: GameState) {
     else if (p.status !== '프로') r.club = r1(r.club + (50 - r.club) * 0.2);
     addTrust(p, r.deal >= 72 ? 0.4 : r.deal < 30 ? -1 : 0);
   }
+  monthlyNeeds(s);
   for (const t of Object.values(s.teams)) if (t.rel !== undefined) t.rel = r1(t.rel + (50 - t.rel) * 0.04);
 }

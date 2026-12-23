@@ -9,6 +9,9 @@ import { canPay, post } from './finance';
 import { checkFirstGoal, effect, learn } from './founding';
 import { checkLegacy, recordClient } from './legacy';
 import { addDealSat, startRelation } from './relations';
+import { agencyNeeds, hasNeed } from './needs';
+import { prizePull } from './gala';
+import { note } from './report';
 import { appeal, noteMove, rivalFee } from './rivals';
 import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
@@ -23,7 +26,7 @@ const APPROACH_WINDOW = 90;
 export function recruitBlock(s: GameState, p: Player): string | null {
   if (p.status === '은퇴') return '은퇴한 선수입니다.';
   if (p.nationality !== '대한민국') return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
-  if (p.recruitCooldown && p.recruitCooldown > s.date) return `${fmtShort(p.recruitCooldown)} 이후 다시 제안할 수 있습니다.`;
+  if (p.recruitCooldown && p.recruitCooldown > s.date) return `재협상 대기 중입니다. ${fmtShort(p.recruitCooldown)} 이후 다시 제안할 수 있습니다.`;
   if (p.agencyId === 'me') {
     const left = diffDays(s.date, p.agent!.end);
     return left > RENEW_WINDOW ? `갱신 협상은 만료 ${RENEW_WINDOW}일 전부터 가능합니다. (${left}일 남음)` : null;
@@ -39,7 +42,7 @@ export function recruitBlock(s: GameState, p: Player): string | null {
 export function wishes(s: GameState, p: Player): { fee: number; years: number } {
   const h = hash01(p.id + 'fee');
   let fee = 5 + h * 1.5 - (p.fame / 100) * 1.2 + s.agency.reputation / 45;
-  if (p.priority === '낮은 수수료') fee -= 1.2;
+  if (p.priority === '낮은 수수료') fee -= 1.2; else if (hasNeed(s, p, 'fee')) fee -= 0.7;
   if (p.agencyId === 'me') fee += (p.trust - 50) / 40;
   const years = p.priority === '짧은 계약' ? 1 : p.priority === '장기 동행' ? 3 : 2;
   return { fee: clamp(Math.round(fee * 2) / 2, FEE_MIN, FEE_MAX), years };
@@ -47,25 +50,56 @@ export function wishes(s: GameState, p: Player): { fee: number; years: number } 
 
 export const signCost = (p: Player) => (p.agencyId === 'me' ? 0 : Math.round((20 + agencyDemand(p) * 7) / 10) * 10);
 
-export function recruitChance(s: GameState, p: Player, fee: number, years: number): number {
-  const w = wishes(s, p);
-  const demand = agencyDemand(p);
-  const rep = s.agency.reputation;
-  let x: number;
-  if (p.agencyId === 'me') x = 12 + (p.trust - 45) * 0.55 + clamp((rep - demand) * 0.2, -10, 8) + clamp(((p.rel?.deal ?? 50) - 50) * 0.07, -3, 3) - (p.trust < 30 ? 8 : 0) - (p.rel?.suitor ? 4 : 0);
-  else {
-    x = 11 + rep + teamSkill(s) * 0.07 + DIFF[s.difficulty].recruit + effect.recruit(s, p) - demand;
-    if (p.agencyId) x -= p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 16;
-    if (p.scout >= 60) x += 3;
-    if (p.priority === '에이전시 명성') x += clamp((rep - demand) * 0.2, -6, 6);
-    if (p.priority === '세심한 관리') x += clamp((14 - clients(s).length) * 0.4, -6, 5);
-    if (p.rivalBid) x -= 5 + Math.max(0, fee - p.rivalBid.fee) * 2 + (p.rivalBid.others?.length ?? 0) * 1.5;
+/** 영입 가능성을 만드는 요인. 더한 값이 클수록 쉽다. 화면에도 같은 목록을 보여 준다 */
+export function recruitFactors(s: GameState, p: Player, fee: number, years: number): { name: string; v: number }[] {
+  const w = wishes(s, p), demand = agencyDemand(p), rep = s.agency.reputation, out: { name: string; v: number }[] = [];
+  const add = (name: string, v: number) => { if (v) out.push({ name, v }); };
+  const needs = agencyNeeds(s, p, fee, w.fee).reduce((n, x) => n + (x.ok ? 2.5 : x.must ? -8 : -2.5), 0);
+  if (p.agencyId === 'me') {
+    add('', 12);
+    add('신뢰도', (p.trust - 45) * 0.55 - (p.trust < 30 ? 8 : 0)); add('회사 명성', clamp((rep - demand) * 0.2, -10, 8));
+    add('계약 만족도', clamp(((p.rel?.deal ?? 50) - 50) * 0.07, -3, 3)); add('다른 에이전시의 제안', p.rel?.suitor ? -4 : 0); add('요구 조건', needs * 0.6);
+  } else {
+    const mine = clients(s), n = mine.length;
+    add('', 7 + DIFF[s.difficulty].recruit);
+    add('회사 명성과 선수의 인지도', rep - demand + (p.priority === '에이전시 명성' ? clamp((rep - demand) * 0.2, -6, 6) : 0));
+    // 무명 선수와 새 회사를 찾는 선수는 이름값을 덜 따진다
+    add('선수의 처지', p.status === '무소속' && !p.faMarket ? 5 : p.status === '아마추어' ? 3 : 0);
+    add('에이전트와 전담팀 능력', teamSkill(s) * 0.07 + effect.recruit(s, p) + (s.agent.skills.nego - 30) * 0.05);
+    // 가까운 사이일수록 옮기기 어렵고, 틈이 벌어졌으면 쉽다
+    if (p.agencyId) add('현재 에이전시와의 관계', -(p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 14) - clamp((p.trust - 50) * 0.15, -5, 6));
+    add('우리가 쌓은 관계', (p.tie ?? 0) * 0.14 + (p.scout >= 60 ? 3 : 0));
+    add('선수 관리 실적', (n ? clamp((mine.reduce((v, c) => v + c.trust, 0) / n - 55) * 0.15, -4, 4) : 0) + (p.priority === '세심한 관리' ? clamp((14 - n) * 0.4, -6, 5) : 0));
+    // 스타 선수는 그에 걸맞은 계약 경험을 요구한다
+    if (demand > 40) add('계약 경험', -(demand - 40) * 0.25 * (1 - Math.min(1, s.legacy.feats.total / ((demand - 40) * 20000))));
+    add('최근 활약', -Math.min(4, p.awards.filter((a) => Number(a.slice(0, 4)) >= s.year - 1 && !a.endsWith('국가대표')).length * 1.5));
+    add('시상식 수상', prizePull(s, 'me')); add('요구 조건', needs);
+    if (p.rivalBid) add('경쟁 에이전시', -5 - Math.max(0, fee - p.rivalBid.fee) * 2 - (p.rivalBid.others?.length ?? 0) * 1.5);
   }
   const over = fee - w.fee;
-  x -= over > 0 ? over * (p.priority === '낮은 수수료' ? 9 : 6) : Math.max(-5, over * 2);
+  add('수수료', over > 0 ? -over * (p.priority === '낮은 수수료' ? 9 : 6) : Math.min(7, -over * 2.5));
   // 강한 신뢰가 있으면 긴 계약도 흔쾌히 받아들인다
-  if (!(p.agencyId === 'me' && p.trust >= 80 && years > w.years)) x -= Math.abs(years - w.years) * (p.priority === '짧은 계약' || p.priority === '장기 동행' ? 6 : 3);
-  return clamp(1 / (1 + Math.exp(-x / 9)), 0.01, 0.97);
+  if (!(p.agencyId === 'me' && p.trust >= 80 && years > w.years)) add('계약 기간', -Math.abs(years - w.years) * (p.priority === '짧은 계약' || p.priority === '장기 동행' ? 6 : 3));
+  return out;
+}
+export const recruitChance = (s: GameState, p: Player, fee: number, years: number) => clamp(1 / (1 + Math.exp(-recruitFactors(s, p, fee, years).reduce((n, x) => n + x.v, 0) / 9)), 0.01, 0.97);
+/** 선수가 말한 조건을 그대로 제시했을 때의 성공률과 영입 난이도 */
+export const wishOdds = (s: GameState, p: Player) => { const w = wishes(s, p); return recruitChance(s, p, w.fee, w.years); };
+export const LEVELS: [number, string][] = [[0.72, '매우 쉬움'], [0.5, '쉬움'], [0.28, '보통'], [0.1, '어려움'], [0, '매우 어려움']];
+export const levelOf = (odds: number) => LEVELS.findIndex(([v]) => odds >= v);
+
+/** 아직 우리 선수가 아니어도 만나서 관계를 쌓는다. 다른 에이전시와 계약 중인 선수도 만날 수 있다 */
+export const VISIT_GAP = 14;
+export const visitBlock = (s: GameState, p: Player) => (p.agencyId === 'me' || p.status === '은퇴' || p.nationality !== '대한민국' ? '만날 수 없는 선수입니다.' : (p.tie ?? 0) >= 100 ? '이미 두터운 사이입니다.'
+  : p.tieAt && diffDays(p.tieAt, s.date) < VISIT_GAP ? `${fmtShort(addDays(p.tieAt, VISIT_GAP))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
+export function visit(s: GameState, pid: string): Result {
+  const p = s.players[pid], b = p ? visitBlock(s, p) : '선수를 찾을 수 없습니다.';
+  if (b) return no(b);
+  s.agency.ap--;
+  const v = Math.round(10 + s.agent.skills.network * 0.1 + s.agent.skills.care * 0.04 + (p.personality === '낙천' || p.personality === '의리' ? 3 : p.personality === '신중' ? -3 : 0));
+  p.tie = Math.min(100, (p.tie ?? 0) + v); p.tieAt = s.date;
+  learn(s, 'network', 0.15);
+  return { ok: true, msg: `${josa(p.name, '과/와')} 이야기를 나눴습니다. 관계 ${p.tie} / 100` };
 }
 
 function takeOn(s: GameState, p: Player, fee: number, years: number) {
@@ -74,15 +108,17 @@ function takeOn(s: GameState, p: Player, fee: number, years: number) {
   const id = nextId(s, 'a');
   if (cost) post(s, `sign:${id}`, '영입 비용', -cost, `${p.name} 영입 비용`, p.id);
   const base = renew && p.agent!.end > s.date ? p.agent!.end : s.date;
+  if (s.tally) { if (renew) s.tally.renewed++; else note(s, 'joined', p, p.agencyId ? '다른 에이전시에서 이적' : undefined); }
+  if (!renew) p.joined = s.date;
   if (renew) { addDealSat(p, (p.agent!.fee - fee) * 4); delete p.rel?.suitor; }
   p.agencyId = 'me';
   p.agent = { since: s.date, end: addYears(base, years), fee };
-  delete p.rivalBid; delete p.promised; delete p.recruitCooldown;
+  delete p.rivalBid; delete p.promised; delete p.recruitCooldown; delete p.refused;
   s.inbox = s.inbox.filter((i) => !(i.type === 'agentExpiry' && i.playerId === p.id));
   if (renew) addTrust(p, 5);
   else {
     startRelation(s, p); storyClient(s, p);
-    p.trust = 55; p.scout = 100; p.shortlist = false; p.lastMeeting = s.date;
+    p.trust = Math.round(55 + (p.tie ?? 0) * 0.1 + agencyNeeds(s, p, fee, fee).filter((x) => x.ok).length * 2); delete p.tie; delete p.tieAt; p.scout = 100; p.shortlist = false; p.lastMeeting = s.date;
     addReputation(s, clamp(0.3 + agencyDemand(p) / 18, 0.3, 4));
     learn(s, 'network', 0.4);
     checkFirstGoal(s, p);
@@ -137,7 +173,10 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
     p.promised = { fee: w.fee, years: w.years, date: s.date };
     return { ok: false, again: true, msg: `${josa(p.name, '은/는')} "수수료 ${w.fee}%, ${w.years}년이면 계약하겠다"고 답했습니다.` };
   }
-  p.recruitCooldown = addDays(s.date, mine ? 14 : 21);
+  // 거절이 되풀이될수록 더 오래 기다려야 한다. 1년이 지나면 잊는다
+  const times = p.refused && diffDays(p.refused.d, s.date) < 365 ? p.refused.n + 1 : 1;
+  p.refused = { n: times, d: s.date };
+  p.recruitCooldown = addDays(s.date, mine ? 14 : [30, 60, 120][Math.min(2, times - 1)]);
   if (p.rivalBid) {
     const r = s.rivals.find((x) => x.id === p.rivalBid!.agencyId);
     if (r) {
@@ -147,12 +186,13 @@ export function propose(s: GameState, pid: string, fee: number, years: number): 
     }
   }
   if (mine) { addTrust(p, -2); return no(`${josa(p.name, '이/가')} 재계약을 보류했습니다. 신뢰도를 높인 뒤 다시 제안하세요.`); }
-  return no(`${josa(p.name, '이/가')} 제안을 거절했습니다.${demand > s.agency.reputation + 20 ? ' 에이전시 명성이 더 필요해 보입니다.' : ''}`);
+  return no(`${josa(p.name, '이/가')} 제안을 거절했습니다.${demand > s.agency.reputation + 20 ? ' 에이전시 명성이 더 필요해 보입니다.' : ''} ${fmtShort(p.recruitCooldown)}까지는 다시 제안할 수 없습니다.`);
 }
 
 export function rivalSign(s: GameState, p: Player, rid: string, fee?: number) {
   const again = p.agencyId === rid, r = s.rivals.find((x) => x.id === rid);
   if (!again && (p.ovr >= 60 || p.status === '아마추어')) noteMove(s, rid, `${p.name}(${p.pos}) 영입`);
+  if (!again) p.joined = s.date;
   p.agencyId = rid;
   p.agent = { since: s.date, end: addDays(s.date, Math.round(range(s, 365, 1095))), fee: fee ?? (r ? rivalFee(s, r, p) : 5.5) };
   p.trust = Math.round(range(s, 40, 75));
@@ -160,7 +200,10 @@ export function rivalSign(s: GameState, p: Player, rid: string, fee?: number) {
 }
 
 /** 선수가 우리 에이전시를 떠난다 */
-export function leave(s: GameState, p: Player) {
+export function leave(s: GameState, p: Player, why = '계약 종료') {
+  note(s, 'left', p, why);
+  if (why !== '은퇴' && s.legacy.base) s.legacy.base.lost++;
+  delete p.joined;
   p.agencyId = null; p.agent = null; p.trust = 50;
   p.recruitCooldown = addDays(s.date, 90);
   delete p.promised; delete p.rivalBid; delete p.recent; delete p.rel; delete p.arc;
@@ -171,7 +214,7 @@ export function leave(s: GameState, p: Player) {
 export function terminate(s: GameState, pid: string): Result {
   const p = s.players[pid];
   if (p?.agencyId !== 'me') return no('소속 선수가 아닙니다.');
-  leave(s, p);
+  leave(s, p, '우리가 해지');
   addReputation(s, -1);
   clients(s).forEach((c) => addTrust(c, -1));
   addNews(s, '에이전시', `${josa(p.name, '과/와')}의 에이전트 계약 해지`, '계약 기간 중 해지로 명성과 다른 선수들의 신뢰도가 조금 하락했다.', { playerId: p.id, mine: true });

@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/types';
 import { fmtDate } from '../engine/util';
 import { AgencyLogo } from './Brand';
-import { endBgm, muteBgm, startBgm } from './prologueBgm';
+import { endBgm, loadVoice, muteBgm, startBgm } from './prologueBgm';
 import { endIntro, enterIntro } from './store';
 
 const src = (f: string) => `${import.meta.env.BASE_URL}${f}.webp`;
-/** 6초씩 이어지는 장면. fg는 앞쪽 인물이나 물체의 외곽선(원본 1672×941 좌표)이고, 배경보다 조금 더 움직여 깊이를 만든다. at은 fg가 커지는 중심, pan은 세로 화면에서 옮겨 가며 비추는 구간이다. */
+/** 음악의 화음이 바뀌는 때에 넘어가는 장면. fg는 앞쪽 인물이나 물체의 외곽선(원본 1672×941 좌표)이고, 배경보다 조금 더 움직여 깊이를 만든다. at은 fg가 커지는 중심, pan은 세로 화면에서 옮겨 가며 비추는 구간이다. */
 const SCENES: { fg: string; at: string; bg: [number, number]; near: [number, number]; pan: [number, number] }[] = [
   { fg: '0,596 1672,596 1672,941 0,941', at: '50% 62%', bg: [1.02, 1.11], near: [1.02, 1.16], pan: [0.26, 0.5] },
   { fg: '340,50 300,62 262,100 255,165 236,185 238,240 224,262 222,300 232,380 262,470 300,540 345,590 385,625 403,655 380,690 378,730 395,790 350,860 303,941 867,941 832,890 772,800 702,700 642,650 610,640 607,580 587,560 562,500 548,462 610,464 700,472 740,487 780,498 815,492 825,486 900,507 1000,537 1100,567 1160,582 1200,577 1209,545 1197,523 1130,510 1000,488 880,463 822,453 822,430 790,418 765,406 720,378 620,333 560,313 480,291 460,278 430,264 438,245 437,205 502,186 502,174 470,153 435,128 420,83 385,53', at: '27% 52%', bg: [1.03, 1.09], near: [1.04, 1.15], pan: [0.34, 0.15] },
@@ -22,22 +22,30 @@ let ready: Promise<unknown> | null = null;
 /** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 새 게임 화면을 열 때 미리 부른다. */
 export function preloadPrologue() {
   ready ??= Promise.all(FILES.map((f) => { const m = new Image(); m.src = src(f); return m.decode().catch(() => undefined); }));
+  void loadVoice();
   return ready;
 }
 
-/** 40초. 화면은 모두 CSS 애니메이션이고 배경음의 마디와 같은 시각을 쓴다. 게임 상태는 건드리지 않는다. */
-const LENGTH = 40000;
-const BAR = 6;
-/** 화면이 어두워지고 로고가 나오는 시각 */
-const LOGO = 36;
+/** 49초. 화면은 모두 CSS 애니메이션이고, 시각은 voice.mp3의 낭독과 음악에서 잰 값이다. 게임 상태는 건드리지 않는다. */
+const LENGTH = 49000;
+/** 장면이 시작되는 시각(초). 마지막은 화면이 어두워지고 로고가 나오는 시각 */
+const AT = [0, 7, 15, 22, 28.4, 33.2, 44.4];
 const FADE = 1400;
-const LINES = [
-  '세상을 놀라게 할 재능은 언제나 어딘가에 존재한다.',
-  '하지만 그 가능성을 알아보는 사람은 많지 않다.',
-  '2027년, 작은 사무실에서 시작되는 당신의 도전.',
-  '수많은 선수와 세상을 움직이는 계약들.',
-  '당신의 선택이 한 선수의 미래를 바꾸고, 야구의 새로운 역사를 만들어 간다.',
-  '이제, 당신의 이야기가 시작된다.',
+/** [나타나는 시각, 사라지는 시각, 자막]. 낭독이 시작되기 0.1초 전에 나타난다 */
+const LINES: [number, number, string][] = [
+  [1.2, 3.7, '세상을 놀라게 할 재능은,'],
+  [3.9, 6.6, '언제나 어딘가에 존재한다.'],
+  [8.4, 11.8, '하지만 그 가능성을 알아보는 사람은,'],
+  [12.1, 14.4, '많지 않다.'],
+  [15.8, 17.9, '2027년.'],
+  [18.3, 21.7, '작은 사무실에서 시작되는 당신의 도전.'],
+  [22.7, 24.4, '수많은 선수와,'],
+  [24.6, 27.8, '세상을 움직이는 계약들.'],
+  [29.2, 33.1, '당신의 선택이 한 선수의 미래를 바꾸고,'],
+  [33.7, 37.9, '야구의 새로운 역사를 만들어 간다.'],
+  [39.9, 41.6, '이제,'],
+  [41.9, 44.5, '당신의 이야기가 시작됩니다.'],
+  [45.8, 99, '베이스볼 에이전트 2027.'],
 ];
 export function Intro({ g }: { g: GameState }) {
   const [phase, setPhase] = useState<'load' | 'play' | 'out'>('load');
@@ -63,13 +71,12 @@ export function Intro({ g }: { g: GameState }) {
   const toggle = () => { muted.current = !mute; muteBgm(!mute); setMute(!mute); };
   return (
     <div className={`intro ${phase === 'load' ? '' : 'play'} ${phase === 'out' ? 'out' : ''}`} role="dialog" aria-label="프롤로그" onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'out') leave(0.8); }}>
-      {SCENES.map((c, n) => { const v = { '--at': `${n * BAR}s`, '--b0': c.bg[0], '--b1': c.bg[1], '--n0': c.near[0], '--n1': c.near[1], '--p0': c.pan[0], '--p1': c.pan[1], '--o': c.at } as React.CSSProperties, m = mask(c.fg); return (
+      {SCENES.map((c, n) => { const v = { '--at': `${AT[n]}s`, '--d': `${AT[n + 1] - AT[n]}s`, '--b0': c.bg[0], '--b1': c.bg[1], '--n0': c.near[0], '--n1': c.near[1], '--p0': c.pan[0], '--p1': c.pan[1], '--o': c.at } as React.CSSProperties, m = mask(c.fg); return (
         <div key={n} className="ps" style={v}><div className="pic"><img src={src(`prologue/p${n + 1}`)} alt="" /><img className="near" src={src(`prologue/p${n + 1}`)} alt="" style={{ maskImage: m, WebkitMaskImage: m }} /></div>
           {n === 2 && <div className="founder"><AgencyLogo a={a} size={56} /><div><p className="iname">{a.name}</p><p className="isub">{fmtDate(g.startDate)} 창립, 대표 에이전트 {g.agent.name}</p></div></div>}</div>); })}
       <div className="shade" /><i className="dim" />
       <div className="plogo" style={{ '--logo': `url(${src('prologue/logo')})` } as React.CSSProperties}><img src={src('prologue/logo')} alt="BASEBALL AGENT 2027" /><i /></div>
-      {LINES.map((t, n) => <p key={t} className="line" style={{ '--at': `${n * BAR}s` } as React.CSSProperties}>{t}</p>)}
-      <p className="line last" style={{ '--at': `${LOGO}s` } as React.CSSProperties}>베이스볼 에이전트 2027.</p>
+      {LINES.map(([at, to, t]) => <p key={t} className="line" style={{ '--at': `${at}s`, '--to': `${to}s` } as React.CSSProperties}>{t}</p>)}
       {phase !== 'out' && <div className="ictl"><button className="btn" aria-pressed={mute} onClick={toggle}>{mute ? '소리 켜기' : '소리 끄기'}</button><button ref={skip} className="btn" onClick={() => leave(0.8)}>건너뛰기</button></div>}
     </div>
   );

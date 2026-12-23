@@ -16,6 +16,8 @@ import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFir
 import { rolloverWorld } from './world';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
+import { closeReport, note, openYear } from './report';
+import { holdGala } from './gala';
 
 const SERVICE_DAYS = 145;
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
@@ -140,11 +142,12 @@ export function runDraft(s: GameState) {
       const p = best as Player;
       pool.delete(p);
       count[tid][p.pos] = (count[tid][p.pos] ?? 0) + 1;
-      p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid };
+      p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid, ...(p.agencyId ? { by: p.agencyId } : {}) };
       p.fame = Math.round(clamp(p.fame + (r === 1 ? 16 - i : r <= 3 ? 4 : 1), 0, 50));
       if (r === 1 && !i && p.agencyId === 'me') recordFirstPick(s, p);
       if (r === 1) first.push(`${i + 1}. ${p.name}(${teamName(tid)})`);
       if (p.agencyId === 'me') {
+        note(s, 'drafted', p, `${teamName(tid)} ${r}라운드 ${i + 1}순위`);
         addReputation(s, r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5);
         addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, '구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.', { playerId: p.id, teamId: tid });
       }
@@ -205,7 +208,7 @@ export function retireAndRelease(s: GameState) {
     if (mine || (p.service >= 7 && p.fame >= 45)) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
       onRetire(s, p, mine);
-      if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); leave(s, p); }
+      if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); note(s, 'retired', p, `${age}세`); leave(s, p, '은퇴'); }
       p.status = '은퇴'; p.teamId = null; p.contract = null; p.nextContract = null; p.agencyId = null; p.agent = null; p.injury = null;
       for (const c of p.career) { delete c.minorBat; delete c.minorPit; }
       delete p.faMarket; delete p.recent; delete p.indie;
@@ -227,6 +230,7 @@ export function retireAndRelease(s: GameState) {
       cnt[p.pos]--; size--;
       storyRelease(s, p);
       toFree(s, p);
+      if (p.agencyId === 'me') note(s, 'released', p, t.name);
       if (p.agencyId === 'me') addNews(s, '계약', `${t.name}, ${p.name} 방출`, '보류 선수 명단에서 제외됐다. 계약 협상에서 새 구단을 찾을 수 있습니다.', { playerId: p.id, teamId: t.id });
     }
   }
@@ -344,9 +348,15 @@ export function rollover(s: GameState) {
   }
   gradeReview(s);
   confirmRanks(s, prev);
+  // 보고서의 기말 명성은 수상 효과를 받기 전 값이다. 수상 효과는 새해의 변화로 잡힌다
+  closeReport(s, prev);
+  const rep = s.agency.reputation, grade = s.legacy.grade;
+  holdGala(s, prev);
   s.year = prev + 1;
   s.agent.age++;
   for (const p of Object.values(s.players)) {
+    // 뜸해진 관계는 해마다 옅어진다
+    if (p.tie) p.tie = Math.round(p.tie * 0.6);
     if (p.nextContract && p.nextContract.startYear <= s.year) { p.contract = p.nextContract; p.nextContract = null; }
     if (p.school) p.school.grade++;
     if (p.status === '프로') p.goal ??= pickGoal(s, p);
@@ -365,5 +375,7 @@ export function rollover(s: GameState) {
   // 오래된 연례 기록 키 정리 (정산 키는 장부에 따로 남는다)
   for (const k of Object.keys(s.done)) { const m = k.match(/(\d{4})(-\d{2})?$/); if (m && Number(m[1]) < prev) delete s.done[k]; }
   shuffle(s, TEAMS).forEach((t) => setSquad(s, t.id, false));
+  openYear(s);
+  Object.assign(s.tally!, { rep, grade });
   addNews(s, '리그', `${s.year}년 새해`, `${josa(s.agency.name, '이/가')} 국내 ${s.legacy.ranks.at(-1)!.domestic}위, 세계 ${s.legacy.ranks.at(-1)!.world}위로 새해를 맞았습니다. 연봉 협상은 1월 31일까지입니다.`, { mine: true });
 }

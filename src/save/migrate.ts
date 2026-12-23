@@ -5,6 +5,8 @@ import { neutralSkills } from '../engine/founding';
 import { fillRivals, renameAgencies } from '../engine/rivals';
 import { ensureRelations } from '../engine/relations';
 import { ensureMarket } from '../engine/market';
+import { ensureBase } from '../engine/gala';
+import { ensureTally } from '../engine/report';
 import { dropLetters, ensureLegacy } from '../engine/legacy';
 
 const SCHOOLS: Record<string, string> = {
@@ -16,7 +18,7 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 8로 올릴 때: 7: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 9로 올릴 때: 8: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 1 → 2: 에이전트 능력치. 효과가 0인 기준값을 주어 기존 게임의 균형을 바꾸지 않는다
@@ -40,6 +42,8 @@ const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   5: (s) => { s.ads ??= []; },
   // 6 → 7: 발굴 보고서 목록. 시장 가치는 검사를 마친 뒤 남아 있는 기록에서 계산한다
   6: (s) => { s.finds ??= []; },
+  // 7 → 8: 시상식과 연간 보고서. 올해 집계는 검사를 마친 뒤 장부와 계약에서 되살린다
+  7: (s) => { s.honors ??= []; s.reports ??= []; },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -55,7 +59,7 @@ export function upgrade(input: unknown): GameState {
     STEPS[s.version as number]?.(s);
     s.version = (s.version as number) + 1;
   }
-  const arrays = ['rivals', 'schedule', 'negotiations', 'inbox', 'news', 'ledger', 'missions', 'history', 'ads', 'finds'];
+  const arrays = ['rivals', 'schedule', 'negotiations', 'inbox', 'news', 'ledger', 'missions', 'history', 'ads', 'finds', 'honors', 'reports'];
   const bad = (what: string) => new Error(`저장 파일이 손상됐습니다. (${what})`);
   for (const k of arrays) if (!Array.isArray(s[k])) throw bad(k);
   for (const k of ['players', 'teams', 'agency', 'agent', 'done']) if (!isObj(s[k])) throw bad(k);
@@ -77,5 +81,7 @@ export function upgrade(input: unknown): GameState {
   fillRivals(g);
   ensureRelations(g);
   ensureMarket(g);
+  ensureBase(g);
+  ensureTally(g);
   return g;
 }

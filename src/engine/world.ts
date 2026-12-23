@@ -14,6 +14,7 @@ import { calcOvr } from './value';
 import { quickBat, quickPit } from './sim';
 import { addAward, emptyFeats } from './feats';
 
+export const japaneseName = (s: { rng: number }) => `${pick(s, JP_LAST)} ${pick(s, JP_FIRST)}`;
 export const AREA: Record<LeagueId, string> = { AMB: '미국', JPL: '일본' };
 const JP_LAST = ['아사히나', '쿠로사와', '히라오카', '미즈시마', '나루세', '카자마', '토키와', '세리자와', '유즈키', '하야미', '모치즈키', '시라이시'];
 const JP_FIRST = ['렌지', '다이고', '신야', '코헤이', '마사토', '유마', '타쿠미', '이오리', '카이토', '소스케', '하루키', '류노스케'];
@@ -58,6 +59,7 @@ function season(w: World, extra: Row[], year: number) {
       const dec = Math.round(g * (sp ? 0.68 : 0.11)); pit.w = Math.round(dec * q); pit.l = dec - pit.w;
       if (!sp) { if (x.ovr >= L.level + 5) pit.sv = Math.round(g * 0.45); else pit.hld = Math.round(g * 0.25); }
     } else { bat = emptyBat(); const g = Math.round(150 * load); quickBat(w, x.ratings as BatRatings, form, Math.round(g * 4.1), g, L.level, bat); }
+    x.pts = Math.round((bat ? batScore(bat) : 0) + (pit ? pitScore(pit) : 0));
     x.last = `${year}년 ${lineText(bat, pit)}`;
     const a = w.agencies.find((v) => v.id === x.agencyId)!;
     rows.push({ league: x.league, pos: x.pos, bat, pit, rookie: x.debut === year, win: (name) => { x.titles++; addAward(a.feats, name); } });
@@ -74,6 +76,7 @@ function season(w: World, extra: Row[], year: number) {
 /** 새해: 나이에 따른 기량 변화, 만료된 계약 갱신, 은퇴와 세대교체, 회사 명성 */
 function newYear(w: World, year: number) {
   for (const x of [...w.stars]) {
+    x.prev = x.ovr;
     const age = year - x.born, d = age <= 25 ? range(w, -0.3, 2.6) : age <= 29 ? range(w, -0.7, 1.2) : age <= 32 ? range(w, -1.5, 0.6) : range(w, -3.4, -0.2);
     for (const k of Object.keys(x.ratings)) { const r = x.ratings as unknown as Record<string, number>; r[k] = Math.round(clamp(r[k] + d, 25, 99) * 10) / 10; }
     x.ovr = Math.round(calcOvr(x.pos, x.ratings));

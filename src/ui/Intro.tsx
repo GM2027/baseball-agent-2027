@@ -10,7 +10,7 @@ import { act, endIntro, enterIntro, go } from './store';
 import { presetMarket } from './Screens';
 
 const src = (f: string) => `${import.meta.env.BASE_URL}${f}.webp`;
-const FILES = ['prologue/field', 'title', 'prologue/talent', 'prologue/contract', 'prologue/night', 'prologue/logo'];
+const FILES = ['prologue/field', 'prologue/office', 'prologue/talent', 'prologue/contract', 'prologue/night', 'prologue/logo'];
 let ready: Promise<unknown> | null = null;
 /** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 창립 보고서 단계에서 미리 부른다. */
 export function preloadPrologue() {
@@ -47,7 +47,7 @@ export function Intro({ g }: { g: GameState }) {
   return (
     <div className={`intro ${phase === 'load' ? '' : 'play'} ${phase === 'out' ? 'out' : ''}`} role="dialog" aria-label="프롤로그" onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'out') leave(0.8); }}>
       <div className="ps s1"><div className="pic"><img src={src('prologue/field')} alt="" /><i className="sun" /></div></div>
-      <div className="ps s2"><div className="pic"><img src={src('title')} alt="" /></div><i className="veil" />
+      <div className="ps s2"><div className="pic"><img src={src('prologue/office')} alt="" /></div><i className="veil" />
         <div className="founder"><AgencyLogo a={a} size={104} /><p className="iname">{a.name}</p><p className="isub">{fmtDate(g.startDate)} 창립</p><p className="isub">대표 에이전트 <b>{g.agent.name}</b></p></div></div>
       <div className="ps s3"><div className="pic"><img src={src('prologue/talent')} alt="" /><img className="soft" src={src('prologue/talent')} alt="" /></div><i className="glint" /></div>
       <div className="ps s4"><div className="pic"><img src={src('prologue/contract')} alt="" /><img className="soft" src={src('prologue/contract')} alt="" /></div><i className="glint" /></div>

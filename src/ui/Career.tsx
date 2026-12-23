@@ -12,7 +12,7 @@ import * as db from '../save/db';
 import { readRosterZip } from '../save/rosterZip';
 import { preloadPrologue } from './Intro';
 import { primeBgm } from './prologueBgm';
-import { AgencyLogo, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
+import { AgencyLogo, OfficePhoto, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
 import { Confirm, FileButton, Logo, type Ask } from './parts';
 import { autosaveOn, playIntro, setAutosave, setTheme, shrinkPhoto, themeOf, toast, useApp } from './store';
 
@@ -75,20 +75,6 @@ const PHIL_ART: Record<Philosophy, ReactNode> = {
   lean: icon('M8 40V28h8v12M20 40V20h8v20M32 40V10h8v30M5 40h38'),
 };
 /** 사무실 규모가 한눈에 보이는 건물 그림 */
-function Building({ level }: { level: number }) {
-  const [w, h, cols] = [[26, 22, 2], [36, 38, 3], [44, 58, 4], [56, 74, 5]][level];
-  const x = 60 - w / 2, y = 84 - h, cw = w / cols, rows = Math.floor((h - 8) / 9);
-  return (
-    <svg viewBox="0 0 120 90" className="building" aria-hidden="true">
-      <path fill="#1b2c47" d="M0 84V60h12V46h14v16h12V52h12v32zM74 84V56h12V40h13v18h10v-8h11v34z" />
-      <rect x={x} y={y} width={w} height={h} fill="#8fa6c4" /><rect x={x} y={y} width={w * 0.36} height={h} fill="#b9c8dc" />
-      {level > 1 && <rect x={x + 5} y={y - 5} width={w - 10} height={5} fill="#d9b566" />}
-      {level > 2 && <path stroke="#d9b566" strokeWidth="1.500" d={`M60 ${y - 5}V${y - 9}`} />}
-      {Array.from({ length: rows * cols }, (_, i) => <rect key={i} x={x + (i % cols) * cw + 2} y={y + 4 + Math.floor(i / cols) * 9} width={cw - 4} height={5} fill={(i * 7 + level) % 3 ? '#1f3353' : '#f0d28e'} />)}
-      <rect x={57} y={77} width={6} height={7} fill="#0e192c" /><path stroke="#5b7296" strokeWidth="1.500" d="M0 84.500h120" />
-    </svg>
-  );
-}
 
 /** 랜덤 이름은 게임 난수와 무관하며, 방금 나온 이름은 다시 나오지 않는다. */
 const dice = () => ({ rng: Math.floor(Math.random() * 2 ** 31) });
@@ -130,7 +116,7 @@ function AgencyStep({ d, set }: StepProps) {
       </section>
       <section className="cbox">
         <Group title="본사 지역" hint="임대료가 다르고, 연고 구단 선수를 영입하기 쉬워집니다." cls="regions">{REGIONS.map((r) => <Choice key={r.id} name="region" checked={d.region === r.id} onPick={() => set({ region: r.id })} art={<>{TEAMS.filter((t) => t.city === r.id).map((t) => <Logo key={t.id} id={t.id} size={22} />)}</>} title={r.id}>임대료 {Math.round(r.rent * 100)}%</Choice>)}</Group>
-        <Group title="초기 사무실" hint="소형 사무실에서 시작합니다. 더 큰 사무실은 게임 중 에이전시 경영의 사무실 탭에서 이전할 수 있습니다." cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={i === START.office} disabled={i !== START.office} why="창립 후 이전 가능" onPick={() => undefined} art={<Building level={i} />} title={o.name}>
+        <Group title="초기 사무실" hint="소형 사무실에서 시작합니다. 더 큰 사무실은 게임 중 에이전시 경영의 사무실 탭에서 이전할 수 있습니다." cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={i === START.office} disabled={i !== START.office} why="창립 후 이전 가능" onPick={() => undefined} art={<OfficePhoto level={i} />} title={o.name}>
           <span className="ospec"><span>이전 비용</span><b>{o.price ? won(o.price) : '없음'}</b><span>월 임대료</span><b>{won(Math.round(o.rent * f))}</b><span>직원 · 선수</span><b>{o.staff}명 · {o.clients}명</b></span></Choice>)}</Group>
         <Group title="경영 철학" cls="phils">{(Object.keys(PHILOSOPHY) as Philosophy[]).map((k) => <Choice key={k} name="phil" checked={d.philosophy === k} onPick={() => set({ philosophy: k })} art={PHIL_ART[k]} title={PHILOSOPHY[k].label}>{PHILOSOPHY[k].desc}</Choice>)}</Group>
       </section>

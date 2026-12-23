@@ -45,3 +45,6 @@ export async function shrinkLogo(file: Blob): Promise<string> {
   c.getContext('2d')!.drawImage(bmp, (N - bmp.width * k) / 2, (N - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
   return c.toDataURL('image/webp', 0.9);
 }
+
+/** 사무실 규모별 건물 사진. public/office/0(소형)~3(프리미엄) */
+export const OfficePhoto = ({ level }: { level: number }) => <img className="ophoto" src={`${import.meta.env.BASE_URL}office/${level}.webp`} alt="" width={960} height={540} loading="lazy" decoding="async" />;

@@ -1,8 +1,8 @@
-/** 날짜 진행과 결재함 처리. 날짜는 사용자의 명령으로만 진행된다. */
-import type { GameState, InboxItem } from './types';
+/** 날짜 진행과 처리할 일(inbox). 날짜는 사용자의 명령으로만 진행된다. */
+import type { GameState, InboxItem, Negotiation } from './types';
 import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
-import { addDays, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
+import { addDays, addMonth, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
 import { isPayday, issueBill, payCommissions, post, feeOf, resolveBill } from './finance';
 import { npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
 import { learn } from './founding';
@@ -11,11 +11,11 @@ import {
   declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
 } from './offseason';
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
-import { monthlyClients, refreshCandidates, resolveIssue, SPONSOR_FEE } from './management';
+import { monthlyClients, SPONSOR_FEE } from './management';
 import { finishMissions, leave, type Result } from './recruiting';
-import { openNegotiation, signDeal, updateNegotiations } from './negotiation';
+import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
-export const maxAp = (s: GameState) => BASE_AP + s.agency.staff.length * 2;
+export const maxAp = (s: GameState) => BASE_AP + s.agency.office * 4;
 
 export interface KeyEvent { date: string; name: string }
 export function keyEvents(s: GameState): KeyEvent[] {
@@ -51,15 +51,7 @@ export const blockers = (s: GameState) => s.inbox.filter((i) => i.blocking);
 
 function expireInbox(s: GameState) {
   const out = s.inbox.filter((i) => i.expires && i.expires < s.date);
-  if (!out.length) return;
-  s.inbox = s.inbox.filter((i) => !out.includes(i));
-  for (const i of out) {
-    const p = i.playerId ? s.players[i.playerId] : null;
-    if (i.type === 'issue' && p?.agencyId === 'me') {
-      addTrust(p, -7);
-      addNews(s, '선수', `${p.name}, 답을 듣지 못해 실망`, '기한 안에 응답하지 않아 신뢰도가 하락했습니다.', { playerId: p.id });
-    }
-  }
+  if (out.length) s.inbox = s.inbox.filter((i) => !out.includes(i));
 }
 
 function agentContracts(s: GameState): boolean {
@@ -84,14 +76,15 @@ function agentContracts(s: GameState): boolean {
   return stop;
 }
 
-/** 하루를 진행한다. 결재가 필요하면 아무것도 바꾸지 않는다. */
-export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: string } {
+/** 하루를 진행한다. 승인할 일이 남아 있으면 아무것도 바꾸지 않는다. why는 멈춘 이유 */
+export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: string; why?: string[] } {
   if (s.gameOver) return { moved: false, stop: true, msg: s.gameOver };
-  if (blockers(s).length) return { moved: false, stop: true, msg: '결재함에 먼저 처리해야 할 항목이 있습니다.' };
+  if (blockers(s).length) return { moved: false, stop: true, msg: '먼저 승인하거나 결정할 일이 있습니다.' };
   const inboxBefore = new Set(s.inbox.map((i) => i.id));
   s.date = addDays(s.date, 1);
   const md = s.date.slice(5), dow = weekday(s.date);
   let stop = false;
+  const why: string[] = [];
 
   if (md === '01-01') { rollover(s); rivalsYearly(s); stop = true; }
   recover(s);
@@ -110,7 +103,6 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     // 명성은 가만히 두면 잊힌다
     addReputation(s, -s.agency.reputation * 0.009);
     monthlyClients(s);
-    refreshCandidates(s);
   }
   if (isPayday(s.date)) payCommissions(s);
 
@@ -125,42 +117,50 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '10-01') signRookies(s);
   if (md === '10-31') rookieDeadline(s, openNeg);
   if (md === '11-01') { settleSeason(s); settleOverseas(s); stop = true; }
-  if (md === '11-06') { retireAndRelease(s); stop = true; }
+  if (md === '11-06') { retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
   if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); stop = true; }
-  if (md === '11-10') { postingNotice(s); stop = true; }
+  if (md === '11-10') postingNotice(s);
   if (md === '11-25') npcExodus(s);
   winterMarket(s);
   if (md === '01-31' || (md.endsWith('-01') && md >= '03-01' && md < '11-01')) salaryDeadline(s, openNeg);
 
-  const offers = s.negotiations.reduce((n, x) => n + (x.status === '진행' ? x.offers.length : 0), 0);
+  let fresh = openDue(s);
+  // 첫 제안이거나 지금까지보다 좋은 제안일 때만 멈춘다
+  const top = (n: Negotiation) => (n.status === '진행' ? Math.max(0, ...n.offers.map(annual)) : 0);
+  const best = new Map(s.negotiations.map((n) => [n.id, top(n)]));
   updateNegotiations(s);
-  if (s.negotiations.reduce((n, x) => n + (x.status === '진행' ? x.offers.length : 0), 0) > offers) stop = true;
+  if (s.negotiations.some((n) => top(n) > (best.get(n.id) ?? 0))) fresh = true;
+  if (fresh) { stop = true; why.push('새 계약 제안이 도착했습니다'); }
   rivalsDaily(s);
-  if (finishMissions(s)) stop = true;
+  if (finishMissions(s)) { stop = true; why.push('스카우팅 결과가 나왔습니다'); }
   if (agentContracts(s)) stop = true;
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
 
-  if (s.inbox.some((i) => !inboxBefore.has(i.id))) stop = true;
-  return { moved: true, stop };
+  // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다
+  const items = s.inbox.filter((i) => i.type !== 'sponsor' && !inboxBefore.has(i.id));
+  if (items.length) { stop = true; why.push(items.length > 1 ? `${items[0].title} 외 ${items.length - 1}건` : items[0].title); }
+  return { moved: true, stop, why };
 }
 
-export function advance(s: GameState, mode: 'day' | 'week' | 'event'): { days: number; msg: string } {
+export type Step = 'day' | 'week' | 'month' | 'event';
+/** 정한 기간만큼 진행하되, 제안·드래프트·FA·정산처럼 결정이 필요한 일이 생기면 그날 멈춘다. */
+export function advance(s: GameState, mode: Step): { days: number; msg: string } {
   const event = upcoming(s, 1)[0];
-  const limit = mode === 'day' ? 1 : mode === 'week' ? 7 : diffDays(s.date, event.date);
-  let days = 0;
+  const limit = mode === 'day' ? 1 : mode === 'week' ? 7 : diffDays(s.date, mode === 'month' ? addMonth(s.date) : event.date);
+  let days = 0, why: string[] = [];
   while (days < limit) {
     const r = nextDay(s);
     if (!r.moved) return { days, msg: r.msg ?? '' };
     days++;
+    why = r.why ?? [];
     if (r.stop) break;
   }
   const names = keyEvents(s).filter((e) => e.date === s.date).map((e) => e.name);
-  const wait = blockers(s).length ? ' · 결재가 필요합니다' : '';
-  return { days, msg: `${fmtDate(s.date)}${names.length ? ` · ${names.join(', ')}` : ''}${wait}` };
+  return { days, msg: [fmtDate(s.date), ...names, ...why].join(' · ') };
 }
 
-/** 결재함 처리. 항목은 성공했을 때만 사라진다. */
+/** 처리할 일을 끝낸다. 항목은 성공했을 때만 사라진다. */
 export function resolveInbox(s: GameState, id: string, opt: string): Result {
   const it = s.inbox.find((x) => x.id === id);
   if (!it) return { ok: false, msg: '이미 처리한 항목입니다.' };
@@ -171,13 +171,9 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
   switch (it.type) {
     case 'bill': {
       const err = resolveBill(s, it, opt);
-      return err ? { ok: false, msg: err } : done(opt === 'pay' ? '운영비를 지급했습니다.' : '지급을 다음 달로 미뤘습니다.');
+      return err ? { ok: false, msg: err } : done(opt === 'pay' ? '월 정산을 마쳤습니다.' : '지급을 다음 달로 미뤘습니다.');
     }
     case 'sponsor': return sponsor(s, it, opt, done);
-    case 'issue': {
-      const r = resolveIssue(s, it, opt);
-      return r.ok ? done(r.msg) : r;
-    }
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
       return done(`${josa(p!.name, '은/는')} 원소속구단에 남기로 했습니다.`);

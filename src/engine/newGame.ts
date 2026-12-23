@@ -1,27 +1,22 @@
-import type { AgentOrigin, Difficulty, GameState, Philosophy } from './types';
-import { budgetError, CAPITALS, neutralSkills, OFFICE_REP, ORIGINS, PHILOSOPHY, REGIONS, START_CLIENTS, START_REPS } from './founding';
-import { post } from './finance';
+import type { AgentOrigin, Difficulty, GameState } from './types';
+import { neutralSkills, ORIGINS, REGIONS } from './founding';
 import { applyRosterPatch, type RosterPatch } from './rosterPatch';
 import { assignFaces } from './faces';
 import { SAVE_VERSION } from './types';
 import { MIN_SALARY, OFFICES, START_CASH, START_DATE, START_YEAR } from './data/config';
 import { TEAMS } from './data/teams';
-import { addDays, addNews, addYears, ageOf, chance, gauss, int, range, shuffle, won } from './util';
-import { agencyDemand, faYears, marketSalary, targetSalary } from './value';
+import { addDays, addNews, ageOf, chance, gauss, int, range, won } from './util';
+import { faYears, marketSalary, targetSalary } from './value';
 import { contract, makeHistory, makeTeamRoster } from './playerGen';
 import { addAmateurs, addForeigners } from './offseason';
 import { makeRivals, matchRival } from './rivals';
 import { rivalSign } from './recruiting';
 import { makeSchedule, setSquad } from './season';
 import { payroll } from './negotiation';
-import { refreshCandidates } from './management';
 import { maxAp } from './advance';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
-  /* 창립 설정. 생략하면 기본값(소형 사무실, 자본금 5,000만 원, 무명)으로 시작한다 */
-  origin?: AgentOrigin; hometown?: string;
-  logo?: string; color?: string; region?: string; office?: number; philosophy?: Philosophy;
-  capital?: number; startClients?: number; startRep?: number;
+  origin?: AgentOrigin; logo?: string; color?: string; region?: string;
   /** 시작할 때 적용할 로스터 패치 */
   roster?: RosterPatch;
 }
@@ -31,10 +26,9 @@ export function validateNewGame(o: NewGameOptions): string | null {
   if (!Number.isInteger(o.agentAge) || o.agentAge < 20 || o.agentAge > 70) return '나이는 20~70세로 입력하세요.';
   if (!o.agencyName.trim() || o.agencyName.trim().length > 20) return '에이전시 이름은 1~20자로 입력하세요.';
   const bad = (v: unknown, list: readonly unknown[]) => v !== undefined && !list.includes(v);
-  if (bad(o.origin, Object.keys(ORIGINS)) || bad(o.philosophy, Object.keys(PHILOSOPHY)) || bad(o.region, REGIONS.map((r) => r.id))) return '창립 설정을 다시 선택하세요.';
-  if (bad(o.office, OFFICES.map((_, i) => i)) || bad(o.capital, CAPITALS) || bad(o.startClients, START_CLIENTS) || bad(o.startRep, START_REPS)) return '커리어 설정을 다시 선택하세요.';
+  if (bad(o.origin, Object.keys(ORIGINS)) || bad(o.region, REGIONS.map((r) => r.id))) return '창립 설정을 다시 선택하세요.';
   if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(o.color)) return '대표 색상을 다시 선택하세요.';
-  return budgetError(o);
+  return null;
 }
 
 export function newGame(o: NewGameOptions): GameState {
@@ -47,10 +41,10 @@ export function newGame(o: NewGameOptions): GameState {
     startDate: START_DATE, date: START_DATE, year: START_YEAR, difficulty: o.difficulty,
     agent: {
       name: o.agentName.trim(), age: o.agentAge, skills: o.origin ? { ...ORIGINS[o.origin].skills } : neutralSkills(),
-      ...(o.origin ? { origin: o.origin } : {}), ...(o.hometown ? { region: o.hometown } : {}),
+      ...(o.origin ? { origin: o.origin } : {}),
     },
-    agency: { name: o.agencyName.trim(), cash: o.capital ?? START_CASH, reputation: (o.startRep ?? 0) + OFFICE_REP[o.office ?? 0], office: o.office ?? 0, staff: [], candidates: [], ap: 0, overdue: 0, deferCount: 0,
-      ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}), ...(o.philosophy ? { philosophy: o.philosophy } : {}), ...(o.origin ? { goalAsk: true } : {}),
+    agency: { name: o.agencyName.trim(), cash: START_CASH, reputation: 0, office: 0, ap: 0, overdue: 0, deferCount: 0,
+      ...(o.logo ? { logo: o.logo } : {}), ...(o.color ? { color: o.color } : {}), ...(o.region ? { region: o.region } : {}),
     },
     players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], news: [], ledger: [], missions: [], history: [], done: {},
   };
@@ -93,14 +87,6 @@ export function newGame(o: NewGameOptions): GameState {
     if (r) { rivalSign(s, p, r.id); p.agent!.since = addDays(START_DATE, -int(s, 30, 700)); p.agent!.end = addDays(START_DATE, int(s, 20, 900)); }
   }
   if (o.roster) s = applyRosterPatch(s, o.roster, { create: true }).state;
-  // 창립 때부터 함께하는 선수: 지금 명성으로 맡을 만한 국내 프로 선수 가운데 뽑는다
-  if (o.startClients) {
-    const fit = Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국' && ageOf(s, p) <= 32 && agencyDemand(p) <= s.agency.reputation + 24);
-    for (const p of shuffle(s, fit).sort((a, b) => agencyDemand(b) - agencyDemand(a)).slice(0, Math.max(o.startClients, Math.round(fit.length * 0.4))).sort((a, b) => (a.id < b.id ? -1 : 1)).filter((_, i, l) => i % Math.max(1, Math.floor(l.length / o.startClients!)) === 0).slice(0, o.startClients)) {
-      p.agencyId = 'me'; p.agent = { since: START_DATE, end: addYears(START_DATE, 2), fee: 5 }; p.trust = 58; p.scout = 100;
-    }
-  }
-  if (OFFICES[s.agency.office].price) post(s, 'found:office', '사무실 확장', -OFFICES[s.agency.office].price, `${OFFICES[s.agency.office].name} 창립 시설비`);
   const avgPay = TEAMS.reduce((n, t) => n + payroll(s, t.id), 0) / TEAMS.length;
   for (const t of TEAMS) s.teams[t.id].cap = Math.round((Math.max(avgPay, payroll(s, t.id)) * range(s, 1.12, 1.35)) / 1000) * 1000;
   s.schedule = makeSchedule(s, START_YEAR);
@@ -108,10 +94,9 @@ export function newGame(o: NewGameOptions): GameState {
   // 연봉 미계약 선수도 전년도 소속(1군/2군)은 유지한다
   for (const p of Object.values(s.players)) if (p.status === '프로' && p.contract!.endYear < START_YEAR) p.squad = p.ovr >= 59 ? '1군' : '2군';
   assignFaces(s);
-  refreshCandidates(s);
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;
-  addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(o.capital ?? START_CASH)}, 소속 선수는 ${o.startClients ? `${o.startClients}명이다` : '아직 없다'}.`, { mine: true });
+  addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(START_CASH)}, 소속 선수는 아직 없다.`, { mine: true });
   addNews(s, '리그', `${START_YEAR}시즌 연봉 협상 막바지`, `등록 선수 ${pros}명 가운데 상당수가 아직 도장을 찍지 않았다. 마감은 1월 31일이다.`);
   return s;
 }

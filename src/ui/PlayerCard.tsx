@@ -1,28 +1,28 @@
 import { useState } from 'react';
 import type { BatLine, PitLine, Player } from '../engine/types';
-import { FEE_MAX, FEE_MIN, REHAB_COST, REPORT_COST, TRAIN_COST } from '../engine/data/config';
+import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, ratingKeys, visible } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { propose, recruitBlock, recruitChance, scoutReport, signCost, terminate, wishes } from '../engine/recruiting';
-import { block, clubMeeting, meet, pitchSponsor, rehab, train } from '../engine/management';
+import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
 import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { Confirm, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
-import { act, closePlayer, go, shrinkPhoto, toast, useGame } from './store';
+import { act, closePlayer, go, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
   return p.agencyId === 'me' ? g.agency.name : p.agencyId === 'overseas' ? '해외 에이전시' : g.rivals.find((r) => r.id === p.agencyId)?.name ?? '없음';
 }
 
-export function PlayerCard({ id }: { id: string }) {
+export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const g = useGame();
   const p = g.players[id];
   const mine = p?.agencyId === 'me';
-  const [tab, setTab] = useState<'info' | 'record' | 'deal'>('info');
+  const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
   if (!p) return null;
   const v = visible(p, g.year);
@@ -37,7 +37,7 @@ export function PlayerCard({ id }: { id: string }) {
         </div>
         {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
-      <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '개요'], ['record', '기록'], ['deal', mine ? '관리' : '영입']]} />
+      <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
         {tab === 'info' && (
           <div className="half">
@@ -158,13 +158,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const kind = availableKind(g, p);
   const neg = activeNeg(g, p.id);
   const post = p.status === '프로' && p.nationality === '대한민국' && p.contract ? postingBlock(g, p) : undefined;
-  const acts: [string, string, string | null, () => void][] = [
-    ['면담', '활동력 1 · 신뢰도 상승, 첫 면담에서 희망 구단 확인', block.meet(g, p), () => act((s) => meet(s, p.id))],
-    ['구단에 출전 기회 요청', '활동력 1 · 성공하면 30일간 기용 우대', block.club(g, p), () => act((s) => clubMeeting(s, p.id))],
-    ['개인 훈련 지원', `${won(TRAIN_COST)} · 30일간 성장 촉진`, block.train(g, p), () => act((s) => train(s, p.id))],
-    ['재활 지원', `${won(REHAB_COST)} · 남은 부상 기간 25% 단축`, block.rehab(g, p), () => act((s) => rehab(s, p.id))],
-    ['광고 영업', '활동력 1 · 인지도가 높을수록 성사 가능성 상승', block.sponsor(g, p), () => act((s) => pitchSponsor(s, p.id))],
-  ];
+  const wait = meetBlock(g, p);
   return (
     <>
       <div className="row" style={{ gap: 24 }}>
@@ -172,10 +166,9 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <div><span className="sub small">에이전트 계약</span><br />수수료 {p.agent!.fee}% · {fmtDate(p.agent!.end)}까지</div>
       </div>
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
-        <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '협상 시작'}</button></div>}
-      <div>{acts.map(([t, d, b, f]) => (
-        <div key={t} className="row" style={{ padding: '7px 0', borderBottom: '1px solid var(--row)' }}><div className="grow"><b>{t}</b><div className="sub small">{d}</div></div><button className="btn sm" disabled={!!b} onClick={f}>{b ?? '실행'}</button></div>
-      ))}</div>
+        <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
+      <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
+      <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>

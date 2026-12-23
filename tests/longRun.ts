@@ -13,7 +13,7 @@ const ledgerOk = (s: GameState, base: number) => {
 };
 
 export function longRun(seed: number, diff: Difficulty, extra: Partial<NewGameOptions> = {}) {
-    const base = extra.capital ?? START_CASH;
+    const base = START_CASH;
     const s = start(seed, diff, extra);
     let lastDate = s.date;
     let checked = 0;

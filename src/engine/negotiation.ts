@@ -1,9 +1,11 @@
-/** 구단과의 계약 협상. NPC 선수도 같은 구단 평가식을 사용한다. */
+/**
+ * 구단과의 계약 협상. 세 단계로 끝난다: 조건 확인 → 협상 한 번(선택) → 최종 승인(signDeal).
+ * 최종 승인은 사용자의 클릭으로만 호출된다. NPC 선수도 같은 구단 평가식을 사용한다. */
 import type { ClubOffer, Contract, GameState, Negotiation, NegotiationKind, Player } from './types';
 import { DIFF, MIN_SALARY } from './data/config';
 import { TEAMS, teamName } from './data/teams';
 import {
-  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, fmtShort, josa, nextId, range, rnd, staffSkill, tidy, won,
+  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, fmtShort, josa, nextId, range, rnd, teamSkill, tidy, won,
 } from './util';
 import { faYears, marketSalary, targetSalary, valueOvr } from './value';
 import { feeOf, post } from './finance';
@@ -18,7 +20,7 @@ export const totalOf = (o: { salary: number; years: number; bonus: number; incen
   (o.salary + o.incentive) * o.years + o.bonus;
 
 export const negoPower = (s: GameState) =>
-  (1 + s.agency.reputation * 0.0006 + staffSkill(s, '계약 담당자') * 0.0008 + effect.nego(s)) * DIFF[s.difficulty].ceiling;
+  (1 + s.agency.reputation * 0.0006 + teamSkill(s) * 0.0008 + effect.nego(s)) * DIFF[s.difficulty].ceiling;
 
 export const activeContract = (s: GameState, p: Player) =>
   !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
@@ -68,6 +70,8 @@ export function clubInterest(s: GameState, p: Player, teamId: string): number {
   return Math.round(clamp(i, 0, 98));
 }
 
+/** 구단의 첫 제안이 예산 상한에서 차지하는 비율 */
+export const FIRST_OFFER = [0.84, 0.94] as const;
 const SLOT = [0, 25000, 13000, 9000, 7000, 5500, 4500, 3500, 3000];
 export function rookieSlot(p: Player): number {
   const d = p.draft!;
@@ -107,12 +111,12 @@ export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId
     ceiling = market * base * (0.8 + interest / 260) * capF * range(s, 0.93, 1.09);
   }
   ceiling = Math.max(MIN_SALARY, ceiling * power);
-  const first = Math.max(MIN_SALARY, ceiling * range(s, 0.76, 0.88));
+  const first = Math.max(MIN_SALARY, ceiling * range(s, ...FIRST_OFFER));
   const years = kind === '다년' ? Math.min(maxYears, 4) : kind === 'FA' ? Math.max(1, maxYears - (chance(s, 0.35) ? 1 : 0)) : 1;
   const terms = shape(kind, first, years, kind === 'FA' ? 0.35 : 0.2, 0);
   return {
     teamId, interest, ...terms, ceiling: Math.round(ceiling), maxYears,
-    patience: 3 + (staffSkill(s, '계약 담당자') >= 60 ? 1 : 0), final: false, agreed: false,
+    final: false, agreed: false,
     expires: addDays(s.date, kind === 'FA' ? Math.round(range(s, 18, 40)) : 45),
   };
 }
@@ -176,50 +180,40 @@ export const wantOf = (n: Negotiation, teamId: string) => {
 
 export interface Terms { salary: number; years: number; bonus: number; incentive: number }
 
-export function validateTerms(n: Negotiation, o: ClubOffer, t: Terms): string | null {
-  if (![t.salary, t.years, t.bonus, t.incentive].every((v) => Number.isInteger(v) && v >= 0)) return '금액과 기간은 0 이상의 정수로 입력하세요.';
-  const L = leagueOf(o.teamId), min = L?.min ?? MIN_SALARY, big = L ? 3 : 1;
-  if (t.salary < min) return `연봉은 ${L ? L.name + ' ' : ''}최저 연봉 ${won(min)} 이상이어야 합니다.`;
-  if (t.salary > 1000000 * big || t.bonus > 3000000 * big || t.incentive > 1000000 * big) return '금액이 너무 큽니다.';
-  if (t.years < 1 || t.years > o.maxYears) return `이 구단은 최대 ${o.maxYears}년까지만 협상합니다.`;
-  if (n.kind === '신인' && t.salary !== MIN_SALARY) return '신인 연봉은 최저 연봉으로 고정됩니다. 계약금으로 협상하세요.';
-  if ((n.kind === '연봉' || n.kind === '입단') && t.bonus) return '이 계약에는 계약금을 넣을 수 없습니다.';
-  return null;
-}
+/* ---------- 협상: 구단마다 한 번 ---------- */
+export type Push = 'safe' | 'firm' | 'bold';
+export const PUSH: Record<Push, { label: string; up: number }> = { safe: { label: '안정적으로', up: 0.06 }, firm: { label: '적극적으로', up: 0.12 }, bold: { label: '과감하게', up: 0.2 } };
 
-/** 구단에 조건을 제시한다. 구단은 즉시 수용·역제안·거절로 답한다. */
-export function counter(s: GameState, negId: string, teamId: string, t: Terms): { ok: boolean; msg: string } {
+/** 협상 강도별로 우리가 제시할 조건. 기간은 선수의 희망에 맞춰 자동으로 조정한다. */
+export function pushTerms(n: Negotiation, o: ClubOffer, push: Push): Terms {
+  const years = Math.min(o.maxYears, Math.max(o.years, n.wantYears));
+  const share = o.bonus / Math.max(1, o.bonus + o.salary * o.years);
+  return shape(n.kind, annual(o) * (1 + PUSH[push].up), years, share, o.incentive, leagueOf(o.teamId)?.min);
+}
+/** 구단이 받아들일 확률. 예산 상한에 가까울수록 낮아진다. */
+export const pushOdds = (o: ClubOffer, t: Terms) => clamp(0.6 - (annual(t) / o.ceiling - 1) * 4, 0.05, 0.97);
+
+/** 구단에 더 좋은 조건을 요구한다. 성공하면 그 조건이, 실패하면 처음 제안이 최종안이 된다. 계약은 체결되지 않는다. */
+export function bargain(s: GameState, negId: string, teamId: string, push: Push): { ok: boolean; msg: string } {
   const n = s.negotiations.find((x) => x.id === negId);
   const o = n?.offers.find((x) => x.teamId === teamId);
   if (!n || !o || n.status !== '진행') return { ok: false, msg: '이미 끝난 협상입니다.' };
-  if (o.final) return { ok: false, msg: '구단이 최종안이라고 통보했습니다.' };
-  const err = validateTerms(n, o, t);
-  if (err) return { ok: false, msg: err };
-  const club = teamName(teamId);
-  learn(s, 'nego', 0.06);
-  const ask = annual(t), cur = annual(o), ratio = ask / o.ceiling;
-  const say = (text: string, ok = true) => { n.log.unshift({ date: s.date, text }); return { ok, msg: text }; };
-  if (ratio <= 1 || ask <= cur) {
-    // 수용할 때도 인내심이 줄어, 조금씩 올려 상한을 찾아내는 것을 막는다
-    o.patience--;
-    Object.assign(o, t, { agreed: true, final: ratio > 0.97 || o.patience <= 0 });
-    return say(`${josa(club, '이/가')} 우리 조건을 받아들였습니다. (연평균 ${won(ask)})`);
-  }
-  o.agreed = false;
-  if (ratio > 1.6) {
-    o.patience -= 2;
-    o.interest = clamp(o.interest - 12, 5, 100);
-    if (o.patience <= 0) { o.final = true; return say(`${josa(club, '은/는')} 무리한 요구라며 기존 제안을 최종안으로 통보했습니다.`); }
-    return say(`${josa(club, '이/가')} "예산과 차이가 너무 크다"며 불쾌감을 드러냈습니다.`);
-  }
-  o.patience--;
-  const next = Math.min(ask, Math.max(cur, cur + (o.ceiling * 0.985 - cur) * range(s, 0.42, 0.66)));
-  const share = t.bonus / Math.max(1, t.bonus + t.salary * t.years);
-  const nt = shape(n.kind, next, t.years, share, t.incentive * clamp(next / ask, 0, 1), leagueOf(teamId)?.min);
-  // 반올림으로 상한을 넘거나 기존 제안보다 나빠지지 않게 한다
-  if (annual(nt) >= cur) Object.assign(o, nt);
-  if (o.patience <= 0) { o.final = true; return say(`${josa(club, '이/가')} 연평균 ${won(annual(o))}을 최종안으로 제시했습니다.`); }
-  return say(`${josa(club, '이/가')} 연평균 ${won(annual(o))}으로 역제안했습니다.`);
+  if (o.final) return { ok: false, msg: '이 구단과는 이미 협상을 마쳤습니다.' };
+  if (!(push in PUSH)) return { ok: false, msg: '협상 방법을 다시 선택하세요.' };
+  const t = pushTerms(n, o, push), win = chance(s, pushOdds(o, t)), club = josa(teamName(teamId), '이/가');
+  learn(s, 'nego', 0.3);
+  o.final = true;
+  if (win) Object.assign(o, t, { agreed: true }); else o.interest = clamp(o.interest - 5, 5, 100);
+  const msg = win ? `${club} 우리 조건을 받아들였습니다. (연평균 ${won(annual(o))})` : `${club} 요구를 거절하고 처음 제안을 최종안으로 확정했습니다.`;
+  n.log.unshift({ date: s.date, text: msg });
+  return { ok: win, msg };
+}
+/** 마감을 넘긴 구단이 조건을 조금 올리고 다시 협상에 나선다 */
+export function sweeten(s: GameState, n: Negotiation, o: ClubOffer) {
+  const next = Math.min(o.ceiling, annual(o) * 1.06);
+  if (next > annual(o)) Object.assign(o, shape(n.kind, next, o.years, 0, o.incentive, leagueOf(o.teamId)?.min));
+  o.final = false; o.agreed = false;
+  n.log.unshift({ date: s.date, text: `${josa(teamName(o.teamId), '이/가')} 새 조건을 제시했습니다. (연평균 ${won(annual(o))})` });
 }
 
 /** 선수의 동의 여부. 같은 상황이면 항상 같은 답이 나온다. */
@@ -296,23 +290,16 @@ export function signDeal(s: GameState, negId: string, teamId: string): { ok: boo
   return { ok: true, msg: `계약 체결: ${text}` };
 }
 
-/** 최종안을 받은 구단에 재협상을 요청한다. 성사되면 한 번 더 제시할 수 있다. */
-export function reopenTalks(s: GameState, negId: string, teamId: string): { ok: boolean; msg: string } {
-  const n = s.negotiations.find((x) => x.id === negId);
-  const o = n?.offers.find((x) => x.teamId === teamId);
-  if (!n || !o || n.status !== '진행' || !o.final) return { ok: false, msg: '재협상을 요청할 수 없습니다.' };
-  const key = `reopen:${n.id}:${teamId}`;
-  if (s.done[key]) return { ok: false, msg: '이 구단에는 이미 재협상을 요청했습니다.' };
-  if (s.agency.ap < 1) return { ok: false, msg: '이번 주 활동력이 부족합니다.' };
-  s.agency.ap--;
-  s.done[key] = true;
-  if (!chance(s, 0.35 + o.interest / 200)) {
-    n.log.unshift({ date: s.date, text: `${josa(teamName(teamId), '이/가')} 재협상 요청을 거절했습니다.` });
-    return { ok: false, msg: '구단이 재협상을 거절했습니다. 기존 최종안은 그대로 유효합니다.' };
+/** 열려야 할 협상을 자동으로 연다. 제안을 받아 두기만 하고 체결하지는 않는다. 새 제안이 오면 true */
+export function openDue(s: GameState): boolean {
+  let any = false;
+  for (const p of clients(s)) {
+    if (activeNeg(s, p.id)) continue;
+    const a = availableKind(s, p);
+    // 다년 계약은 원하는 때에 사용자가 직접 시작한다
+    if (a && a.kind !== '다년' && createNegotiation(s, p, a.kind, a.startYear).offers.length) any = true;
   }
-  o.final = false; o.patience = 1; o.ceiling = Math.round(o.ceiling * range(s, 1, 1.05));
-  n.log.unshift({ date: s.date, text: `${josa(teamName(teamId), '이/가')} 마지막으로 한 번 더 조건을 듣기로 했습니다.` });
-  return { ok: true, msg: '구단이 한 번 더 협상하기로 했습니다.' };
+  return any;
 }
 
 /** 하루치 협상 시장 변화: 새 구단 참여, 제안 만료 */
@@ -358,7 +345,7 @@ export function updateNegotiations(s: GameState) {
       let o = makeOffer(s, p, n.kind, t.id, negoPower(s));
       // 오래 남은 선수에게는 최저 연봉 수준의 테스트 계약이 들어온다
       if (!o && ageOf(s, p) <= 36 && chance(s, 0.3)) {
-        o = { teamId: t.id, interest: 30, salary: MIN_SALARY, years: 1, bonus: 0, incentive: 0, ceiling: Math.round(MIN_SALARY * 1.1), maxYears: 1, patience: 1, final: false, agreed: false, expires: addDays(s.date, 30) };
+        o = { teamId: t.id, interest: 30, salary: MIN_SALARY, years: 1, bonus: 0, incentive: 0, ceiling: Math.round(MIN_SALARY * 1.1), maxYears: 1, final: false, agreed: false, expires: addDays(s.date, 30) };
       }
       if (o) {
         n.offers.push(o);

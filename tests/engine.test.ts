@@ -3,10 +3,14 @@ import type { GameState } from '../src/engine/types';
 import { newGame, validateNewGame } from '../src/engine/newGame';
 import { advance, blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { feeOf, installment, issueBill, payCommissions, post } from '../src/engine/finance';
-import { activeNeg, annual, availableKind, consent, counter, openNegotiation, signDeal, validateTerms } from '../src/engine/negotiation';
+import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, pushOdds, pushTerms, signDeal } from '../src/engine/negotiation';
 import { propose, recruitBlock, startMission, terminate, wishes } from '../src/engine/recruiting';
 import { addDays, addYears, clients, diffDays, josa, weekday, won } from '../src/engine/util';
-import { START_CASH } from '../src/engine/data/config';
+import { monthlyClients, moveOffice } from '../src/engine/management';
+import { shiftPotential } from '../src/engine/season';
+import { perfOvr } from '../src/engine/value';
+import { upgrade } from '../src/save/migrate';
+import { OFFICES, START_CASH } from '../src/engine/data/config';
 import { applyRosterPatch, exportRoster } from '../src/engine/rosterPatch';
 import { decide } from './bot';
 
@@ -44,7 +48,7 @@ describe('기본 유틸', () => {
 describe('신규 게임', () => {
   test('초기 조건', () => {
     const s = start();
-    expect(s.agency).toMatchObject({ cash: 5000, reputation: 0, office: 0, staff: [] });
+    expect(s.agency).toMatchObject({ cash: 5000, reputation: 0, office: 0 });
     expect(clients(s)).toHaveLength(0);
     expect(s.year).toBe(2027);
     expect(s.rivals).toHaveLength(50);
@@ -95,6 +99,34 @@ describe('사용자 승인 원칙', () => {
     expect(resolveInbox(s, bill.id, 'pay').ok).toBe(false);
     issueBill(s);
     expect(blockers(s)).toHaveLength(0);
+    ledgerOk(s);
+  });
+  test('월 정산 자동 승인은 직접 켰을 때만, 자금이 충분할 때만 동작한다', () => {
+    const s = start();
+    expect(s.agency.autoPay).toBeUndefined();
+    s.agency.autoPay = true;
+    while (s.date < '2027-02-03') expect(nextDay(s).moved).toBe(true);
+    expect(s.ledger.filter((l) => l.category === '사무실 임대료')).toHaveLength(1);
+    post(s, 'x', '스카우팅', -(s.agency.cash - 10), '테스트');
+    while (!blockers(s).length) nextDay(s);
+    expect(s.date).toBe('2027-03-01');
+    expect(s.agency.cash).toBe(10);
+    ledgerOk(s);
+  });
+  test('한 달 진행은 정산일이나 결정할 일에서 멈추고 계약을 대신 맺지 않는다', () => {
+    const s = start();
+    const first = advance(s, 'month');
+    expect(first.days).toBe(28);
+    expect(first.msg).toContain('월 정산');
+    expect(s.date).toBe('2027-02-01');
+    expect(advance(s, 'month').days).toBe(0);
+    decide(s);
+    advance(s, 'month');
+    expect(s.date).toBe('2027-03-01');
+    const p = own(s, (x) => x.status === '프로' && x.contract?.endYear === 2027 && x.nationality === '대한민국' && x.faService < 3);
+    while (s.date < '2027-12-01') { decide(s); advance(s, 'month'); }
+    // 연봉 협상은 자동으로 열리지만 승인 전에는 계약이 바뀌지 않는다
+    if (p.status === '프로') { expect(activeNeg(s, p.id)?.kind).toBe('연봉'); expect(p.nextContract).toBeNull(); expect(p.contract!.endYear).toBe(2027); }
     ledgerOk(s);
   });
   test('자금이 부족하면 지급되지 않고, 3회 연기하면 폐업한다', () => {
@@ -190,35 +222,32 @@ describe('영입', () => {
 });
 
 describe('구단 협상', () => {
-  test('연봉 협상: 검증, 상한, 이중 체결 방지', () => {
-    for (let seed = 1; seed <= 12; seed++) {
+  test('연봉 협상: 한 번 협상하고, 승인해야 체결되며, 이중 체결은 없다', () => {
+    let won1 = 0, lost = 0;
+    for (let seed = 1; seed <= 24; seed++) {
       const s = start(seed);
       const p = own(s, (x) => x.status === '프로' && x.contract?.endYear === 2026 && x.ovr > 60);
       const n = openNegotiation(s, p.id);
       if (typeof n === 'string') throw new Error(n);
       expect(openNegotiation(s, p.id)).toBe(n);
-      const o = n.offers[0];
-      expect(validateTerms(n, o, { salary: 100, years: 1, bonus: 0, incentive: 0 })).toBeTruthy();
-      expect(validateTerms(n, o, { salary: 5000.5, years: 1, bonus: 0, incentive: 0 })).toBeTruthy();
-      expect(validateTerms(n, o, { salary: 5000, years: 9, bonus: 0, incentive: 0 })).toBeTruthy();
-      expect(validateTerms(n, o, { salary: 5000, years: 1, bonus: 500, incentive: 0 })).toBeTruthy();
-      let prev = annual(o);
-      while (!o.final) {
-        const r = counter(s, n.id, o.teamId, { salary: Math.round(o.salary * 1.15), years: 1, bonus: 0, incentive: 0 });
-        expect(r.msg).not.toBe('');
-        expect(annual(o)).toBeGreaterThanOrEqual(prev);
-        expect(annual(o)).toBeLessThanOrEqual(o.ceiling * 1.02 + 100);
-        prev = annual(o);
-      }
+      const o = n.offers[0], before = annual(o);
+      const odds = (['safe', 'firm', 'bold'] as const).map((k) => pushOdds(o, pushTerms(n, o, k)));
+      expect(odds[0]).toBeGreaterThanOrEqual(odds[1]); expect(odds[1]).toBeGreaterThanOrEqual(odds[2]);
+      const want = annual(pushTerms(n, o, 'firm')), r1 = bargain(s, n.id, o.teamId, 'firm');
+      expect(annual(o)).toBe(r1.ok ? want : before);
+      if (r1.ok) won1++; else lost++;
+      expect(o.final).toBe(true);
+      expect(bargain(s, n.id, o.teamId, 'safe').ok).toBe(false);
+      expect(p.contract!.endYear).toBe(2026);
       const ok = consent(s, n, o).ok;
-      const r = signDeal(s, n.id, o.teamId);
-      expect(r.ok).toBe(ok);
+      expect(signDeal(s, n.id, o.teamId).ok).toBe(ok);
       if (ok) {
         expect(p.contract).toMatchObject({ salary: o.salary, startYear: 2027, endYear: 2027, teamId: p.teamId });
         expect(signDeal(s, n.id, o.teamId).ok).toBe(false);
         expect(availableKind(s, p)).toBeNull();
       }
     }
+    expect(won1).toBeGreaterThan(0); expect(lost).toBeGreaterThan(0);
   });
   test('소속이 아닌 선수는 협상할 수 없다', () => {
     const s = start();
@@ -241,6 +270,53 @@ describe('구단 협상', () => {
     expect(s.ledger.filter((l) => l.category === '계약금 수수료').reduce((a, l) => a + l.amount, 0)).toBe(feeOf(o.bonus, 5));
     expect(activeNeg(s, p.id)).toBeUndefined();
     ledgerOk(s);
+  });
+});
+
+describe('성장과 경영', () => {
+  test('신인의 잠재력은 부진해도 1년에 1까지만 떨어진다', () => {
+    const s = start();
+    const p = Object.values(s.players).find((x) => x.status === '프로' && x.pos === 'CF' && x.nationality === '대한민국')!;
+    p.birthYear = s.year - 20; p.ovr = 55;
+    p.bat = { g: 100, pa: 400, ab: 360, h: 60, d: 5, t: 0, hr: 1, r: 10, rbi: 10, bb: 20, so: 120, sb: 0, cs: 0, hbp: 0, sf: 0 } as unknown as typeof p.bat;
+    expect(perfOvr(p)!.v).toBeLessThan(50);
+    for (let i = 0; i < 300; i++) { p.pot = 80; shiftPotential(s, p); expect(p.pot).toBeGreaterThanOrEqual(79); expect(p.pot).toBeLessThanOrEqual(83); }
+    p.birthYear = s.year - 28; p.pot = 80; shiftPotential(s, p); expect(p.pot).toBe(80);
+  });
+  test('사무실 등급: 정원과 인건비가 바뀌고 명성은 등급마다 한 번만 오른다', () => {
+    const s = start();
+    expect(moveOffice(s, 1).ok).toBe(true);
+    expect(s.agency).toMatchObject({ office: 1, reputation: OFFICES[1].rep, cash: START_CASH - OFFICES[1].price });
+    moveOffice(s, 0); post(s, 'x', '광고 수수료', 10000, ''); moveOffice(s, 1);
+    expect(s.agency.reputation).toBe(OFFICES[1].rep);
+    expect(moveOffice(s, 3).ok).toBe(false);
+    ledgerOk(s);
+  });
+  test('선수 관리는 돈을 쓰지 않고, 광고 계약은 승인 전까지 입금되지 않는다', () => {
+    const s = start();
+    const list = Object.values(s.players).filter((x) => x.status === '프로' && x.nationality === '대한민국').sort((a, b) => b.fame - a.fame).slice(0, 12);
+    for (const p of list) { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; p.trust = 60; }
+    monthlyClients(s);
+    const ads = s.inbox.filter((i) => i.type === 'sponsor');
+    expect(ads.length).toBeGreaterThan(0);
+    expect(s.agency.cash).toBe(START_CASH);
+    expect(resolveInbox(s, ads[0].id, 'accept').ok).toBe(true);
+    expect(resolveInbox(s, ads[0].id, 'accept').ok).toBe(false);
+    expect(s.agency.cash).toBe(START_CASH + feeOf(ads[0].amount!, 15));
+    ledgerOk(s);
+  });
+  test('버전 3 저장: 직원은 전담팀으로 바뀌고 자금, 선수, 장부는 그대로다', () => {
+    const old = structuredClone(start()) as unknown as Record<string, unknown> & GameState;
+    old.version = 3;
+    Object.assign(old.agency, { staff: [{ id: 'f1', name: '김직원', role: '스카우터', skill: 60, salary: 300 }], candidates: [], goalAsk: true });
+    old.inbox.push({ id: 'i9', type: 'issue' as never, title: '', body: '', date: old.date, blocking: false, options: [] });
+    const s = upgrade(old);
+    expect(s.version).toBe(4);
+    expect(s.agency).not.toHaveProperty('staff');
+    expect(s.inbox.some((i) => i.id === 'i9')).toBe(false);
+    expect([s.agency.cash, s.players, s.ledger]).toEqual([old.agency.cash, old.players, old.ledger]);
+    expect(new Set(s.news.map((n) => n.id)).size).toBe(s.news.length);
+    nextDay(s);
   });
 });
 

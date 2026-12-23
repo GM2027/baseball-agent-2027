@@ -2,8 +2,8 @@
 import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
-import { activeNeg, annual, availableKind, consent, counter, openNegotiation, signDeal } from '../src/engine/negotiation';
-import { clients, weekday, tidy } from '../src/engine/util';
+import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, signDeal } from '../src/engine/negotiation';
+import { clients, weekday } from '../src/engine/util';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
@@ -14,8 +14,7 @@ export function decide(s: GameState) {
     if (it.type === 'bill') { if (!resolveInbox(s, it.id, 'pay').ok) resolveInbox(s, it.id, 'defer'); }
     else if (it.type === 'negDeadline') {
       if (!resolveInbox(s, it.id, 'accept').ok) resolveInbox(s, it.id, it.options[1].id);
-    } else if (it.type === 'issue') { if (!resolveInbox(s, it.id, 'talk').ok) continue; }
-    else resolveInbox(s, it.id, it.options[0].id);
+    } else resolveInbox(s, it.id, it.options[0].id);
   }
 }
 
@@ -27,14 +26,7 @@ export function negotiate(s: GameState) {
     if (typeof n === 'string') continue;
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0];
     if (!o) continue;
-    for (let i = 0; i < 4 && !o.final && annual(o) < n.want; i++) {
-      const k = Math.min(1.25, (n.want * 1.05) / annual(o));
-      const rookie = n.kind === '신인';
-      counter(s, n.id, o.teamId, {
-        salary: rookie ? o.salary : tidy(o.salary * k), years: o.years, incentive: o.incentive,
-        bonus: rookie ? tidy(o.bonus * k) : n.kind === 'FA' || n.kind === '다년' || n.kind === '해외' ? tidy(o.bonus * k) : 0,
-      });
-    }
+    if (!o.final) bargain(s, n.id, o.teamId, consent(s, n, o).ok ? 'safe' : 'firm');
     if (consent(s, n, o).ok) signDeal(s, n.id, o.teamId);
   }
 }

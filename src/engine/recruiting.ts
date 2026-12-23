@@ -2,7 +2,7 @@
 import type { GameState, Player, ScoutMission } from './types';
 import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, OFFICES, REPORT_COST } from './data/config';
 import {
-  addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, pick, range, rnd, staffSkill, won,
+  addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, pick, range, rnd, teamSkill, won,
 } from './util';
 import { agencyDemand } from './value';
 import { canPay, post } from './finance';
@@ -49,7 +49,7 @@ export function recruitChance(s: GameState, p: Player, fee: number, years: numbe
   let x: number;
   if (p.agencyId === 'me') x = 12 + (p.trust - 45) * 0.55 + clamp((rep - demand) * 0.2, -10, 8);
   else {
-    x = 11 + rep + staffSkill(s, '홍보 담당자') * 0.07 + DIFF[s.difficulty].recruit + effect.recruit(s, p) - demand;
+    x = 11 + rep + teamSkill(s) * 0.07 + DIFF[s.difficulty].recruit + effect.recruit(s, p) - demand;
     if (p.agencyId) x -= p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 16;
     if (p.scout >= 60) x += 3;
     if (p.priority === '에이전시 명성') x += clamp((rep - demand) * 0.2, -6, 6);
@@ -172,18 +172,18 @@ export function scoutReport(s: GameState, pid: string): Result {
   if (!canPay(s, REPORT_COST)) return no('자금이 부족합니다.');
   s.agency.ap--;
   post(s, `report:${nextId(s, 'r')}`, '스카우팅', -REPORT_COST, `${p.name} 스카우팅 리포트`, p.id);
-  p.scout = Math.min(100, Math.round(p.scout + 45 + staffSkill(s, '스카우터') * 0.35 + effect.report(s)));
+  p.scout = Math.min(100, Math.round(p.scout + 45 + teamSkill(s) * 0.35 + effect.report(s)));
   learn(s, 'scout', 0.12);
   return { ok: true, msg: `${p.name} 리포트를 갱신했습니다. (정확도 ${p.scout}%)` };
 }
 
-export const missionLimit = (s: GameState) => 1 + s.agency.staff.filter((x) => x.role === '스카우터').length;
+export const missionLimit = (s: GameState) => 1 + s.agency.office;
 export function startMission(s: GameState, focus: ScoutMission['focus']): Result {
   if (s.missions.length >= missionLimit(s)) return no('동시에 진행할 수 있는 발굴 수를 넘었습니다.');
   if (s.agency.ap < 2) return no('활동력 2가 필요합니다.');
   if (!canPay(s, MISSION_COST)) return no('자금이 부족합니다.');
   s.agency.ap -= 2;
-  const q = Math.min(100, staffSkill(s, '스카우터') + effect.mission(s));
+  const q = Math.min(100, teamSkill(s) + effect.mission(s));
   learn(s, 'scout', 0.35);
   const id = nextId(s, 'm');
   post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 유망주 발굴`);

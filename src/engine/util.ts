@@ -1,4 +1,5 @@
 import type { GameState, NewsCategory, Player } from './types';
+import { OFFICES } from './data/config';
 
 type Rng = { rng: number };
 
@@ -47,6 +48,12 @@ export const diffDays = (from: string, to: string) => Math.round((toMs(to) - toM
 export const weekday = (d: string) => new Date(toMs(d)).getUTCDay();
 export const addYears = (d: string, n: number) =>
   `${Number(d.slice(0, 4)) + n}${d.slice(4) === '-02-29' ? '-02-28' : d.slice(4)}`;
+/** 한 달 뒤 같은 날. 없는 날짜면 그달의 마지막 날 */
+export function addMonth(d: string): string {
+  const [y, m, day] = d.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10);
+}
 export const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 export const fmtShort = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
 export const fmtDate = (d: string) => `${Number(d.slice(0, 4))}년 ${fmtShort(d)}`;
@@ -72,11 +79,8 @@ export const ageOf = (s: { year: number }, p: Player) => s.year - p.birthYear;
 export const clubOf = (p: Player) => p.teamId ?? p.overseas ?? null;
 export const isPitcher = (p: { pos: string }) => p.pos === 'SP' || p.pos === 'RP';
 export const clients = (s: GameState) => Object.values(s.players).filter((p) => p.agencyId === 'me' && p.status !== '은퇴');
-/** 같은 직군의 두 번째 직원부터는 효과가 줄어든다 */
-export const staffSkill = (s: GameState, role: string) => {
-  const list = s.agency.staff.filter((x) => x.role === role).map((x) => x.skill).sort((a, b) => b - a);
-  return Math.min(100, list.reduce((sum, v, i) => sum + v / (1 + i * 2), 0));
-};
+/** 전담팀 실력. 사무실 등급에 따라 자동으로 정해진다. */
+export const teamSkill = (s: { agency: { office: number } }) => OFFICES[s.agency.office].team;
 
 /** 한글 조사. 받침 유무에 따라 고른다. 예: josa('김민수', '이/가') → 김민수가 */
 export function josa(word: string, pair: string): string {

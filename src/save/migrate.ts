@@ -12,7 +12,7 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 4로 올릴 때: 3: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 5로 올릴 때: 4: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 1 → 2: 에이전트 능력치. 효과가 0인 기준값을 주어 기존 게임의 균형을 바꾸지 않는다
@@ -21,6 +21,16 @@ const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   2: (s) => {
     if (isObj(s.players)) for (const p of Object.values(s.players)) if (isObj(p) && isObj(p.school) && typeof p.school.name === 'string') p.school.name = SCHOOLS[p.school.name] ?? p.school.name;
     if (Array.isArray(s.news)) for (const n of s.news) if (isObj(n)) for (const k of ['title', 'body']) if (typeof n[k] === 'string') n[k] = n[k].replace(SCHOOL_RE, (x) => SCHOOLS[x]);
+  },
+  // 3 → 4: 직원 고용이 사무실 등급별 전담팀으로 바뀌었다. 자금, 선수, 계약, 기록은 건드리지 않는다
+  3: (s) => {
+    const a = s.agency;
+    if (isObj(a)) {
+      const had = Array.isArray(a.staff) && a.staff.length;
+      delete a.staff; delete a.candidates; delete a.goalAsk;
+      if (had && Array.isArray(s.news) && isNum(s.seq)) s.news.unshift({ id: `n${++(s.seq as number)}`, date: s.date, category: '에이전시', title: '직원들이 사무실 전담팀으로 합류', body: '직원을 한 명씩 고용하는 대신 사무실 등급에 맞는 전담팀이 영입, 협상, 스카우팅, 선수 관리를 돕는다. 인건비는 월 정산에 포함된다.', mine: true, read: false });
+    }
+    if (Array.isArray(s.inbox)) s.inbox = s.inbox.filter((i) => !(isObj(i) && i.type === 'issue'));
   },
 };
 

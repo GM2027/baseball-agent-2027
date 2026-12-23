@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import type { GameState, Player } from '../src/engine/types';
 import { newGame } from '../src/engine/newGame';
 import { nextDay } from '../src/engine/advance';
-import { annual, availableKind, activeNeg, createNegotiation, openNegotiation, signDeal, validateTerms } from '../src/engine/negotiation';
+import { annual, availableKind, activeNeg, createNegotiation, openNegotiation, pushTerms, signDeal } from '../src/engine/negotiation';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
 import { leagueOf, OVERSEAS_CLUBS } from '../src/engine/data/overseas';
 import { TEAMS } from '../src/engine/data/teams';
@@ -54,7 +54,7 @@ describe('해외 구단 계약', () => {
     expect(n.kind).toBe('해외');
     expect(n.offers.every((o) => leagueOf(o.teamId) && o.salary >= leagueOf(o.teamId)!.min && annual(o) <= o.ceiling)).toBe(true);
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0], L = leagueOf(o.teamId)!;
-    expect(validateTerms(n, o, { salary: L.min - 1, years: 1, bonus: 0, incentive: 0 })).toContain('최저 연봉');
+    for (const k of ['safe', 'firm', 'bold'] as const) { const t = pushTerms(n, o, k); expect(t.salary).toBeGreaterThanOrEqual(L.min); expect(t.years).toBeLessThanOrEqual(o.maxYears); }
     const cash = s.agency.cash;
     o.years = 1;
     expect(signDeal(s, n.id, o.teamId)).toMatchObject({ ok: true });

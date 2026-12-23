@@ -3,7 +3,7 @@ import type { GameState, Look, Player } from './types';
 import { ageOf, hash01 } from './util';
 
 /** public/face 에 있는 얼굴 수. y = 젊은 선수, v = 베테랑. 파일을 추가하면 숫자만 늘리면 된다. */
-export const FACE_COUNT = { y: 61, v: 48 };
+export const FACE_COUNT = { y: 97, v: 72 };
 /** 뺀 얼굴. 원본에 몸이 없어 유니폼 마스크를 만들 수 없다. 남은 얼굴의 번호는 바꾸지 않는다. */
 export const REMOVED_FACES = new Set(['y025', ...Array.from({ length: 12 }, (_, i) => `y0${38 + i}`)]);
 const ids = (k: 'y' | 'v') => Array.from({ length: FACE_COUNT[k] }, (_, i) => `${k}${String(i + 1).padStart(3, '0')}`).filter((id) => !REMOVED_FACES.has(id));

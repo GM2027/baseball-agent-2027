@@ -80,7 +80,7 @@ export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}):
   }
 }
 
-/* 새 게임: 프롤로그가 끝나거나 건너뛰면 대시보드로 들어간다. savedAt이 null이면 아직 저장되지 않은 게임이다. */
+/* 새 게임: 프롤로그가 끝나거나 건너뛰면 에이전시 화면으로 들어간다. savedAt이 null이면 아직 저장되지 않은 게임이다. */
 let introSaved: string | null = null;
 export function playIntro(g: GameState, savedAt: string | null) { introSaved = savedAt; set({ intro: g }); }
 export function enterIntro() {
@@ -119,16 +119,20 @@ export async function manualSave(slot: number): Promise<boolean> {
 }
 
 /* ---------- 해시 라우팅: 뒤로 가기로 선수 창이 닫힌다 ---------- */
-export type View = 'home' | 'clients' | 'market' | 'nego' | 'scout' | 'league' | 'agency' | 'news' | 'settings';
+export type View = 'home' | 'clients' | 'scout' | 'nego' | 'news' | 'settings';
+export type CardTab = 'info' | 'record' | 'deal';
+/** v1.3까지의 화면 주소 */
+const MOVED: Record<string, View> = { market: 'scout', league: 'news', agency: 'home' };
 const read = () => (typeof location === 'undefined' ? '' : location.hash);
+const parts = () => read().replace(/^#\/?/, '').split('/');
 const hashSub = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); };
-export function useRoute(): { view: View; player: string | null } {
-  const [v, p] = useSyncExternalStore(hashSub, read).replace(/^#\/?/, '').split('/');
-  return { view: (v || 'home') as View, player: p || null };
+export function useRoute(): { view: View; player: string | null; tab: CardTab } {
+  const [v, p, t] = useSyncExternalStore(hashSub, read).replace(/^#\/?/, '').split('/');
+  return { view: MOVED[v] ?? ((v || 'home') as View), player: p || null, tab: t === 'deal' || t === 'record' ? t : 'info' };
 }
 export const go = (v: View) => { location.hash = `/${v}`; window.scrollTo(0, 0); };
-export const openPlayer = (id: string) => { const v = read().replace(/^#\/?/, '').split('/')[0] || 'home'; location.hash = `/${v}/${id}`; };
-export const closePlayer = () => { const v = read().replace(/^#\/?/, '').split('/')[0] || 'home'; location.hash = `/${v}`; };
+export const openPlayer = (id: string, tab?: CardTab) => { location.hash = `/${parts()[0] || 'home'}/${id}${tab ? `/${tab}` : ''}`; };
+export const closePlayer = () => { location.hash = `/${parts()[0] || 'home'}`; };
 
 export function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));

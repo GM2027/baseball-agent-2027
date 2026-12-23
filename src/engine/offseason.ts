@@ -7,8 +7,8 @@ import { avg, era, ops, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { feeOf, post, summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
-import { activeNeg, npcSign } from './negotiation';
-import { standings, setSquad, makeSchedule } from './season';
+import { activeNeg, npcSign, sweeten } from './negotiation';
+import { standings, setSquad, makeSchedule, shiftPotential } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { myRank, ranking } from './rivals';
@@ -138,7 +138,7 @@ export function runDraft(s: GameState) {
       if (r === 1) first.push(`${i + 1}. ${p.name}(${teamName(tid)})`);
       if (p.agencyId === 'me') {
         addReputation(s, r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5);
-        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, '10월 31일까지 계약 협상 메뉴에서 신인 계약을 맺을 수 있습니다.', { playerId: p.id, teamId: tid });
+        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, '구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.', { playerId: p.id, teamId: tid });
       }
     });
   }
@@ -272,6 +272,8 @@ export function salaryDeadline(s: GameState, open: (pid: string) => unknown) {
     const n = activeNeg(s, p.id);
     if (!n || s.inbox.some((i) => i.negId === n.id && i.type === 'negDeadline')) continue;
     const o = n.offers[0];
+    // 마감을 넘긴 뒤에는 달마다 구단이 조금 나은 조건을 들고 온다
+    if (s.date.slice(5) !== '01-31') sweeten(s, n, o);
     s.inbox.unshift({
       id: nextId(s, 'i'), type: 'negDeadline', blocking: true, date: s.date, playerId: p.id, negId: n.id, title: `${p.name} 연봉 협상 마감`,
       body: `${teamName(o.teamId)}의 현재 제안은 연봉 ${won(o.salary)}입니다. 미계약 상태로 두면 경기에 출전할 수 없고 연봉도 지급되지 않습니다.`,
@@ -323,7 +325,7 @@ export function rollover(s: GameState) {
     if (p.nextContract && p.nextContract.startYear <= s.year) { p.contract = p.nextContract; p.nextContract = null; }
     if (p.school) p.school.grade++;
     if (p.status === '프로') p.goal ??= pickGoal(s, p);
-    if (ageOf(s, p) <= 25 && p.status !== '은퇴') p.pot = Math.round(clamp(p.pot + gauss(s, -0.2, 1.6), p.ovr, 97));
+    shiftPotential(s, p);
     delete p.psBat; delete p.psPit; delete p.lastPitch;
   }
   s.post = null;

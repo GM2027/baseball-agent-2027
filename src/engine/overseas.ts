@@ -3,14 +3,14 @@ import type { BatRatings, ClubOffer, GameState, PitRatings, Player } from './typ
 import { LEAGUES, OVERSEAS_CLUBS, leagueOf, type LeagueId } from './data/overseas';
 import { teamName } from './data/teams';
 import {
-  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, range, staffSkill, tidy, weekday, won,
+  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
 } from './util';
 import { marketSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
 import { quickBat, quickPit } from './sim';
 import { feeOf, post } from './finance';
 import { effect } from './founding';
-import { createNegotiation, npcOverseas } from './negotiation';
+import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -31,11 +31,11 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
   const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09)) * power;
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
-  const total = ceiling * range(s, 0.76, 0.88) * years;
+  const total = ceiling * range(s, ...FIRST_OFFER) * years;
   const salary = Math.max(L.min, tidy((total * 0.88) / years));
   return {
     teamId: clubId, interest, salary, years, bonus: Math.max(0, tidy(total - salary * years)), incentive: 0, ceiling: Math.round(Math.max(ceiling, salary * 1.04)), maxYears,
-    patience: 3 + (staffSkill(s, '계약 담당자') >= 60 ? 1 : 0), final: false, agreed: false, expires: addDays(s.date, Math.round(range(s, 20, 40))),
+    final: false, agreed: false, expires: addDays(s.date, Math.round(range(s, 20, 40))),
   };
 }
 
@@ -60,7 +60,7 @@ export function postingBlock(s: GameState, p: Player): string | null {
 }
 export function postingChance(s: GameState, p: Player): number {
   const left = Math.max(0, (p.contract?.endYear ?? s.year) - s.year);
-  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + staffSkill(s, '계약 담당자') / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0), 0.15, 0.92);
+  return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + teamSkill(s) / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0), 0.15, 0.92);
 }
 export function requestPosting(s: GameState, pid: string): Result {
   const p = s.players[pid];

@@ -1,18 +1,15 @@
-/** 프롤로그 시네마틱과 첫 영입 목표 선택 */
+/** 프롤로그 시네마틱 */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FirstGoal, GameState } from '../engine/types';
-import { GOALS, setFirstGoal } from '../engine/founding';
+import type { GameState } from '../engine/types';
 import { fmtDate } from '../engine/util';
 import { AgencyLogo } from './Brand';
-import { Modal } from './parts';
 import { endBgm, muteBgm, startBgm } from './prologueBgm';
-import { act, endIntro, enterIntro, go } from './store';
-import { presetMarket } from './Screens';
+import { endIntro, enterIntro } from './store';
 
 const src = (f: string) => `${import.meta.env.BASE_URL}${f}.webp`;
 const FILES = ['prologue/field', 'prologue/office', 'prologue/talent', 'prologue/contract', 'prologue/night', 'prologue/logo'];
 let ready: Promise<unknown> | null = null;
-/** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 창립 보고서 단계에서 미리 부른다. */
+/** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 새 게임 화면을 열 때 미리 부른다. */
 export function preloadPrologue() {
   ready ??= Promise.all(FILES.map((f) => { const m = new Image(); m.src = src(f); return m.decode().catch(() => undefined); }));
   return ready;
@@ -60,19 +57,3 @@ export function Intro({ g }: { g: GameState }) {
   );
 }
 
-const PATHS: Record<FirstGoal, () => void> = {
-  prospect: () => go('scout'),
-  free: () => { presetMarket({ status: '무소속' }); go('market'); },
-  pro: () => { presetMarket({ status: '프로' }); go('market'); },
-};
-export const goToGoal = (k: FirstGoal) => PATHS[k]();
-export function GoalAsk() {
-  const pick = (k: FirstGoal | null) => { act((s) => { setFirstGoal(s, k); }); if (k) goToGoal(k); };
-  return (
-    <Modal label="첫 영입 목표" onClose={() => pick(null)}>
-      <div className="dbody"><h2>첫 영입 목표를 정하세요</h2><p className="sub">목표에 맞는 화면으로 안내합니다. 선수와의 계약은 직접 제안해야만 이뤄지며, 목표를 이루면 명성이 오릅니다.</p>
-        <div className="goals">{(Object.keys(GOALS) as FirstGoal[]).map((k) => <button key={k} className="goal" onClick={() => pick(k)}><b>{GOALS[k].label}</b><span className="sub small">{GOALS[k].desc}</span></button>)}</div></div>
-      <div className="dfoot"><button className="btn" onClick={() => pick(null)}>목표 없이 시작</button></div>
-    </Modal>
-  );
-}

@@ -3,7 +3,7 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
 export type AgentSkills = Record<SkillKey, number>;
@@ -159,10 +159,7 @@ export interface Player {
   form: number;
   /** 구단 면담 등으로 얻은 기용 가산점의 만료일 */
   favorUntil?: string;
-  trainUntil?: string;
-  rehabFor?: string;
   lastMeeting?: string;
-  lastSponsorPitch?: string;
   /** 스카우팅 정확도 0~100 */
   scout: number;
   favKnown: boolean;
@@ -210,16 +207,11 @@ export interface RivalAgency {
   style: AgencyStyle;
 }
 
-export type StaffRole = '스카우터' | '계약 담당자' | '홍보 담당자';
-export interface Staff { id: string; name: string; role: StaffRole; skill: number; salary: number; hiredOn?: string }
-
 export interface Agency {
   name: string;
   cash: number;
   reputation: number;
   office: number;
-  staff: Staff[];
-  candidates: Staff[];
   /** 이번 주 남은 활동력 */
   ap: number;
   overdue: number;
@@ -231,8 +223,8 @@ export interface Agency {
   philosophy?: Philosophy;
   firstGoal?: FirstGoal;
   firstGoalDone?: boolean;
-  /** 첫 진입 때 영입 목표를 물어봐야 하는 상태 */
-  goalAsk?: boolean;
+  /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
+  autoPay?: boolean;
 }
 
 export type LedgerCategory =
@@ -260,7 +252,7 @@ export interface ClubOffer {
   /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
   ceiling: number;
   maxYears: number;
-  patience: number;
+  /** 협상을 이미 한 번 마쳐 더 바꿀 수 없는 제안 */
   final: boolean;
   /** 우리 요구를 구단이 수용한 상태 */
   agreed: boolean;
@@ -283,7 +275,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'issue' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice';
 export interface InboxItem {
   id: string;
   type: InboxType;

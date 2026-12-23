@@ -11,11 +11,12 @@ export const FEE_MAX = 10;
 /** 1군 엔트리 구성 */
 export const FIRST_SQUAD = { SP: 5, RP: 8, C: 2, IF: 7, OF: 6 } as const;
 
+/** 사무실 등급. crew는 전담팀 인원, wage는 전담팀 월 인건비, team은 전담팀 실력(영입·협상·스카우팅·관리에 자동 반영), rep은 처음 입주할 때 오르는 명성 */
 export const OFFICES = [
-  { name: '소형 사무실', rent: 80, staff: 2, clients: 15, price: 0 },
-  { name: '중형 사무실', rent: 280, staff: 5, clients: 28, price: 4000 },
-  { name: '대형 오피스', rent: 1200, staff: 10, clients: 45, price: 25000 },
-  { name: '프리미엄 사옥', rent: 3500, staff: 20, clients: 80, price: 100000 },
+  { name: '소형 사무실', rent: 80, crew: 0, wage: 0, team: 0, clients: 15, price: 0, rep: 0 },
+  { name: '중형 사무실', rent: 280, crew: 3, wage: 250, team: 45, clients: 28, price: 4000, rep: 3 },
+  { name: '대형 오피스', rent: 1200, crew: 8, wage: 1200, team: 65, clients: 45, price: 25000, rep: 6 },
+  { name: '프리미엄 사옥', rent: 3500, crew: 16, wage: 3200, team: 85, clients: 80, price: 100000, rep: 10 },
 ] as const;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */
 export const CARE_COST = 5;
@@ -29,5 +30,3 @@ export const DIFF: Record<Difficulty, { label: string; desc: string; recruit: nu
 export const BASE_AP = 10;
 export const REPORT_COST = 20;
 export const MISSION_COST = 100;
-export const TRAIN_COST = 200;
-export const REHAB_COST = 300;

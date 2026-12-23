@@ -4,7 +4,7 @@ import { FIRST_SQUAD } from './data/config';
 import { TEAMS, teamName, teamShort } from './data/teams';
 import { addDays, addNews, addTrust, ageOf, chance, clamp, clubOf, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
-import { calcOvr } from './value';
+import { calcOvr, perfOvr } from './value';
 import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
 
 /* ---------- 정규시즌 일정: 팀당 144경기, 상대별 16경기 ---------- */
@@ -138,18 +138,22 @@ export function refreshOvr(s: GameState, p: Player) {
   p.ovr = Math.round(calcOvr(p.pos, p.ratings));
   if (p.pot < p.ovr || ageOf(s, p) >= 31) p.pot = p.ovr;
 }
+/** 훈련은 구단이 맡는다. 나이, 잠재력, 출전 기회, 부상, 성적에 따라 매달 능력치가 변한다. */
 export function monthlyGrowth(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.status === '은퇴') continue;
     const age = ageOf(s, p);
+    const perf = perfOvr(p);
+    // 성적이 능력치보다 좋으면 1보다 크다. 표본이 적으면 1에 가깝다
+    const play = perf ? clamp(1 + (perf.v - p.ovr) * 0.015 * perf.w, 0.85, 1.2) : 1;
     let delta = 0;
     if (age <= 30) {
       const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
-      const cond = p.injury ? 0.3 : p.trainUntil && p.trainUntil >= addDays(s.date, -30) ? 1.5 : 1;
-      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * cond * (p.personality === '성실' ? 1.1 : 1) * range(s, 0.3, 1.7);
+      // 어린 선수는 2군에서도 자라지만, 24세부터는 1군 경험이 필요하다
+      const chanceF = p.status !== '프로' ? 1 : p.squad === '1군' ? 1.1 : age <= 23 ? 1 : 0.8;
+      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * range(s, 0.3, 1.7);
     } else if (age >= 32) {
-      delta = -(age - 31) * 0.065 * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1) * range(s, 0, 2);
-      if (p.trainUntil && p.trainUntil >= addDays(s.date, -30)) delta *= 0.5;
+      delta = -(age - 31) * 0.065 * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1) * (p.injury ? 1.2 : 1) * (2 - play) * range(s, 0, 2);
     }
     const r = p.ratings as unknown as Record<string, number>;
     for (const k of Object.keys(r)) {
@@ -159,8 +163,17 @@ export function monthlyGrowth(s: GameState) {
     }
     const before = p.ovr;
     refreshOvr(s, p);
-    if (p.agencyId === 'me' && p.ovr >= before + 2) addNews(s, '선수', `${p.name}, 눈에 띄는 성장`, `훈련 성과로 능력치가 ${before}에서 ${p.ovr}(으)로 올랐다.`, { playerId: p.id });
+    if (p.agencyId === 'me' && p.ovr >= before + 2) addNews(s, '선수', `${p.name}, 눈에 띄는 성장`, `능력치가 ${before}에서 ${p.ovr}(으)로 올랐다.`, { playerId: p.id });
   }
+}
+
+/** 새해의 잠재력 변화. 23세 이하는 부진해도 1년에 1까지만 떨어진다. */
+export function shiftPotential(s: GameState, p: Player) {
+  const age = ageOf(s, p);
+  if (age > 25 || p.status === '은퇴') return;
+  const perf = perfOvr(p);
+  const d = gauss(s, 0, 1.4) + (perf ? clamp((perf.v - p.ovr) * 0.12, -1, 1.5) * perf.w : 0);
+  p.pot = Math.round(clamp(p.pot + clamp(d, age <= 23 ? -1 : -2, 3), p.ovr, 97));
 }
 
 /* ---------- 순위와 포스트시즌 ---------- */

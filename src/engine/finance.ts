@@ -37,12 +37,13 @@ export function payCommissions(s: GameState) {
   }
 }
 
-/** 본사 지역과 경영 철학을 반영한 월 임대료 (난이도 배율 제외) */
-export const rentOf = (s: GameState, level: number) => Math.round(OFFICES[level].rent * rentFactor(s.agency.region, s.agency.philosophy));
+/** 본사 지역과 난이도를 반영한 월 임대료 */
+export const rentOf = (s: GameState, level: number) => Math.round(OFFICES[level].rent * rentFactor(s.agency.region, s.agency.philosophy) * DIFF[s.difficulty].cost);
+/** 전담팀 월 인건비 */
+export const wageOf = (s: GameState, level: number) => Math.round(OFFICES[level].wage * DIFF[s.difficulty].cost);
 export function monthlyCosts(s: GameState) {
   const f = DIFF[s.difficulty].cost;
-  const rent = Math.round(OFFICES[s.agency.office].rent * rentFactor(s.agency.region, s.agency.philosophy) * f);
-  const staff = s.agency.staff.reduce((n, x) => n + x.salary, 0);
+  const rent = rentOf(s, s.agency.office), staff = wageOf(s, s.agency.office);
   const care = Math.round(clients(s).reduce((n, p) => n + CARE_COST + p.fame * 0.4, 0) * f * careFactor(s.agency.philosophy));
   return { rent, staff, care, total: rent + staff + care };
 }
@@ -50,7 +51,7 @@ export function expectedMonthlyFee(s: GameState) {
   return clients(s).reduce((n, p) => n + (isPaid(s, p) && p.agent ? feeOf(p.contract!.salary, p.agent.fee) / 10 : 0), 0);
 }
 
-/** 매월 1일 청구서 발행. 실제 출금은 사용자가 승인할 때만 일어난다. */
+/** 매월 1일 정산서 발행. 출금은 사용자가 승인하거나, 사용자가 자동 승인을 직접 켜 둔 때에만 일어난다. */
 export function issueBill(s: GameState) {
   const ym = s.date.slice(0, 7);
   if (s.done[`bill:${ym}`]) return;
@@ -58,17 +59,19 @@ export function issueBill(s: GameState) {
   const c = monthlyCosts(s);
   const late = s.agency.overdue ? Math.ceil(s.agency.overdue * 0.05) : 0;
   const total = c.total + s.agency.overdue + late;
-  const lines = [`임대료 ${won(c.rent)}`, `직원 급여 ${won(c.staff)}`, `선수 관리비 ${won(c.care)}`];
+  const lines = [`임대료 ${won(c.rent)}`, `인건비 ${won(c.staff)}`, `선수 관리비 ${won(c.care)}`];
   if (s.agency.overdue) lines.push(`미납금 ${won(s.agency.overdue)}`, `연체료 ${won(late)}`);
-  s.inbox.unshift({
+  const it: InboxItem = {
     id: nextId(s, 'i'), type: 'bill', blocking: true, date: s.date, amount: total,
-    title: `${Number(ym.slice(5))}월 운영비 결재`, body: lines.join(' · '),
+    title: `${Number(ym.slice(5))}월 정산`, body: lines.join(' · '),
     data: { ym, rent: c.rent, staff: c.staff, care: c.care, overdue: s.agency.overdue, late },
     options: [
       { id: 'pay', label: `${won(total)} 지급`, primary: true },
       { id: 'defer', label: '지급 연기', hint: '명성 하락, 다음 달 연체료 5%. 3개월 연속 연기하면 폐업합니다.' },
     ],
-  });
+  };
+  if (s.agency.autoPay && !s.agency.overdue && canPay(s, total)) resolveBill(s, it, 'pay');
+  else s.inbox.unshift(it);
 }
 
 export function resolveBill(s: GameState, it: InboxItem, option: string): string | null {
@@ -79,7 +82,7 @@ export function resolveBill(s: GameState, it: InboxItem, option: string): string
     if (!canPay(s, total)) return `자금이 ${won(total - s.agency.cash)} 부족합니다. 지급을 연기하거나 비용을 줄여야 합니다.`;
     // 이월된 미납금은 최초 발생 항목 대신 하나의 줄로 정산한다
     post(s, `rent:${ym}`, '사무실 임대료', -Number(d.rent), `${ym} 임대료`);
-    post(s, `wage:${ym}`, '직원 급여', -Number(d.staff), `${ym} 급여`);
+    post(s, `wage:${ym}`, '직원 급여', -Number(d.staff), `${ym} 인건비`);
     post(s, `care:${ym}`, '선수 관리비', -Number(d.care), `${ym} 선수 관리비`);
     post(s, `overdue:${ym}`, '연체료', -(Number(d.overdue) + Number(d.late)), `이월 미납금 ${won(Number(d.overdue))} + 연체료 ${won(Number(d.late))}`);
     s.agency.overdue = 0;

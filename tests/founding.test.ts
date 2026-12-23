@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, validateNewGame, type NewGameOptions } from '../src/engine/newGame';
-import { budget, checkFirstGoal, effect, learn, neutralSkills, OFFICE_REP, ORIGINS, setFirstGoal } from '../src/engine/founding';
-import { CAPITALS } from '../src/engine/founding';
-import { DIFF, OFFICES } from '../src/engine/data/config';
-import { monthlyCosts } from '../src/engine/finance';
+import { checkFirstGoal, effect, gradeOf, learn, neutralSkills, nextGrade, ORIGINS, setFirstGoal } from '../src/engine/founding';
+import { monthlyCosts, rentOf } from '../src/engine/finance';
 import { recruitChance } from '../src/engine/recruiting';
 import { advance } from '../src/engine/advance';
 import { exportRoster } from '../src/engine/rosterPatch';
@@ -13,33 +11,17 @@ import { SAVE_VERSION } from '../src/engine/types';
 import { COLLEGES, HIGH_SCHOOLS } from '../src/engine/data/names';
 
 const base: NewGameOptions = { agentName: '창립', agentAge: 40, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 7 };
-const full: NewGameOptions = { ...base, origin: 'front', hometown: '부산', region: '부산', office: 2, philosophy: 'lean', capital: 150000, startClients: 5, startRep: 25, color: '#1f4e8c', logo: 'm3' };
 
 describe('창립 설정', () => {
-  it('선택한 값이 엔진에 반영되고 시설비는 장부에 한 번만 남는다', () => {
-    const s = newGame(full);
-    expect(s.agency.cash).toBe(150000 - OFFICES[2].price);
-    expect(s.ledger.map((l) => l.amount)).toEqual([-OFFICES[2].price]);
-    expect(s.agency.reputation).toBe(25 + OFFICE_REP[2]);
-    expect(clients(s)).toHaveLength(5);
-    expect(clients(s).every((p) => p.agent && p.nationality === '대한민국' && p.status === '프로')).toBe(true);
+  it('고른 값이 반영되고, 누구나 같은 조건에서 시작한다', () => {
+    const s = newGame({ ...base, origin: 'front', region: '부산', color: '#1f4e8c', logo: 'a3' });
     expect(s.agent.skills).toEqual(ORIGINS.front.skills);
+    expect(s.agency).toMatchObject({ region: '부산', color: '#1f4e8c', logo: 'a3', cash: 5000, reputation: 0, office: 0 });
+    expect(clients(s)).toHaveLength(0);
+    expect(s.ledger).toHaveLength(0);
     expect(s.date).toBe('2027-01-04');
-  });
-  it('초기 선수 수는 시드와 명성에 관계없이 지켜진다', () => {
-    for (const seed of [1, 2, 3]) for (const startClients of [1, 3, 5]) expect(clients(newGame({ ...base, seed, startClients }))).toHaveLength(startClients);
-  });
-  it('시설비와 고정비를 낼 수 없는 자본금은 거부한다', () => {
-    expect(validateNewGame({ ...base, office: 1, capital: 3000 })).toContain('자본금');
-    expect(validateNewGame({ ...base, office: 3, capital: 30000 })).toContain('자본금');
-    for (const difficulty of ['easy', 'normal', 'hard'] as const) for (let office = 0; office < 4; office++) for (const region of ['서울', '광주']) {
-      expect(CAPITALS.some((capital) => budget({ difficulty, office, region, capital, startClients: 5 }).ok)).toBe(true);
-    }
-  });
-  it('예상 고정비는 첫 달 실제 비용보다 적지 않다', () => {
-    const s = newGame(full);
-    expect(budget(full).monthly).toBeGreaterThanOrEqual(monthlyCosts(s).total);
-    expect(monthlyCosts(s).total).toBeLessThan(OFFICES[2].rent * DIFF.normal.cost + 100);
+    expect(monthlyCosts(s).total).toBe(rentOf(s, 0));
+    expect(validateNewGame({ ...base, region: '없는 곳' })).toBeTruthy();
   });
   it('인맥이 좋을수록 영입 확률이 높고, 기준 능력치는 효과가 없다', () => {
     const s = newGame(base);
@@ -58,11 +40,14 @@ describe('창립 설정', () => {
     for (let i = 0; i < 5000; i++) learn(s, 'nego', 5);
     expect(s.agent.skills.nego).toBeLessThanOrEqual(99);
   });
+  it('회사 등급은 명성에 따라 오른다', () => {
+    expect([0, 8, 45, 100].map(gradeOf)).toEqual(['무명 에이전시', '신생 에이전시', '전국구 에이전시', '업계 최정상']);
+    expect(nextGrade(0)).toEqual({ name: '신생 에이전시', need: 8 });
+    expect(nextGrade(90)).toBeNull();
+  });
   it('첫 목표를 골라도 선수가 자동으로 계약되지 않고, 보상은 한 번만 준다', () => {
     const s = newGame({ ...base, origin: 'rookie' });
-    expect(s.agency.goalAsk).toBe(true);
     setFirstGoal(s, 'pro');
-    expect(s.agency.goalAsk).toBeUndefined();
     advance(s, 'week');
     expect(clients(s)).toHaveLength(0);
     const p = Object.values(s.players).find((x) => x.status === '프로')!, rep = s.agency.reputation;
@@ -72,10 +57,9 @@ describe('창립 설정', () => {
     checkFirstGoal(s, p);
     expect(s.agency.reputation).toBe(after);
   });
-  it('로스터 패치로 시작해도 초기 선수 수가 맞는다', () => {
+  it('로스터 패치로 시작할 수 있다', () => {
     const roster = exportRoster(newGame({ ...base, seed: 99 }));
-    const s = newGame({ ...full, seed: 3, roster });
-    expect(clients(s)).toHaveLength(5);
+    const s = newGame({ ...base, seed: 3, roster });
     const names = new Set(Object.values(s.players).map((p) => p.name));
     expect(roster.players.every((x) => names.has(x.name!))).toBe(true);
     advance(s, 'week');

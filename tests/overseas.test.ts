@@ -139,7 +139,7 @@ describe('프로필 이미지', () => {
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
     for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
-    for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...[0, 1, 2, 3].map((n) => `office/${n}`), ...['field', 'office', 'talent', 'contract', 'night', 'logo'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+    for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...[0, 1, 2, 3].map((n) => `office/${n}`), ...['field', 'office', 'talent', 'contract', 'night', 'logo', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
   });
   test('프롤로그 그림 스타일이 다른 화면의 .pic 에 번지지 않는다', () => {
     expect(readFileSync('src/ui/styles.css', 'utf8')).not.toMatch(/(^|[},])\s*\.pic\b/m);

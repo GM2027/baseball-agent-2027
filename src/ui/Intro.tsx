@@ -7,7 +7,17 @@ import { endBgm, muteBgm, startBgm } from './prologueBgm';
 import { endIntro, enterIntro } from './store';
 
 const src = (f: string) => `${import.meta.env.BASE_URL}${f}.webp`;
-const FILES = ['prologue/field', 'prologue/office', 'prologue/talent', 'prologue/contract', 'prologue/night', 'prologue/logo'];
+/** 6초씩 이어지는 장면. fg는 앞쪽 인물이나 물체의 외곽선(원본 1672×941 좌표)이고, 배경보다 조금 더 움직여 깊이를 만든다. at은 fg가 커지는 중심, pan은 세로 화면에서 옮겨 가며 비추는 구간이다. */
+const SCENES: { fg: string; at: string; bg: [number, number]; near: [number, number]; pan: [number, number] }[] = [
+  { fg: '0,596 1672,596 1672,941 0,941', at: '50% 62%', bg: [1.02, 1.11], near: [1.02, 1.16], pan: [0.26, 0.5] },
+  { fg: '340,50 300,62 262,100 255,165 236,185 238,240 224,262 222,300 232,380 262,470 300,540 345,590 385,625 403,655 380,690 378,730 395,790 350,860 303,941 867,941 832,890 772,800 702,700 642,650 610,640 607,580 587,560 562,500 548,462 610,464 700,472 740,487 780,498 815,492 825,486 900,507 1000,537 1100,567 1160,582 1200,577 1209,545 1197,523 1130,510 1000,488 880,463 822,453 822,430 790,418 765,406 720,378 620,333 560,313 480,291 460,278 430,264 438,245 437,205 502,186 502,174 470,153 435,128 420,83 385,53', at: '27% 52%', bg: [1.03, 1.09], near: [1.04, 1.15], pan: [0.34, 0.15] },
+  { fg: '0,445 22,440 55,425 150,345 165,310 174,280 190,283 215,305 270,323 312,358 329,401 175,457 160,365 76,465 76,560 74,664 108,664 111,592 120,548 135,538 150,575 165,546 180,585 190,553 208,553 206,590 223,594 224,658 460,642 800,618 880,600 990,589 1100,587 1672,641 1672,941 0,941', at: '12% 99%', bg: [1.1, 1.03], near: [1.14, 1.035], pan: [0.45, 0.85] },
+  { fg: '0,770 60,600 73,550 120,478 200,408 305,368 338,325 333,240 329,190 358,130 430,97 520,99 592,128 637,180 642,230 622,270 601,290 606,330 592,374 627,393 652,440 670,499 691,504 699,545 737,569 747,640 760,658 795,627 981,670 905,778 920,745 990,768 1130,768 1172,833 1195,812 1350,818 1422,898 1450,863 1672,868 1672,941 0,941', at: '27% 85%', bg: [1.02, 1.08], near: [1.03, 1.14], pan: [0.22, 0.6] },
+  { fg: '1402,0 1393,60 1413,100 1388,150 1358,163 1368,202 1398,216 1403,240 1428,290 1468,340 1478,366 1528,379 1533,401 1478,420 1398,470 1363,520 1348,600 1308,665 1278,634 1238,631 1198,664 1163,690 1143,720 1133,790 1143,816 1108,850 1083,900 1088,941 1672,941 1672,0', at: '96% 55%', bg: [1.02, 1.1], near: [1.02, 1.15], pan: [0.24, 0.7] },
+  { fg: '878,90 903,83 920,56 992,66 1002,88 1034,83 1012,230 1017,263 1047,288 1062,320 1067,358 1087,400 1092,440 1107,500 1097,600 1087,650 1077,760 1087,830 1092,941 833,941 843,850 873,770 863,640 828,560 826,500 838,430 843,380 863,320 878,280 903,260 913,235', at: '57% 64%', bg: [1.12, 1.03], near: [1.18, 1.045], pan: [0.61, 0.61] },
+];
+const mask = (fg: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" preserveAspectRatio="none"><filter id="f" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.5"/></filter><polygon filter="url(#f)" points="${fg}"/></svg>`)}")`;
+const FILES = [...SCENES.map((_, n) => `prologue/p${n + 1}`), 'prologue/logo'];
 let ready: Promise<unknown> | null = null;
 /** 장면이 바뀔 때 깜빡이지 않도록 모든 그림을 먼저 받아 해독해 둔다. 새 게임 화면을 열 때 미리 부른다. */
 export function preloadPrologue() {
@@ -15,10 +25,20 @@ export function preloadPrologue() {
   return ready;
 }
 
-/** 3초짜리 장면 다섯 개. 움직임은 모두 CSS 애니메이션이고, 게임 상태는 건드리지 않는다. */
-const LENGTH = 15000;
+/** 40초. 화면은 모두 CSS 애니메이션이고 배경음의 마디와 같은 시각을 쓴다. 게임 상태는 건드리지 않는다. */
+const LENGTH = 40000;
+const BAR = 6;
+/** 화면이 어두워지고 로고가 나오는 시각 */
+const LOGO = 36;
 const FADE = 1400;
-const LINES = ['해 뜨기 전부터 공을 던지는 선수가 있다.', '작은 사무실에 오늘 첫 불이 켜졌다.', '아무도 모르는 이름을 수첩에 적는다.', '선수의 내일을 걸고 협상 테이블에 앉는다.', '2027년, 첫 계약을 따내러 갈 시간이다.'];
+const LINES = [
+  '세상을 놀라게 할 재능은 언제나 어딘가에 존재한다.',
+  '하지만 그 가능성을 알아보는 사람은 많지 않다.',
+  '2027년, 작은 사무실에서 시작되는 당신의 도전.',
+  '수많은 선수와 세상을 움직이는 계약들.',
+  '당신의 선택이 한 선수의 미래를 바꾸고, 야구의 새로운 역사를 만들어 간다.',
+  '이제, 당신의 이야기가 시작된다.',
+];
 export function Intro({ g }: { g: GameState }) {
   const [phase, setPhase] = useState<'load' | 'play' | 'out'>('load');
   const [mute, setMute] = useState(false);
@@ -43,15 +63,13 @@ export function Intro({ g }: { g: GameState }) {
   const toggle = () => { muted.current = !mute; muteBgm(!mute); setMute(!mute); };
   return (
     <div className={`intro ${phase === 'load' ? '' : 'play'} ${phase === 'out' ? 'out' : ''}`} role="dialog" aria-label="프롤로그" onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'out') leave(0.8); }}>
-      <div className="ps s1"><div className="pic"><img src={src('prologue/field')} alt="" /><i className="sun" /></div></div>
-      <div className="ps s2"><div className="pic"><img src={src('prologue/office')} alt="" /></div><i className="veil" />
-        <div className="founder"><AgencyLogo a={a} size={104} /><p className="iname">{a.name}</p><p className="isub">{fmtDate(g.startDate)} 창립</p><p className="isub">대표 에이전트 <b>{g.agent.name}</b></p></div></div>
-      <div className="ps s3"><div className="pic"><img src={src('prologue/talent')} alt="" /><img className="soft" src={src('prologue/talent')} alt="" /></div><i className="glint" /></div>
-      <div className="ps s4"><div className="pic"><img src={src('prologue/contract')} alt="" /><img className="soft" src={src('prologue/contract')} alt="" /></div><i className="glint" /></div>
-      <div className="ps s5"><div className="pic"><img src={src('prologue/night')} alt="" /></div><i className="dim" />
-        <div className="plogo" style={{ '--logo': `url(${src('prologue/logo')})` } as React.CSSProperties}><img src={src('prologue/logo')} alt="BASEBALL AGENT 2027" /><i /></div></div>
-      <div className="shade" />
-      {LINES.map((t, n) => <p key={t} className="line" style={{ '--at': `${n * 3}s` } as React.CSSProperties}>{t}</p>)}
+      {SCENES.map((c, n) => { const v = { '--at': `${n * BAR}s`, '--b0': c.bg[0], '--b1': c.bg[1], '--n0': c.near[0], '--n1': c.near[1], '--p0': c.pan[0], '--p1': c.pan[1], '--o': c.at } as React.CSSProperties, m = mask(c.fg); return (
+        <div key={n} className="ps" style={v}><div className="pic"><img src={src(`prologue/p${n + 1}`)} alt="" /><img className="near" src={src(`prologue/p${n + 1}`)} alt="" style={{ maskImage: m, WebkitMaskImage: m }} /></div>
+          {n === 2 && <div className="founder"><AgencyLogo a={a} size={56} /><div><p className="iname">{a.name}</p><p className="isub">{fmtDate(g.startDate)} 창립, 대표 에이전트 {g.agent.name}</p></div></div>}</div>); })}
+      <div className="shade" /><i className="dim" />
+      <div className="plogo" style={{ '--logo': `url(${src('prologue/logo')})` } as React.CSSProperties}><img src={src('prologue/logo')} alt="BASEBALL AGENT 2027" /><i /></div>
+      {LINES.map((t, n) => <p key={t} className="line" style={{ '--at': `${n * BAR}s` } as React.CSSProperties}>{t}</p>)}
+      <p className="line last" style={{ '--at': `${LOGO}s` } as React.CSSProperties}>베이스볼 에이전트 2027.</p>
       {phase !== 'out' && <div className="ictl"><button className="btn" aria-pressed={mute} onClick={toggle}>{mute ? '소리 켜기' : '소리 끄기'}</button><button ref={skip} className="btn" onClick={() => leave(0.8)}>건너뛰기</button></div>}
     </div>
   );

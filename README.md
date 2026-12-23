@@ -55,7 +55,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/engine/negotiation.ts`, `recruiting.ts`, `management.ts`, `rivals.ts` | 구단 협상, 영입, 전담팀의 자동 선수 관리와 사무실, 경쟁 에이전시 |
 | `src/engine/finance.ts` | 장부. 현금은 `post()`로만 변동하며 고유 키로 중복 정산을 막는다 |
 | `src/engine/founding.ts` | 창립 설정(경력, 지역), 성장 단계 효과, 에이전트 능력치의 효과·성장. 능력치 30이 효과 0인 기준점 |
-| `src/ui/Career.tsx`, `Intro.tsx`, `Brand.tsx` | 한 화면짜리 새 게임, 15초 프롤로그(`public/prologue`, 배경음은 `prologueBgm.ts`가 직접 연주), 회사 로고와 사무실 사진. `게임 시작`을 누르기 전에는 저장하지 않는다 |
+| `src/ui/Career.tsx`, `Intro.tsx`, `Brand.tsx` | 한 화면짜리 새 게임, 40초 프롤로그(`public/prologue`, 배경음은 `prologueBgm.ts`가 직접 연주), 회사 로고와 사무실 사진. `게임 시작`을 누르기 전에는 저장하지 않는다 |
 | `src/save/` | IndexedDB, 버전 변환, JSON, 로스터 ZIP |
 | `src/ui/` | React 화면. 엔진은 UI를 참조하지 않는다 |
 

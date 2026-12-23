@@ -1,4 +1,5 @@
-import { josa } from '../src/engine/util';
+import { addReputation, josa } from '../src/engine/util';
+import { emptyFeats } from '../src/engine/feats';
 import { COUNTRIES, countryOf } from '../src/ui/Flag';
 import { WORLD_AGENCIES } from '../src/engine/data/names';
 import { RENAMED } from '../src/engine/data/names';
@@ -107,10 +108,28 @@ describe('등급과 순위', () => {
     expect(s.legacy.queue.filter((q) => q.type === 'grade')).toHaveLength(1);
     expect(s.news.filter((n) => n.title.endsWith(`${GRADES[up].name}로 성장`))).toHaveLength(1);
     // 점수가 크게 떨어져도 한 해에 한 단계만 내려간다
-    s.agency.reputation = 0; s.legacy.feats.total = 0; s.legacy.feats.mvp = 0;
+    s.agency.reputation = 0; s.legacy.feats.total = 0; s.legacy.feats.mvp = 0; s.legacy.worn = emptyFeats();
     gradeReview(s);
     expect(s.legacy.grade).toBe(up - 1);
     expect(s.legacy.top).toBe(up);
+  });
+  it('단계는 뒤로 갈수록 오르기 어렵고, 새 실적이 없으면 점수와 순위와 단계가 내려간다', () => {
+    const gap = GRADES.slice(1).map((x, i) => x.min - GRADES[i].min);
+    expect(gap.every((v, i) => !i || v > gap[i - 1])).toBe(true);
+    const s = make(), rep = (v: number) => { s.agency.reputation = v; addReputation(s, 5); return s.agency.reputation - v; };
+    expect(rep(10)).toBeGreaterThan(rep(60) * 3);
+    Object.assign(s.legacy.feats, { total: 6e7, mvp: 12, abroad: 8, majors: 4 }); s.agency.reputation = 80;
+    checkLegacy(s);
+    const top = s.legacy.grade, rank = () => worldRanking(s).find((r) => r.id === 'me')!.world, r0 = rank(), v0 = myScore(s), feats = structuredClone(s.legacy.feats);
+    // 규칙이 처음 적용되는 새해에는 점수가 모자라도 단계를 지킨다
+    s.agency.reputation = 30; gradeReview(s);
+    expect(s.legacy.grade).toBe(top); expect(myScore(s)).toBeLessThan(v0);
+    for (let i = 0; i < 3; i++) gradeReview(s);
+    expect(s.legacy.grade).toBeLessThan(top); expect(rank()).toBeGreaterThan(r0);
+    expect(s.inbox.filter((i) => i.title.startsWith('성장 단계 하락')).length).toBe(top - s.legacy.grade);
+    // 누적 기록은 줄지 않고, 새 실적은 그대로 더해진다
+    expect(s.legacy.feats).toEqual(feats);
+    const low = myScore(s); s.legacy.feats.total += 5e7; expect(myScore(s)).toBeGreaterThan(low);
   });
   it('해외 리그 결산은 한 해에 한 번이고 국내 난수를 쓰지 않는다', () => {
     const s = make(), rng = s.rng, sum = () => s.world.agencies.reduce((n, a) => n + a.feats.mvp, 0), old = sum();

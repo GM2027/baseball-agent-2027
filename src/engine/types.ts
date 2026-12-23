@@ -312,13 +312,13 @@ export interface RivalAgency {
   moves: { d: string; t: string }[];
   /** 자금난을 겪은 횟수. 해마다 하나씩 줄어든다 */
   trouble?: number;
-  base?: YearBase;
+  base?: YearBase; worn?: Feats;
 }
 
 /** 에이전시의 누적 실적. total은 체결한 구단 계약 총액(만원) */
 export interface Feats { total: number; deals: number; mvp: number; roy: number; titles: number; best: number; nat: number; abroad: number; majors: number }
 /** 해외 에이전시와 그 소속 선수 */
-export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats; base?: YearBase }
+export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats; base?: YearBase; worn?: Feats }
 export interface WorldStar {
   id: string; name: string; pos: Position; born: number; league: 'AMB' | 'JPL'; club: string; agencyId: string; ratings: Ratings; ovr: number; salary: number;
   /** 계약 마지막 해, 받은 상, 데뷔한 해, 지난 시즌 성적 */
@@ -334,6 +334,8 @@ export interface Legacy {
   /** 현재 등급과 지금까지의 최고 등급 (0=F … 7=SS) */
   grade: number; top: number;
   feats: Feats; bigFa: number; base?: YearBase;
+  /** 오래돼 종합 점수에서 빠진 실적. 업적과 누적 기록은 feats를 그대로 쓴다 */
+  worn?: Feats;
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */

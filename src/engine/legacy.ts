@@ -2,28 +2,28 @@
 import type { Contract, GameState, Legacy, Person, Player } from './types';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
-import { addNews, clients, dealTotal, hash01, won } from './util';
+import { addNews, clients, dealTotal, hash01, nextId, won } from './util';
 import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
-import { addAward, addDeal, emptyFeats, partsOf, scoreOf } from './feats';
+import { addAward, addDeal, emptyFeats, fresh, partsOf, scoreOf, wearOut } from './feats';
 import { fillWorld, makeWorld } from './world';
 import { note } from './report';
 import { EDGE } from './founding';
 
-/* ---------- 성장 단계. 화면에는 이름만 보인다 ---------- */
+/* ---------- 성장 단계. 뒤로 갈수록 필요한 점수 차이가 커진다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
-  { name: '신생 에이전시', min: 0 }, { name: '지역 에이전시', min: 7 }, { name: '유망 에이전시', min: 16 }, { name: '중견 에이전시', min: 27 },
-  { name: '유명 에이전시', min: 39 }, { name: '국내 최고 에이전시', min: 52 }, { name: '글로벌 에이전시', min: 64 }, { name: '전설적인 에이전시', min: 75 },
+  { name: '신생 에이전시', min: 0 }, { name: '지역 에이전시', min: 4 }, { name: '유망 에이전시', min: 9 }, { name: '중견 에이전시', min: 17 },
+  { name: '유명 에이전시', min: 29 }, { name: '국내 최고 에이전시', min: 45 }, { name: '글로벌 에이전시', min: 64 }, { name: '전설적인 에이전시', min: 84 },
 ];
 /** 협상에서 얻는 이점. 신생 단계는 기준이라 이점이 없다 */
 export const gradeEdge = (g: number) => (g ? `요구 수락 확률 +${Math.round(g * EDGE.odds * 100)}%p, 구단 금액 한도 +${(g * EDGE.cap * 100).toFixed(1)}%, 제안 철회 위험 -${Math.round(g * EDGE.walk * 100)}%` : '');
 export const gradeFx = (g: number) => (g ? `${gradeEdge(g)}, 영입 경쟁력 +${g}, 명성 획득 +${g * 3}%` : '없음');
 export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) : 0);
-export const myParts = (s: GameState) => partsOf(s.legacy.feats, s.agency.reputation, clients(s).reduce((n, p) => n + skillOf(p), 0));
+export const myParts = (s: GameState) => partsOf(fresh(s.legacy.feats, s.legacy.worn), s.agency.reputation, clients(s).reduce((n, p) => n + skillOf(p), 0));
 export const myScore = (s: GameState) => scoreOf(myParts(s));
 
 const story = (s: GameState, text: string) => { s.legacy.timeline.push({ date: s.date, text }); };
-/** 단계는 점수가 기준을 넘는 즉시 오르고, 새해에 기준보다 3점 넘게 모자랄 때만 한 단계 내려간다 */
+/** 단계는 점수가 기준을 넘는 즉시 오르고, 새해에 점수가 유지 기준보다 낮으면 한 단계 내려간다 */
 function gradeUp(s: GameState) {
   const L = s.legacy, v = myScore(s);
   let g = L.grade;
@@ -35,9 +35,18 @@ function gradeUp(s: GameState) {
   L.queue.push({ type: 'grade', id: `${g}` });
   addNews(s, '에이전시', `${s.agency.name}, ${G.name}로 성장`, `업계의 평가가 한 단계 올랐다. ${gradeFx(g)}.`, { mine: true });
 }
+/** 단계를 지키는 데 필요한 점수 */
+export const keepLine = (grade: number) => (grade ? GRADES[grade].min - 1 : 0);
+/** 새해 평가. 모든 회사의 지난 실적이 조금씩 옅어진 뒤 우리 단계를 다시 본다 */
 export function gradeReview(s: GameState) {
-  const L = s.legacy;
-  if (L.grade && myScore(s) < GRADES[L.grade].min - 3) { L.grade--; addNews(s, '에이전시', `${s.agency.name}, ${GRADES[L.grade].name}로 조정`, '새해 업계 평가에서 종합 점수가 기준에 미치지 못했다.', { mine: true }); }
+  const L = s.legacy, first = !L.worn;
+  for (const x of [L, ...s.rivals, ...s.world.agencies]) wearOut(x);
+  // 이 규칙이 처음 적용되는 해에는 단계를 내리지 않는다
+  if (first || !L.grade || myScore(s) >= keepLine(L.grade)) return;
+  const was = GRADES[L.grade].name; L.grade--;
+  const now = GRADES[L.grade].name, title = `${s.agency.name}, ${was}에서 ${now}로 하락`;
+  addNews(s, '에이전시', title, `새해 업계 평가에서 종합 점수 ${myScore(s).toFixed(1)}점으로 유지 기준에 미치지 못했다. 새 계약과 수상으로 점수를 쌓으면 다시 오를 수 있다.`, { mine: true });
+  s.inbox.unshift({ id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, title: `성장 단계 하락: ${now}`, body: `종합 점수가 ${was} 유지 기준보다 낮아졌습니다. 구단 협상과 영입에서 얻던 이점이 줄어듭니다.`, options: [{ id: 'ok', label: '확인', primary: true }] });
 }
 
 /* ---------- 업적 ---------- */

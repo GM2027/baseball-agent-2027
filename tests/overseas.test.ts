@@ -16,7 +16,7 @@ import { TEAMS } from '../src/engine/data/teams';
 import { feeOf } from '../src/engine/finance';
 import { declareFa, rollover } from '../src/engine/offseason';
 import { addYears } from '../src/engine/util';
-import { assignFaces, FACE_COUNT, isTwenties, REMOVED_FACES } from '../src/engine/faces';
+import { assignFaces, FACE_COUNT, ownPool, REMOVED_FACES } from '../src/engine/faces';
 import { upgrade } from '../src/save/migrate';
 import { START_CASH } from '../src/engine/data/config';
 import { decide } from './bot';
@@ -140,9 +140,12 @@ describe('프로필 이미지', () => {
     for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
     // 신인은 유망주·신인 사진을 쓴다
     expect(own.filter((p) => p.draft?.year === s.year - 1 && ageOf(s, p) <= 26).every((p) => p.faceId![0] === 'y')).toBe(true);
-    // 20대 프로선수는 모두 전용 사진을 쓰고, 다른 선수는 쓰지 않는다
-    expect(own.every((p) => (p.faceId![0] === 't') === isTwenties(s, p))).toBe(true);
-    expect(existsSync(`public/face/t0${FACE_COUNT.t}.webp`) && existsSync(`public/face/y${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
+    // 20대와 32세 이상 프로선수는 모두 나이대 전용 사진을 쓰고, 다른 선수는 쓰지 않는다
+    for (const k of ['t', 'o']) expect(own.every((p) => (p.faceId![0] === k) === (ownPool(s, p) === k)), k).toBe(true);
+    expect(own.filter((p) => p.status === '프로' && ageOf(s, p) >= 32).every((p) => p.faceId![0] === 'o')).toBe(true);
+    // 32세가 되면 한 번 바뀌고 그 뒤에는 그대로다
+    const v = own.find((p) => p.status === '프로' && ageOf(s, p) === 31)!; s.year++; assignFaces(s); const now = v.faceId; expect(now![0]).toBe('o'); s.year++; assignFaces(s); expect(v.faceId).toBe(now);
+    expect(existsSync(`public/face/t0${FACE_COUNT.t}.webp`) && existsSync(`public/face/o0${FACE_COUNT.o}.webp`) && existsSync(`public/face/y${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
   });
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
@@ -160,7 +163,7 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.v - REMOVED_FACES.size + 1);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v - REMOVED_FACES.size + 1);
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();
@@ -175,7 +178,7 @@ describe('프로필 이미지', () => {
     const before = Object.fromEntries(Object.values(s.players).map((p) => [p.id, p.faceId]));
     s.date = '2028-01-01';
     rollover(s);
-    for (const p of Object.values(s.players)) if (p.id in before && p.nationality === '대한민국') { if (isTwenties(s, p)) expect(p.faceId![0]).toBe('t'); if (!isTwenties(s, p) || before[p.id]![0] === 't') expect(p.faceId).toBe(before[p.id]); }
+    for (const p of Object.values(s.players)) if (p.id in before && p.nationality === '대한민국') { const pool = ownPool(s, p); if (pool) expect(p.faceId![0]).toBe(pool); if (!pool || before[p.id]![0] === pool) expect(p.faceId).toBe(before[p.id]); }
     const old = structuredClone(s);
     for (const p of Object.values(old.players)) delete p.faceId;
     const up = upgrade(old);

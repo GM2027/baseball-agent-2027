@@ -165,7 +165,7 @@ test('이전 저장을 옮기면 올해 집계가 되살아나고, 두 번 옮�
 
 test('새해에 문을 연 경쟁사도 실적 출발점이 있어, 저장하고 불러와도 자료가 같다', () => {
   // 새 경쟁사는 확률로 생기므로, 생기는 해를 만날 때까지 찾는다
-  let s = make(3); for (let i = 3; i < 9; i++) { s = make(i); play(s, 366); if (s.rivals.some((r) => r.founded === s.year)) break; }
+  let s = make(3); for (let i = 3; i < 23; i++) { s = make(i); play(s, 366); if (s.rivals.some((r) => r.founded === s.year)) break; }
   expect(s.rivals.some((r) => r.founded === s.year)).toBe(true);
   expect(s.rivals.every((r) => r.base)).toBe(true);
   expect(JSON.parse(JSON.stringify(fromJson(toJson(s), 1)))).toEqual(JSON.parse(JSON.stringify(s)));

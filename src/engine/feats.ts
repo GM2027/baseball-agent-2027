@@ -22,12 +22,20 @@ export function addDeal(s: GameState, agencyId: string | null, total: number, le
 /** 종합 점수를 이루는 다섯 항목. 각각 0~100 */
 export interface Parts { play: number; deal: number; award: number; abroad: number; rep: number }
 export const PARTS: [keyof Parts, string, number, string][] = [
-  ['play', '선수 성적', 0.25, '소속 선수의 실력과 최근 시즌 성적'], ['deal', '계약 실적', 0.25, '지금까지 체결한 구단 계약 총액'], ['award', '수상 경력', 0.2, '소속 선수의 MVP, 신인왕, 타이틀, 베스트9, 국가대표'],
-  ['abroad', '해외 진출', 0.1, '해외 구단과 맺은 계약'], ['rep', '회사 명성', 0.2, '영입, 계약, 수상으로 오르는 명성'],
+  ['play', '선수 성적', 0.25, '소속 선수의 실력과 최근 시즌 성적'], ['deal', '계약 실적', 0.25, '체결한 구단 계약 총액. 오래된 계약은 해마다 10%씩 덜 반영'], ['award', '수상 경력', 0.2, '소속 선수의 MVP, 신인왕, 타이틀, 베스트9, 국가대표. 오래된 수상은 해마다 10%씩 덜 반영'],
+  ['abroad', '해외 진출', 0.1, '해외 구단과 맺은 계약. 오래된 계약은 해마다 10%씩 덜 반영'], ['rep', '회사 명성', 0.2, '영입, 계약, 수상으로 오르는 명성'],
 ];
+/** 해마다 지난 실적의 10%가 종합 점수에서 빠진다. 새 실적을 쌓지 않으면 점수와 순위가 내려간다 */
+export const FADE = 0.1;
+export function wearOut(x: { feats: Feats; worn?: Feats }) {
+  const w = (x.worn ??= emptyFeats());
+  for (const k of Object.keys(w) as (keyof Feats)[]) w[k] = Math.round((w[k] + (x.feats[k] - w[k]) * FADE) * 100) / 100;
+}
+/** 종합 점수에 쓰는 실적 */
+export const fresh = (f: Feats, worn?: Feats): Feats => { if (!worn) return f; const o = emptyFeats(); for (const k of Object.keys(o) as (keyof Feats)[]) o[k] = f[k] - (worn[k] ?? 0); return o; };
 const fill = (v: number, k: number) => 100 * (1 - Math.exp(-Math.max(0, v) / k));
 /** skill은 소속 선수마다 (평가 OVR - 55)를 0 이상으로 더한 값 */
 export const partsOf = (f: Feats, reputation: number, skill: number): Parts => ({
-  play: fill(skill, 220), deal: 100 * Math.min(1, Math.pow(f.total / 2e8, 0.4)), award: fill(f.mvp * 5 + f.roy * 3 + f.titles * 2 + f.best + f.nat * 0.3, 60), abroad: fill(f.majors * 2 + (f.abroad - f.majors), 8), rep: reputation,
+  play: fill(skill, 320), deal: 100 * Math.min(1, Math.pow(f.total / 2e8, 0.4)), award: fill(f.mvp * 5 + f.roy * 3 + f.titles * 2 + f.best + f.nat * 0.3, 60), abroad: fill(f.majors * 2 + (f.abroad - f.majors), 8), rep: reputation,
 });
 export const scoreOf = (p: Parts) => PARTS.reduce((n, [k, , w]) => n + p[k] * w, 0);

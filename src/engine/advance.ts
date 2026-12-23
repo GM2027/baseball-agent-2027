@@ -116,8 +116,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     const m = Number(md.slice(0, 2));
     if (m >= 2 && m <= 10) monthlyGrowth(s);
     rivalsMonthly(s);
-    // 명성은 가만히 두면 잊힌다
-    addReputation(s, -s.agency.reputation * 0.009);
+    // 명성은 가만히 두면 잊힌다. 높을수록 지키기 어렵다
+    addReputation(s, -s.agency.reputation * 0.009 * (0.6 + s.agency.reputation / 60));
     monthlyClients(s);
     nagRequests(s);
     monthlyAdapt(s);

@@ -105,7 +105,7 @@ export function addNews(
 
 export function addReputation(s: GameState, v: number) {
   const cur = s.agency.reputation;
-  const next = v > 0 ? cur + v * 0.65 * (1 + s.legacy.grade * 0.03) * (1 - cur / 108) : cur + v;
+  const next = v > 0 ? cur + v * 0.65 * (1 + s.legacy.grade * 0.03) * (1 - cur / 108) ** 2 : cur + v;
   s.agency.reputation = Math.round(clamp(next, 0, 100) * 10) / 10;
 }
 export function addTrust(p: Player, v: number) {

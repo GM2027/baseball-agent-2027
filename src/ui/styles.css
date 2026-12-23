@@ -152,7 +152,7 @@ dialog.narrow { width: min(440px, calc(100vw - 24px)); }
 .choice:hover { border-color: var(--line3); } .choice:has(:checked) { border-color: var(--gold); background: var(--picked); box-shadow: inset 0 0 0 1px var(--gold); } .choice:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
 .ophoto { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
 .onow { position: relative; } .onow .ophoto { aspect-ratio: auto; height: clamp(170px, 26vw, 300px); object-position: 50% 60%; } .onow > div { position: absolute; inset: auto 0 0; display: grid; padding: 34px 14px 12px; background: linear-gradient(#0a142400, #0a1424e6); color: #f4f1ea; } .onow .sub { color: #d5dbe5; } .onow b { font-size: 18px; } .oname { display: flex; align-items: center; gap: 10px; } .ocap { display: none; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--sub); } .oname .ophoto { width: 80px; flex: none; border-radius: 4px; } @media (max-width: 760px) { .oname { display: grid; gap: 5px; } .oname .ophoto { width: 72px; } .onow + .scroll :is(th, td) { padding-left: 6px; padding-right: 6px; } .onow + .scroll :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; } .oname .ocap { display: block; } }
-.logos { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; } .choice.pic { padding: 3px; justify-content: center; } .choice.pic .alogo { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.logos { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; max-height: 330px; overflow-y: auto; overscroll-behavior: contain; } .choice.pic { padding: 3px; justify-content: center; } .choice.pic .alogo { width: 100% !important; height: auto !important; aspect-ratio: 1; }
 .colors { display: flex; flex-wrap: wrap; } .swatch { padding: 3px; border-radius: 8px; } .swatch i, .swatch input[type=color] { display: block; width: 32px !important; height: 32px; min-height: 0 !important; border-radius: 5px; border: 0; padding: 0 !important; cursor: pointer; } .swatch.custom { border: 1px dashed var(--line3); }
 .withbtn { display: flex; gap: 8px; }
 .cfoot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 28px calc(12px + env(safe-area-inset-bottom)); background: var(--deep); border-top: 1px solid var(--line); } .btn.big { min-height: 44px; min-width: 120px; font-size: 15px; }
@@ -250,7 +250,7 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
 @media (max-width: 760px) {
   .chead { padding: 8px 12px; gap: 8px; }
   .cgrid { padding: 12px 12px 20px; gap: 12px; } .cbox { padding: 14px 12px; } .hq { margin: -14px -12px 0; }
-  .logos { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; } .pushes { grid-template-columns: minmax(0, 1fr); } .dsteps li { font-size: 12.5px; gap: 5px; } .quick { grid-template-columns: minmax(0, 1fr) 120px; } .gear { display: grid; }
+  .logos { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .pushes { grid-template-columns: minmax(0, 1fr); } .dsteps li { font-size: 12.5px; gap: 5px; } .quick { grid-template-columns: minmax(0, 1fr) 120px; } .gear { display: grid; }
   .cfoot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); flex-wrap: wrap; } .cfoot p { flex-basis: 100%; } .cfoot p:empty { display: none; } .cfoot .btn { flex: 1; }
   .goals { grid-template-columns: 1fr; }
 }

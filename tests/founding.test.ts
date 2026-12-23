@@ -14,9 +14,9 @@ const base: NewGameOptions = { agentName: '창립', agentAge: 40, agencyName: '�
 
 describe('창립 설정', () => {
   it('고른 값이 반영되고, 누구나 같은 조건에서 시작한다', () => {
-    const s = newGame({ ...base, origin: 'front', region: '부산', color: '#1f4e8c', logo: 'a3' });
+    const s = newGame({ ...base, origin: 'front', region: '부산', color: '#1f4e8c', logo: 'kestrel' });
     expect(s.agent).toEqual({ name: '창립', age: 40, origin: 'front' });
-    expect(s.agency).toMatchObject({ region: '부산', color: '#1f4e8c', logo: 'a3', cash: 5000, reputation: 0, office: 0 });
+    expect(s.agency).toMatchObject({ region: '부산', color: '#1f4e8c', logo: 'kestrel', cash: 5000, reputation: 0, office: 0 });
     expect(clients(s)).toHaveLength(0);
     expect(s.ledger).toHaveLength(0);
     expect(s.date).toBe('2027-01-04');

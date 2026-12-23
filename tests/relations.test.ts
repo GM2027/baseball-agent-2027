@@ -1,3 +1,5 @@
+import { LOGO_OF, LOGOS, newLogo } from '../src/engine/data/logos';
+import { AGENCY_NAMES, WORLD_AGENCIES } from '../src/engine/data/names';
 /** 관계 수치, 경쟁 에이전시, 광고, 선수 요청, 성장 스토리 */
 import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
@@ -90,6 +92,15 @@ test('저장하고 불러와도 관계, 광고, 요청이 그대로다. 이전 �
   expect(u.ads).toEqual([]); expect(u.agency.cash).toBe(s.agency.cash); expect(u.ledger).toEqual(s.ledger);
   expect(u.rivals.every((r) => r.region && r.logo && r.scouting > 0 && Array.isArray(r.moves))).toBe(true);
   expect(new Set(u.rivals.map((r) => r.logo)).size).toBe(u.rivals.length);
+    // 이름이 정해진 회사는 어울리는 로고를 쓰고, 겹치는 짝은 없다
+    expect(Object.keys(LOGO_OF).sort()).toEqual([...AGENCY_NAMES, ...WORLD_AGENCIES.AMB, ...WORLD_AGENCIES.JPL].sort());
+    expect(new Set(Object.values(LOGO_OF)).size).toBe(Object.keys(LOGO_OF).length);
+    expect(Object.values(LOGO_OF).every((x) => LOGOS.includes(x))).toBe(true);
+    expect(u.rivals.every((r) => !LOGO_OF[r.name] || r.logo === LOGO_OF[r.name])).toBe(true);
+    // 이전 저장의 로고는 새 로고로 옮긴다
+    const v9 = structuredClone(u) as unknown as { version: number; agency: { logo: string }; rivals: { logo: string }[] }; v9.version = 9; v9.agency.logo = 'b7'; for (const r of v9.rivals) r.logo = 'c3';
+    const w = upgrade(v9); expect(LOGOS).toContain(w.agency.logo); expect(w.rivals.map((r) => r.logo)).not.toContain(w.agency.logo); expect(new Set(w.rivals.map((r) => r.logo)).size).toBe(w.rivals.length);
+    expect([newLogo('m5'), newLogo('data:image/png;base64,x'), newLogo('kestrel')]).toEqual(['m5', 'data:image/png;base64,x', 'kestrel']);
   expect(Object.values(u.players).filter((p) => p.agencyId === 'me').every((p) => p.rel)).toBe(true);
   play(u, 40);
 });

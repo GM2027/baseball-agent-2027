@@ -1,5 +1,6 @@
 import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
+import { newLogo } from '../engine/data/logos';
 import { assignFaces } from '../engine/faces';
 import { fillRivals, renameAgencies } from '../engine/rivals';
 import { ensureRelations } from '../engine/relations';
@@ -20,7 +21,7 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 10으로 올릴 때: 9: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 11로 올릴 때: 10: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   // 2 → 3: 가상 학교 이름을 실제 학교 이름으로. 선수와 지난 뉴스에 같은 규칙을 적용한다
@@ -46,6 +47,11 @@ const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   7: (s) => { s.honors ??= []; s.reports ??= []; },
   // 8 → 9: 에이전트 능력을 없애고 에이전시 성장 단계가 대신한다. 단계, 자금, 계약, 기록은 그대로다
   8: (s) => { if (isObj(s.agent)) delete s.agent.skills; },
+  // 9 → 10: 에이전시 로고 전면 교체. 경쟁사 로고는 검사를 마친 뒤 fillRivals가 이름에 맞춰 다시 정한다
+  9: (s) => {
+    if (isObj(s.agency) && typeof s.agency.logo === 'string') s.agency.logo = newLogo(s.agency.logo);
+    if (Array.isArray(s.rivals)) for (const r of s.rivals) if (isObj(r)) delete r.logo;
+  },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

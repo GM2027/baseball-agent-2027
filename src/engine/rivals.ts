@@ -1,6 +1,7 @@
 /** 경쟁 에이전시의 독립 활동. 새 게임은 30곳으로 시작하고, 해마다 문을 닫거나 새로 생긴다. */
 import type { AgencySpecialty, AgencyStyle, Feats, GameState, Player, RivalAgency } from './types';
 import { AGENCY_NAMES, agencyName, RENAMED } from './data/names';
+import { LOGO_OF, SPARE_LOGOS } from './data/logos';
 import { DIFF, FEE_MAX, FEE_MIN } from './data/config';
 import { addNews, ageOf, chance, clamp, clients, gauss, hash01, int, isPitcher, josa, nextId, pick, range, rnd, shuffle } from './util';
 import { agencyDemand } from './value';
@@ -26,7 +27,6 @@ export function makeRivals(s: GameState): RivalAgency[] {
   });
 }
 
-const LOGO_IDS = ['a', 'b', 'c', 'd'].flatMap((x) => Array.from({ length: 12 }, (_, i) => `${x}${i + 1}`));
 /** 본사, 로고, 발굴 능력이 없는 회사에 채운다. 회사 id로 정하므로 난수를 쓰지 않고, 여러 번 불러도 같다 */
 export function fillRivals(s: GameState) {
   const used = new Set([s.agency.logo, ...s.rivals.map((r) => r.logo)]), year = Number(s.startDate.slice(0, 4));
@@ -36,7 +36,7 @@ export function fillRivals(s: GameState) {
     r.scouting ??= Math.round(clamp(r.reputation * 0.5 + 10 + h('scout') * 38 + (r.specialty === '유망주' ? 14 : 0), 12, 97));
     r.founded ??= year - 2 - Math.floor(h('founded') * 26);
     r.moves ??= [];
-    if (!r.logo) { const at = Math.floor(h('logo') * LOGO_IDS.length); r.logo = [...LOGO_IDS.slice(at), ...LOGO_IDS.slice(0, at)].find((x) => !used.has(x)) ?? 'm5'; used.add(r.logo); }
+    if (!r.logo) { const at = Math.floor(h('logo') * SPARE_LOGOS.length); r.logo = [LOGO_OF[r.name], ...SPARE_LOGOS.slice(at), ...SPARE_LOGOS.slice(0, at)].find((x) => x && !used.has(x)) ?? 'm5'; used.add(r.logo); }
   }
 }
 export function noteMove(s: GameState, id: string, t: string) {

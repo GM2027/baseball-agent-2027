@@ -8,7 +8,7 @@ import { teamName } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, josa, nextId, pick, shuffle, teamSkill, won } from './util';
 import { valueOvr } from './value';
 import { canPay, post } from './finance';
-import { effect, learn } from './founding';
+import { effect } from './founding';
 import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
 import { activeNeg, availableKind, openNegotiation } from './negotiation';
 import { outlook, POSTING_SEASONS } from './overseas';
@@ -60,7 +60,6 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     body: (_s, p, d) => (d.how === '2군' ? `OVR ${p.ovr}인데 2군에 머물러 있어 답답해합니다. ${teamName(p.teamId)}에 어떻게 이야기할까요?` : '1군에 있지만 경기에 거의 나서지 못하고 있습니다. 어떻게 도울까요?'),
     options: {
       push: { label: '기용을 강하게 요구', hint: '통하면 크게 만족하지만 구단과 서먹해집니다', run: (s, p) => {
-        learn(s, 'network', 0.15);
         if (chance(s, clamp(0.4 + pull(s, p) + (p.ovr - 58) * 0.012, 0.15, 0.85))) { p.favorUntil = addDays(s.date, 45); return fx(s, p, '구단이 기회를 약속했습니다.', { trust: by(p, { 야심: 6, 다혈질: 6 }, 4), club: 8, rel: -3 }); }
         return fx(s, p, '구단이 불쾌해하며 거절했습니다.', { trust: by(p, { 다혈질: 2, 야심: 1 }, -2), club: -4, rel: -5 });
       } },
@@ -181,7 +180,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     options: {
       seek: { label: '광고주를 찾아본다', hint: '활동력 1을 씁니다. 못 찾으면 실망합니다', run: (s, p) => {
         if (s.agency.ap < 1) return { no: '이번 주 활동력이 부족합니다. 월요일에 회복됩니다.' };
-        s.agency.ap--; learn(s, 'market', 0.2);
+        s.agency.ap--;
         return chance(s, clamp(0.45 + adPull(s, p) / 250 + effect.sponsor(s), 0.3, 0.9)) && offerAd(s, p) ? fx(s, p, '제안이 알림함에 도착했습니다. 승인해야 계약됩니다.', { trust: 2 }) : fx(s, p, '이번에는 나서는 기업이 없었습니다.', { trust: -2 });
       } },
       focus: { label: '지금은 야구에 집중하자', hint: '훈련을 중시하는 선수는 수긍합니다', run: (s, p) => fx(s, p, '시즌 준비에 집중하기로 했습니다.', { trust: by(p, { 성실: 3, 신중: 2, 야심: -4, 낙천: -3 }, -2), club: 2, rel: 1 }) },

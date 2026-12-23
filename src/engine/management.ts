@@ -7,7 +7,7 @@ import {
 } from './util';
 import { perfOvr } from './value';
 import { canPay, post, rentOf, wageOf } from './finance';
-import { effect, learn } from './founding';
+import { effect } from './founding';
 import type { Result } from './recruiting';
 import { checkLegacy } from './legacy';
 import { addClubSat, addDealSat, clubRel, monthlyRelations } from './relations';
@@ -31,7 +31,6 @@ export function meet(s: GameState, pid: string): Result {
   const room = clamp((88 - p.trust) / 40, 0, 1);
   const gain = Math.round((range(s, 4, 8) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * room * 10) / 10;
   addDealSat(p, 1); addClubSat(p, 1);
-  learn(s, 'care', 0.15);
   addTrust(p, gain);
   return { ok: true, msg: `${josa(p.name, '과/와')} 면담했습니다. 신뢰도 +${gain}.${first ? ` 희망 구단은 ${p.favTeams.map(teamShort).join(', ')}입니다.` : ''}` };
 }
@@ -40,7 +39,6 @@ export function meet(s: GameState, pid: string): Result {
 export function monthlyClients(s: GameState) {
   const m = Number(s.date.slice(5, 7)), team = teamSkill(s);
   for (const p of clients(s)) {
-    learn(s, 'care', 0.02);
     // 신뢰도는 전담팀 수준에 맞는 값으로 천천히 움직인다
     const calm = 50 + team * 0.2 + (p.personality === '의리' ? 5 : 0);
     addTrust(p, p.trust > calm ? -Math.min(3, (p.trust - calm) * 0.1) * effect.decay(s) : 0.8);

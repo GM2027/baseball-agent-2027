@@ -7,7 +7,10 @@ import { CRITERIA, ORDER, PRIZES, trophies } from '../engine/gala';
 import { GRADES } from '../engine/legacy';
 import { AgencyLogo, RivalLogo } from './Brand';
 import { Panel, PLink, Signed, Tabs } from './parts';
-import { useGame } from './store';
+import { Portrait } from './Portrait';
+import { Cup } from './Art';
+import { Country } from './Flag';
+import { useApp, useGame } from './store';
 
 export const Trophy = ({ size = 44, star }: { size?: number; star?: boolean }) => <svg className="trophy" viewBox="0 0 64 80" width={size * 0.8} height={size} aria-hidden="true">
   <path className="t2" d="M14 12H4c0 14 5 22 15 24l-1-5c-5-2-8-7-8.500-13H15zM50 12h10c0 14-5 22-15 24l1-5c5-2 8-7 8.500-13H49z" /><path d="M13 6h38c0 22-4 36-15 40v10h-8V46C17 42 13 28 13 6z" /><path className="t2" d="M24 56h16l3 8H21zM16 64h32v10H16z" /><path className="t3" d="M19 10h5c0 14 2 24 6 31-8-5-11-16-11-31z" />
@@ -26,7 +29,7 @@ export function Awards() {
     <div className="stack">
       <Panel title={`우리 회사의 트로피 ${mine.length}개`}>{mine.length ? <ul className="shelf">{mine.reverse().map((x) => <li key={`${x.year}${x.k}`}><Trophy size={52} star={x.k === 'agent' || x.k === 'world'} /><b>{PRIZES[x.k].name}</b><span className="sub small num">{x.year}년</span></li>)}</ul> : <p className="sub">아직 받은 상이 없습니다. {h.year}년에는 국내 {h.me.of}곳 중 {h.me.rank}위였습니다.</p>}</Panel>
       <Panel title="평가 기준"><Criteria me={h.me} /></Panel>
-      <Panel title="세계 종합 순위" flush><table><tbody>{h.world.map((r, i) => <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{i + 1}</td><td><Who id={r.id} name={r.name} /></td><td className="hm">{r.area}</td><td className="r">{r.score.toFixed(1)}</td></tr>)}</tbody></table></Panel>
+      <Panel title="세계 종합 순위" flush><table><tbody>{h.world.map((r, i) => <tr key={r.id} className={r.id === 'me' ? 'me' : ''}><td className="r b">{i + 1}</td><td><Who id={r.id} name={r.name} /></td><td><Country id={r.id} short /></td><td className="r">{r.score.toFixed(1)}</td></tr>)}</tbody></table></Panel>
     </div>
   </div>;
 }
@@ -49,6 +52,21 @@ export function Ceremony({ year, done }: { year: number; done: () => void }) {
     <h2>{best ? mine.map((x) => PRIZES[x.k].name).join(', ') : star?.name ?? '시상식 종료'}</h2><p>{best ? `${g.agency.name}, ${g.agent.name} 에이전트` : star ? `올해의 에이전트, ${star.agent}` : ''}</p>
     {h && <ul className="glist">{[...ORDER].reverse().filter((k) => best || k !== 'agent').map((k) => { const w = h.win.find((x) => x.k === k); return w && <li key={k} data-me={w.id === 'me'}><span>{PRIZES[k].name}</span><b>{w.name}</b></li>; })}</ul>}
     <p className="lg-fx">{best ? `명성이 오르고 ${year + 1}년 동안 선수 영입이 쉬워집니다.` : h ? `우리 회사는 국내 ${h.me.of}곳 중 ${h.me.rank}위, 종합 ${h.me.score.toFixed(1)}점입니다.` : ''}</p>
+    <button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
+}
+
+/** 시즌이 끝나고 수상자가 정해진 날 한 번 보여 준다. 저장 자료는 건드리지 않고, 불러온 게임의 지난 시상식은 다시 띄우지 않는다 */
+export function SeasonAwards() {
+  const g = useGame(), { intro } = useApp(), last = Math.max(0, ...g.history.map((h) => h.year)), [seen, setSeen] = useState({ id: g.id, y: last });
+  if (seen.id !== g.id || last < seen.y) { setSeen({ id: g.id, y: last }); return null; }
+  const h = last > seen.y && !intro && !g.legacy.queue.length && !g.gameOver ? g.history.find((x) => x.year === last) : null, mvp = h?.awards.find((a) => a.name === 'MVP'), p = mvp && g.players[mvp.playerId];
+  if (!h || !mvp) return null;
+  const done = () => setSeen({ id: g.id, y: last }), my = (id: string) => g.players[id]?.agencyId === 'me';
+  return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up gala night" aria-label="시즌 시상식" onCancel={(e) => { e.preventDefault(); done(); }}>
+    <i className="lg-rays" /><p className="lg-from">{h.year}시즌 시상식</p>
+    <span className="cups glow"><Cup kind="mvp" h={190} now />{p && <Portrait p={p} size={112} />}</span>
+    <h2>MVP {mvp.playerName}</h2><p>{mvp.note}{my(mvp.playerId) && `, ${g.agency.name} 소속`}</p>
+    <div className="nine"><Cup kind="glove" h={96} now /><ul>{h.awards.filter((a) => a.name.startsWith('베스트9')).map((a, i) => <li key={i} data-me={my(a.playerId)}><span>{a.name.slice(4)}</span><b>{a.playerName}</b></li>)}</ul></div>
     <button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
 }
 
@@ -92,7 +110,7 @@ function Firm({ r, was }: { r: AnnualReport; was?: AnnualReport }) {
     <div><h3>항목별 수입과 지출</h3><dl className="kv ar-by">{Object.entries(r.by).sort((x, y) => y[1] - x[1]).map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd><Signed v={v} text={won(v)} /></dd></div>)}</dl></div>
   </div>;
 }
-const KIND: Record<string, string> = { 신인: '신인 계약', 연봉: '연봉 계약', 다년: '다년 계약', FA: 'FA 계약', 입단: '입단 계약', 해외: '해외 계약' };
+const KIND: Record<string, string> = { 신인: '신인 계약', 연봉: '연봉 계약', 다년: '다년 계약', FA: 'FA 계약', 입단: '입단 계약', 해외: '해외 계약', 옵션: '옵션 행사' };
 function Deals({ r, was }: { r: AnnualReport; was?: AnnualReport }) {
   const g = useGame(), all = (x?: AnnualReport) => x && Object.values(x.kinds).reduce((n, k) => n + k[1], 0), top = r.top, wonRate = (x?: AnnualReport) => (x && x.renewed + x.failed ? Math.round((x.renewed / (x.renewed + x.failed)) * 100) : null);
   const kinds = Object.keys(KIND).filter((k) => r.kinds[k] || was?.kinds[k]);

@@ -5,7 +5,7 @@
 import type { AdContract, AdCond, GameState, InboxItem, Player } from './types';
 import { addDays, addNews, addReputation, addTrust, chance, clamp, clients, fmtShort, josa, nextId, pick, range, teamSkill, tidy, won } from './util';
 import { feeOf, post } from './finance';
-import { effect, learn } from './founding';
+import { effect } from './founding';
 import type { Result } from './recruiting';
 import { addDealSat } from './relations';
 
@@ -72,7 +72,6 @@ export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: st
   const p = s.players[it.playerId!], d = it.data!;
   if (opt === 'decline') return done('광고 제안을 거절했습니다.');
   if (opt === 'nego') {
-    learn(s, 'market', 0.2);
     it.options = it.options.filter((o) => o.id !== 'nego');
     const r = chance(s, clamp(0.5 + effect.sponsor(s) + teamSkill(s) / 500 + s.agency.reputation / 500, 0.3, 0.85));
     if (r) { it.amount = tidy(it.amount! * range(s, 1.1, 1.22)); describe(it); it.title = `${d.brand}, ${p.name} 광고 수정안`; return { ok: true, msg: `${josa(String(d.brand), '이/가')} 총액을 ${won(it.amount!)}으로 올렸습니다. 승인하면 계약됩니다.` }; }
@@ -87,7 +86,7 @@ export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: st
     cond: d.cond as AdCond, status: '진행', earned: 0, fee: 0,
   };
   s.ads.push(a);
-  addTrust(p, 2); addDealSat(p, 4); addReputation(s, 0.3); learn(s, 'market', 0.3);
+  addTrust(p, 2); addDealSat(p, 4); addReputation(s, 0.3);
   p.fame = Math.min(100, p.fame + 1);
   addNews(s, '계약', `${p.name}, ${a.name} 광고 계약`, `${a.kind}, ${months}개월. ${josa(s.agency.name, '이/가')} 계약을 주선했다.`, { playerId: p.id });
   payOne(s, a, p);

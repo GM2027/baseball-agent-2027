@@ -3,6 +3,7 @@
  * 후보는 실제 성적과 능력치에서 고르며, 발굴했다고 능력치나 성장 데이터를 바꾸지 않는다.
  * 보고서 문구는 화면에서 확인할 수 있는 사실만 쓴다.
  */
+import { power } from './founding';
 import type { BatLine, BatRatings, Find, FindKind, GameState, PitLine, PitRatings, Player, RivalAgency } from './types';
 import { DIFF } from './data/config';
 import { addDays, addNews, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, pick, shuffle, teamSkill } from './util';
@@ -81,7 +82,7 @@ export function addFind(s: GameState, p: Player, by: Find['by'], accuracy: numbe
 /** 매달 15일: 스카우트 인맥으로 들어오는 제보. 한 해 서너 번 */
 export function monthlyTip(s: GameState) {
   const m = Number(s.date.slice(5, 7));
-  if (m < 4 || m === 11 || !chance(s, 0.36 + s.agent.skills.scout / 320 + s.agency.office * 0.05)) return;
+  if (m < 4 || m === 11 || !chance(s, 0.36 + power(s) / 320 + s.agency.office * 0.05)) return;
   const all = Object.values(s.players).filter((p) => local(p) && p.agencyId !== 'me' && p.status !== '은퇴' && p.status !== '해외');
   const cut = (l: number[], q: number) => l.sort((a, b) => b - a)[Math.floor(l.length * q)] ?? 60;
   const bar = { 고교: cut(all.filter((p) => p.school?.level === '고교').map((p) => p.ovr), 0.15), 대학: cut(all.filter((p) => p.school?.level === '대학').map((p) => p.ovr), 0.15), first: 58 };
@@ -90,9 +91,9 @@ export function monthlyTip(s: GameState) {
   const kinds = shuffle(s, [...new Set(pool.map((p) => kindOf(s, p)))]);
   if (!kinds.length) return;
   // 성적과 나이를 주로 보고, 스카우트의 안목은 오차가 크다. 좋은 선수를 늘 맞히지는 못한다
-  const eye = 11 - (s.agent.skills.scout + teamSkill(s)) * 0.025;
+  const eye = 11 - (power(s) + teamSkill(s)) * 0.025;
   const best = pool.filter((p) => kindOf(s, p) === kinds[0]).map((p) => ({ p, v: (stageForm(p) ?? 0) * 4 + p.ovr * 0.4 - ageOf(s, p) * 0.5 + (p.pot - p.ovr) * 0.35 + gauss(s, 0, eye) })).sort((a, b) => b.v - a.v)[0].p;
-  addFind(s, best, '제보', 60 + s.agent.skills.scout * 0.2);
+  addFind(s, best, '제보', 60 + power(s) * 0.2);
   s.inbox.unshift({
     id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), playerId: best.id, title: `발굴 제보: ${best.name} (${kinds[0]})`,
     body: `${best.pos}, ${ageOf(s, best)}세, OVR ${best.ovr}. ${stageText(best) || opinion(s, best)}`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, validateNewGame, type NewGameOptions } from '../src/engine/newGame';
-import { checkFirstGoal, effect, learn, neutralSkills, ORIGINS, setFirstGoal } from '../src/engine/founding';
+import { checkFirstGoal, effect, setFirstGoal } from '../src/engine/founding';
 import { monthlyCosts, rentOf } from '../src/engine/finance';
 import { recruitChance } from '../src/engine/recruiting';
 import { advance } from '../src/engine/advance';
@@ -15,7 +15,7 @@ const base: NewGameOptions = { agentName: '창립', agentAge: 40, agencyName: '�
 describe('창립 설정', () => {
   it('고른 값이 반영되고, 누구나 같은 조건에서 시작한다', () => {
     const s = newGame({ ...base, origin: 'front', region: '부산', color: '#1f4e8c', logo: 'a3' });
-    expect(s.agent.skills).toEqual(ORIGINS.front.skills);
+    expect(s.agent).toEqual({ name: '창립', age: 40, origin: 'front' });
     expect(s.agency).toMatchObject({ region: '부산', color: '#1f4e8c', logo: 'a3', cash: 5000, reputation: 0, office: 0 });
     expect(clients(s)).toHaveLength(0);
     expect(s.ledger).toHaveLength(0);
@@ -23,22 +23,14 @@ describe('창립 설정', () => {
     expect(monthlyCosts(s).total).toBe(rentOf(s, 0));
     expect(validateNewGame({ ...base, region: '없는 곳' })).toBeTruthy();
   });
-  it('인맥이 좋을수록 영입 확률이 높고, 기준 능력치는 효과가 없다', () => {
+  it('신생 단계는 효과가 없고, 회사가 성장할수록 영입 확률이 높다', () => {
     const s = newGame(base);
-    expect(s.agent.skills).toEqual(neutralSkills());
     expect([effect.nego(s), effect.report(s), effect.club(s), effect.meet(s), effect.sponsor(s)]).toEqual([0, 0, 0, 0, 0]);
     expect([effect.decay(s), effect.sponsorPay(s)]).toEqual([1, 1]);
     const p = Object.values(s.players).find((x) => x.status === '프로' && x.nationality === '대한민국' && !x.agencyId)!;
     const before = recruitChance(s, p, 5, 2);
-    s.agent.skills.network = 80;
+    s.legacy.grade = 5;
     expect(recruitChance(s, p, 5, 2)).toBeGreaterThan(before);
-  });
-  it('능력치는 경험으로 오르고 99를 넘지 않는다', () => {
-    const s = newGame(base);
-    learn(s, 'nego', 0.5);
-    expect(s.agent.skills.nego).toBeGreaterThan(30);
-    for (let i = 0; i < 5000; i++) learn(s, 'nego', 5);
-    expect(s.agent.skills.nego).toBeLessThanOrEqual(99);
   });
   it('첫 목표를 골라도 선수가 자동으로 계약되지 않고, 보상은 한 번만 준다', () => {
     const s = newGame({ ...base, origin: 'rookie' });
@@ -70,12 +62,13 @@ describe('창립 설정', () => {
     expect(s.news[0].body).toBe('부산고 졸업 예정 선수가 연세대 진학을 택했다.');
     expect(Object.values(s.players).every((p) => !p.school || known.has(p.school.name))).toBe(true);
   });
-  it('버전 1 저장은 기준 능력치를 받고 나머지는 그대로다', () => {
+  it('이전 저장의 에이전트 능력은 사라지고 성장 단계와 자금은 그대로다', () => {
     const old = structuredClone(newGame(base)) as unknown as { version: number; agent: { skills?: unknown }; agency: { cash: number } };
-    old.version = 1; delete old.agent.skills;
+    old.version = 8; old.agent.skills = { nego: 60, scout: 50, network: 40, care: 40, market: 40 };
     const s = upgrade(old);
     expect(s.version).toBe(SAVE_VERSION);
-    expect(s.agent.skills).toEqual(neutralSkills());
+    expect('skills' in s.agent).toBe(false);
+    old.version = 1; delete old.agent.skills; expect(upgrade(old).version).toBe(SAVE_VERSION);
     expect(s.agency.cash).toBe(old.agency.cash);
   });
 });

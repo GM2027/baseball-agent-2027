@@ -5,8 +5,13 @@ import { advance } from '../engine/advance';
 import { teamName } from '../engine/data/teams';
 import { clients, fmtDate, fmtShort, tidy, won } from '../engine/util';
 import { feeOf } from '../engine/finance';
-import { leagueOf } from '../engine/data/overseas';
-import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, unsignedFa, walkRisk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
+import { inCurrency, leagueOf } from '../engine/data/overseas';
+import { allowed, OPT_HINT, OPT_NAME, optionText, outAfter, PERF_RULE, PLAY_RULE, withPlan, type Extra, type Plan } from '../engine/options';
+import { lineText } from '../engine/stats';
+import { marketValue } from '../engine/value';
+import { similar } from '../engine/market';
+import { gradeEdge, GRADES } from '../engine/legacy';
+import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, TALKS, talkTerms, type TalkMode, activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, unsignedFa, walkRisk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
 import { Confirm, Empty, Panel, PLink, Team, type Ask } from './parts';
 import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
@@ -40,14 +45,15 @@ export function Nego() {
   );
 }
 
-const desc = (n: Negotiation, o: Terms) => (n.kind === '신인' ? `계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}` : `${o.years}년, 연봉 ${won(o.salary)}${o.bonus ? `, 계약금 ${won(o.bonus)}` : ''}${o.incentive ? `, 인센티브 연 ${won(o.incentive)}` : ''}`);
+const desc = (n: Negotiation, o: Terms) => (n.kind === '신인' ? `계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}` : `${o.years}년, 연봉 ${won(o.salary)}${o.bonus ? `, 계약금 ${won(o.bonus)}` : ''}${o.incentive + (o.perf ?? 0) ? `, 인센티브 연 최대 ${won(o.incentive + (o.perf ?? 0))}` : ''}${o.opt || o.out ? `, ${optionText(o)}` : ''}`);
 const STEPS = ['조건 확인', '제안 또는 협상', '최종 승인'];
 
 function Deal({ n }: { n: Negotiation }) {
   const g = useGame();
   const p = g.players[n.playerId];
   const [open, setOpen] = useState<string | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(0), [plan, setPlan] = useState<Plan>({});
+  const choose = (id: string) => { setOpen(id); setPlan({}); setStep(1); };
   const o = n.offers.find((x) => x.teamId === open);
   // 보던 제안이 만료되거나 구단이 철회하면 처음 단계로 돌아간다
   const at = o ? step : 0;
@@ -56,9 +62,9 @@ function Deal({ n }: { n: Negotiation }) {
       <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {n.kind} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
       <ol className="dsteps">{STEPS.map((t, i) => <li key={t} aria-current={i === at ? 'step' : undefined} data-done={i < at}><b>{i + 1}</b>{t}</li>)}</ol>
       {at === 0 && n.kind !== '신인' && !!needsOf(g, p).length && <div className="body needbox"><h3>요구 조건</h3><NeedList p={p} list={needsOf(g, p)} /></div>}
-      {at === 0 && (openMarket(n) ? <Bids n={n} pick={(id) => { setOpen(id); setStep(1); }} /> : <Offers n={n} pick={(id) => { setOpen(id); setStep(1); }} />)}
-      {at === 1 && o && <Bargain n={n} o={o} back={() => setStep(0)} next={() => setStep(2)} />}
-      {at === 2 && o && <Final n={n} o={o} back={() => setStep(1)} />}
+      {at === 0 && (openMarket(n) ? <Bids n={n} pick={choose} /> : <Offers n={n} pick={choose} />)}
+      {at === 1 && o && <Bargain n={n} base={o} plan={plan} setPlan={setPlan} back={() => setStep(0)} next={() => setStep(2)} />}
+      {at === 2 && o && <Final n={n} base={o} plan={plan} back={() => setStep(1)} />}
     </section>
   );
 }
@@ -117,39 +123,91 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
   );
 }
 
-function Bargain({ n, o, back, next }: { n: Negotiation; o: ClubOffer; back: () => void; next: () => void }) {
-  const g = useGame(), p = g.players[n.playerId];
+/** 보장 금액, 최대 인센티브, 최대 총액을 나눠 보여 준다 */
+function Split({ o }: { o: Terms }) {
+  const L = 'teamId' in o ? leagueOf((o as ClubOffer).teamId) : null, inc = (o.incentive + (o.perf ?? 0)) * o.years, cur = (v: number) => (L ? <div className="sub small">{inCurrency(L, v)}</div> : null);
+  return <div className="facts split">{([['보장 금액', o.salary * o.years + o.bonus], ['최대 인센티브', inc], ['최대 총액', totalOf(o)]] as [string, number][]).map(([k, v]) => <div key={k}><span className="sub small">{k}</span><b className="num">{v ? won(v) : '없음'}</b>{v > 0 && cur(v)}</div>)}</div>;
+}
+/** 접어 두는 세부 옵션. 리그 규정과 계약 종류에 맞는 것만 나온다 */
+function Options({ n, o, plan, set }: { n: Negotiation; o: ClubOffer; plan: Plan; set: (p: Plan) => void }) {
+  const g = useGame(), p = g.players[n.playerId], ok = allowed(n, o), L = leagueOf(o.teamId);
+  if (!ok.size) return null;
+  const extras = (['연장', '선수', '구단', '상호'] as Extra[]).filter((x) => ok.has(x));
+  const Check = ({ k, text }: { k: 'play' | 'perf' | 'out'; text: string }) => <label className="opt"><input type="checkbox" checked={!!plan[k]} onChange={(e) => set({ ...plan, [k]: e.target.checked })} /><span><b>{OPT_NAME[k]}</b><span className="sub small">{text}</span></span></label>;
+  return (
+    <details className="opts"><summary>세부 옵션 정하기</summary>
+      <p className="sub small">계약의 전체 가치는 비슷하게 두고 받는 방식을 바꿉니다. 고르지 않으면 구단 제안 그대로 계약합니다. 인센티브는 달성한 해에만 받습니다.</p>
+      <div className="optgrid">
+        {ok.has('play') && <Check k="play" text={`보장 금액의 8%를 돌려, ${PLAY_RULE(p.pos, !!L)} 이상이면 더 크게 받습니다`} />}
+        {ok.has('perf') && <Check k="perf" text={`보장 금액의 6%를 돌려, ${PERF_RULE(p.pos)}이면 더 크게 받습니다`} />}
+        {ok.has('out') && <Check k="out" text={`${n.startYear + outAfter(o.years) - 1}년 시즌이 끝나면 남은 계약을 포기하고 시장에 나갈 수 있습니다. 보장 금액 5% 감소`} />}
+        {ok.has('bonus') && <label className="field"><span>계약금 비중</span><select value={plan.bonus ?? ''} onChange={(e) => set({ ...plan, bonus: (e.target.value || undefined) as Plan['bonus'] })}><option value="">구단 제안대로</option><option value="high">계약금을 늘리고 연봉을 줄임</option><option value="none">계약금 없이 연봉으로</option></select></label>}
+        {!!extras.length && <label className="field"><span>계약 뒤 1년 옵션</span><select value={plan.extra ?? ''} onChange={(e) => set({ ...plan, extra: (e.target.value || undefined) as Extra | undefined })}><option value="">없음</option>{extras.map((x) => <option key={x} value={x}>{OPT_NAME[x]}</option>)}</select>{plan.extra && <span className="sub small">{OPT_HINT[plan.extra]}</span>}</label>}
+      </div>
+      {L && <p className="sub small">{L.name} 규정: {L.rule}. 최장 {L.years}년.</p>}
+    </details>
+  );
+}
+/** 우리 회사의 성장 단계가 주는 협상 이점. 아래 확률에 이미 들어 있다 */
+function Edge() {
+  const at = useGame().legacy.grade;
+  return <p className="sub small"><b className="gold">{GRADES[at].name}</b> {at ? `협상 이점: ${gradeEdge(at)}` : '단계입니다. 에이전시가 성장할수록 구단이 우리 요구를 더 잘 받아들입니다.'}</p>;
+}
+/** 연봉 협상: 수락, 희망 연봉 요구, 중간 금액 타협, 보류 */
+function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {
+  const g = useGame(), p = g.players[n.playerId], now = p.contract?.salary ?? 0, used = n.talk?.n ?? 0, hold = holdBlock(g, n), rate = now ? Math.round((o.salary / now - 1) * 100) : 0;
+  const recs = [...p.career].reverse().filter((c) => c.bat || c.pit).slice(0, 3), like = similar(g, p).slice(0, 4);
+  const Ask = ({ mode, label }: { mode: TalkMode; label: string }) => { const t = talkTerms(n, o, mode); return <button className="push" disabled={!!n.talk?.hold} onClick={() => act((s) => salaryTalk(s, n.id, mode))}><b>{label}</b><span>연봉 {won(t.salary)}</span><span className="gold small">수락 확률 {Math.round(pushOdds(o, t, g.legacy.grade) * 100)}%</span></button>; };
+  return (
+    <div className="stack">
+      <div className="facts split">{([['현재 연봉', now], ['구단 첫 제안', n.talk?.first ?? o.salary], ['지금 제안', o.salary], ['선수 희망', n.want], ['추천 연봉', adviseSalary(g, n, o)], ['FA 시장 가치', marketValue(g, p)]] as [string, number][]).map(([k, v]) => <div key={k}><span className="sub small">{k}</span><b className={`num ${k === '추천 연봉' ? 'gold' : ''}`}>{v ? won(v) : '없음'}</b>{k === '지금 제안' && !!rate && <span className={`small ${rate > 0 ? 'good' : 'bad'}`}>{rate > 0 ? '+' : ''}{rate}%</span>}</div>)}</div>
+      <details><summary>성적과 연봉 비교 자료</summary><div className="half" style={{ paddingTop: 8 }}>
+        <div><h3>최근 시즌</h3>{recs.length ? <dl className="kv">{recs.map((c, i) => <div key={i} style={{ display: 'contents' }}><dt>{c.year}년</dt><dd>{lineText(c.bat, c.pit)}<div className="sub small">연봉 {won(c.salary)}</div></dd></div>)}</dl> : <p className="sub">1군 기록이 없습니다.</p>}<p className="sub small">팀 내 역할 {roleOf(g, p, o.teamId)}, 구단 연봉 여력 {clubRoom(g, o.teamId)}. 부진했거나 출전이 적으면 동결이나 삭감 제안이 나올 수 있습니다.</p></div>
+        <div><h3>비슷한 선수의 연봉</h3>{like.length ? <dl className="kv">{like.map((x) => <div key={x.id} style={{ display: 'contents' }}><dt><PLink p={x} /> <span className="small">{x.pos} OVR {x.ovr}</span></dt><dd>{won(x.contract!.salary)}</dd></div>)}</dl> : <p className="sub">비교할 선수가 없습니다.</p>}</div></div></details>
+      {o.final ? <p className="sub">{o.agreed ? '구단이 요구한 금액을 받아들였습니다.' : '구단이 이 금액을 최종안으로 통보했습니다.'}</p> : <>
+        <p>{n.talk?.hold ? `협상을 보류했습니다. ${fmtShort(n.talk.hold)}에 구단이 다시 연락합니다. 지금 제안은 그대로 받아들일 수 있습니다.` : `금액을 ${TALKS - used}번 더 제시할 수 있습니다. 거절당해도 구단이 조금 다가올 수 있지만, 희망 연봉을 고집하면 최종안을 통보하기도 합니다.`}</p>
+        <Edge />
+        <div className="pushes"><Ask mode="ask" label={n.want > o.salary * 1.05 ? '희망 연봉 요구' : '인상 요구'} /><Ask mode="mid" label="중간 금액 타협" /><button className="push" disabled={!!hold} onClick={() => act((s) => holdTalk(s, n.id))}><b>협상 보류</b><span>12일 뒤 구단의 답을 듣습니다</span><span className="sub small">{hold ?? '한 번만 가능, 금액이 안 오를 수도 있음'}</span></button></div></>}
+    </div>
+  );
+}
+
+function Bargain({ n, base, plan, setPlan, back, next }: { n: Negotiation; base: ClubOffer; plan: Plan; setPlan: (p: Plan) => void; back: () => void; next: () => void }) {
+  const g = useGame(), p = g.players[n.playerId], o = withPlan(n, base, plan);
   const c = consent(g, n, o);
   return (
     <>
       <div className="body stack">
         <div className="offer"><Team id={o.teamId} /><b>{desc(n, o)}</b><span className="small">선수 반응: <span className={c.ok ? 'good' : 'bad'}>{c.label}</span> <span className="sub">({c.reasons.join(', ')})</span></span></div>
         {clubNeeds(g, p, n, o).some((x) => x.ok !== null) && <div><NeedList p={p} list={clubNeeds(g, p, n, o).filter((x) => x.ok !== null)} /><p className="sub small">출전 기회와 주전 자리는 구단의 현재 계획입니다. 계약으로 보장하지 않습니다.</p></div>}
-        {o.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}{!c.ok && (n.deadline ? ' 선수가 아직 망설이고 있습니다. 마감이 가까워지면 마음이 바뀔 수 있습니다.' : ' 선수가 받아들이지 않습니다. 다른 구단의 제안을 살펴보세요.')}</p> : <>
+        {n.kind !== '신인' && <Split o={o} />}
+        <Options n={n} o={base} plan={plan} set={setPlan} />
+        {n.kind === '연봉' ? <Salary n={n} o={base} /> : base.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}{!c.ok && (n.deadline ? ' 선수가 아직 망설이고 있습니다. 마감이 가까워지면 마음이 바뀔 수 있습니다.' : ' 선수가 받아들이지 않습니다. 다른 구단의 제안을 살펴보세요.')}</p> : <>
           <p>더 좋은 조건을 한 번 요구할 수 있습니다. 거절당하면 지금 제안이 최종안이 됩니다.{openMarket(n) && ' 무리하게 요구하면 구단이 제안을 거둬들일 수 있습니다.'} 선수 희망은 연평균 {won(wantOf(n, o.teamId))}입니다.</p>
-          <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, o, k); return (
-            <button key={k} className="push" onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(pushOdds(o, t) * 100)}%</span>{walkRisk(n, k) > 0 && <span className="bad small">철회 위험 {Math.round((1 - pushOdds(o, t)) * walkRisk(n, k) * 100)}%</span>}</button>); })}</div></>}
+          <Edge />
+          <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, base, k); return (
+            <button key={k} className="push" onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(pushOdds(base, t, g.legacy.grade) * 100)}%</span>{walkRisk(n, k, g.legacy.grade) > 0 && <span className="bad small">철회 위험 {Math.round((1 - pushOdds(base, t, g.legacy.grade)) * walkRisk(n, k, g.legacy.grade) * 100)}%</span>}</button>); })}</div></>}
       </div>
       <div className="dfoot"><button className="btn" onClick={back}>다른 제안 보기</button><button className="btn pri" disabled={!c.ok} onClick={next}>{c.ok ? '이 조건으로 진행' : '선수가 동의하지 않음'}</button></div>
     </>
   );
 }
 
-function Final({ n, o, back }: { n: Negotiation; o: ClubOffer; back: () => void }) {
-  const g = useGame(), p = g.players[n.playerId], L = leagueOf(o.teamId), c = consent(g, n, o);
+function Final({ n, base, plan, back }: { n: Negotiation; base: ClubOffer; plan: Plan; back: () => void }) {
+  const g = useGame(), p = g.players[n.playerId], o = withPlan(n, base, plan), inc = o.incentive + (o.perf ?? 0), L = leagueOf(o.teamId), c = consent(g, n, o);
   return (
     <>
       <div className="body"><dl className="kv final">
         <dt>구단</dt><dd><Team id={o.teamId} /> {teamName(o.teamId)}{L ? ` (${L.country})` : ''}</dd>
-        <dt>계약 기간</dt><dd>{n.startYear}~{n.startYear + o.years - 1}년 ({o.years}년)</dd><dt>연봉</dt><dd>{won(o.salary)}</dd>
-        {o.bonus > 0 && <><dt>계약금</dt><dd>{won(o.bonus)}</dd></>}{o.incentive > 0 && <><dt>인센티브</dt><dd>연 {won(o.incentive)}</dd></>}
-        {o.incentive > 0 && <><dt>보장 금액</dt><dd>{won(o.salary * o.years + o.bonus)}</dd></>}<dt>{o.incentive > 0 ? '최대 총액' : '총액'}</dt><dd className="b">{won(totalOf(o))}</dd>
+        <dt>계약 기간</dt><dd>{n.startYear}~{n.startYear + o.years - 1}년 ({o.years}년)</dd><dt>연봉</dt><dd>{won(o.salary)}{L && <span className="sub small"> {inCurrency(L, o.salary)}</span>}</dd>
+        {o.bonus > 0 && <><dt>계약금</dt><dd>{won(o.bonus)}</dd></>}{o.incentive > 0 && <><dt>출장 인센티브</dt><dd>연 {won(o.incentive)} <span className="sub small">{PLAY_RULE(p.pos, !!L)} 이상</span></dd></>}{!!o.perf && <><dt>성적 인센티브</dt><dd>연 {won(o.perf)} <span className="sub small">{PERF_RULE(p.pos)}</span></dd></>}{(o.opt || o.out) && <><dt>옵션</dt><dd>{optionText(o, n.startYear)}</dd></>}
+        {inc > 0 && <><dt>보장 금액</dt><dd>{won(o.salary * o.years + o.bonus)}</dd></>}<dt>{inc > 0 ? '최대 총액' : '총액'}</dt><dd className="b">{won(totalOf(o))}</dd>
         <dt>에이전트 수수료율</dt><dd>{p.agent!.fee}%</dd>
         {o.bonus > 0 && <><dt>바로 받을 수수료</dt><dd className="gold b">{won(feeOf(o.bonus, p.agent!.fee))}</dd></>}
         <dt>해마다 받을 수수료</dt><dd className="gold b">{won(feeOf(o.salary, p.agent!.fee))}</dd>
-        {L && n.kind === '해외' && <><dt>포스팅 비용</dt><dd>{won(tidy(totalOf(o) * L.postingFee))} <span className="sub small">해외 구단 부담</span></dd></>}
+        {L?.posting && p.status === '프로' && n.kind === '해외' && <><dt>포스팅 비용</dt><dd>{won(tidy(totalOf(o) * L.postingFee))} <span className="sub small">해외 구단 부담</span></dd></>}
       </dl></div>
-      <div className="dfoot"><button className="btn" onClick={back}>이전</button><button className="btn pri" disabled={!c.ok} onClick={() => act((s) => signDeal(s, n.id, o.teamId))}>최종 승인, 계약 체결</button></div>
+      <div className="dfoot"><button className="btn" onClick={back}>이전</button><button className="btn pri" disabled={!c.ok} onClick={() => act((s) => signDeal(s, n.id, o.teamId, plan))}>최종 승인, 계약 체결</button></div>
     </>
   );
 }

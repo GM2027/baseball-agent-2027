@@ -7,6 +7,7 @@ import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
 import { phase } from '../engine/advance';
 import { standings } from '../engine/season';
 import { Empty, Panel, PLink, Team, useSort } from './parts';
+import { Cup, cupOf } from './Art';
 import { useGame } from './store';
 
 export function Standings() {
@@ -16,7 +17,7 @@ export function Standings() {
 }
 export function Past() {
   const g = useGame();
-  return <>{g.history.length ? g.history.map((h) => <Panel key={h.year} title={`${h.year}시즌 우승 ${teamName(h.champion)}`} extra={<span className="sub small">우리 에이전시 {h.agencyRank}위</span>} flush><div className="scroll"><table><tbody>{h.awards.map((a, i) => { const p = g.players[a.playerId]; return <tr key={i}><td className="sub nw">{a.name}</td><td>{p ? <PLink p={p} /> : a.playerName}</td><td><Team id={a.teamId} /></td><td className="r">{a.note}</td></tr>; })}</tbody></table></div></Panel>) : <Panel title="역대 시즌"><p className="sub">첫 시즌이 끝나면 우승 팀과 수상자가 기록됩니다.</p></Panel>}</>;
+  return <>{g.history.length ? g.history.map((h) => <Panel key={h.year} title={`${h.year}시즌 우승 ${teamName(h.champion)}`} extra={<span className="sub small">우리 에이전시 {h.agencyRank}위</span>} flush><div className="scroll"><table><tbody>{h.awards.map((a, i) => { const p = g.players[a.playerId]; return <tr key={i}><td className="sub nw"><span className="who1"><span className="cupbox">{cupOf(a.name) && <Cup kind={cupOf(a.name)!} h={34} />}</span>{a.name}</span></td><td>{p ? <PLink p={p} /> : a.playerName}</td><td><Team id={a.teamId} /></td><td className="r">{a.note}</td></tr>; })}</tbody></table></div></Panel>) : <Panel title="역대 시즌"><p className="sub">첫 시즌이 끝나면 우승 팀과 수상자가 기록됩니다.</p></Panel>}</>;
 }
 
 export function Leaders() {

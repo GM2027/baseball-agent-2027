@@ -3,40 +3,36 @@ import type { BatRatings, ClubOffer, GameState, PitRatings, Player } from './typ
 import { LEAGUES, OVERSEAS_CLUBS, leagueOf, type LeagueId } from './data/overseas';
 import { teamName } from './data/teams';
 import {
-  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
+  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, gauss, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
 } from './util';
 import { marketSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
 import { quickBat, quickPit } from './sim';
 import { feeOf, post } from './finance';
-import { effect } from './founding';
+import { effect, power } from './founding';
 import { hasNeed } from './needs';
 import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
+import { canMove, MIN_INTEREST, overseasInterest, richness } from './interest';
+import { isNative } from './foreign';
+import { payIncentives, playMet } from './options';
 import { addClubRel, clubRel } from './relations';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
 export const POSTING_DAYS = 30;
 
-export function overseasInterest(s: GameState, p: Player, clubId: string): number {
-  const L = leagueOf(clubId)!;
-  const age = ageOf(s, p);
-  return Math.round(clamp(50 + (valueOvr(p) - L.need) * 6 - Math.max(0, age - 29) * 5 + (hash01(clubId + p.id + s.year) - 0.5) * 24, 0, 98));
-}
-export const MIN_INTEREST = 38;
-
 export function overseasOffer(s: GameState, p: Player, clubId: string, power: number): ClubOffer | null {
   const interest = overseasInterest(s, p, clubId);
-  if (interest < MIN_INTEREST) return null;
   const L = leagueOf(clubId)!;
-  const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09)) * power;
+  if (interest < MIN_INTEREST || !canMove(p, L)) return null;
+  const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power;
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
   const total = ceiling * range(s, ...FIRST_OFFER) * years;
-  const salary = Math.max(L.min, tidy((total * 0.88) / years));
+  const salary = Math.max(L.min, tidy((total * (L.opts.includes('bonus') ? 0.88 : 1)) / years));
   return {
     teamId: clubId, interest, salary, years, bonus: Math.max(0, tidy(total - salary * years)), incentive: 0, ceiling: Math.round(Math.max(ceiling, salary * 1.04)), maxYears,
     final: false, agreed: false, expires: addDays(s.date, Math.round(range(s, 20, 40))),
@@ -45,7 +41,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
 
 /** 리그별 현지 평가 */
 export function outlook(s: GameState, p: Player): { league: LeagueId; name: string; label: string; clubs: number }[] {
-  return (Object.keys(LEAGUES) as LeagueId[]).map((league) => {
+  return (Object.keys(LEAGUES) as LeagueId[]).filter((league) => canMove(p, LEAGUES[league])).map((league) => {
     const list = OVERSEAS_CLUBS.filter((c) => c.league === league).map((c) => overseasInterest(s, p, c.id));
     const clubs = list.filter((v) => v >= MIN_INTEREST).length;
     return { league, name: LEAGUES[league].name, clubs, label: clubs >= list.length * 0.7 ? '높음' : clubs ? '보통' : '없음' };
@@ -110,8 +106,52 @@ export function npcExodus(s: GameState) {
     const v = valueOvr(p);
     const fa = p.status === '무소속' && p.faMarket && v >= 77 && chance(s, 0.22);
     const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= 81 && chance(s, 0.12);
-    if (fa || posted) npcOverseas(s, p, posted);
+    // 자리를 잃은 선수는 대만, 호주, 멕시코에서도 새 기회를 찾는다
+    const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= 50 && chance(s, 0.16);
+    if (fa || posted || again) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
   }
+}
+
+/* ---------- 적응 ---------- */
+const MIND: Record<Player['personality'], number> = { 낙천: 12, 성실: 8, 야심: 6, 신중: 0, 다혈질: -4, 의리: -8 };
+/** 새 리그에서의 출발점. 해외 경험이 있거나 성격이 맞으면 빨리 적응한다. 같은 리그에서는 이어진다 */
+export function startAdapt(p: Player, league: string) {
+  if (p.adapt?.at === league) return;
+  p.adapt = { at: league, v: isNative(p) ? 90 : clamp(36 + MIND[p.personality] + (p.career.some((c) => c.overseas) ? 18 : 0), 20, 80) };
+}
+export const adaptText = (v: number) => (v >= 75 ? '완전히 적응' : v >= 55 ? '순조로움' : v >= 40 ? '적응 중' : '낯선 환경');
+/** 적응이 경기력에 주는 영향. 60이면 0 */
+const settled = (p: Player) => (((p.adapt?.v ?? 60) - 60) / 40) * 2;
+/** 매월 1일 */
+export function monthlyAdapt(s: GameState) {
+  for (const p of Object.values(s.players)) {
+    if (p.status !== '해외' || !p.adapt || isNative(p) || !playing(s, p)) continue;
+    const was = p.adapt.v;
+    p.adapt.v = Math.round(clamp(was + range(s, 2, 6) + (p.agencyId === 'me' ? power(s) / 40 : 0) - (p.injury ? 2 : 0), 0, 100) * 10) / 10;
+    if (p.agencyId === 'me' && was < 75 && p.adapt.v >= 75) addNews(s, '선수', `${p.name}, 현지 적응 완료`, `${teamName(p.overseas)} 생활이 편해지면서 경기력도 안정을 찾고 있다.`, { playerId: p.id });
+  }
+}
+
+/** 7월 15일: 기대에 크게 못 미친 선수의 중도 방출. 남은 보장 연봉의 절반을 한 번만 정산한다 */
+export function midseasonCut(s: GameState, toFree: (s: GameState, p: Player) => void) {
+  for (const p of Object.values(s.players)) {
+    if (!playing(s, p) || isNative(p)) continue;
+    const L = leagueOf(p.overseas)!, gap = L.level - valueOvr(p);
+    if (gap < 4 || !chance(s, clamp(gap * 0.05, 0.2, 0.55))) continue;
+    const c = p.contract!, club = teamName(p.overseas), rest = Math.round((c.salary * 0.4 + c.salary * (c.endYear - s.year)) / 2);
+    if (p.osBat || p.osPit) p.career.push({ year: s.year, ovr: p.ovr, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards: [], ...(p.osBat ? { osBat: p.osBat } : {}), ...(p.osPit ? { osPit: p.osPit } : {}) });
+    const line = p.osBat || p.osPit ? `${lineText(p.osBat, p.osPit)}. ` : '';
+    delete p.osBat; delete p.osPit;
+    if (p.agencyId === 'me' && p.agent) { post(s, `cut:${p.id}:${s.year}`, '연봉 수수료', feeOf(rest, p.agent.fee), `${p.name} 방출 정산금 ${won(rest)}`, p.id); addTrust(p, -3); }
+    freeAgain(s, p, toFree);
+    addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. 국내 복귀와 다른 해외 리그를 모두 찾아볼 수 있다.`, { playerId: p.id });
+  }
+}
+function freeAgain(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
+  if (p.homeTeam) p.formerTeam = p.homeTeam;
+  p.faMarket = true;
+  delete p.overseas; delete p.homeTeam;
+  toFree(s, p);
 }
 
 /* ---------- 해외 시즌 ---------- */
@@ -125,23 +165,23 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
     if (!playing(s, p)) continue;
     p.form = Math.round(clamp(p.form * 0.7 + gauss(s, 0, 1.3), -5, 5) * 10) / 10;
     if (p.injury) continue;
-    const { level } = leagueOf(p.overseas)!;
+    const { level } = leagueOf(p.overseas)!, form = p.form + settled(p);
     const share = clamp(0.5 + (p.ovr - level) * 0.07, 0.15, 1);
     if (p.pos === 'SP') {
       const starts = chance(s, share) ? (chance(s, 0.2) ? 2 : 1) : 0;
       for (let i = 0; i < starts; i++) {
         const l = (p.osPit ??= emptyPit()), before = l.er;
-        quickPit(s, p.ratings as PitRatings, Math.round(range(s, 13, 20)), 1, 1, level - 4 - p.form, l);
+        quickPit(s, p.ratings as PitRatings, Math.round(range(s, 13, 20)), 1, 1, level - 4 - form, l);
         const er = l.er - before;
         if (chance(s, er <= 1 ? 0.6 : er <= 3 ? 0.35 : 0.08)) l.w++; else if (chance(s, er <= 1 ? 0.12 : er <= 3 ? 0.4 : 0.75)) l.l++;
       }
     } else if (isPitcher(p)) {
       for (let i = 0; i < 3; i++) if (chance(s, share)) {
         const l = (p.osPit ??= emptyPit()), before = l.er;
-        quickPit(s, p.ratings as PitRatings, 3, 1, 0, level - 4 - p.form, l);
+        quickPit(s, p.ratings as PitRatings, 3, 1, 0, level - 4 - form, l);
         if (l.er === before) { if (chance(s, p.ovr >= level + 5 ? 0.45 : 0.08)) l.sv++; else if (chance(s, 0.3)) l.hld++; } else if (chance(s, 0.13)) l.l++;
       }
-    } else for (let i = 0; i < 6; i++) if (chance(s, share)) quickBat(s, p.ratings as BatRatings, p.form, chance(s, 0.35) ? 5 : 4, 1, level, (p.osBat ??= emptyBat()));
+    } else for (let i = 0; i < 6; i++) if (chance(s, share)) quickBat(s, p.ratings as BatRatings, form, chance(s, 0.35) ? 5 : 4, 1, level, (p.osBat ??= emptyBat()));
     if (chance(s, 0.011)) hurt(p);
   }
 }
@@ -155,12 +195,12 @@ export function settleOverseas(s: GameState) {
       p.awards.push(`${s.year} ${a}`);
       recordAward(s, p, a);
       if (p.agencyId === 'me') { addReputation(s, a.endsWith('MVP') ? 6 : 2); addTrust(p, 2); }
-      addNews(s, '선수', `${p.name}, ${a} 수상`, `${teamName(p.overseas)}에서 이룬 성과다.`, { playerId: p.id });
+      if (p.agencyId === 'me' || !isNative(p)) addNews(s, '선수', `${p.name}, ${a} 수상`, `${teamName(p.overseas)}에서 이룬 성과다.`, { playerId: p.id });
     }
     const c = p.contract!, club = teamName(p.overseas);
-    const met = p.osBat ? p.osBat.pa >= 400 : p.osPit ? (p.pos === 'SP' ? p.osPit.outs >= 360 : p.osPit.g >= 45) : false;
+    const met = playMet(p, p.osBat, p.osPit, true);
     if (p.agencyId === 'me') {
-      if (c.incentive && met && p.agent) post(s, `inc:${p.id}:${s.year}`, '인센티브 수수료', feeOf(c.incentive, p.agent.fee), `${p.name} ${s.year} 인센티브 ${won(c.incentive)} 달성`, p.id);
+      payIncentives(s, p, p.osBat, p.osPit, true);
       addNews(s, '선수', `${p.name}, ${club}에서 시즌 마감`, p.osBat || p.osPit ? `${lineText(p.osBat, p.osPit)}.` : '부상과 경쟁으로 경기에 나서지 못했다.', { playerId: p.id });
       if (met) { addTrust(p, 2); addReputation(s, 1); }
     }
@@ -176,11 +216,9 @@ export function settleOverseas(s: GameState) {
 /** 해외 계약이 끝난 선수는 FA 신분으로 국내 시장에 돌아온다 */
 export function returnHome(s: GameState, toFree: (s: GameState, p: Player) => void) {
   for (const p of Object.values(s.players)) {
-    if (p.status !== '해외' || !p.contract || p.contract.endYear > s.year) continue;
+    if (p.status !== '해외' || isNative(p) || !p.contract || p.contract.endYear > s.year) continue;
     const club = teamName(p.overseas);
-    p.formerTeam = p.homeTeam; p.faMarket = true;
-    delete p.overseas; delete p.homeTeam;
-    toFree(s, p);
+    freeAgain(s, p, toFree);
     addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 만료`, 'FA 신분으로 새 팀을 찾는다. 국내 구단과 해외 구단 모두 협상할 수 있다.', { playerId: p.id });
   }
 }

@@ -1,0 +1,86 @@
+/**
+ * 해외 구단의 관심도. 최근 세 시즌 성적, 나이, 장점, 국가대표 경력, 부상, 구단의 포지션 수요로 정한다.
+ * 숨은 성장 데이터는 쓰지 않는다. 관심이 높아도 제안을 보장하지 않으며, 제안은 협상 시장에서만 나온다.
+ */
+import type { GameState, Player } from './types';
+import { LEAGUES, leagueOf, OVERSEAS_CLUBS, type OverseasLeague } from './data/overseas';
+import { teamName } from './data/teams';
+import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } from './util';
+import { latestLine, lineText } from './stats';
+import { marketOvr, ratingKeys } from './value';
+import { isNative } from './foreign';
+
+export const STAGES = ['관심 없음', '선수 관찰', '스카우트 파견', '영입 검토', '적극적인 관심', '공식 계약 제안'] as const;
+export const MIN_INTEREST = 38;
+const STEP = [22, MIN_INTEREST, 55, 72];
+export const stageOf = (v: number) => STEP.filter((x) => v >= x).length;
+
+/** 리그 등록 조건 */
+export const canRegister = (s: GameState, p: Player, L: OverseasLeague) => ageOf(s, p) <= L.maxAge && (!L.needPro || p.service >= 1 || p.career.some((c) => c.overseas) || isNative(p));
+/** 지금 신분으로 옮겨 갈 수 있는 리그인지. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다 */
+export const canMove = (p: Player, L: OverseasLeague) => L.posting || p.status === '무소속' || isNative(p);
+
+const demand = (clubId: string, pos: string, year: number) => hash01(clubId + pos + year);
+export const demandText = (clubId: string, pos: string, year: number) => { const v = demand(clubId, pos, year); return v >= 0.66 ? '보강이 급함' : v >= 0.33 ? '보통' : '여유 있음'; };
+/** 구단마다 다른 재정 규모. 제안 금액에 곱한다 */
+export const richness = (clubId: string) => 0.92 + hash01(`${clubId}rich`) * 0.16;
+
+export interface Reason { name: string; v: number }
+export function interestParts(s: GameState, p: Player, clubId: string): Reason[] {
+  const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
+  const tools = isPitcher(p) ? ['velocity', 'control', 'breaking'] : ['power', 'contact', 'defense'], best = tools.reduce((a, b) => (r[b] > r[a] ? b : a));
+  const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat;
+  return [
+    { name: '최근 3시즌 기량', v: (v - L.need) * 6 },
+    { name: '나이', v: L.posting ? -Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
+    { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },
+    { name: '국가대표와 수상', v: Math.min(5, nat * 1.5 + titles * 1.5) },
+    { name: '부상 이력', v: -Math.min(9, hurt / 25) },
+    { name: '적응 기대', v: (p.career.some((c) => c.overseas) ? 4 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },
+    { name: `${p.pos} 수요`, v: (demand(clubId, p.pos, s.year) - 0.5) * 16 },
+    { name: '스카우트 평가', v: (hash01(clubId + p.id + s.year) - 0.5) * 12 },
+    { name: '예산 부담', v: L.posting ? 0 : -Math.max(0, v - L.need - 8) * 9 },
+    { name: '현재 소속', v: p.overseas === clubId ? 10 : 0 },
+  ];
+}
+export function overseasInterest(s: GameState, p: Player, clubId: string): number {
+  const L = leagueOf(clubId)!;
+  if (!canRegister(s, p, L)) return 0;
+  return Math.round(clamp(50 + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
+}
+
+/* ---------- 소속 선수의 관심 단계 기록 ---------- */
+const reach = (s: GameState, p: Player) => OVERSEAS_CLUBS.filter((c) => canMove(p, LEAGUES[c.league])).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
+const watchable = (p: Player) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속');
+export interface Watcher { id: string; stage: number; v: number }
+/** 관심을 보이는 구단. 소속 선수는 매달 갱신한 단계를, 다른 선수는 지금 평가를 보여 준다 */
+export function watchersOf(s: GameState, p: Player): Watcher[] {
+  if (!watchable(p)) return [];
+  const offers = new Set(s.negotiations.find((n) => n.playerId === p.id && n.status === '진행')?.offers.map((o) => o.teamId));
+  return reach(s, p).map((x) => ({ ...x, stage: offers.has(x.id) ? 5 : p.watch ? p.watch.st[x.id] ?? 0 : stageOf(x.v) })).filter((x) => x.stage > 0).sort((a, b) => b.stage - a.stage || b.v - a.v);
+}
+function look(s: GameState, p: Player): string {
+  const l = latestLine(p), t = lineText(l.bat, l.pit);
+  return t === '1군 기록 없음' ? `OVR ${p.ovr}의 기량` : t;
+}
+/** 매월 1일(4~11월): 한 번에 한 단계씩만 움직인다 */
+export function updateWatch(s: GameState) {
+  for (const p of clients(s)) {
+    if (!watchable(p)) { delete p.watch; continue; }
+    const first = !p.watch, w = (p.watch ??= { st: {}, log: [] }), log = (t: string) => { w.log.unshift({ d: s.date, t }); if (w.log.length > 10) w.log.length = 10; };
+    const top = { n: 0, id: '' };
+    for (const { id, v } of reach(s, p)) {
+      const old = w.st[id] ?? 0, aim = stageOf(v), now = first ? aim : old + Math.sign(aim - old);
+      if (now) w.st[id] = now; else delete w.st[id];
+      if (first) { if (now > top.n) Object.assign(top, { n: now, id }); continue; }
+      if (now > old) {
+        log(`${teamName(id)}, ${STAGES[now]} 단계로. ${look(s, p)}`);
+        if (now >= 3 && now > top.n) Object.assign(top, { n: now, id });
+      } else if (now < old && old >= 2) log(`${teamName(id)}의 관심이 ${STAGES[now]} 단계로 낮아짐`);
+      else if (now >= 2 && hash01(id + p.id + s.date) < 0.2) log(`${teamName(id)} 스카우트가 경기를 관찰. ${look(s, p)}`);
+    }
+    for (const id of Object.keys(w.st)) if (!canMove(p, leagueOf(id)!)) delete w.st[id];
+    if (first) { if (top.id) log(`${teamName(top.id)} 등 해외 구단 ${Object.keys(w.st).length}곳이 지켜보고 있음을 확인`); continue; }
+    if (top.id && (!w.told || diffDays(w.told, s.date) > 150)) { w.told = s.date; addNews(s, '선수', `${teamName(top.id)}, ${p.name}에게 ${STAGES[top.n]}`, `${josa(leagueOf(top.id)!.name, '이/가')} 주목하고 있다. ${look(s, p)}. 관심이 곧 계약 제안을 뜻하지는 않는다.`, { playerId: p.id }); }
+  }
+}

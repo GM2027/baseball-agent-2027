@@ -1,10 +1,12 @@
 import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
 import { assignFaces } from '../engine/faces';
-import { neutralSkills } from '../engine/founding';
 import { fillRivals, renameAgencies } from '../engine/rivals';
 import { ensureRelations } from '../engine/relations';
 import { ensureMarket } from '../engine/market';
+import { ensureNatives } from '../engine/foreign';
+import { startAdapt } from '../engine/overseas';
+import { leagueOf } from '../engine/data/overseas';
 import { ensureBase } from '../engine/gala';
 import { ensureTally } from '../engine/report';
 import { dropLetters, ensureLegacy } from '../engine/legacy';
@@ -18,11 +20,9 @@ const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
- * 예) SAVE_VERSION을 9로 올릴 때: 8: (s) => { s.newField ??= 기본값; }
+ * 예) SAVE_VERSION을 10으로 올릴 때: 9: (s) => { s.newField ??= 기본값; }
  */
 const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
-  // 1 → 2: 에이전트 능력치. 효과가 0인 기준값을 주어 기존 게임의 균형을 바꾸지 않는다
-  1: (s) => { const a = s.agent; if (isObj(a)) a.skills ??= neutralSkills(); },
   // 2 → 3: 가상 학교 이름을 실제 학교 이름으로. 선수와 지난 뉴스에 같은 규칙을 적용한다
   2: (s) => {
     if (isObj(s.players)) for (const p of Object.values(s.players)) if (isObj(p) && isObj(p.school) && typeof p.school.name === 'string') p.school.name = SCHOOLS[p.school.name] ?? p.school.name;
@@ -44,6 +44,8 @@ const STEPS: Record<number, (s: Record<string, unknown>) => void> = {
   6: (s) => { s.finds ??= []; },
   // 7 → 8: 시상식과 연간 보고서. 올해 집계는 검사를 마친 뒤 장부와 계약에서 되살린다
   7: (s) => { s.honors ??= []; s.reports ??= []; },
+  // 8 → 9: 에이전트 능력을 없애고 에이전시 성장 단계가 대신한다. 단계, 자금, 계약, 기록은 그대로다
+  8: (s) => { if (isObj(s.agent)) delete s.agent.skills; },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -66,7 +68,6 @@ export function upgrade(input: unknown): GameState {
   if (typeof s.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || Number.isNaN(Date.parse(s.date))) throw bad('날짜');
   const g = s as unknown as GameState;
   if (![g.year, g.rng, g.seq, g.agency.cash, g.agency.reputation, g.agency.ap].every(isNum)) throw bad('숫자 데이터');
-  if (!isObj(g.agent.skills) || !Object.values(g.agent.skills).every(isNum)) throw bad('에이전트 능력치');
   if (Object.keys(g.teams).length !== 10) throw bad('구단');
   for (const [id, p] of Object.entries(g.players)) {
     if (!isObj(p) || p.id !== id || typeof p.name !== 'string' || !isNum(p.ovr) || !isObj(p.ratings) || !Array.isArray(p.career)) throw bad(`선수 ${id}`);
@@ -80,6 +81,9 @@ export function upgrade(input: unknown): GameState {
   renameAgencies(g);
   fillRivals(g);
   ensureRelations(g);
+  // 8 → 9: 해외 현지 선수와 적응도. 기존 선수, 계약, 장부는 바꾸지 않는다
+  ensureNatives(g);
+  for (const p of Object.values(g.players)) { const L = leagueOf(p.overseas); if (p.status === '해외' && L && !p.adapt) startAdapt(p, L.id); }
   ensureMarket(g);
   ensureBase(g);
   ensureTally(g);

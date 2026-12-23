@@ -232,7 +232,7 @@ describe('구단 협상', () => {
       if (typeof n === 'string') throw new Error(n);
       expect(openNegotiation(s, p.id)).toBe(n);
       const o = n.offers[0], before = annual(o);
-      const odds = (['safe', 'firm', 'bold'] as const).map((k) => pushOdds(o, pushTerms(n, o, k)));
+      const odds = (['safe', 'firm', 'bold'] as const).map((k) => pushOdds(o, pushTerms(n, o, k), 0));
       expect(odds[0]).toBeGreaterThanOrEqual(odds[1]); expect(odds[1]).toBeGreaterThanOrEqual(odds[2]);
       const want = annual(pushTerms(n, o, 'firm')), r1 = bargain(s, n.id, o.teamId, 'firm');
       expect(annual(o)).toBe(r1.ok ? want : before);

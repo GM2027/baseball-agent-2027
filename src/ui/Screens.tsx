@@ -1,14 +1,15 @@
 /** 에이전시(첫 화면), 소속 선수, 선수 발굴, 야구 뉴스 */
 import { useMemo, useState, type ReactNode } from 'react';
-import type { FirstGoal, InboxItem, NewsCategory, Player, AdCond } from '../engine/types';
+import type { FirstGoal, InboxItem, NewsCategory, Player, AdCond, ScoutMission } from '../engine/types';
 import { MISSION_COST, OFFICES } from '../engine/data/config';
 import { TEAMS } from '../engine/data/teams';
+import { LEAGUES, leagueOf, type LeagueId } from '../engine/data/overseas';
 import { ageOf, clients, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { latestLine, lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
 import { resolveInbox, upcoming } from '../engine/advance';
 import { expectedMonthlyFee, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
-import { GOALS, ORIGINS, PHILOSOPHY, setFirstGoal, SKILLS } from '../engine/founding';
+import { GOALS, PHILOSOPHY, setFirstGoal } from '../engine/founding';
 import { missionLimit, recruitBlock, startMission, wishOdds } from '../engine/recruiting';
 import { moveOffice } from '../engine/management';
 import { activeNeg } from '../engine/negotiation';
@@ -20,6 +21,7 @@ import { COND, payPlan } from '../engine/ads';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
+import { NewsThumb } from './Art';
 import { Finds } from './Finds';
 import { Games, Leaders, Past, Post, Standings } from './League';
 import { act, go, openPlayer, useGame } from './store';
@@ -92,8 +94,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
         <Panel title="회사" tour="grade"><div className="stack">
           <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b>{a.name}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">명성 {a.reputation.toFixed(1)}</div></div></div>
           <GradeCard open={open} />
-          <details><summary>에이전트 능력</summary><div className="skills">{SKILLS.map(([k, label, hint]) => <div key={k} className="skill" title={hint}><span>{label}</span><span className="bar"><i style={{ width: `${g.agent.skills[k]}%` }} /></span><b className="num">{Math.floor(g.agent.skills[k])}</b></div>)}</div>
-            <p className="sub small">{g.agent.origin && `이전 직업 ${ORIGINS[g.agent.origin].label}. `}{a.philosophy && `경영 철학 ${PHILOSOPHY[a.philosophy].label}(${PHILOSOPHY[a.philosophy].desc.replace(/\.$/, '')}). `}영입, 협상, 스카우팅을 할수록 오릅니다.</p></details></div></Panel>
+          {a.philosophy && <p className="sub small">경영 철학 {PHILOSOPHY[a.philosophy].label}: {PHILOSOPHY[a.philosophy].desc}</p>}</div></Panel>
         <Panel title="재정"><dl className="kv">
           <dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd><dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
           <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd><dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
@@ -172,10 +173,10 @@ const up = (p: Player) => (p.lastOvr === undefined ? -99 : p.ovr - p.lastOvr);
 export function Scout() {
   const [pool, setPool0] = useState(kept.pool);
   const setPool = (p: Pool) => { kept.pool = p; setPool0(p); };
-  return <div className="page"><Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'pro' ? <Missions kinds={['2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'finds' ? <Missions kinds={['고교', '대학', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
+  return <div className="page"><Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'pro' ? <Missions kinds={['2군', '해외']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'finds' ? <Missions kinds={['고교', '대학', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
 }
 const Chance = ({ v }: { v: number }) => <><Level odds={v} /> <span className="sub small num hm">{Math.round(v * 100)}%</span></>;
-function Missions({ kinds }: { kinds: ('고교' | '대학' | '2군' | '무소속')[] }) {
+function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
   const g = useGame();
   const why = g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < MISSION_COST ? '자금이 부족합니다.' : '';
   const full = g.missions.length >= missionLimit(g);
@@ -197,7 +198,7 @@ function PlayerList({ pool }: { pool: Pool }) {
       if (p.agencyId === 'me' || !inPool[pool](p)) return false;
       if (f.q && !p.name.includes(f.q.trim())) return false;
       if (f.pos && (f.pos === 'P' ? !isPitcher(p) : f.pos === 'H' ? isPitcher(p) : p.pos !== f.pos)) return false;
-      if (pool === 'pro' && f.team && p.teamId !== f.team) return false;
+      if (pool === 'pro' && f.team && (f.team === 'abroad' ? p.status !== '해외' : LEAGUES[f.team as LeagueId] ? leagueOf(p.overseas)?.id !== f.team : p.teamId !== f.team)) return false;
       const a = ageOf(g, p);
       if (a < a0 || a > a1 || (f.ovr && p.ovr < Number(f.ovr))) return false;
       return !f.open || star || !recruitBlock(g, p);
@@ -214,7 +215,7 @@ function PlayerList({ pool }: { pool: Pool }) {
       <div className="body stack" style={{ borderBottom: '1px solid var(--line)', gap: 8 }}>
         <div className="quick"><input aria-label="이름 검색" placeholder="이름 검색" value={f.q} onChange={(e) => setF({ q: e.target.value })} /><select aria-label="포지션" value={f.pos} onChange={(e) => setF({ pos: e.target.value })}>{[['', '전체 포지션'], ['P', '투수 전체'], ['H', '야수 전체'], ...['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'].map((x) => [x, x])].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
         <details open={more > 0 || undefined}><summary>상세 조건{more ? ` ${more}개 적용` : ''}</summary><div className="filters">
-          {pool === 'pro' && sel('구단', 'team', [['', '전체'], ...TEAMS.map((t) => [t.id, t.name] as [string, string])])}
+          {pool === 'pro' && sel('소속', 'team', [['', '전체'], ['abroad', '해외 리그 전체'], ...Object.values(LEAGUES).map((L) => [L.id, `${L.country} 리그`] as [string, string]), ...TEAMS.map((t) => [t.id, t.name] as [string, string])])}
           {sel('나이', 'age', [['', '전체'], ['0-20', '20세 이하'], ['21-25', '21~25세'], ['26-30', '26~30세'], ['31-99', '31세 이상']])}
           {sel('최소 OVR', 'ovr', [['', '전체'], ...[45, 50, 55, 60, 65, 70, 75, 80].map((x) => [`${x}`, `${x} 이상`] as [string, string])])}
           <button className="btn" onClick={() => setF(init)}>조건 초기화</button></div></details>
@@ -246,8 +247,8 @@ function Feed() {
   const list = g.news.filter((x) => (cat === 'all' ? true : cat === 'mine' ? x.mine : x.category === cat));
   return (
     <Panel title="소식" extra={<select aria-label="뉴스 분류" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value as typeof cat); setN(40); }}><option value="all">전체</option><option value="mine">우리 소식</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select>} flush>
-      {list.length ? <ul className="items">{list.slice(0, n).map((x) => { const p = x.playerId ? g.players[x.playerId] : undefined; const img = x.image ?? p?.photo; return (
-        <li key={x.id} className="row" style={{ alignItems: 'flex-start', gap: 12, flexWrap: 'nowrap' }}>{img && <Photo small p={{ name: p?.name ?? x.title, photo: img }} />}<div className="grow"><div className="hd"><b className={x.mine ? 'gold' : ''}>{x.title}</b><span className="sub small num nw">{x.date.replaceAll('-', '.')}</span></div><p className="sub">{x.body}</p>{p && <button className="link small gold" onClick={() => openPlayer(p.id)}>{p.name} 보기</button>}</div></li>); })}</ul> : <Empty>이 분류의 소식이 아직 없습니다.</Empty>}
+      {list.length ? <ul className="items feed">{list.slice(0, n).map((x, i) => { const p = x.playerId ? g.players[x.playerId] : undefined; const img = x.image ?? p?.photo; return (
+        <li key={x.id} data-lead={!i}><NewsThumb x={x} lead={!i} />{img && <Photo small p={{ name: p?.name ?? x.title, photo: img }} />}<div className="grow"><div className="hd"><b className={x.mine ? 'gold' : ''}>{x.title}</b><span className="sub small num nw">{x.date.replaceAll('-', '.')}</span></div><p className="sub">{x.body}</p>{p && <button className="link small gold" onClick={() => openPlayer(p.id)}>{p.name} 보기</button>}</div></li>); })}</ul> : <Empty>이 분류의 소식이 아직 없습니다.</Empty>}
       {list.length > n && <div className="body"><button className="btn sm" onClick={() => setN(n + 40)}>더 보기</button></div>}</Panel>
   );
 }

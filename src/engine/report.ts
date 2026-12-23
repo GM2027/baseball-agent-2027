@@ -10,7 +10,7 @@ import { GRADES, myScore } from './legacy';
 import { fairSalary } from './relations';
 import { lineText } from './stats';
 import { faLeft } from './value';
-import { addNews, clients, nextId, won } from './util';
+import { addNews, clients, dealTotal, nextId, won } from './util';
 
 const FEES = ['연봉 수수료', '계약금 수수료', '인센티브 수수료', '광고 수수료'];
 const named = (p: Player, t?: string): Named => ({ id: p.id, name: p.name, ...(t ? { t } : {}) });
@@ -26,7 +26,7 @@ export function ensureTally(s: GameState) {
   for (const x of s.legacy.people) if (x.from >= y0) t.joined.push({ id: x.id, name: x.name });
   for (const p of clients(s)) {
     const own = s.legacy.people.find((x) => x.id === p.id)?.from ?? '';
-    for (const c of [p.contract, p.nextContract]) if (c && c.signedOn >= y0 && c.signedOn >= own) t.deals.push({ id: p.id, name: p.name, k: c.type, team: c.teamId, y: c.endYear - c.startYear + 1, v: (c.salary + c.incentive) * (c.endYear - c.startYear + 1) + c.bonus });
+    for (const c of [p.contract, p.nextContract]) if (c && c.signedOn >= y0 && c.signedOn >= own) t.deals.push({ id: p.id, name: p.name, k: c.type, team: c.teamId, y: c.endYear - c.startYear + 1, v: dealTotal(c, c.endYear - c.startYear + 1) });
     for (const a of p.awards) if (a.startsWith(`${s.year} `)) { if (a.endsWith('국가대표')) t.nat.push(named(p)); else t.awards.push(named(p, a.slice(5))); }
     if (p.draft?.year === s.year) t.drafted.push(named(p, `${p.draft.round}라운드 ${p.draft.pick}순위`));
   }

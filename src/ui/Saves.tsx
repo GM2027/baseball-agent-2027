@@ -11,7 +11,7 @@ import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
 import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, setAutosave, setEdit, setTheme, shrinkPhoto, themeOf, toast, useApp, useGame } from './store';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
-export const VERSION = '1.11.3';
+export const VERSION = '1.12.0';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSaves() {

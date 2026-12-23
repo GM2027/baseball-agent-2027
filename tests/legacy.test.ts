@@ -1,4 +1,5 @@
 import { josa } from '../src/engine/util';
+import { COUNTRIES, countryOf } from '../src/ui/Flag';
 import { WORLD_AGENCIES } from '../src/engine/data/names';
 import { RENAMED } from '../src/engine/data/names';
 import { AGENCY_NAMES } from '../src/engine/data/names';
@@ -21,6 +22,12 @@ const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status =
 const mine = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { fee: 5, since: s.date, end: '2035-01-01' } as Player['agent']; recordClient(s, p); return p; };
 
 const worldOf = (s: GameState) => s.world!.agencies;
+it('세계 순위의 모든 회사에 나라와 국기가 있고, 나라가 다양하다', () => {
+  const rows = worldRanking(make()), all = rows.map((r) => countryOf(r.id));
+  expect(all.every((c) => COUNTRIES.includes(c))).toBe(true);
+  expect(new Set(all).size).toBe(COUNTRIES.length);
+  expect(rows.filter((r) => r.domestic).every((r) => countryOf(r.id) === '대한민국')).toBe(true);
+});
 describe('등급과 순위', () => {
   it('신생 에이전시로 시작하고, 국내 31곳과 해외 50곳이 한 줄로 순위에 오른다', () => {
     const s = make(), rng = s.rng, rows = worldRanking(s);

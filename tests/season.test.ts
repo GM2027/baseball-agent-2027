@@ -98,9 +98,9 @@ test('구단 계약에서 채운 조건은 동의에 도움이 되고, 못 채�
   // 확인만으로는 아무 계약도 맺어지지 않는다
   expect(s.legacy.feats.deals).toBe(0);
 });
-test('에이전트 계약 조건은 우리 능력이 오르면 채워진다', () => {
+test('에이전트 계약 조건은 우리 회사가 성장하면 채워진다', () => {
   const s = make(), l = locals(s).filter((p) => !p.agencyId), met = () => l.flatMap((p) => agencyNeeds(s, p, 5, 5)).filter((x) => x.ok).length, was = met();
-  for (const k of Object.keys(s.agent.skills) as (keyof typeof s.agent.skills)[]) s.agent.skills[k] = 90;
+  s.legacy.grade = 5;
   expect(met()).toBeGreaterThan(was);
 });
 
@@ -164,7 +164,8 @@ test('이전 저장을 옮기면 올해 집계가 되살아나고, 두 번 옮�
 });
 
 test('새해에 문을 연 경쟁사도 실적 출발점이 있어, 저장하고 불러와도 자료가 같다', () => {
-  const s = make(3); play(s, 366);
+  // 새 경쟁사는 확률로 생기므로, 생기는 해를 만날 때까지 찾는다
+  let s = make(3); for (let i = 3; i < 9; i++) { s = make(i); play(s, 366); if (s.rivals.some((r) => r.founded === s.year)) break; }
   expect(s.rivals.some((r) => r.founded === s.year)).toBe(true);
   expect(s.rivals.every((r) => r.base)).toBe(true);
   expect(JSON.parse(JSON.stringify(fromJson(toJson(s), 1)))).toEqual(JSON.parse(JSON.stringify(s)));

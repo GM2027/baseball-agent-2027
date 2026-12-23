@@ -1,0 +1,135 @@
+/**
+ * 세부 계약 옵션과 인센티브. 옵션은 구단이 합의한 금액의 가치를 그대로 두고 받는 방식을 바꾼다.
+ * 선수에게 유리한 조항은 보장 금액이 조금 줄고, 구단에 유리한 조항은 조금 는다.
+ * 옵션 연도의 연봉은 행사된 뒤에만 계약에 들어가므로 총액에 미리 더하지 않는다.
+ */
+import type { BatLine, ClubOffer, Contract, GameState, Negotiation, OptKey, PitLine, Player } from './types';
+import { MIN_SALARY } from './data/config';
+import { leagueOf } from './data/overseas';
+import { teamName } from './data/teams';
+import { recordDeal } from './legacy';
+import { addNews, addTrust, ageOf, dealTotal, josa, nextId, tidy, won } from './util';
+import { era, ops } from './stats';
+import { marketSalary, targetSalary } from './value';
+import { feeOf, post } from './finance';
+import { declareFa } from './offseason';
+import type { Terms } from './negotiation';
+import type { Result } from './recruiting';
+
+export type Extra = '연장' | '선수' | '구단' | '상호';
+export interface Plan { extra?: Extra; out?: boolean; play?: boolean; perf?: boolean; bonus?: 'high' | 'none' }
+export const OPT_NAME: Record<OptKey, string> = { play: '출장 인센티브', perf: '성적 인센티브', bonus: '계약금 비중', 연장: '조건부 연장', 선수: '선수 옵션', 구단: '구단 옵션', 상호: '상호 합의 옵션', out: '옵트아웃' };
+export const OPT_HINT: Record<Extra, string> = {
+  연장: '마지막 해에 출장 조건을 채우면 1년 연장', 선수: '1년 더 뛸지 선수가 결정. 보장 금액이 조금 줄어듭니다', 구단: '1년 더 쓸지 구단이 결정. 보장 금액이 조금 늘어납니다', 상호: '구단과 선수가 모두 원하면 1년 연장',
+};
+/** 조항이 계약 가치에서 차지하는 몫 */
+const COST: Record<Extra, number> = { 연장: 1, 선수: 0.96, 구단: 1.04, 상호: 1 };
+const LIKE: Record<Extra, number> = { 연장: 2, 선수: 4, 구단: -5, 상호: 1 };
+
+/** 계약 종류와 리그 규정에 따라 쓸 수 있는 옵션 */
+export function allowed(n: Pick<Negotiation, 'kind'>, o: Pick<ClubOffer, 'teamId' | 'years' | 'salary' | 'bonus'>): Set<OptKey> {
+  const L = leagueOf(o.teamId);
+  let list: OptKey[] = n.kind === '신인' ? [] : L ? [...L.opts] : n.kind === '연봉' || n.kind === '입단' ? ['play', 'perf'] : ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
+  if (o.years < 2) list = list.filter((k) => k === 'play' || k === 'perf');
+  if (o.years < 3) list = list.filter((k) => k !== 'out');
+  // 최저 연봉에 가까운 계약은 떼어 낼 금액이 없다
+  if (((o.salary * o.years + o.bonus) * 0.86) / o.years < (L?.min ?? MIN_SALARY) * 1.02) list = list.filter((k) => k !== 'play' && k !== 'perf');
+  return new Set(list);
+}
+export const outAfter = (years: number) => Math.max(2, Math.floor(years / 2));
+
+/** 옵션을 반영한 계약 조건. 고른 옵션이 없으면 제안 그대로다 */
+export function withPlan(n: Negotiation, o: ClubOffer, plan: Plan = {}): ClubOffer & Terms {
+  const ok = allowed(n, o), x = plan.extra && ok.has(plan.extra) ? plan.extra : undefined, out = plan.out && ok.has('out'), play = plan.play && ok.has('play'), perf = plan.perf && ok.has('perf'), bonus = ok.has('bonus') ? plan.bonus : undefined;
+  if (!x && !out && !play && !perf && !bonus) return o;
+  const min = leagueOf(o.teamId)?.min ?? MIN_SALARY, was = o.salary * o.years + o.bonus, pot = was * (x ? COST[x] : 1) * (out ? 0.95 : 1);
+  const a = play ? pot * 0.08 : 0, b = perf ? pot * 0.06 : 0, sure = pot - a - b;
+  const share = bonus === 'none' ? 0 : bonus === 'high' ? Math.min(0.5, o.bonus / was + 0.2) : o.bonus / was;
+  const salary = Math.max(min, tidy((sure * (1 - share)) / o.years));
+  return {
+    ...o, salary, bonus: n.kind === '연봉' || n.kind === '입단' ? 0 : Math.max(0, tidy(sure - salary * o.years)),
+    incentive: o.incentive + tidy(a / o.years / 0.5), ...(perf ? { perf: tidy(b / o.years / 0.35) } : {}), ...(x ? { opt: x } : {}), ...(out ? { out: outAfter(o.years) } : {}),
+  };
+}
+/** 조항에 대한 선수의 마음 */
+export function optionMood(p: Player, t: Pick<Terms, 'opt' | 'out'>): { score: number; reasons: string[] } {
+  const reasons: string[] = [];
+  let score = 0;
+  if (t.opt) { score += LIKE[t.opt] - (t.opt === '구단' && p.personality === '신중' ? 3 : 0); reasons.push(t.opt === '구단' ? '구단 옵션에 대한 부담' : t.opt === '선수' ? '선택권을 주는 선수 옵션' : `${t.opt === '연장' ? '조건부 연장' : '상호 합의'} 조항`); }
+  if (t.out) { score += p.personality === '야심' ? 7 : 4; reasons.push('다시 시장에 나갈 수 있는 옵트아웃'); }
+  return { score, reasons };
+}
+export const optionText = (c: { opt?: Extra; out?: number; endYear?: number }, start?: number) => [c.opt && `${OPT_NAME[c.opt]} 1년`, c.out && `${start ? start + c.out - 1 : c.out}시즌 뒤 옵트아웃`].filter(Boolean).join(', ');
+
+/* ---------- 인센티브 ---------- */
+export const PLAY_RULE = (pos: string, abroad = false) => (pos === 'SP' ? '120이닝' : pos === 'RP' ? `${abroad ? 45 : 50}경기` : `${abroad ? 400 : 446}타석`);
+export const PERF_RULE = (pos: string) => (pos === 'SP' ? '120이닝과 평균자책점 3.50 이하' : pos === 'RP' ? '45경기와 평균자책점 3.20 이하' : '400타석과 OPS .850 이상');
+export const playMet = (p: Pick<Player, 'pos'>, bat?: BatLine, pit?: PitLine, abroad = false) => (bat ? bat.pa >= (abroad ? 400 : 446) : pit ? (p.pos === 'SP' ? pit.outs >= 360 : pit.g >= (abroad ? 45 : 50)) : false);
+export const perfMet = (p: Pick<Player, 'pos'>, bat?: BatLine, pit?: PitLine) => (bat ? bat.pa >= 400 && ops(bat) >= 0.85 : pit ? (p.pos === 'SP' ? pit.outs >= 360 && era(pit) <= 3.5 : pit.g >= 45 && era(pit) <= 3.2) : false);
+/** 시즌 결산 때 한 번. 달성한 금액만 지급하고, 장부 키가 같아 두 번 정산되지 않는다 */
+export function payIncentives(s: GameState, p: Player, bat?: BatLine, pit?: PitLine, abroad = false) {
+  const c = p.contract;
+  if (p.agencyId !== 'me' || !p.agent || !c || c.startYear > s.year || c.endYear < s.year) return;
+  for (const [key, name, v, ok] of [['inc', '출장', c.incentive, playMet(p, bat, pit, abroad)], ['perf', '성적', c.perf ?? 0, perfMet(p, bat, pit)]] as const) {
+    if (!v || !ok) continue;
+    const id = `${key}:${p.id}:${s.year}`;
+    if (s.ledger.some((l) => l.key === id)) continue;
+    post(s, id, '인센티브 수수료', feeOf(v, p.agent.fee), `${p.name} ${s.year} ${name} 인센티브 ${won(v)} 달성`, p.id);
+    c.earned = (c.earned ?? 0) + v;
+    addTrust(p, 2);
+  }
+}
+
+/* ---------- 11월 7일: 옵션 행사 ---------- */
+const wantBack = (s: GameState, p: Player, c: Contract) => { const L = leagueOf(c.teamId); return ageOf(s, p) < 40 && (L ? marketSalary(s, p) * L.mult : c.type === 'FA' ? marketSalary(s, p) : Math.max(targetSalary(s, p), marketSalary(s, p) * 0.75)) >= c.salary * 0.92; };
+function ask(s: GameState, p: Player, act: '선수' | '상호' | 'out') {
+  const c = p.contract!, club = teamName(c.teamId), now = tidy(marketSalary(s, p) * (leagueOf(c.teamId)?.mult ?? 1)), left = c.endYear - s.year;
+  s.inbox.unshift({
+    id: nextId(s, 'i'), type: 'option', blocking: true, date: s.date, playerId: p.id, data: { act }, title: act === 'out' ? `${p.name}, 옵트아웃 결정` : `${p.name}, ${OPT_NAME[act]} 결정`,
+    body: act === 'out' ? `${club}과의 계약이 ${left}년, 연봉 ${won(c.salary)}씩 남아 있습니다. 옵트아웃하면 남은 계약을 포기하고 자유 계약 시장에 나갑니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.` : `${josa(club, '과/와')} ${s.year + 1}년에도 연봉 ${won(c.salary)}에 뛸 수 있습니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.`,
+    options: act === 'out' ? [{ id: 'stay', label: '계약 유지', primary: now <= c.salary }, { id: 'leave', label: '옵트아웃', primary: now > c.salary }] : [{ id: 'use', label: '1년 연장', primary: now <= c.salary }, { id: 'pass', label: '시장으로', primary: now > c.salary }],
+  });
+}
+function extend(s: GameState, p: Player, why: string) {
+  const c = p.contract!; c.endYear++; delete c.opt;
+  // 늘어난 한 해의 금액만 계약 실적에 더한다
+  if (p.agencyId === 'me') recordDeal(s, p, '옵션', dealTotal({ ...c, bonus: 0 }, 1), c.teamId);
+  addNews(s, '계약', `${p.name}, ${teamName(p.contract!.teamId)}에서 ${s.year + 1}년까지`, `${why} 연봉은 ${won(p.contract!.salary)}이다.`, { playerId: p.id });
+}
+export function optionDay(s: GameState) {
+  for (const p of Object.values(s.players)) {
+    const c = p.contract;
+    if (!c || p.nextContract || (!c.opt && !c.out) || (p.status !== '프로' && p.status !== '해외')) continue;
+    const mine = p.agencyId === 'me';
+    if (c.out === s.year && c.endYear > s.year) { if (mine) ask(s, p, 'out'); else delete c.out; continue; }
+    if (!c.opt || c.endYear !== s.year) continue;
+    const rec = [...p.career].reverse().find((x) => x.year === s.year), kind = c.opt;
+    if (kind === '연장') {
+      if (playMet(p, rec?.bat ?? rec?.osBat, rec?.pit ?? rec?.osPit, p.status === '해외')) extend(s, p, '출장 조건을 채워 계약이 1년 늘었다.');
+      else delete c.opt;
+    } else if (kind === '구단' || kind === '상호') {
+      if (!wantBack(s, p, c)) { delete c.opt; if (mine) addNews(s, '계약', `${teamName(c.teamId)}, ${p.name}의 옵션 포기`, '계약이 올해로 끝난다.', { playerId: p.id }); }
+      else if (kind === '구단') extend(s, p, '구단이 옵션을 행사했다.');
+      else if (mine) ask(s, p, '상호'); else delete c.opt;
+    } else if (mine) ask(s, p, '선수'); else delete c.opt;
+  }
+}
+export function resolveOption(s: GameState, p: Player, act: string, opt: string, done: (m: string) => Result): Result {
+  const c = p.contract;
+  if (!c) return done('계약이 이미 끝났습니다.');
+  if (act === 'out') {
+    delete c.out;
+    if (opt !== 'leave') return done(`${josa(p.name, '은/는')} 계약을 유지했습니다.`);
+    c.endYear = s.year;
+    delete c.opt;
+    // 해외 계약은 다음 날 만료 처리와 함께 시장에 나온다
+    if (p.status === '프로') declareFa(s, p);
+    addTrust(p, 2);
+    addNews(s, '계약', `${p.name}, 옵트아웃 행사`, '남은 계약을 포기하고 시장의 평가를 다시 받기로 했다.', { playerId: p.id });
+    return done(`${josa(p.name, '이/가')} 옵트아웃을 행사했습니다.`);
+  }
+  if (opt === 'use') { extend(s, p, act === '상호' ? '구단과 선수가 연장에 합의했다.' : '선수가 옵션을 행사했다.'); return done('계약을 1년 연장했습니다.'); }
+  delete c.opt;
+  if (p.status === '프로') declareFa(s, p);
+  return done(`${josa(p.name, '은/는')} 옵션을 쓰지 않고 시장에 나가기로 했습니다.`);
+}

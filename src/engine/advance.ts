@@ -4,8 +4,11 @@ import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
 import { addDays, addMonth, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
 import { isPayday, issueBill, payCommissions, post, feeOf, resolveBill } from './finance';
-import { npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
-import { learn } from './founding';
+import { midseasonCut, monthlyAdapt, npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
+import { updateWatch } from './interest';
+import { nativesYear } from './foreign';
+import { optionDay, resolveOption } from './options';
+import { note } from './report';
 import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
   declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
@@ -36,6 +39,7 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-10-31`, name: '신인 계약 마감' },
     { date: `${y}-11-01`, name: '시상식·시즌 결산' },
     { date: `${y}-11-06`, name: '은퇴·방출 발표' },
+    { date: `${y}-11-07`, name: '계약 옵션 행사' },
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
     { date: `${y}-11-10`, name: '해외 포스팅 신청 시작' },
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
@@ -116,6 +120,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     addReputation(s, -s.agency.reputation * 0.009);
     monthlyClients(s);
     nagRequests(s);
+    monthlyAdapt(s);
+    if (m >= 4 && m <= 11) updateWatch(s);
   }
   if (isPayday(s.date)) payCommissions(s);
 
@@ -136,7 +142,9 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '03-20') joinIndie(s);
   if (md.endsWith('-15')) monthlyTip(s);
   if (md === '11-06') { retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
-  if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); setDemand(s); stop = true; }
+  if (md === '07-15') midseasonCut(s, toFree);
+  if (md === '11-07') optionDay(s);
+  if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); setDemand(s); stop = true; }
   if (md === '11-10') postingNotice(s);
   if (md === '11-25') npcExodus(s);
   winterMarket(s);
@@ -201,6 +209,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
       return err ? { ok: false, msg: err } : done(opt === 'pay' ? '월 정산을 마쳤습니다.' : '지급을 다음 달로 미뤘습니다.');
     }
     case 'sponsor': return it.data?.pays ? resolveAd(s, it, opt, done) : sponsor(s, it, opt, done);
+    case 'option': return resolveOption(s, p!, String(it.data?.act), opt, done);
     case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
@@ -225,7 +234,6 @@ function sponsor(s: GameState, it: InboxItem, opt: string, done: (m: string) => 
   post(s, `sponsor:${it.id}`, '광고 수수료', fee, `${p.name} · ${it.data?.brand} 광고 계약 ${AD_FEE}%`, p.id);
   addTrust(p, 3);
   addReputation(s, 0.3);
-  learn(s, 'market', 0.3);
   p.fame = Math.min(100, p.fame + 1);
   addNews(s, '계약', `${p.name}, ${it.data?.brand} 광고 모델 발탁`, `${josa(s.agency.name, '이/가')} 계약을 주선했다.`, { playerId: p.id });
   return done('광고 계약을 승인했습니다.');

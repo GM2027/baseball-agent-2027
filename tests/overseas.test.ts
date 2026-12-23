@@ -1,6 +1,9 @@
+import { ageOf } from '../src/engine/util';
 import { KIT_NECK, MASK_NECK } from '../src/ui/fits';
 import { clothBox, kitOf, SCHOOL_KITS } from '../src/ui/Portrait';
 import { LOGOS } from '../src/ui/Brand';
+import { cupOf, newsArt, NEWS_ART } from '../src/ui/Art';
+import { ACHIEVEMENTS, GRADES } from '../src/engine/legacy';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { GameState, Player } from '../src/engine/types';
@@ -13,7 +16,7 @@ import { TEAMS } from '../src/engine/data/teams';
 import { feeOf } from '../src/engine/finance';
 import { declareFa, rollover } from '../src/engine/offseason';
 import { addYears } from '../src/engine/util';
-import { assignFaces, FACE_COUNT, REMOVED_FACES } from '../src/engine/faces';
+import { assignFaces, FACE_COUNT, isTwenties, REMOVED_FACES } from '../src/engine/faces';
 import { upgrade } from '../src/save/migrate';
 import { START_CASH } from '../src/engine/data/config';
 import { decide } from './bot';
@@ -46,6 +49,7 @@ describe('해외 구단 계약', () => {
   test('포스팅부터 해외 시즌, 수수료, 만료 후 복귀까지', () => {
     let s = start();
     let p = star(s);
+    assignFaces(s); // 나이를 20대로 바꿨으므로 얼굴을 먼저 맞춘다
     const home = p.teamId, face = p.faceId;
     s.date = '2027-11-10'; s.done['settle:2027'] = true; s.done['draft:2027'] = true;
     s = approve(s, p); p = s.players[p.id];
@@ -134,12 +138,21 @@ describe('프로필 이미지', () => {
     expect(own.every((p) => p.faceId && existsSync(`public/face/${p.faceId}.webp`))).toBe(true);
     expect(Object.values(s.players).filter((p) => p.nationality !== '대한민국').every((p) => !p.faceId)).toBe(true);
     for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
-    expect(existsSync(`public/face/y0${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
+    // 신인은 유망주·신인 사진을 쓴다
+    expect(own.filter((p) => p.draft?.year === s.year - 1 && ageOf(s, p) <= 26).every((p) => p.faceId![0] === 'y')).toBe(true);
+    // 20대 프로선수는 모두 전용 사진을 쓰고, 다른 선수는 쓰지 않는다
+    expect(own.every((p) => (p.faceId![0] === 't') === isTwenties(s, p))).toBe(true);
+    expect(existsSync(`public/face/t0${FACE_COUNT.t}.webp`) && existsSync(`public/face/y${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
   });
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
     for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
-    for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...[0, 1, 2, 3].map((n) => `office/${n}`), ...['field', 'office', 'talent', 'contract', 'night', 'logo', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+    for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...[0, 1, 2, 3].map((n) => `office/${n}`), ...['field', 'office', 'talent', 'contract', 'night', 'logo', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((n) => `prologue/${n}`), ...GRADES.map((_, i) => `emblem/g${i}`), ...ACHIEVEMENTS.map((a) => `feat/${a.id}`), ...NEWS_ART.map((n) => `news/${n}`), 'trophy/mvp', 'trophy/glove', 'ui/manager', ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+  });
+  test('소식의 종류에 맞는 썸네일과 수상에 맞는 트로피를 고른다', () => {
+    const cases: [Parameters<typeof newsArt>[0]['category'], string, string][] = [['부상', '홍길동, 어깨 염좌로 이탈', 'injury'], ['드래프트', '2027 신인 드래프트', 'draft'], ['계약', '홍길동, 해외 진출 포스팅 공시', 'abroad'], ['계약', '홍길동, 뉴욕 엠파이어스와 3년 계약', 'abroad'], ['계약', '홍길동, 연봉 협상 재개', 'nego'], ['에이전시', '한결 에이전시, 홍길동 영입', 'sign'], ['선수', '홍길동, 눈에 띄는 성장', 'interview'], ['선수', '홍길동, MVP 수상', 'gala'], ['업계', '2027 올해의 에이전트, 아무개', 'gala'], ['리그', '2027 정규시즌 개막', 'league']];
+    for (const [category, title, art] of cases) expect(newsArt({ category, title }), title).toBe(art);
+    expect(['2027 MVP', '2027 베스트9 포수', '2027 신인왕'].map(cupOf)).toEqual(['mvp', 'glove', null]);
   });
   test('프롤로그 그림 스타일이 다른 화면의 .pic 에 번지지 않는다', () => {
     expect(readFileSync('src/ui/styles.css', 'utf8')).not.toMatch(/(^|[},])\s*\.pic\b/m);
@@ -147,7 +160,7 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.v - REMOVED_FACES.size + 1);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.v - REMOVED_FACES.size + 1);
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();
@@ -162,7 +175,7 @@ describe('프로필 이미지', () => {
     const before = Object.fromEntries(Object.values(s.players).map((p) => [p.id, p.faceId]));
     s.date = '2028-01-01';
     rollover(s);
-    for (const p of Object.values(s.players)) if (p.id in before) expect(p.faceId).toBe(before[p.id]);
+    for (const p of Object.values(s.players)) if (p.id in before && p.nationality === '대한민국') { if (isTwenties(s, p)) expect(p.faceId![0]).toBe('t'); if (!isTwenties(s, p) || before[p.id]![0] === 't') expect(p.faceId).toBe(before[p.id]); }
     const old = structuredClone(s);
     for (const p of Object.values(old.players)) delete p.faceId;
     const up = upgrade(old);

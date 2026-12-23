@@ -76,7 +76,7 @@ export function injure(s: GameState, p: Player) {
   p.injury = { name, until: addDays(s.date, days) };
   p.injuries.unshift({ name, from: s.date, days });
   if (p.injuries.length > 12) p.injuries.length = 12;
-  if (p.agencyId === 'me' || p.ovr >= 76) {
+  if (p.agencyId === 'me' || (p.ovr >= 76 && (p.status !== '해외' || p.nationality === '대한민국'))) {
     addNews(s, '부상', `${p.name}, ${josa(name, '으로/로')} 이탈`, `${teamName(clubOf(p))} 소속 ${p.pos}. 예상 결장 기간은 ${days}일이다.`, { playerId: p.id, teamId: p.teamId ?? undefined });
   }
 }

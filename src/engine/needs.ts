@@ -3,8 +3,8 @@
  * 출전 기회와 주전 자리는 구단이 정하는 일이다. 여기서는 구단의 계획과 맞는지만 보고, 보장하지 않는다.
  * 잠재력, 성장 속도 같은 숨은 값은 쓰지 않는다.
  */
-import type { ClubOffer, GameState, Need, NeedKey, Negotiation, Personality, Player, SkillKey } from './types';
-import { SKILLS } from './founding';
+import type { ClubOffer, GameState, Need, NeedKey, Negotiation, Personality, Player } from './types';
+import { GRADES } from './legacy';
 import { leagueOf } from './data/overseas';
 import { adPull, liveAds } from './ads';
 import { addNews, addTrust, ageOf, clamp, clients, hash01, josa } from './util';
@@ -82,17 +82,17 @@ export const hasNeed = (s: GameState, p: Player, k: NeedKey) => needsOf(s, p).so
 export interface Checked extends Need { /** null은 이 계약과 상관없는 조건 */ ok: boolean | null; why: string }
 
 /* ---------- 에이전트 계약: 우리 회사가 도울 수 있는지 ---------- */
-const SKILL: Partial<Record<NeedKey, SkillKey>> = { pay: 'nego', long: 'nego', stay: 'nego', play: 'network', pos: 'network', win: 'network', metro: 'network', local: 'network', family: 'network', pro: 'network', abroad: 'network', care: 'care', ad: 'market' };
 export function agencyNeeds(s: GameState, p: Player, fee: number, wantFee: number): Checked[] {
-  // 유명한 선수일수록 더 높은 능력을 요구한다
-  const level = Math.round(clamp(33 + agencyDemand(p) * 0.35, 33, 66));
+  // 유명한 선수일수록 더 성장한 회사를 원한다
+  const need = clamp(Math.round(agencyDemand(p) / 22), 0, 4);
   return needsOf(s, p).map((x) => {
     if (x.k === 'fee') return { ...x, ok: fee <= wantFee, why: `수수료 ${wantFee}% 이하` };
     if (x.k === 'abroad' && s.legacy.ids.abroad.length) return { ...x, ok: true, why: `해외 진출 ${s.legacy.ids.abroad.length}명` };
     if (x.k === 'pro' && s.legacy.ids.debut.length) return { ...x, ok: true, why: `프로 입단 ${s.legacy.ids.debut.length}명` };
     if (x.k === 'ad' && s.ads.length >= 2) return { ...x, ok: true, why: `광고 계약 ${s.ads.length}건` };
-    const k = SKILL[x.k]!, v = Math.floor(s.agent.skills[k]) + (k === 'care' ? s.agency.office * 8 : 0);
-    return { ...x, ok: v >= level, why: `${SKILLS.find((q) => q[0] === k)![1]} ${v} / ${level}` };
+    // 세심한 관리는 사무실이 좋으면 한 단계씩 낮춰 본다
+    const at = x.k === 'care' ? Math.max(0, need - s.agency.office) : need;
+    return { ...x, ok: s.legacy.grade >= at, why: `${GRADES[at].name} 이상` };
   });
 }
 

@@ -2,8 +2,9 @@
 import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
-import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, signDeal } from '../src/engine/negotiation';
+import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, salaryTalk, signDeal } from '../src/engine/negotiation';
 import { clients, hash01, weekday } from '../src/engine/util';
+import { withPlan } from '../src/engine/options';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
@@ -18,7 +19,8 @@ export function decide(s: GameState) {
       // 한쪽 선택으로 쏠리지 않게 항목마다 다른 답을 고르고, 조건이 안 되면 다음 답을 고른다
       const n = it.options.length, k = Math.floor(hash01(it.id + it.date) * n);
       for (let j = 0; j < n && !resolveInbox(s, it.id, it.options[(k + j) % n].id).ok; j++);
-    } else if (it.type === 'sponsor' && it.data?.pays && hash01(it.id) < 0.4) { resolveInbox(s, it.id, 'nego'); resolveInbox(s, it.id, 'accept'); } else resolveInbox(s, it.id, it.options[0].id);
+    } else if (it.type === 'option') resolveInbox(s, it.id, it.options.find((x) => x.primary)!.id);
+    else if (it.type === 'sponsor' && it.data?.pays && hash01(it.id) < 0.4) { resolveInbox(s, it.id, 'nego'); resolveInbox(s, it.id, 'accept'); } else resolveInbox(s, it.id, it.options[0].id);
   }
 }
 
@@ -30,8 +32,11 @@ export function negotiate(s: GameState) {
     if (typeof n === 'string') continue;
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0];
     if (!o) continue;
+    if (n.kind === '연봉') { while (!o.final && !n.talk?.hold) salaryTalk(s, n.id, 'mid'); }
     if (!o.final) bargain(s, n.id, o.teamId, consent(s, n, o).ok ? 'safe' : 'firm');
-    if (consent(s, n, o).ok) signDeal(s, n.id, o.teamId);
+    // 계약마다 다른 세부 옵션을 골라 정산과 옵션 행사까지 함께 돌려 본다
+    const h = hash01(n.id + p.id), plan = h < 0.5 ? {} : { play: h < 0.8, perf: h > 0.65, out: h > 0.9, extra: (['연장', '선수', '구단', '상호'] as const)[Math.floor(h * 40) % 4] };
+    if (consent(s, n, withPlan(n, o, plan)).ok) signDeal(s, n.id, o.teamId, plan); else if (consent(s, n, o).ok) signDeal(s, n.id, o.teamId);
   }
 }
 

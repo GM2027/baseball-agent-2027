@@ -13,6 +13,7 @@ import { Settings, Title } from './ui/Saves';
 import { Intro } from './ui/Intro';
 import { AgencyLogo } from './ui/Brand';
 import { Celebrate } from './ui/Legacy';
+import { SeasonAwards } from './ui/Annual';
 import { Tour } from './ui/Tour';
 
 const MENU: [View, string, string][] = [['home', '에이전시', '에이전시'], ['clients', '소속 선수', '선수'], ['scout', '선수 발굴', '발굴'], ['nego', '계약 협상', '협상'], ['news', '야구 뉴스', '뉴스']];
@@ -61,7 +62,7 @@ function Shell() {
       </div>
       <nav className="bottom" aria-label="모바일 메뉴">{MENU.map(([v, , t]) => item(v, t, ''))}</nav>
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
-      <Celebrate />
+      <Celebrate /><SeasonAwards />
       {tour !== null && !g.gameOver && <Tour />}
       {leaving && <Modal label="타이틀 화면으로 나가기" narrow onClose={cancelExit}><div className="dbody"><h2>저장하고 나갈까요?</h2><p>자동 저장이 꺼져 있습니다. 저장하지 않으면 마지막 저장 이후의 진행이 사라집니다.</p></div>
         <div className="dfoot" style={{ flexWrap: 'wrap' }}><button className="btn" onClick={cancelExit}>취소</button><button className="btn danger" onClick={() => void exitGame()}>저장하지 않고 나가기</button><button className="btn pri" onClick={() => void manualSave(g.slot).then((ok) => { if (ok) void exitGame(); })}>저장하고 나가기</button></div></Modal>}

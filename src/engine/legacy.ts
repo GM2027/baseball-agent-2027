@@ -1,20 +1,23 @@
 /** 우리 에이전시의 등급, 업적, 연혁, 엔딩. 모두 실제로 일어난 계약·성적·수상 기록에서만 계산한다. */
-import type { GameState, Legacy, Person, Player } from './types';
+import type { Contract, GameState, Legacy, Person, Player } from './types';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
-import { addNews, clients, hash01, won } from './util';
+import { addNews, clients, dealTotal, hash01, won } from './util';
 import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
 import { addAward, addDeal, emptyFeats, partsOf, scoreOf } from './feats';
 import { fillWorld, makeWorld } from './world';
 import { note } from './report';
+import { EDGE } from './founding';
 
 /* ---------- 성장 단계. 화면에는 이름만 보인다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
   { name: '신생 에이전시', min: 0 }, { name: '지역 에이전시', min: 7 }, { name: '유망 에이전시', min: 16 }, { name: '중견 에이전시', min: 27 },
   { name: '유명 에이전시', min: 39 }, { name: '국내 최고 에이전시', min: 52 }, { name: '글로벌 에이전시', min: 64 }, { name: '전설적인 에이전시', min: 75 },
 ];
-export const gradeFx = (g: number) => `영입 경쟁력 +${g}, 협상 능력 +${(g * 0.4).toFixed(1)}%, 명성 획득 +${g * 3}%`;
+/** 협상에서 얻는 이점. 신생 단계는 기준이라 이점이 없다 */
+export const gradeEdge = (g: number) => (g ? `요구 수락 확률 +${Math.round(g * EDGE.odds * 100)}%p, 구단 금액 한도 +${(g * EDGE.cap * 100).toFixed(1)}%, 제안 철회 위험 -${Math.round(g * EDGE.walk * 100)}%` : '');
+export const gradeFx = (g: number) => (g ? `${gradeEdge(g)}, 영입 경쟁력 +${g}, 명성 획득 +${g * 3}%` : '없음');
 export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) : 0);
 export const myParts = (s: GameState) => partsOf(s.legacy.feats, s.agency.reputation, clients(s).reduce((n, p) => n + skillOf(p), 0));
 export const myScore = (s: GameState) => scoreOf(myParts(s));
@@ -105,7 +108,8 @@ export function recordClient(s: GameState, p: Player) {
 }
 export function recordDeal(s: GameState, p: Player, kind: string, total: number, teamId: string, years = 1, fair = 0) {
   s.tally?.deals.push({ id: p.id, name: p.name, k: kind, team: teamId, y: years, v: Math.round(total) });
-  const L = leagueOf(teamId)?.id, k = s.legacy;
+  // 현지 선수의 해외 계약은 해외 진출 실적으로 세지 않는다
+  const L = p.nationality === '대한민국' ? leagueOf(teamId)?.id : undefined, k = s.legacy;
   addDeal(s, 'me', total, L, fair);
   if (kind === 'FA') k.bigFa = Math.max(k.bigFa, total);
   if (L) add(k.ids.abroad, p.id);
@@ -159,7 +163,7 @@ export function onRetire(s: GameState, p: Player, mine: boolean) {
 /** 은퇴 3년이 지난 선수의 명예의 전당 심사 */
 export function hallOfFame(s: GameState) {
   for (const p of Object.values(s.players)) {
-    if (p.status !== '은퇴' || (p.retired ??= p.career.at(-1)?.year ?? s.year) !== s.year - HOF_WAIT || careerPoints(p) < HOF_POINTS || p.awards.some((a) => a.endsWith('명예의 전당'))) continue;
+    if (p.status !== '은퇴' || p.nationality !== '대한민국' || (p.retired ??= p.career.at(-1)?.year ?? s.year) !== s.year - HOF_WAIT || careerPoints(p) < HOF_POINTS || p.awards.some((a) => a.endsWith('명예의 전당'))) continue;
     p.awards.push(`${s.year} 명예의 전당`);
     addNews(s, '리그', `${p.name}, 명예의 전당 헌액`, '선수 시절의 통산 성적과 수상 경력을 인정받았다.', { playerId: p.id, mine: !!p.alumni });
     if (p.alumni) add(s.legacy.ids.hof, p.id);
@@ -170,7 +174,7 @@ export function hallOfFame(s: GameState) {
 export const bestPerson = (s: GameState): Person | undefined => s.legacy.people.reduce<Person | undefined>((a, b) => (!a || b.points > a.points || (b.points === a.points && b.peak > a.peak) ? b : a), undefined);
 
 /* ---------- 만들기: 새 게임과 이 시스템 이전의 저장 ---------- */
-const value = (c: { salary: number; bonus: number; incentive: number; startYear: number; endYear: number }) => (c.salary + c.incentive) * (c.endYear - c.startYear + 1) + c.bonus;
+const value = (c: Contract) => dealTotal(c, c.endYear - c.startYear + 1);
 function rivalFeats(s: GameState) {
   for (const r of s.rivals) r.feats ??= emptyFeats();
   const by = new Map(s.rivals.map((r) => [r.id, r.feats]));

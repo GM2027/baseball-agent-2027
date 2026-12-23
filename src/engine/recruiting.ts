@@ -6,7 +6,7 @@ import {
 } from './util';
 import { agencyDemand } from './value';
 import { canPay, post } from './finance';
-import { checkFirstGoal, effect, learn } from './founding';
+import { checkFirstGoal, effect, power } from './founding';
 import { checkLegacy, recordClient } from './legacy';
 import { addDealSat, startRelation } from './relations';
 import { agencyNeeds, hasNeed } from './needs';
@@ -15,6 +15,8 @@ import { note } from './report';
 import { appeal, noteMove, rivalFee } from './rivals';
 import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
+import { isNative, nativeBarrier } from './foreign';
+import { teamName } from './data/teams';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -25,7 +27,7 @@ const APPROACH_WINDOW = 90;
 /** 영입·갱신 제안이 가능한 상태인지 */
 export function recruitBlock(s: GameState, p: Player): string | null {
   if (p.status === '은퇴') return '은퇴한 선수입니다.';
-  if (p.nationality !== '대한민국') return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
+  if (p.nationality !== '대한민국' && !isNative(p)) return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
   if (p.recruitCooldown && p.recruitCooldown > s.date) return `재협상 대기 중입니다. ${fmtShort(p.recruitCooldown)} 이후 다시 제안할 수 있습니다.`;
   if (p.agencyId === 'me') {
     const left = diffDays(s.date, p.agent!.end);
@@ -65,7 +67,8 @@ export function recruitFactors(s: GameState, p: Player, fee: number, years: numb
     add('회사 명성과 선수의 인지도', rep - demand + (p.priority === '에이전시 명성' ? clamp((rep - demand) * 0.2, -6, 6) : 0));
     // 무명 선수와 새 회사를 찾는 선수는 이름값을 덜 따진다
     add('선수의 처지', p.status === '무소속' && !p.faMarket ? 5 : p.status === '아마추어' ? 3 : 0);
-    add('에이전트와 전담팀 능력', teamSkill(s) * 0.07 + effect.recruit(s, p) + (s.agent.skills.nego - 30) * 0.05);
+    add('에이전시 성장 단계와 전담팀', teamSkill(s) * 0.07 + effect.recruit(s, p) + (power(s) - 30) * 0.05);
+    add('해외 활동 경험과 인맥', nativeBarrier(s, p));
     // 가까운 사이일수록 옮기기 어렵고, 틈이 벌어졌으면 쉽다
     if (p.agencyId) add('현재 에이전시와의 관계', -(p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 14) - clamp((p.trust - 50) * 0.15, -5, 6));
     add('우리가 쌓은 관계', (p.tie ?? 0) * 0.14 + (p.scout >= 60 ? 3 : 0));
@@ -90,15 +93,14 @@ export const levelOf = (odds: number) => LEVELS.findIndex(([v]) => odds >= v);
 
 /** 아직 우리 선수가 아니어도 만나서 관계를 쌓는다. 다른 에이전시와 계약 중인 선수도 만날 수 있다 */
 export const VISIT_GAP = 14;
-export const visitBlock = (s: GameState, p: Player) => (p.agencyId === 'me' || p.status === '은퇴' || p.nationality !== '대한민국' ? '만날 수 없는 선수입니다.' : (p.tie ?? 0) >= 100 ? '이미 두터운 사이입니다.'
+export const visitBlock = (s: GameState, p: Player) => (p.agencyId === 'me' || p.status === '은퇴' || (p.nationality !== '대한민국' && !isNative(p)) ? '만날 수 없는 선수입니다.' : (p.tie ?? 0) >= 100 ? '이미 두터운 사이입니다.'
   : p.tieAt && diffDays(p.tieAt, s.date) < VISIT_GAP ? `${fmtShort(addDays(p.tieAt, VISIT_GAP))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
 export function visit(s: GameState, pid: string): Result {
   const p = s.players[pid], b = p ? visitBlock(s, p) : '선수를 찾을 수 없습니다.';
   if (b) return no(b);
   s.agency.ap--;
-  const v = Math.round(10 + s.agent.skills.network * 0.1 + s.agent.skills.care * 0.04 + (p.personality === '낙천' || p.personality === '의리' ? 3 : p.personality === '신중' ? -3 : 0));
+  const v = Math.round(10 + power(s) * 0.14 + (p.personality === '낙천' || p.personality === '의리' ? 3 : p.personality === '신중' ? -3 : 0));
   p.tie = Math.min(100, (p.tie ?? 0) + v); p.tieAt = s.date;
-  learn(s, 'network', 0.15);
   return { ok: true, msg: `${josa(p.name, '과/와')} 이야기를 나눴습니다. 관계 ${p.tie} / 100` };
 }
 
@@ -120,7 +122,6 @@ function takeOn(s: GameState, p: Player, fee: number, years: number) {
     startRelation(s, p); storyClient(s, p);
     p.trust = Math.round(55 + (p.tie ?? 0) * 0.1 + agencyNeeds(s, p, fee, fee).filter((x) => x.ok).length * 2); delete p.tie; delete p.tieAt; p.scout = 100; p.shortlist = false; p.lastMeeting = s.date;
     addReputation(s, clamp(0.3 + agencyDemand(p) / 18, 0.3, 4));
-    learn(s, 'network', 0.4);
     checkFirstGoal(s, p);
   }
   addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${years}년 계약, 수수료 ${fee}%.`, { playerId: p.id, mine: true });
@@ -206,7 +207,7 @@ export function leave(s: GameState, p: Player, why = '계약 종료') {
   delete p.joined;
   p.agencyId = null; p.agent = null; p.trust = 50;
   p.recruitCooldown = addDays(s.date, 90);
-  delete p.promised; delete p.rivalBid; delete p.recent; delete p.rel; delete p.arc;
+  delete p.promised; delete p.rivalBid; delete p.recent; delete p.rel; delete p.arc; delete p.watch;
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   s.inbox = s.inbox.filter((i) => i.playerId !== p.id);
 }
@@ -230,7 +231,6 @@ export function scoutReport(s: GameState, pid: string): Result {
   s.agency.ap--;
   post(s, `report:${nextId(s, 'r')}`, '스카우팅', -REPORT_COST, `${p.name} 스카우팅 리포트`, p.id);
   p.scout = Math.min(100, Math.round(p.scout + 45 + teamSkill(s) * 0.35 + effect.report(s)));
-  learn(s, 'scout', 0.12);
   return { ok: true, msg: `${p.name} 스카우팅 리포트를 작성했습니다.` };
 }
 
@@ -241,18 +241,26 @@ export function startMission(s: GameState, focus: ScoutMission['focus']): Result
   if (!canPay(s, MISSION_COST)) return no('자금이 부족합니다.');
   s.agency.ap -= 2;
   const q = Math.min(100, teamSkill(s) + effect.mission(s));
-  learn(s, 'scout', 0.35);
   const id = nextId(s, 'm');
   post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 선수 발굴`);
   s.missions.push({ id, focus, quality: q, due: addDays(s.date, Math.round(8 - q / 25)) });
   return { ok: true, msg: `${focus} 선수 발굴을 시작했습니다. ${fmtShort(s.missions[s.missions.length - 1].due)}에 결과가 나옵니다.` };
 }
 
+/** 해외 리그 스카우팅: 지금 기량과 나이가 눈에 띄는 현지 선수 */
+function abroadReport(s: GameState, m: ScoutMission) {
+  const noise = 9 - m.quality * 0.07;
+  const found = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.agencyId !== 'me' && p.scout < 70 && !recruitBlock(s, p)).map((p) => ({ p, v: p.ovr * 0.5 - ageOf(s, p) * 0.6 + wishOdds(s, p) * 30 + range(s, -noise, noise) })).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => x.p);
+  for (const p of found) { p.scout = Math.max(p.scout, Math.round(60 + m.quality * 0.35)); p.shortlist = true; }
+  if (found.length) s.inbox.unshift({ id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), playerId: found[0].id, title: `해외 스카우팅 보고 ${found.length}건 도착`, body: `${found.map((p) => `${p.name}(${teamName(p.overseas)}, ${p.pos}, ${ageOf(s, p)}세, OVR ${p.ovr})`).join(', ')}. 모두 관심 선수에 담았습니다.`, options: [{ id: 'open', label: '첫 선수 보기', primary: true }, { id: 'ok', label: '확인' }] });
+  addNews(s, '에이전시', '해외 리그 스카우팅 완료', found.length ? `${found.map((p) => `${p.name}(${teamName(p.overseas)})`).join(', ')} 선수를 관심 선수로 등록했습니다.` : '새로 확인할 만한 선수가 없었습니다.', { mine: true, playerId: found[0]?.id });
+}
 export function finishMissions(s: GameState): boolean {
   const due = s.missions.filter((m) => m.due <= s.date);
   if (!due.length) return false;
   s.missions = s.missions.filter((m) => m.due > s.date);
   for (const m of due) {
+    if (m.focus === '해외') { abroadReport(s, m); continue; }
     const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && p.scout < 70 && !recruitBlock(s, p)
       && (m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 25 : p.status === '아마추어' && p.school?.level === m.focus));
     const noise = 16 - m.quality * 0.13;

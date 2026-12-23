@@ -3,17 +3,14 @@
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
  * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
-export type SkillKey = 'nego' | 'scout' | 'network' | 'care' | 'market';
-export type AgentSkills = Record<SkillKey, number>;
 export type AgentOrigin = 'player' | 'scout' | 'front' | 'marketing' | 'rookie';
 export type Philosophy = 'care' | 'deal' | 'youth' | 'star' | 'lean';
 export type FirstGoal = 'prospect' | 'free' | 'pro';
 export interface AgentProfile {
   name: string;
   age: number;
-  skills: AgentSkills;
   origin?: AgentOrigin;
   region?: string;
 }
@@ -59,6 +56,8 @@ export interface SeasonRecord {
   ovr?: number;
 }
 
+/** 세부 계약 옵션 */
+export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out';
 export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
   type: ContractType;
@@ -72,6 +71,14 @@ export interface Contract {
   /** 시즌별 인센티브 (출전 조건 달성 시) */
   incentive: number;
   signedOn: string;
+  /** 시즌별 성적 인센티브 */
+  perf?: number;
+  /** 계약 뒤에 붙는 1년 옵션 */
+  opt?: '연장' | '선수' | '구단' | '상호';
+  /** 이 시즌이 끝나면 옵트아웃할 수 있다 */
+  out?: number;
+  /** 지금까지 달성해 받은 인센티브 합계 */
+  earned?: number;
 }
 
 export interface AgentContract {
@@ -209,6 +216,10 @@ export interface Player {
   /** 해외 소속 구단과 떠나기 전 국내 구단 (status가 '해외'일 때만) */
   overseas?: string;
   homeTeam?: string;
+  /** 해외 리그 적응도 0~100 */
+  adapt?: { v: number; at: string };
+  /** 소속 선수에 대한 해외 구단의 관심 단계(구단별)와 관찰 기록 */
+  watch?: { st: Record<string, number>; log: { d: string; t: string }[]; told?: string };
   osBat?: BatLine;
   osPit?: PitLine;
 
@@ -380,6 +391,9 @@ export interface ClubOffer {
   years: number;
   bonus: number;
   incentive: number;
+  perf?: number;
+  opt?: '연장' | '선수' | '구단' | '상호';
+  out?: number;
   /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
   ceiling: number;
   maxYears: number;
@@ -403,6 +417,8 @@ export interface Negotiation {
   floor: number;
   wantYears: number;
   offers: ClubOffer[];
+  /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
+  talk?: { first: number; n: number; hold?: string; held?: true };
   /** 우리가 거절했거나 철회한 구단. 이 협상에는 다시 나타나지 않는다 */
   no?: string[];
   /** 알림함에 마지막으로 알린 제안 수 */
@@ -410,7 +426,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option';
 export interface InboxItem {
   id: string;
   type: InboxType;
@@ -441,7 +457,7 @@ export interface NewsItem {
   read: boolean;
 }
 
-export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군' | '무소속'; due: string; quality: number }
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군' | '무소속' | '해외'; due: string; quality: number }
 
 export interface SeasonSummary {
   year: number;

@@ -4,7 +4,7 @@ import { newGame } from '../src/engine/newGame';
 import type { GameState, Player } from '../src/engine/types';
 import { advance, nextDay, resolveInbox } from '../src/engine/advance';
 import { addDays, ageOf, clients } from '../src/engine/util';
-import { annual, bargain, BIG_FA, clubFit, clubRank, consent, createNegotiation, payroll, preference, rejectOffer, roleOf, signDeal, totalOf, updateNegotiations, walkRisk } from '../src/engine/negotiation';
+import { annual, bargain, BIG_FA, clubFit, clubRank, consent, createNegotiation, payroll, preference, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, totalOf, updateNegotiations, walkRisk } from '../src/engine/negotiation';
 import { declareFa } from '../src/engine/offseason';
 import { drivers, ensureMarket, expectedSalary, faRange, revalue, similar, yoy } from '../src/engine/market';
 import { marketParts, marketSalary, marketValue } from '../src/engine/value';
@@ -123,7 +123,9 @@ test('제안을 거절하면 그 구단은 다시 오지 않고, 무리한 요�
   }
   expect(gone).toBeGreaterThan(0); expect(gone).toBeLessThan(tries); expect(up).toBeGreaterThan(0);
   const n = star(make(41)).n;
-  expect(walkRisk(n, 'safe')).toBe(0); expect(walkRisk({ ...n, kind: '연봉' }, 'bold')).toBe(0);
+  expect(walkRisk(n, 'safe', 0)).toBe(0); expect(walkRisk({ ...n, kind: '연봉' }, 'bold', 0)).toBe(0);
+  // 회사가 성장할수록 수락 확률은 오르고 철회 위험은 준다
+  { const o = n.offers[0], t = pushTerms(n, o, 'bold'); expect(pushOdds(o, t, 5)).toBeGreaterThan(pushOdds(o, t, 0)); expect(walkRisk(n, 'bold', 5)).toBeLessThan(walkRisk(n, 'bold', 0)); }
 });
 test('대형 FA는 승인한 뒤에만 발표되고, 수수료는 한 번만 들어온다', () => {
   for (let i = 0; i < 20; i++) {

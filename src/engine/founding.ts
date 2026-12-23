@@ -1,22 +1,15 @@
-/** 창립 설정: 에이전트 경력·능력치, 회사 지역과 첫 목표 */
-import type { AgentOrigin, AgentSkills, FirstGoal, GameState, Philosophy, Player, SkillKey } from './types';
+/** 창립 설정: 에이전트 프로필, 회사 지역과 첫 목표, 성장 단계의 효과 */
+import type { AgentOrigin, FirstGoal, GameState, Philosophy, Player } from './types';
 import { TEAM } from './data/teams';
 import { addNews, addReputation, clamp } from './util';
 
-export const SKILLS: [SkillKey, string, string][] = [
-  ['nego', '협상력', '구단이 받아들이는 금액 상한'], ['scout', '스카우팅', '리포트와 유망주 발굴의 정확도'], ['network', '인맥', '영입 성공률, 포스팅 동의와 출전 기회'],
-  ['care', '선수 관리', '면담 효과와 신뢰도 유지'], ['market', '마케팅', '광고 성사율과 계약금'],
-];
-/** 능력치 30은 효과가 없는 기준점이다. 이 시스템 이전의 저장도 30에서 시작한다. */
-const BASE = 30;
-export const neutralSkills = (): AgentSkills => ({ nego: BASE, scout: BASE, network: BASE, care: BASE, market: BASE });
-
-export const ORIGINS: Record<AgentOrigin, { label: string; desc: string; skills: AgentSkills; grow: number }> = {
-  player: { label: '은퇴 선수', desc: '선수의 마음을 알고 더그아웃에 친구가 많습니다.', skills: { nego: 36, scout: 40, network: 52, care: 54, market: 40 }, grow: 1 },
-  scout: { label: '전직 스카우터', desc: '남들이 지나친 재능을 먼저 알아봅니다.', skills: { nego: 34, scout: 64, network: 44, care: 42, market: 32 }, grow: 1 },
-  front: { label: '구단 프런트', desc: '구단이 어디까지 낼 수 있는지 압니다.', skills: { nego: 58, scout: 44, network: 50, care: 34, market: 36 }, grow: 1 },
-  marketing: { label: '마케팅 전문가', desc: '선수를 브랜드로 만드는 법을 압니다.', skills: { nego: 46, scout: 32, network: 42, care: 38, market: 62 }, grow: 1 },
-  rookie: { label: '신입 에이전트', desc: '경력은 없지만 누구보다 빨리 배웁니다.', skills: { nego: 34, scout: 34, network: 34, care: 36, market: 34 }, grow: 1.5 },
+/** 에이전트의 이전 직업. 소개에만 쓰며 능력 차이는 없다 */
+export const ORIGINS: Record<AgentOrigin, { label: string; desc: string }> = {
+  player: { label: '은퇴 선수', desc: '선수의 마음을 누구보다 잘 압니다.' },
+  scout: { label: '전직 스카우터', desc: '오랫동안 유망주의 경기장을 찾아다녔습니다.' },
+  front: { label: '구단 프런트', desc: '구단이 일하는 방식을 가까이에서 봤습니다.' },
+  marketing: { label: '마케팅 전문가', desc: '선수를 브랜드로 만드는 일을 해 왔습니다.' },
+  rookie: { label: '신입 에이전트', desc: '경력은 없지만 열정만큼은 뒤지지 않습니다.' },
 };
 
 /** 새 게임에서는 고르지 않는다. v1.3 이전 저장이 고른 효과는 그대로 유지한다. */
@@ -33,34 +26,28 @@ export const REGIONS: { id: string; rent: number }[] = [
   { id: '서울', rent: 1.15 }, { id: '인천', rent: 1 }, { id: '수원', rent: 1 }, { id: '대전', rent: 0.9 }, { id: '대구', rent: 0.9 }, { id: '부산', rent: 0.95 }, { id: '창원', rent: 0.85 }, { id: '광주', rent: 0.85 },
 ];
 
-/* ---------- 능력치 효과와 성장 ---------- */
-const bonus = (s: GameState, k: SkillKey) => (s.agent.skills?.[k] ?? BASE) - BASE;
+/* ---------- 성장 단계의 효과 ---------- */
+/** 회사의 업무 역량. 신생 에이전시 30에서 시작해 성장 단계마다 8씩 오른다. 개인 능력치는 없다 */
+export const power = (s: GameState) => 30 + s.legacy.grade * 8;
+const bonus = (s: GameState) => power(s) - 30;
+/** 단계마다 구단이 받아들이는 금액 한도 +1.2%, 요구 수락 확률 +2%p, 제안 철회 위험 -7% */
+export const EDGE = { cap: 0.012, odds: 0.02, walk: 0.07 };
 const like = (s: GameState, p: Philosophy) => s.agency.philosophy === p;
 export const effect = {
-  // 회사 등급(F=0 … SS=7)이 오를 때마다 협상 상한 0.4%, 영입 보정 1이 더해진다
-  nego: (s: GameState) => bonus(s, 'nego') * 0.0009 + s.legacy.grade * 0.004 + (like(s, 'deal') ? 0.015 : 0),
-  report: (s: GameState) => bonus(s, 'scout') * 0.25,
-  mission: (s: GameState) => bonus(s, 'scout') * 0.35,
+  nego: (s: GameState) => s.legacy.grade * EDGE.cap + (like(s, 'deal') ? 0.015 : 0),
+  report: (s: GameState) => bonus(s) * 0.25,
+  mission: (s: GameState) => bonus(s) * 0.35,
   recruit: (s: GameState, p: Player) => {
     const city = p.teamId ? TEAM[p.teamId]?.city : undefined;
-    return bonus(s, 'network') * 0.09 + s.legacy.grade + (city && city === s.agency.region ? 3 : 0) + (city && city === s.agent.region ? 2 : 0) + (like(s, 'youth') && s.year - p.birthYear <= 23 ? 4 : 0);
+    return bonus(s) * 0.09 + s.legacy.grade + (city && city === s.agency.region ? 3 : 0) + (city && city === s.agent.region ? 2 : 0) + (like(s, 'youth') && s.year - p.birthYear <= 23 ? 4 : 0);
   },
-  club: (s: GameState) => bonus(s, 'network') / 400,
-  meet: (s: GameState) => bonus(s, 'care') * 0.03 + (like(s, 'care') ? 1 : 0),
+  club: (s: GameState) => bonus(s) / 400,
+  meet: (s: GameState) => bonus(s) * 0.03 + (like(s, 'care') ? 1 : 0),
   /** 신뢰도 자연 감소 배율 */
-  decay: (s: GameState) => clamp(1 - bonus(s, 'care') / 180 - (like(s, 'care') ? 0.2 : 0), 0.4, 1.2),
-  sponsor: (s: GameState) => bonus(s, 'market') / 350,
-  sponsorPay: (s: GameState) => 1 + bonus(s, 'market') / 300 + (like(s, 'star') ? 0.12 : 0),
+  decay: (s: GameState) => clamp(1 - bonus(s) / 180 - (like(s, 'care') ? 0.2 : 0), 0.4, 1.2),
+  sponsor: (s: GameState) => bonus(s) / 350,
+  sponsorPay: (s: GameState) => 1 + bonus(s) / 300 + (like(s, 'star') ? 0.12 : 0),
 };
-/** 경험으로 성장한다. 능력치가 높을수록 천천히 오른다. */
-export function learn(s: GameState, k: SkillKey, amount: number) {
-  const v = s.agent.skills[k], grow = s.agent.origin ? ORIGINS[s.agent.origin].grow : 1;
-  const next = Math.min(99, v + amount * grow * Math.pow(1 - v / 100, 1.5));
-  s.agent.skills[k] = Math.round(next * 1000) / 1000;
-  const step = Math.floor(next / 10);
-  if (step > Math.floor(v / 10)) addNews(s, '에이전시', `${s.agent.name} 에이전트, ${SKILLS.find((x) => x[0] === k)![1]} ${step * 10} 달성`, '꾸준한 경험이 실력으로 이어지고 있다.', { mine: true });
-}
-
 /* ---------- 고정비 ---------- */
 export const rentFactor = (region?: string, philosophy?: Philosophy) => (REGIONS.find((r) => r.id === region)?.rent ?? 1) * (philosophy === 'lean' ? 0.92 : 1);
 export const careFactor = (philosophy?: Philosophy) => (philosophy === 'lean' ? 0.92 : 1);

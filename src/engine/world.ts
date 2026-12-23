@@ -4,7 +4,7 @@
  * 난수는 world.rng만 쓰므로 국내 리그의 결과에는 영향을 주지 않는다.
  */
 import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
-import { LEAGUES, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
+import { isMajor, LEAGUES, leagueOf, MAJORS, OVERSEAS_CLUBS, type MajorId } from './data/overseas';
 import { MAX_SALARY } from './data/config';
 import { foreignName, WORLD_AGENCIES as AGENCIES } from './data/names';
 import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
@@ -15,7 +15,7 @@ import { quickBat, quickPit } from './sim';
 import { addAward, emptyFeats } from './feats';
 
 export const japaneseName = (s: { rng: number }) => `${pick(s, JP_LAST)} ${pick(s, JP_FIRST)}`;
-export const AREA: Record<LeagueId, string> = { AMB: '미국', JPL: '일본' };
+export const AREA: Record<MajorId, string> = { AMB: '미국', JPL: '일본' };
 const JP_LAST = ['아사히나', '쿠로사와', '히라오카', '미즈시마', '나루세', '카자마', '토키와', '세리자와', '유즈키', '하야미', '모치즈키', '시라이시'];
 const JP_FIRST = ['렌지', '다이고', '신야', '코헤이', '마사토', '유마', '타쿠미', '이오리', '카이토', '소스케', '하루키', '류노스케'];
 const POS: Position[] = ['SP', 'SP', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -33,7 +33,7 @@ function sign(w: World, x: WorldStar, year: number) {
   const f = w.agencies.find((a) => a.id === x.agencyId)!.feats;
   f.total += x.salary * years; f.deals++;
 }
-function makeStar(w: World, league: LeagueId, agencyId: string, year: number, rookie: boolean): WorldStar {
+function makeStar(w: World, league: MajorId, agencyId: string, year: number, rookie: boolean): WorldStar {
   const L = LEAGUES[league], pos = pick(w, POS), age = rookie ? int(w, 21, 24) : int(w, 23, 34);
   const ratings = makeRatings(w as never, pos, 60);
   const target = clamp(gauss(w, L.need + (rookie ? -2 : 1), 4), 62, 95), diff = target - calcOvr(pos, ratings);
@@ -46,7 +46,7 @@ function makeStar(w: World, league: LeagueId, agencyId: string, year: number, ro
   return x;
 }
 
-interface Row { league: LeagueId; pos: Position; bat?: BatLine; pit?: PitLine; rookie: boolean; win: (name: string) => void }
+interface Row { league: MajorId; pos: Position; bat?: BatLine; pit?: PitLine; rookie: boolean; win: (name: string) => void }
 /** 한 시즌의 성적과 리그별 시상. 해외에서 뛰는 우리나라 선수도 같은 후보에 오른다. */
 function season(w: World, extra: Row[], year: number) {
   const rows: Row[] = [...extra];
@@ -64,7 +64,7 @@ function season(w: World, extra: Row[], year: number) {
     const a = w.agencies.find((v) => v.id === x.agencyId)!;
     rows.push({ league: x.league, pos: x.pos, bat, pit, rookie: x.debut === year, win: (name) => { x.titles++; addAward(a.feats, name); } });
   }
-  for (const league of Object.keys(LEAGUES) as LeagueId[]) {
+  for (const league of MAJORS) {
     const list = rows.filter((r) => r.league === league), pts = (r: Row) => (r.bat ? batScore(r.bat) : 0) + (r.pit ? pitScore(r.pit) : 0);
     const give = (name: string, a: Row[], f: (r: Row) => number) => { if (a.length) a.reduce((x, y) => (f(y) > f(x) ? y : x)).win(`${AREA[league]} 리그 ${name}`); };
     give('MVP', list, pts); give('신인왕', list.filter((r) => r.rookie), pts);
@@ -99,13 +99,13 @@ function fame(w: World): [WorldAgency, number][] {
 }
 
 /** 상위 회사(미국 10곳, 일본 6곳)는 크게, 나머지는 선수 몇 명만 둔 작은 회사로 시작한다 */
-const START: Record<LeagueId, (i: number) => { n: number; rep: number }> = {
+const START: Record<MajorId, (i: number) => { n: number; rep: number }> = {
   AMB: (i) => (i < 10 ? { n: 10 - Math.round(i * 0.5), rep: 74 - i * 4 } : { n: Math.max(1, 5 - Math.round((i - 10) * 0.2)), rep: 36 - (i - 10) * 0.9 }),
   JPL: (i) => (i < 6 ? { n: 7 - Math.round(i * 0.5), rep: 60 - i * 4 } : { n: Math.max(1, 4 - Math.round((i - 6) * 0.28)), rep: 34 - (i - 6) * 1.5 }),
 };
 /** 아직 없는 회사를 만들고 첫 소속 선수를 채운다 */
 function found(w: World, from: number, has: (id: string) => boolean) {
-  for (const league of Object.keys(AGENCIES) as LeagueId[]) AGENCIES[league].forEach((name, i) => {
+  for (const league of Object.keys(AGENCIES) as MajorId[]) AGENCIES[league].forEach((name, i) => {
     const id = `W${league}${i + 1}`, { n, rep } = START[league](i);
     if (has(id)) return;
     w.agencies.push({ id, name, league, reputation: rep, feats: emptyFeats() });
@@ -139,8 +139,8 @@ export function settleWorld(s: GameState, playing: Player[]): Map<string, string
   const won = new Map<string, string[]>();
   if (s.world.settled >= s.year) return won;
   s.world.settled = s.year;
-  season(s.world, playing.filter((p) => p.osBat || p.osPit).map((p) => ({
-    league: p.overseas!.slice(0, 3) as LeagueId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.overseas),
+  season(s.world, playing.filter((p) => (p.osBat || p.osPit) && isMajor(leagueOf(p.overseas)?.id)).map((p) => ({
+    league: leagueOf(p.overseas)!.id as MajorId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.overseas),
     win: (name) => { won.set(p.id, [...(won.get(p.id) ?? []), name]); },
   })), s.year);
   return won;

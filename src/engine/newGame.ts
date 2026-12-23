@@ -1,5 +1,5 @@
 import type { AgentOrigin, Difficulty, GameState } from './types';
-import { neutralSkills, ORIGINS, REGIONS } from './founding';
+import { ORIGINS, REGIONS } from './founding';
 import { applyRosterPatch, type RosterPatch } from './rosterPatch';
 import { assignFaces } from './faces';
 import { SAVE_VERSION } from './types';
@@ -18,6 +18,7 @@ import { ensureLegacy } from './legacy';
 import { ensureBase } from './gala';
 import { ensureTally } from './report';
 import { ensureMarket } from './market';
+import { ensureNatives } from './foreign';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
   origin?: AgentOrigin; logo?: string; color?: string; region?: string;
@@ -44,7 +45,7 @@ export function newGame(o: NewGameOptions): GameState {
     version: SAVE_VERSION, id: `g${Date.now().toString(36)}${seed.toString(36)}`, slot: o.slot, createdAt: now, savedAt: now, rng: seed | 0, seq: 0,
     startDate: START_DATE, date: START_DATE, year: START_YEAR, difficulty: o.difficulty,
     agent: {
-      name: o.agentName.trim(), age: o.agentAge, skills: o.origin ? { ...ORIGINS[o.origin].skills } : neutralSkills(),
+      name: o.agentName.trim(), age: o.agentAge,
       ...(o.origin ? { origin: o.origin } : {}),
     },
     agency: { name: o.agencyName.trim(), cash: START_CASH, reputation: 0, office: 0, ap: 0, overdue: 0, deferCount: 0,
@@ -101,6 +102,7 @@ export function newGame(o: NewGameOptions): GameState {
   assignFaces(s);
   ensureLegacy(s, `${seed}`);
   ensureBase(s); ensureTally(s);
+  ensureNatives(s);
   ensureMarket(s);
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;

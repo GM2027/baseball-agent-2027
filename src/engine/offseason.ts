@@ -5,7 +5,7 @@ import { teamName, TEAMS } from './data/teams';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
 import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
-import { feeOf, post, summarize } from './finance';
+import { summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
 import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
 import { standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
@@ -14,6 +14,8 @@ import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward, recordFirstPick } from './legacy';
 import { rolloverWorld } from './world';
+import { payIncentives } from './options';
+import { fillNatives } from './foreign';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
 import { closeReport, note, openYear } from './report';
@@ -71,10 +73,7 @@ export function settleSeason(s: GameState) {
   for (const p of list) {
     // 인센티브
     const c = p.contract;
-    const met = p.bat ? p.bat.pa >= 446 : p.pit ? (p.pos === 'SP' ? p.pit.outs >= 360 : p.pit.g >= 50) : false;
-    if (p.agencyId === 'me' && c?.incentive && c.startYear <= s.year && met && p.agent) {
-      if (post(s, `inc:${p.id}:${s.year}`, '인센티브 수수료', feeOf(c.incentive, p.agent.fee), `${p.name} ${s.year} 인센티브 ${won(c.incentive)} 달성`, p.id)) addTrust(p, 2);
-    }
+    payIncentives(s, p, p.bat, p.pit);
     if (p.agencyId === 'me') checkGoal(s, p, champion);
     // 인지도
     const aim = clamp((valueOvr(p) - 55) * 2.3 + p.service * 1.2 + p.seasonAwards.length * 9 + (p.teamId === champion ? 4 : 0), 1, 100);
@@ -222,7 +221,7 @@ export function retireAndRelease(s: GameState) {
     const cnt: Record<string, number> = {};
     roster.forEach((p) => { cnt[p.pos] = (cnt[p.pos] ?? 0) + 1; });
     const keep = (p: Player) => { const a = ageOf(s, p); return p.ovr + Math.max(0, p.pot - p.ovr) * (a <= 23 ? 0.85 : a <= 26 ? 0.5 : 0.2) - Math.max(0, a - 30) * 0.6; };
-    const cand = roster.filter((p) => p.contract && p.contract.startYear <= s.year && p.contract.endYear === s.year && !p.nextContract).sort((a, b) => keep(a) - keep(b));
+    const cand = roster.filter((p) => p.contract && p.contract.startYear <= s.year && p.contract.endYear === s.year && !p.nextContract && p.contract.opt !== '선수' && p.contract.opt !== '연장').sort((a, b) => keep(a) - keep(b));
     let size = roster.length;
     for (const p of cand) {
       if (size <= 50) break;
@@ -366,6 +365,7 @@ export function rollover(s: GameState) {
     delete p.psBat; delete p.psPit; delete p.lastPitch;
   }
   rolloverWorld(s);
+  fillNatives(s);
   s.post = null;
   for (const t of Object.values(s.teams)) Object.assign(t, { w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0 });
   s.schedule = makeSchedule(s, s.year);

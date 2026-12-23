@@ -174,7 +174,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '협상 시작'}</button></div>}
       <div>{acts.map(([t, d, b, f]) => (
-        <div key={t} className="row" style={{ padding: '7px 0', borderBottom: '1px solid #1c2b44' }}><div className="grow"><b>{t}</b><div className="sub small">{d}</div></div><button className="btn sm" disabled={!!b} onClick={f}>{b ?? '실행'}</button></div>
+        <div key={t} className="row" style={{ padding: '7px 0', borderBottom: '1px solid var(--row)' }}><div className="grow"><b>{t}</b><div className="sub small">{d}</div></div><button className="btn sm" disabled={!!b} onClick={f}>{b ?? '실행'}</button></div>
       ))}</div>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>

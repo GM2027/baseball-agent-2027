@@ -25,6 +25,16 @@ export const dismiss = (id: number) => set({ toasts: state.toasts.filter((t) => 
 
 /* ---------- 자동 저장 ---------- */
 const AUTO_KEY = 'ba27:autosave';
+const THEME_KEY = 'ba27:theme';
+export type Theme = 'dark' | 'light';
+export const themeOf = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+/** 화면 모드를 바꾸고 이 브라우저에 기억한다. 첫 적용은 index.html에서 한다. */
+export const setTheme = (t: Theme) => {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f8fafc' : '#0a1428');
+  try { localStorage.setItem(THEME_KEY, t); } catch { /* 저장소 차단 환경 */ }
+  set({});
+};
 export const autosaveOn = () => { try { return localStorage.getItem(AUTO_KEY) !== 'off'; } catch { return true; } };
 export const setAutosave = (on: boolean) => { try { localStorage.setItem(AUTO_KEY, on ? 'on' : 'off'); } catch { /* 저장소 차단 환경 */ } set({}); };
 let timer: ReturnType<typeof setTimeout> | undefined;

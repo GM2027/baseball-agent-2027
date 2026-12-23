@@ -7,6 +7,9 @@ import { LOOK, LOOK_RANGE } from '../engine/faces';
 import { hash01 } from '../engine/util';
 import { act } from './store';
 
+/** 어깨에 비해 머리가 커 보이지 않게 얼굴 레이어를 줄여 놓는다. 유니폼 목둘레는 이 크기에 맞춰 만들었다. */
+const FACE_BOX = { width: '91%', height: '91%', left: '4.5%' };
+
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
 
 /** 학교 유니폼 가짓수 (public/kit/HS1~) */
@@ -29,7 +32,7 @@ export function Portrait({ p, size, look }: { p: Player; size: number; look?: Lo
   return (
     <span className="portrait" style={box} aria-hidden="true">
       {img('face/bg')}
-      {img(`face/${face}`, { transform: `translate(${l.x}%, ${l.y}%) scale(${l.s})`, transformOrigin: '50% 70%' }, () => setBroken(p.faceId ?? null))}
+      {img(`face/${face}`, { ...FACE_BOX, transform: `translate(${l.x}%, ${l.y}%) scale(${l.s})`, transformOrigin: '50% 70%' }, () => setBroken(p.faceId ?? null))}
       {img(`kit/${kit}`)}
     </span>
   );

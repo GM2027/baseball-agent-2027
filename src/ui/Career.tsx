@@ -12,7 +12,7 @@ import * as db from '../save/db';
 import { readRosterZip } from '../save/rosterZip';
 import { AgencyLogo, COLORS, DEFAULT_COLOR, LOGOS, shrinkLogo } from './Brand';
 import { Confirm, FileButton, Logo, type Ask } from './parts';
-import { autosaveOn, playIntro, setAutosave, shrinkPhoto, toast } from './store';
+import { autosaveOn, playIntro, setAutosave, setTheme, shrinkPhoto, themeOf, toast, useApp } from './store';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -191,6 +191,8 @@ function ReportStep({ d, saves }: StepProps) {
 const STEPS = [['에이전트 생성', AgentStep], ['에이전시 설립', AgencyStep], ['커리어 설정', CareerStep], ['창립 보고서', ReportStep]] as const;
 
 export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; setDraft: (d: Draft) => void; saves: db.SaveMeta[]; onClose: () => void }) {
+  useApp(); // 화면 모드가 바뀌면 다시 그린다
+  const light = themeOf() === 'light';
   const [step, setStep] = useState(0);
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -233,6 +235,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
       <header className="chead">
         <h1>새 커리어</h1>
         <ol className="steps">{STEPS.map(([t], i) => <li key={t}><button aria-current={i === step ? 'step' : undefined} data-done={i < step} onClick={() => move(i)}><b>{i + 1}</b><span>{t}</span></button></li>)}</ol>
+        <button className="btn" onClick={() => setTheme(light ? 'dark' : 'light')}>{light ? '다크 모드' : '라이트 모드'}</button>
         <button className="btn" onClick={onClose}>시작화면</button>
       </header>
       <div className="cbody" ref={top}><div className="cstep" key={step}><h2 className="ctitle">{STEPS[step][0]}</h2><Step d={d} set={set} saves={saves} /></div></div>

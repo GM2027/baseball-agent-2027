@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Player } from '../engine/types';
 import { TEAM, teamShort } from '../engine/data/teams';
+import { OVERSEAS } from '../engine/data/overseas';
 import { dismiss, openPlayer, useApp } from './store';
 
 export function Panel({ title, extra, children, flush }: { title: string; extra?: ReactNode; children: ReactNode; flush?: boolean }) {
@@ -13,8 +14,9 @@ export function Panel({ title, extra, children, flush }: { title: string; extra?
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
 export function Team({ id }: { id: string | null | undefined }) {
-  return <span className="team"><i style={{ background: id ? TEAM[id]?.color : '#5b6b82' }} />{teamShort(id)}</span>;
+  return <span className="team">{id && TEAM[id] ? <Logo id={id} size={22} /> : <i style={{ background: id && OVERSEAS[id] ? OVERSEAS[id].color : '#5b6b82' }} />}{teamShort(id)}</span>;
 }
+export const Logo = ({ id, size }: { id: string; size: number }) => <img className="logo" src={`${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
 export const PLink = ({ p }: { p: Player }) => <button className="link" onClick={() => openPlayer(p.id)}>{p.name}</button>;
 export const Trust = ({ v }: { v: number }) => <span className={`num ${v >= 65 ? 'good' : v < 35 ? 'bad' : ''}`}>{Math.round(v)}</span>;
 export const Signed = ({ v, text }: { v: number; text: string }) => <span className={`num ${v > 0 ? 'good' : v < 0 ? 'bad' : ''}`}>{v > 0 ? '+' : ''}{text}</span>;

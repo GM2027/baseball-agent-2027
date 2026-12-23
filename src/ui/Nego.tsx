@@ -4,7 +4,8 @@ import { MIN_SALARY } from '../engine/data/config';
 import { teamName } from '../engine/data/teams';
 import { clients, fmtDate, fmtShort, josa, tidy, won } from '../engine/util';
 import { feeOf } from '../engine/finance';
-import { activeNeg, annual, availableKind, consent, counter, openNegotiation, reopenTalks, signDeal, totalOf, validateTerms, type Terms } from '../engine/negotiation';
+import { leagueOf } from '../engine/data/overseas';
+import { activeNeg, annual, availableKind, consent, counter, openNegotiation, reopenTalks, signDeal, totalOf, validateTerms, wantOf, type Terms } from '../engine/negotiation';
 import { Confirm, Empty, Panel, PLink, Team, type Ask } from './parts';
 import { act, useGame } from './store';
 
@@ -28,7 +29,7 @@ export function Nego() {
       )}
       <div className="two">
         {cur ? <Detail key={cur.id} n={cur} ask={setAsk} /> : (
-          <Panel title="진행 중인 협상"><p className="sub">진행 중인 협상이 없습니다. 연봉 협상은 12월부터 1월 말까지, 신인 계약은 9월 드래프트 이후, FA는 11월에 열립니다. 계약 마지막 해인 1군 3시즌 이상 선수는 2~10월에 다년 계약을 논의할 수 있습니다. 무소속 선수는 언제든 새 구단을 찾을 수 있습니다.</p></Panel>
+          <Panel title="진행 중인 협상"><p className="sub">진행 중인 협상이 없습니다. 연봉 협상은 12월부터 1월 말까지, 신인 계약은 9월 드래프트 이후, FA는 11월에 열립니다. 계약 마지막 해인 1군 3시즌 이상 선수는 2~10월에 다년 계약을 논의할 수 있습니다. 1군 7시즌을 채운 선수는 11월 10일부터 12월 15일까지 선수 화면의 관리 탭에서 해외 포스팅을 신청할 수 있습니다. 무소속 선수는 언제든 새 구단을 찾을 수 있습니다.</p></Panel>
         )}
         <div className="stack">
           {live.length > 0 && <Panel title={`진행 중 ${live.length}건`} flush><ul className="items">{live.map((n) => (
@@ -53,7 +54,7 @@ function Detail({ n, ask }: { n: Negotiation; ask: (a: Ask) => void }) {
     <div className="stack">
       <Panel title={`${p.name} ${n.kind} 협상`} extra={<span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : '기한 없음'}</span>}>
         <div className="row" style={{ gap: 28 }}>
-          <div><div className="sub small">선수 희망 (연평균)</div><b className="num gold">{won(n.want)}</b></div>
+          <div><div className="sub small">선수 희망 (연평균{sel && leagueOf(sel.teamId) ? ', 해외' : ''})</div><b className="num gold">{won(sel ? wantOf(n, sel.teamId) : n.want)}</b></div>
           <div><div className="sub small">희망 기간</div><b>{n.wantYears}년</b></div>
           <div><div className="sub small">현재 연봉</div><b className="num">{p.contract ? won(p.contract.salary) : '-'}</b></div>
           <div><div className="sub small">신뢰도</div><b className="num">{Math.round(p.trust)}</b></div>
@@ -65,8 +66,8 @@ function Detail({ n, ask }: { n: Negotiation; ask: (a: Ask) => void }) {
           <thead><tr><th>구단</th><th className="hm">관심도</th><th>조건</th><th className="r">연평균</th><th>선수 반응</th><th /></tr></thead>
           <tbody>{n.offers.map((o) => { const c = consent(g, n, o); return (
             <tr key={o.teamId} className={o === sel && n.offers.length > 1 ? 'me' : ''}>
-              <td><Team id={o.teamId} />{o.final && <div className="tag gold">최종안</div>}{o.agreed && !o.final && <div className="tag good">합의</div>}</td>
-              <td className="hm num">{o.interest}</td><td>{desc(n, o)}{n.kind === 'FA' || n.kind === '입단' ? <div className="sub small">{fmtShort(o.expires)}까지 유효</div> : null}</td>
+              <td><Team id={o.teamId} />{leagueOf(o.teamId) && <div className="sub small">{leagueOf(o.teamId)!.name}</div>}{o.final && <div className="tag gold">최종안</div>}{o.agreed && !o.final && <div className="tag good">합의</div>}</td>
+              <td className="hm num">{o.interest}</td><td>{desc(n, o)}{n.kind === 'FA' || n.kind === '입단' || n.kind === '해외' ? <div className="sub small">{fmtShort(o.expires)}까지 유효</div> : null}</td>
               <td className="r b">{won(annual(o))}</td><td><span className={c.ok ? 'good' : 'bad'}>{c.label}</span></td>
               <td className="r">{n.offers.length > 1 && <button className="btn sm" onClick={() => setOpen(o.teamId)}>{o === sel ? '선택됨' : '협상'}</button>}</td>
             </tr>); })}</tbody></table></div> : <Empty>아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단이 나타날 수 있습니다.</Empty>}
@@ -114,7 +115,7 @@ function Counter({ n, o, ask }: { n: Negotiation; o: ClubOffer; ask: (a: Ask) =>
           {o.final && !c.ok && <button className="btn" disabled={g.agency.ap < 1 || !!g.done[`reopen:${n.id}:${o.teamId}`]} onClick={() => act((s) => reopenTalks(s, n.id, o.teamId))}>재협상 요청 · 활동력 1</button>}
           <button className="btn pri" disabled={!c.ok} onClick={() => ask({
             title: `${p.name} 계약을 체결할까요?`, yes: '계약 체결', run: () => { act((s) => signDeal(s, n.id, o.teamId)); },
-            body: <dl className="kv"><dt>구단</dt><dd>{teamName(o.teamId)}</dd><dt>기간</dt><dd>{n.startYear}~{n.startYear + o.years - 1}년</dd><dt>연봉</dt><dd>{won(o.salary)}</dd>{o.bonus > 0 && <><dt>계약금</dt><dd>{won(o.bonus)}</dd></>}{o.incentive > 0 && <><dt>인센티브</dt><dd>연 {won(o.incentive)}</dd></>}<dt>총액</dt><dd className="b">{won(totalOf(o))}</dd><dt>즉시 받을 수수료</dt><dd className="gold">{won(feeOf(o.bonus, p.agent!.fee))}</dd><dt>연간 연봉 수수료</dt><dd className="gold">{won(feeOf(o.salary, p.agent!.fee))}</dd></dl>,
+            body: <dl className="kv"><dt>구단</dt><dd>{teamName(o.teamId)}{leagueOf(o.teamId) ? ` (${leagueOf(o.teamId)!.country})` : ''}</dd><dt>기간</dt><dd>{n.startYear}~{n.startYear + o.years - 1}년</dd><dt>연봉</dt><dd>{won(o.salary)}</dd>{o.bonus > 0 && <><dt>계약금</dt><dd>{won(o.bonus)}</dd></>}{o.incentive > 0 && <><dt>인센티브</dt><dd>연 {won(o.incentive)}</dd></>}<dt>총액</dt><dd className="b">{won(totalOf(o))}</dd><dt>즉시 받을 수수료</dt><dd className="gold">{won(feeOf(o.bonus, p.agent!.fee))}</dd><dt>연간 연봉 수수료</dt><dd className="gold">{won(feeOf(o.salary, p.agent!.fee))}</dd>{leagueOf(o.teamId) && n.kind === '해외' && <><dt>원소속구단 포스팅 비용</dt><dd>{won(tidy(totalOf(o) * leagueOf(o.teamId)!.postingFee))} <span className="sub small">해외 구단 부담</span></dd></>}</dl>,
           })}>{c.ok ? '이 제안으로 체결' : '선수가 동의하지 않음'}</button>
         </div>
       </div>

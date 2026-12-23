@@ -79,7 +79,7 @@ export function marketValue(s: { year: number }, p: Player): number {
 /** 플레이어가 볼 수 있는 능력치. 스카우팅 정확도가 낮으면 범위로 보인다. */
 export function visible(p: Player, year: number): { ovr: string; pot: string; ovrLo: number; potLo: number; potHi: number; exact: boolean } {
   const acc = p.agencyId === 'me' ? 100 : p.scout;
-  const os = p.status === '프로' && p.service > 0 ? 0 : Math.round((100 - acc) / 14);
+  const os = (p.status === '프로' || p.status === '해외') && p.service > 0 ? 0 : Math.round((100 - acc) / 14);
   // 30세가 넘으면 더 성장할 여지가 없다는 것은 누구나 안다
   const ps = Math.round(((100 - acc) / 9) * clamp((30 - (year - p.birthYear)) / 7, 0, 1));
   // 범위의 중심을 고정 편차로 밀어 정답이 항상 가운데에 오지 않게 한다

@@ -35,3 +35,18 @@ npm run build    # 타입 검사 후 dist/ 생성
 ## 로스터 패치
 
 설정 > 로스터 패치에서 양식 ZIP을 내려받아 `roster.json`을 고치고 다시 넣는다. 사진은 ZIP 안 `photos/` 폴더에 넣고 선수에 `"photo": "photos/파일.png"`를 적는다. 잘못된 항목이 하나라도 있으면 아무것도 적용되지 않는다.
+
+## 선수 프로필 이미지
+
+배경 → 얼굴 → 유니폼 → 모자 순서로 384×384 WebP 레이어를 겹칩니다. 같은 이름의 파일로 바꾸면 그대로 반영됩니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `public/face/y001~y061`, `v001~v048` | 젊은 선수·베테랑 얼굴. 추가하면 `src/engine/faces.ts`의 `FACE_COUNT`를 늘립니다. |
+| `public/face/none`, `bg` | 기본 실루엣, 배경 |
+| `public/kit/{구단}-home·away`, `public/cap/{구단}-home·away` | 구단별 유니폼과 모자. `AMB`·`JPL`은 해외 리그 공용, `FREE`는 무소속 |
+| `public/logo/{구단}` | 구단 로고 160×160 |
+
+## 해외 구단 계약
+
+`src/engine/overseas.ts`, `data/overseas.ts`. 1군 7시즌을 채운 선수의 포스팅(11월 10일~12월 15일)과 FA의 해외 제안, 해외 시즌 기록, 계약 만료 후 FA 복귀를 다룹니다.

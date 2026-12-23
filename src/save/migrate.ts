@@ -1,5 +1,6 @@
 import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
+import { assignFaces } from '../engine/faces';
 
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
@@ -32,5 +33,7 @@ export function upgrade(input: unknown): GameState {
     if (!isObj(p) || p.id !== id || typeof p.name !== 'string' || !isNum(p.ovr) || !isObj(p.ratings) || !Array.isArray(p.career)) throw bad(`선수 ${id}`);
   }
   if (g.ledger.some((l) => !isNum(l.amount)) || new Set(g.ledger.map((l) => l.key)).size !== g.ledger.length) throw bad('장부');
+  // 얼굴 이미지가 생기기 전에 만든 저장에도 얼굴을 배정한다
+  assignFaces(g);
   return g;
 }

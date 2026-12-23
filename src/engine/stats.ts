@@ -25,8 +25,9 @@ export const rate3 = (v: number) => (v >= 1 ? v.toFixed(3) : v.toFixed(3).slice(
 /** 직전 시즌(또는 진행 중 시즌) 1군 기록 */
 export function latestLine(p: Player): { bat?: BatLine; pit?: PitLine } {
   if ((p.bat && p.bat.pa >= 50) || (p.pit && p.pit.outs >= 30)) return { bat: p.bat, pit: p.pit };
+  if ((p.osBat && p.osBat.pa >= 50) || (p.osPit && p.osPit.outs >= 30)) return { bat: p.osBat, pit: p.osPit };
   const last = p.career[p.career.length - 1];
-  return last ? { bat: last.bat, pit: last.pit } : {};
+  return last ? { bat: last.bat ?? last.osBat, pit: last.pit ?? last.osPit } : {};
 }
 
 /** 진행 중 시즌을 포함한 커리어 통산. 아카이브는 연 1회만 되므로 중복 합산되지 않는다. */

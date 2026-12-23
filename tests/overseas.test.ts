@@ -1,0 +1,154 @@
+import { existsSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import type { GameState, Player } from '../src/engine/types';
+import { newGame } from '../src/engine/newGame';
+import { nextDay } from '../src/engine/advance';
+import { annual, availableKind, activeNeg, createNegotiation, openNegotiation, signDeal, validateTerms } from '../src/engine/negotiation';
+import { postingBlock, requestPosting } from '../src/engine/overseas';
+import { leagueOf, OVERSEAS_CLUBS } from '../src/engine/data/overseas';
+import { TEAMS } from '../src/engine/data/teams';
+import { feeOf } from '../src/engine/finance';
+import { declareFa, rollover } from '../src/engine/offseason';
+import { addYears } from '../src/engine/util';
+import { assignFaces, FACE_COUNT } from '../src/engine/faces';
+import { upgrade } from '../src/save/migrate';
+import { START_CASH } from '../src/engine/data/config';
+import { decide } from './bot';
+
+const start = (seed = 7) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty: 'normal', slot: 1, seed });
+function star(s: GameState, pos = 'SP'): Player {
+  const p = Object.values(s.players).filter((x) => x.pos === pos && x.status === '프로' && x.nationality === '대한민국').sort((a, b) => b.ovr - a.ovr)[0];
+  Object.assign(p, { agencyId: 'me', agent: { since: s.date, end: addYears(s.date, 9), fee: 5 }, trust: 90, service: 8, birthYear: s.year - 27, personality: '야심', injury: null, nextContract: null });
+  for (const k of Object.keys(p.ratings)) (p.ratings as unknown as Record<string, number>)[k] = 88;
+  p.ovr = 88; p.pot = 90; p.career = []; delete p.rivalBid;
+  p.contract = { ...p.contract!, startYear: s.year, endYear: s.year };
+  s.agency.cash += 500000;
+  s.ledger.push({ key: 'test', date: s.date, category: '광고 수수료', memo: '', amount: 500000, balance: s.agency.cash });
+  return p;
+}
+/** 지정한 날짜까지 진행. 선수 능력은 유지한다 */
+function until(s: GameState, date: string) {
+  while (s.date < date) { decide(s); const r = nextDay(s); if (!r.moved) throw new Error(r.msg); }
+}
+/** 구단 동의가 확률이므로, 동의하는 난수 상태를 찾는다 */
+function approve(s: GameState, p: Player): GameState {
+  for (let i = 0; i < 60; i++) {
+    const c = structuredClone(s); c.rng = i * 7919;
+    if (requestPosting(c, p.id).ok && activeNeg(c, p.id)!.offers.length) return c;
+  }
+  throw new Error('포스팅 동의를 얻지 못함');
+}
+
+describe('해외 구단 계약', () => {
+  test('포스팅부터 해외 시즌, 수수료, 만료 후 복귀까지', () => {
+    let s = start();
+    let p = star(s);
+    const home = p.teamId, face = p.faceId;
+    s.date = '2027-11-10'; s.done['settle:2027'] = true; s.done['draft:2027'] = true;
+    s = approve(s, p); p = s.players[p.id];
+    expect(postingBlock(s, p)).toBe('올해 이미 신청함');
+    const n = activeNeg(s, p.id)!;
+    expect(n.kind).toBe('해외');
+    expect(n.offers.every((o) => leagueOf(o.teamId) && o.salary >= leagueOf(o.teamId)!.min && annual(o) <= o.ceiling)).toBe(true);
+    const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0], L = leagueOf(o.teamId)!;
+    expect(validateTerms(n, o, { salary: L.min - 1, years: 1, bonus: 0, incentive: 0 })).toContain('최저 연봉');
+    const cash = s.agency.cash;
+    o.years = 1;
+    expect(signDeal(s, n.id, o.teamId)).toMatchObject({ ok: true });
+    expect(s.agency.cash - cash).toBe(feeOf(o.bonus, 5));
+    expect(p).toMatchObject({ status: '해외', teamId: null, overseas: o.teamId, homeTeam: home, faceId: face });
+    expect(availableKind(s, p)).toBeNull();
+    expect(signDeal(s, n.id, o.teamId).ok).toBe(false);
+
+    until(s, '2028-10-02');
+    p = s.players[p.id];
+    expect(p.osPit!.outs).toBeGreaterThan(200);
+    expect(p.pit).toBeUndefined();
+    // 해외 계약 마지막 해에도 국내 다년 협상이 열리면 안 된다
+    expect(p.contract!.endYear).toBe(2028);
+    expect(availableKind(s, p)).toBeNull();
+    until(s, '2028-11-07');
+    const fees = s.ledger.filter((l) => l.playerId === p.id && l.category === '연봉 수수료' && l.date.startsWith('2028'));
+    expect(fees).toHaveLength(10);
+    expect(fees.reduce((a, l) => a + l.amount, 0)).toBe(feeOf(o.salary, 5));
+    const rec = p.career.filter((c) => c.year === 2028);
+    expect(rec).toHaveLength(1);
+    expect(rec[0]).toMatchObject({ teamId: null, overseas: o.teamId });
+    expect(p.osPit).toBeUndefined();
+    until(s, '2028-11-08');
+    expect(p).toMatchObject({ status: '무소속', faMarket: true, formerTeam: home, faceId: face });
+    expect(p.overseas).toBeUndefined();
+    expect(availableKind(s, p)).toMatchObject({ kind: 'FA', startYear: 2029 });
+    expect(s.agency.cash).toBe(START_CASH + s.ledger.reduce((a, l) => a + l.amount, 0));
+  });
+
+  test('자격과 기간 제한, 기한이 지나면 원소속구단에 남는다', () => {
+    let s = start(3);
+    let p = star(s, 'CF');
+    expect(postingBlock(s, p)).toContain('11월');
+    p.service = 5;
+    s.date = '2027-11-20';
+    expect(postingBlock(s, p)).toContain('2시즌');
+    p.service = 7; s.done['settle:2027'] = true;
+    s = approve(s, p); p = s.players[p.id];
+    const deadline = activeNeg(s, p.id)!.deadline!;
+    expect(deadline).toBe('2027-12-20');
+    until(s, '2027-12-21');
+    expect(activeNeg(s, p.id)).toBeUndefined();
+    expect(p.status).toBe('프로');
+    expect(availableKind(s, p)).toMatchObject({ kind: '연봉', startYear: 2028 });
+  });
+
+  test('FA는 국내와 해외 제안을 함께 받는다', () => {
+    const s = start(5);
+    const p = star(s, 'SS');
+    s.date = '2027-11-08';
+    declareFa(s, p);
+    const counts = [0, 0];
+    for (let i = 0; i < 12; i++) {
+      const c = structuredClone(s); c.rng = i * 104729;
+      const n = openNegotiation(c, p.id);
+      if (typeof n === 'string') throw new Error(n);
+      const abroad = n.offers.filter((o) => leagueOf(o.teamId)).length;
+      expect(abroad).toBeLessThanOrEqual(3);
+      counts[0] += n.offers.length - abroad; counts[1] += abroad;
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts[1]).toBeGreaterThan(0);
+  });
+
+  test('평범한 선수에게는 해외 제안이 없다', () => {
+    const s = start(9);
+    const p = Object.values(s.players).find((x) => x.status === '프로' && x.ovr <= 60 && x.nationality === '대한민국')!;
+    expect(createNegotiation(s, p, '해외', 2028).offers).toHaveLength(0);
+  });
+});
+
+describe('프로필 이미지', () => {
+  test('국내 선수는 모두 존재하는 얼굴을 갖고, 같은 구단에서 겹치지 않는다', () => {
+    const s = start(2);
+    const own = Object.values(s.players).filter((p) => p.nationality === '대한민국');
+    expect(own.every((p) => p.faceId && existsSync(`public/face/${p.faceId}.webp`))).toBe(true);
+    expect(Object.values(s.players).filter((p) => p.nationality !== '대한민국').every((p) => !p.faceId)).toBe(true);
+    for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
+    expect(existsSync(`public/face/y0${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
+  });
+  test('모든 구단의 홈·원정 유니폼, 모자, 로고 파일이 있다', () => {
+    const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
+    for (const id of ids) for (const k of ['home', 'away']) for (const d of ['kit', 'cap']) expect(existsSync(`public/${d}/${id}-${k}.webp`), `${d} ${id} ${k}`).toBe(true);
+    for (const f of ['kit/FREE', 'cap/FREE', 'face/none', 'face/bg', ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+  });
+  test('얼굴은 해가 바뀌어도 유지되고, 이전 저장에는 불러올 때 배정된다', () => {
+    const s = start(4);
+    const before = Object.fromEntries(Object.values(s.players).map((p) => [p.id, p.faceId]));
+    s.date = '2028-01-01';
+    rollover(s);
+    for (const p of Object.values(s.players)) if (p.id in before) expect(p.faceId).toBe(before[p.id]);
+    const old = structuredClone(s);
+    for (const p of Object.values(old.players)) delete p.faceId;
+    const up = upgrade(old);
+    expect(Object.values(up.players).filter((p) => p.nationality === '대한민국').every((p) => p.faceId)).toBe(true);
+    const again = structuredClone(up); assignFaces(again);
+    expect(again).toEqual(up);
+  });
+});

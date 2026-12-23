@@ -68,6 +68,8 @@ export function tidy(v: number): number {
 
 /* ---------- 조회 ---------- */
 export const ageOf = (s: { year: number }, p: Player) => s.year - p.birthYear;
+/** 국내 또는 해외 소속 구단 id */
+export const clubOf = (p: Player) => p.teamId ?? p.overseas ?? null;
 export const isPitcher = (p: { pos: string }) => p.pos === 'SP' || p.pos === 'RP';
 export const clients = (s: GameState) => Object.values(s.players).filter((p) => p.agencyId === 'me' && p.status !== '은퇴');
 /** 같은 직군의 두 번째 직원부터는 효과가 줄어든다 */

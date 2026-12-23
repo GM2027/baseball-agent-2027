@@ -2,13 +2,16 @@ import { useState } from 'react';
 import type { BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REHAB_COST, REPORT_COST, TRAIN_COST } from '../engine/data/config';
 import { teamName, teamShort } from '../engine/data/teams';
-import { ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
+import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, ratingKeys, visible } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { propose, recruitBlock, recruitChance, scoutReport, signCost, terminate, wishes } from '../engine/recruiting';
 import { block, clubMeeting, meet, pitchSponsor, rehab, train } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
-import { Confirm, Modal, Photo, Tabs, Team, type Ask } from './parts';
+import { outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
+import { TEAM } from '../engine/data/teams';
+import { Confirm, Logo, Modal, Tabs, Team, type Ask } from './parts';
+import { Portrait, Wardrobe } from './Portrait';
 import { act, closePlayer, go, shrinkPhoto, toast, useGame } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
@@ -26,19 +29,20 @@ export function PlayerCard({ id }: { id: string }) {
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
       <div className="dhead">
-        <Photo key={p.photo} p={p} />
+        <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2><span className="tag">{p.pos}</span>
             {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{p.faMarket ? 'FA' : p.status}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : teamName(p.teamId)}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
-        <button className="btn sm" onClick={closePlayer}>닫기</button>
+        {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '개요'], ['record', '기록'], ['deal', mine ? '관리' : '영입']]} />
       <div className="dbody">
         {tab === 'info' && (
           <div className="half">
             <div className="stack">
+              <Wardrobe key={p.id} p={p} />
               <div className="row" style={{ gap: 26 }}>
                 <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{v.ovr}</b></div>
                 <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{v.pot}</b></div>
@@ -57,6 +61,7 @@ export function PlayerCard({ id }: { id: string }) {
               <dt>계약</dt><dd>{p.contract ? <>{p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}</span></> : '없음'}</dd>
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
+              {p.homeTeam && <><dt>국내 원소속</dt><dd>{teamName(p.homeTeam)}</dd></>}
               <dt>1군 경력</dt><dd>{p.service}시즌</dd>
               <dt>성격 · 성장</dt><dd>{v.exact || p.scout >= 40 ? `${p.personality} · ${p.growth}` : '미확인'}</dd>
               <dt>커리어 목표</dt><dd>{mine || p.scout >= 40 ? p.goal : '미확인'}</dd>
@@ -86,7 +91,9 @@ function Records({ p }: { p: Player }) {
   add('c', '올해', p.teamId, pit ? p.pit : p.bat);
   add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
   add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
+  add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true);
   [...p.career].reverse().forEach((c) => {
+    add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true);
     add(`${c.year}`, `${c.year}`, c.teamId, pit ? c.pit : c.bat);
     add(`${c.year}m`, `${c.year} 2군`, c.teamId, pit ? c.minorPit : c.minorBat, true);
   });
@@ -150,6 +157,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame();
   const kind = availableKind(g, p);
   const neg = activeNeg(g, p.id);
+  const post = p.status === '프로' && p.nationality === '대한민국' && p.contract ? postingBlock(g, p) : undefined;
   const acts: [string, string, string | null, () => void][] = [
     ['면담', '활동력 1 · 신뢰도 상승, 첫 면담에서 희망 구단 확인', block.meet(g, p), () => act((s) => meet(s, p.id))],
     ['구단에 출전 기회 요청', '활동력 1 · 성공하면 30일간 기용 우대', block.club(g, p), () => act((s) => clubMeeting(s, p.id))],
@@ -168,6 +176,10 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       <div>{acts.map(([t, d, b, f]) => (
         <div key={t} className="row" style={{ padding: '7px 0', borderBottom: '1px solid #1c2b44' }}><div className="grow"><b>{t}</b><div className="sub small">{d}</div></div><button className="btn sm" disabled={!!b} onClick={f}>{b ?? '실행'}</button></div>
       ))}</div>
+      {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
+        <p className="sub small">{outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
+        <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
+          <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
       <div><h3 style={{ marginBottom: 8 }}>에이전트 재계약</h3><Terms key={p.agent!.end} p={p} renew /></div>
       <div className="row">
         <label className="btn sm" style={{ position: 'relative' }}>사진 등록<input className="sr" type="file" accept="image/*" onChange={async (e) => {

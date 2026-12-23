@@ -95,7 +95,7 @@ export function ranking(s: GameState) {
     if (!p.agencyId || p.status === '은퇴') continue;
     const x = (stat[p.agencyId] ??= { n: 0, pay: 0 });
     x.n++;
-    if (p.contract && p.status === '프로') x.pay += p.contract.salary;
+    if (p.contract && (p.status === '프로' || p.status === '해외')) x.pay += p.contract.salary;
   }
   const rows = [
     { id: 'me', name: s.agency.name, reputation: s.agency.reputation, specialty: '-', style: '-', cash: s.agency.cash, negotiation: 0 },

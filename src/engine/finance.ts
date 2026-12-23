@@ -26,7 +26,7 @@ export function installment(salary: number, feePct: number, idx: number): number
 }
 export const isPayday = (date: string) => { const m = Number(date.slice(5, 7)); return date.endsWith('-05') && m >= 2 && m <= 11; };
 export const isPaid = (s: GameState, p: Player) =>
-  p.status === '프로' && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+  (p.status === '프로' || p.status === '해외') && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
 export function payCommissions(s: GameState) {
   const idx = Number(s.date.slice(5, 7)) - 1;

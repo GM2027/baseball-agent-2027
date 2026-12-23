@@ -10,6 +10,7 @@ import { MIN_SALARY } from './data/config';
 import { contract, makePlayer } from './playerGen';
 import { calcOvr, ratingKeys } from './value';
 import { clamp } from './util';
+import { assignFaces } from './faces';
 
 export interface PatchPlayer {
   id?: string;
@@ -79,6 +80,7 @@ export function applyRosterPatch(state: GameState, raw: unknown): { state: GameS
       if (x.endYear !== undefined) p.contract.endYear = x.endYear;
     }
   });
+  assignFaces(s);
   return { state: s, updated, added };
 }
 

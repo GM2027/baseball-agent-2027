@@ -9,6 +9,7 @@ import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
 import { activeNeg, npcSign } from './negotiation';
 import { standings, setSquad, makeSchedule } from './season';
 import { leave } from './recruiting';
+import { assignFaces } from './faces';
 import { myRank, ranking } from './rivals';
 
 const SERVICE_DAYS = 145;
@@ -175,7 +176,7 @@ export function retireAndRelease(s: GameState) {
   s.done[`retire:${s.year}`] = true;
   const names: string[] = [];
   for (const p of Object.values(s.players)) {
-    if (p.status === '은퇴' || p.status === '아마추어') continue;
+    if (p.status === '은퇴' || p.status === '아마추어' || p.status === '해외') continue;
     if (p.nationality !== '대한민국') {
       if (valueOvr(p) < 74 || !chance(s, 0.6)) delete s.players[p.id];
       else p.contract = contract(p.teamId!, '외국인', p.contract!.salary * range(s, 1, 1.25), s.year + 1, s.year + 1, s.date);
@@ -329,6 +330,7 @@ export function rollover(s: GameState) {
   s.schedule = makeSchedule(s, s.year);
   addForeigners(s);
   addAmateurs(s, 90, '고교', 2);
+  assignFaces(s);
   // 오래된 연례 기록 키 정리 (정산 키는 장부에 따로 남는다)
   for (const k of Object.keys(s.done)) { const m = k.match(/(\d{4})(-\d{2})?$/); if (m && Number(m[1]) < prev) delete s.done[k]; }
   shuffle(s, TEAMS).forEach((t) => setSquad(s, t.id, false));

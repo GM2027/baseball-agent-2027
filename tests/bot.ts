@@ -6,6 +6,7 @@ import { activeNeg, annual, availableKind, consent, counter, openNegotiation, si
 import { clients, weekday, tidy } from '../src/engine/util';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
+import { postingBlock, requestPosting } from '../src/engine/overseas';
 import { valueOvr } from '../src/engine/value';
 
 export function decide(s: GameState) {
@@ -20,6 +21,7 @@ export function decide(s: GameState) {
 
 export function negotiate(s: GameState) {
   for (const p of clients(s)) {
+    if (!postingBlock(s, p) && p.ovr >= 73) requestPosting(s, p.id);
     if (!availableKind(s, p) && !activeNeg(s, p.id)) continue;
     const n = openNegotiation(s, p.id);
     if (typeof n === 'string') continue;
@@ -30,7 +32,7 @@ export function negotiate(s: GameState) {
       const rookie = n.kind === '신인';
       counter(s, n.id, o.teamId, {
         salary: rookie ? o.salary : tidy(o.salary * k), years: o.years, incentive: o.incentive,
-        bonus: rookie ? tidy(o.bonus * k) : n.kind === 'FA' || n.kind === '다년' ? tidy(o.bonus * k) : 0,
+        bonus: rookie ? tidy(o.bonus * k) : n.kind === 'FA' || n.kind === '다년' || n.kind === '해외' ? tidy(o.bonus * k) : 0,
       });
     }
     if (consent(s, n, o).ok) signDeal(s, n.id, o.teamId);

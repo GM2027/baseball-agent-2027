@@ -2,7 +2,7 @@
 import type { BatRatings, GameResult, GameState, PitRatings, Player, PostSeries, Position } from './types';
 import { FIRST_SQUAD } from './data/config';
 import { TEAMS, teamName, teamShort } from './data/teams';
-import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
+import { addDays, addNews, addTrust, ageOf, chance, clamp, clubOf, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
 import { calcOvr } from './value';
 import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
@@ -77,7 +77,7 @@ export function injure(s: GameState, p: Player) {
   p.injuries.unshift({ name, from: s.date, days });
   if (p.injuries.length > 12) p.injuries.length = 12;
   if (p.agencyId === 'me' || p.ovr >= 76) {
-    addNews(s, '부상', `${p.name}, ${josa(name, '으로/로')} 이탈`, `${teamName(p.teamId)} 소속 ${p.pos}. 예상 결장 기간은 ${days}일이다.`, { playerId: p.id, teamId: p.teamId ?? undefined });
+    addNews(s, '부상', `${p.name}, ${josa(name, '으로/로')} 이탈`, `${teamName(clubOf(p))} 소속 ${p.pos}. 예상 결장 기간은 ${days}일이다.`, { playerId: p.id, teamId: p.teamId ?? undefined });
   }
 }
 export function recover(s: GameState) {

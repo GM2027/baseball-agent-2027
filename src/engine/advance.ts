@@ -4,9 +4,10 @@ import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
 import { isPayday, issueBill, payCommissions, post, feeOf, resolveBill } from './finance';
-import { closingDay, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
+import { npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
+import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
-  declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, winterMarket,
+  declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, runDraft, salaryDeadline, settleSeason, signRookies, toFree, winterMarket,
 } from './offseason';
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients, refreshCandidates, resolveIssue, SPONSOR_FEE } from './management';
@@ -29,6 +30,7 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-01`, name: '시상식·시즌 결산' },
     { date: `${y}-11-06`, name: '은퇴·방출 발표' },
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
+    { date: `${y}-11-10`, name: '해외 포스팅 신청 시작' },
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
     { date: `${y + 1}-01-01`, name: '새해' },
     { date: `${y + 1}-01-31`, name: '연봉 협상 마감' },
@@ -115,14 +117,17 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '02-01') { TEAMS.forEach((t) => setSquad(s, t.id, false)); addNews(s, '리그', '스프링캠프 시작', '10개 구단이 새 시즌 준비에 들어갔다.'); }
   if (s.date === openingDay(s)) { TEAMS.forEach((t) => setSquad(s, t.id, true)); addNews(s, '리그', `${s.year} 정규시즌 개막`, '팀당 144경기의 대장정이 시작됐다.'); stop = true; }
   playDay(s);
+  overseasWeek(s, (p) => injure(s, p));
   if (md === '09-13') { runDraft(s); stop = true; }
   if (s.date === closingDay(s)) { startPostseason(s); stop = true; }
   if (s.post && !s.post.champion && playPost(s)) stop = true;
   if (md === '10-01') signRookies(s);
   if (md === '10-31') rookieDeadline(s, openNeg);
-  if (md === '11-01') { settleSeason(s); stop = true; }
+  if (md === '11-01') { settleSeason(s); settleOverseas(s); stop = true; }
   if (md === '11-06') { retireAndRelease(s); stop = true; }
-  if (md === '11-08') { openFaMarket(s); stop = true; }
+  if (md === '11-08') { returnHome(s, toFree); openFaMarket(s); stop = true; }
+  if (md === '11-10') { postingNotice(s); stop = true; }
+  if (md === '11-25') npcExodus(s);
   winterMarket(s);
   if (md === '01-31' || (md.endsWith('-01') && md >= '03-01' && md < '11-01')) salaryDeadline(s, openNeg);
 

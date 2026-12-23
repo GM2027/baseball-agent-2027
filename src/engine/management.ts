@@ -19,7 +19,7 @@ export const MEET_GAP = 14;
 /** 각 행동을 지금 할 수 없는 이유. 가능하면 null */
 export const block = {
   meet: (s: GameState, p: Player) => (p.lastMeeting && diffDays(p.lastMeeting, s.date) < MEET_GAP && p.favKnown ? `${fmtShort(addDays(p.lastMeeting, MEET_GAP))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null),
-  club: (s: GameState, p: Player) => (p.status !== '프로' ? '소속 구단이 없음' : p.injury ? '부상 중' : s.done[`club:${p.id}:${s.date.slice(0, 7)}`] ? '이번 달 면담 완료' : p.favorUntil && p.favorUntil >= s.date ? `${fmtShort(p.favorUntil)}까지 효과 유지` : s.agency.ap < 1 ? '활동력 부족' : null),
+  club: (s: GameState, p: Player) => (p.status === '해외' ? '해외 구단은 불가' : p.status !== '프로' ? '소속 구단이 없음' : p.injury ? '부상 중' : s.done[`club:${p.id}:${s.date.slice(0, 7)}`] ? '이번 달 면담 완료' : p.favorUntil && p.favorUntil >= s.date ? `${fmtShort(p.favorUntil)}까지 효과 유지` : s.agency.ap < 1 ? '활동력 부족' : null),
   train: (s: GameState, p: Player) => (p.injury ? '부상 중' : p.trainUntil && p.trainUntil >= s.date ? `${fmtShort(p.trainUntil)}까지 지원 중` : !canPay(s, TRAIN_COST) ? '자금 부족' : null),
   rehab: (s: GameState, p: Player) => (!p.injury ? '부상 없음' : p.rehabFor === p.injury.name + (p.injuries[0]?.from ?? '') ? '이미 지원함' : !canPay(s, REHAB_COST) ? '자금 부족' : null),
   sponsor: (s: GameState, p: Player) => (p.status === '아마추어' ? '프로 입단 후 가능' : p.lastSponsorPitch && diffDays(p.lastSponsorPitch, s.date) < 30 ? `${fmtShort(addDays(p.lastSponsorPitch, 30))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null),
@@ -104,7 +104,7 @@ export function monthlyClients(s: GameState) {
   for (const p of clients(s)) {
     const gap = p.lastMeeting ? diffDays(p.lastMeeting, s.date) : 999;
     if (gap > 60) addTrust(p, p.priority === '세심한 관리' ? -4 : -2.5);
-    if (p.status === '프로' && chance(s, clamp((p.fame - 15) / 420 + staffSkill(s, '홍보 담당자') / 900, 0, 0.35))) sponsorOffer(s, p);
+    if ((p.status === '프로' || p.status === '해외') && chance(s, clamp((p.fame - 15) / 420 + staffSkill(s, '홍보 담당자') / 900, 0, 0.35))) sponsorOffer(s, p);
     if (s.inbox.some((i) => i.type === 'issue' && i.playerId === p.id)) continue;
     const temper = p.personality === '다혈질' ? 1.6 : p.personality === '야심' ? 1.3 : p.personality === '낙천' ? 0.5 : 1;
     let kind = '', body = '';

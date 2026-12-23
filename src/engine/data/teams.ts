@@ -1,3 +1,5 @@
+import { OVERSEAS } from './overseas';
+
 export interface TeamInfo { id: string; name: string; short: string; city: string; stadium: string; color: string }
 
 /** 가상 10개 구단. 로스터 패치에서도 이 id를 사용한다. */
@@ -14,5 +16,5 @@ export const TEAMS: TeamInfo[] = [
   { id: 'GP', name: '광주 팬서스', short: '팬서스', city: '광주', stadium: '광주 팬서스 필드', color: '#e0344a' },
 ];
 export const TEAM: Record<string, TeamInfo> = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
-export const teamName = (id: string | null | undefined) => (id && TEAM[id] ? TEAM[id].name : '무소속');
-export const teamShort = (id: string | null | undefined) => (id && TEAM[id] ? TEAM[id].short : '무소속');
+export const teamName = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.name) || '무소속';
+export const teamShort = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.short) || '무소속';

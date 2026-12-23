@@ -1,4 +1,5 @@
 import type { Difficulty, GameState } from './types';
+import { assignFaces } from './faces';
 import { SAVE_VERSION } from './types';
 import { MIN_SALARY, START_CASH, START_DATE, START_YEAR } from './data/config';
 import { TEAMS } from './data/teams';
@@ -78,6 +79,7 @@ export function newGame(o: NewGameOptions): GameState {
   TEAMS.forEach((t) => setSquad(s, t.id, false));
   // 연봉 미계약 선수도 전년도 소속(1군/2군)은 유지한다
   for (const p of Object.values(s.players)) if (p.status === '프로' && p.contract!.endYear < START_YEAR) p.squad = p.ovr >= 59 ? '1군' : '2군';
+  assignFaces(s);
   refreshCandidates(s);
   s.agency.ap = maxAp(s);
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;

@@ -7,7 +7,7 @@ export const SAVE_VERSION = 1;
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Position = 'SP' | 'RP' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF';
-export type PlayerStatus = '프로' | '아마추어' | '무소속' | '은퇴';
+export type PlayerStatus = '프로' | '아마추어' | '무소속' | '해외' | '은퇴';
 export type Squad = '1군' | '2군';
 export type Personality = '성실' | '야심' | '의리' | '다혈질' | '신중' | '낙천';
 export type GrowthType = '조숙' | '꾸준' | '대기만성';
@@ -36,11 +36,15 @@ export interface SeasonRecord {
   pit?: PitLine;
   minorBat?: BatLine;
   minorPit?: PitLine;
+  /** 해외 구단에서 뛴 시즌 */
+  overseas?: string;
+  osBat?: BatLine;
+  osPit?: PitLine;
   salary: number;
   awards: string[];
 }
 
-export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인';
+export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
   type: ContractType;
   teamId: string;
@@ -64,6 +68,9 @@ export interface AgentContract {
 
 export interface Injury { name: string; until: string }
 export interface InjuryRecord { name: string; from: string; days: number }
+
+/** 프로필 이미지 선택과 선수별 위치 보정 */
+export interface Look { kit: 'home' | 'away'; cap: boolean; x: number; y: number; s: number; capX: number; capY: number; capS: number }
 
 export interface Player {
   id: string;
@@ -115,6 +122,11 @@ export interface Player {
   faMarket?: boolean;
   formerTeam?: string;
   releasedYear?: number;
+  /** 해외 소속 구단과 떠나기 전 국내 구단 (status가 '해외'일 때만) */
+  overseas?: string;
+  homeTeam?: string;
+  osBat?: BatLine;
+  osPit?: PitLine;
 
   bat?: BatLine;
   pit?: PitLine;
@@ -142,6 +154,9 @@ export interface Player {
   scout: number;
   favKnown: boolean;
   photo?: string;
+  /** 고유 얼굴 이미지 (public/face). 없으면 기본 실루엣 */
+  faceId?: string;
+  look?: Look;
   shortlist?: boolean;
 }
 
@@ -229,7 +244,7 @@ export interface ClubOffer {
   agreed: boolean;
   expires: string;
 }
-export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단';
+export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';
 export interface Negotiation {
   id: string;
   playerId: string;

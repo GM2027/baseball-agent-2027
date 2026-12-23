@@ -1,0 +1,18 @@
+export interface TeamInfo { id: string; name: string; short: string; city: string; stadium: string; color: string }
+
+/** 가상 10개 구단. 로스터 패치에서도 이 id를 사용한다. */
+export const TEAMS: TeamInfo[] = [
+  { id: 'SD', name: '서울 듀오스', short: '듀오스', city: '서울', stadium: '서울 한강 볼파크', color: '#b3293f' },
+  { id: 'SG', name: '서울 그리즐리스', short: '그리즐리스', city: '서울', stadium: '서울 한강 볼파크', color: '#4a66b8' },
+  { id: 'GD', name: '서울 가디언즈', short: '가디언즈', city: '서울', stadium: '서울 가디언즈 돔', color: '#d9b38c' },
+  { id: 'DH', name: '대전 호크스', short: '호크스', city: '대전', stadium: '대전 호크스 파크', color: '#f26a1b' },
+  { id: 'IE', name: '인천 익스플로러스', short: '익스플로러스', city: '인천', stadium: '인천 익스플로러스 필드', color: '#f2c14e' },
+  { id: 'DL', name: '대구 레오스', short: '레오스', city: '대구', stadium: '대구 레오스 파크', color: '#2f6fe0' },
+  { id: 'CR', name: '창원 랩터스', short: '랩터스', city: '창원', stadium: '창원 랩터스 파크', color: '#3f9d8c' },
+  { id: 'SW', name: '수원 소서러스', short: '소서러스', city: '수원', stadium: '수원 소서러스 필드', color: '#8b62d6' },
+  { id: 'BT', name: '부산 타이탄즈', short: '타이탄즈', city: '부산', stadium: '부산 타이탄즈 스타디움', color: '#7fb2e5' },
+  { id: 'GP', name: '광주 팬서스', short: '팬서스', city: '광주', stadium: '광주 팬서스 필드', color: '#e0344a' },
+];
+export const TEAM: Record<string, TeamInfo> = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
+export const teamName = (id: string | null | undefined) => (id && TEAM[id] ? TEAM[id].name : '무소속');
+export const teamShort = (id: string | null | undefined) => (id && TEAM[id] ? TEAM[id].short : '무소속');

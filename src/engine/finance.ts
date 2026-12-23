@@ -1,0 +1,106 @@
+import type { GameState, InboxItem, LedgerCategory, Player } from './types';
+import { CARE_COST, DIFF, OFFICES } from './data/config';
+import { addNews, addReputation, addTrust, clients, nextId, won } from './util';
+
+/**
+ * 모든 현금 변동은 이 함수만 거친다.
+ * key가 이미 장부에 있으면 아무 일도 하지 않으므로 같은 건이 두 번 정산될 수 없다.
+ */
+export function post(s: GameState, key: string, category: LedgerCategory, amount: number, memo: string, playerId?: string): boolean {
+  if (!Number.isFinite(amount)) throw new Error(`잘못된 정산 금액: ${key}`);
+  const v = Math.round(amount);
+  if (v === 0 || s.ledger.some((l) => l.key === key)) return false;
+  s.agency.cash += v;
+  s.ledger.push({ key, date: s.date, category, memo, amount: v, balance: s.agency.cash, playerId });
+  return true;
+}
+export const canPay = (s: GameState, amount: number) => s.agency.cash >= amount;
+
+/** 비율 수수료. 소수점 첫째 자리 수수료율까지 정수 연산으로 계산한다. */
+export const feeOf = (amount: number, feePct: number) => Math.floor((amount * Math.round(feePct * 10)) / 1000);
+
+/** 연봉은 2~11월에 10회로 나뉘어 지급된다. idx = 1..10, 10회 합계는 연간 수수료와 정확히 같다. */
+export function installment(salary: number, feePct: number, idx: number): number {
+  const total = feeOf(salary, feePct);
+  return Math.floor((total * idx) / 10) - Math.floor((total * (idx - 1)) / 10);
+}
+export const isPayday = (date: string) => { const m = Number(date.slice(5, 7)); return date.endsWith('-05') && m >= 2 && m <= 11; };
+export const isPaid = (s: GameState, p: Player) =>
+  p.status === '프로' && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+
+export function payCommissions(s: GameState) {
+  const idx = Number(s.date.slice(5, 7)) - 1;
+  for (const p of clients(s)) {
+    if (!isPaid(s, p) || !p.agent) continue;
+    post(s, `sal:${p.id}:${s.date.slice(0, 7)}`, '연봉 수수료', installment(p.contract!.salary, p.agent.fee, idx), `${p.name} 연봉 수수료 ${p.agent.fee}% (${idx}/10회)`, p.id);
+  }
+}
+
+export function monthlyCosts(s: GameState) {
+  const f = DIFF[s.difficulty].cost;
+  const rent = Math.round(OFFICES[s.agency.office].rent * f);
+  const staff = s.agency.staff.reduce((n, x) => n + x.salary, 0);
+  const care = Math.round(clients(s).reduce((n, p) => n + CARE_COST + p.fame * 0.4, 0) * f);
+  return { rent, staff, care, total: rent + staff + care };
+}
+export function expectedMonthlyFee(s: GameState) {
+  return clients(s).reduce((n, p) => n + (isPaid(s, p) && p.agent ? feeOf(p.contract!.salary, p.agent.fee) / 10 : 0), 0);
+}
+
+/** 매월 1일 청구서 발행. 실제 출금은 사용자가 승인할 때만 일어난다. */
+export function issueBill(s: GameState) {
+  const ym = s.date.slice(0, 7);
+  if (s.done[`bill:${ym}`]) return;
+  s.done[`bill:${ym}`] = true;
+  const c = monthlyCosts(s);
+  const late = s.agency.overdue ? Math.ceil(s.agency.overdue * 0.05) : 0;
+  const total = c.total + s.agency.overdue + late;
+  const lines = [`임대료 ${won(c.rent)}`, `직원 급여 ${won(c.staff)}`, `선수 관리비 ${won(c.care)}`];
+  if (s.agency.overdue) lines.push(`미납금 ${won(s.agency.overdue)}`, `연체료 ${won(late)}`);
+  s.inbox.unshift({
+    id: nextId(s, 'i'), type: 'bill', blocking: true, date: s.date, amount: total,
+    title: `${Number(ym.slice(5))}월 운영비 결재`, body: lines.join(' · '),
+    data: { ym, rent: c.rent, staff: c.staff, care: c.care, overdue: s.agency.overdue, late },
+    options: [
+      { id: 'pay', label: `${won(total)} 지급`, primary: true },
+      { id: 'defer', label: '지급 연기', hint: '명성 하락, 다음 달 연체료 5%. 3개월 연속 연기하면 폐업합니다.' },
+    ],
+  });
+}
+
+export function resolveBill(s: GameState, it: InboxItem, option: string): string | null {
+  const d = it.data!;
+  const ym = String(d.ym);
+  const total = it.amount!;
+  if (option === 'pay') {
+    if (!canPay(s, total)) return `자금이 ${won(total - s.agency.cash)} 부족합니다. 지급을 연기하거나 비용을 줄여야 합니다.`;
+    // 이월된 미납금은 최초 발생 항목 대신 하나의 줄로 정산한다
+    post(s, `rent:${ym}`, '사무실 임대료', -Number(d.rent), `${ym} 임대료`);
+    post(s, `wage:${ym}`, '직원 급여', -Number(d.staff), `${ym} 급여`);
+    post(s, `care:${ym}`, '선수 관리비', -Number(d.care), `${ym} 선수 관리비`);
+    post(s, `overdue:${ym}`, '연체료', -(Number(d.overdue) + Number(d.late)), `이월 미납금 ${won(Number(d.overdue))} + 연체료 ${won(Number(d.late))}`);
+    s.agency.overdue = 0;
+    s.agency.deferCount = 0;
+    return null;
+  }
+  s.agency.overdue = total;
+  s.agency.deferCount++;
+  addReputation(s, -2);
+  clients(s).forEach((p) => addTrust(p, -2));
+  if (s.agency.deferCount >= 3) {
+    s.gameOver = '운영비를 3개월 연속 지급하지 못해 에이전시가 문을 닫았습니다.';
+    addNews(s, '에이전시', `${s.agency.name}, 자금난으로 폐업`, s.gameOver, { mine: true });
+  }
+  return null;
+}
+
+export function summarize(s: GameState, from: string, to: string) {
+  let revenue = 0, expense = 0;
+  const by: Record<string, number> = {};
+  for (const l of s.ledger) {
+    if (l.date < from || l.date > to) continue;
+    if (l.amount > 0) revenue += l.amount; else expense -= l.amount;
+    by[l.category] = (by[l.category] ?? 0) + l.amount;
+  }
+  return { revenue, expense, net: revenue - expense, by };
+}

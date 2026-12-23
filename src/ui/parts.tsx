@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Player } from '../engine/types';
+import { TEAM, teamShort } from '../engine/data/teams';
+import { dismiss, openPlayer, useApp } from './store';
+
+export function Panel({ title, extra, children, flush }: { title: string; extra?: ReactNode; children: ReactNode; flush?: boolean }) {
+  return (
+    <section className="panel">
+      <header><h2>{title}</h2>{extra}</header>
+      {flush ? children : <div className="body">{children}</div>}
+    </section>
+  );
+}
+export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
+export function Team({ id }: { id: string | null | undefined }) {
+  return <span className="team"><i style={{ background: id ? TEAM[id]?.color : '#5b6b82' }} />{teamShort(id)}</span>;
+}
+export const PLink = ({ p }: { p: Player }) => <button className="link" onClick={() => openPlayer(p.id)}>{p.name}</button>;
+export const Trust = ({ v }: { v: number }) => <span className={`num ${v >= 65 ? 'good' : v < 35 ? 'bad' : ''}`}>{Math.round(v)}</span>;
+export const Signed = ({ v, text }: { v: number; text: string }) => <span className={`num ${v > 0 ? 'good' : v < 0 ? 'bad' : ''}`}>{v > 0 ? '+' : ''}{text}</span>;
+
+export function Photo({ p, small }: { p: Pick<Player, 'name' | 'photo'>; small?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const c = `photo${small ? ' s' : ''}`;
+  return p.photo && !broken ? <img className={c} src={p.photo} alt="" onError={() => setBroken(true)} /> : <span className={c} aria-hidden="true">{p.name[0]}</span>;
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map(([k, t]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => onChange(k)}>{t}</button>)}
+    </div>
+  );
+}
+
+export function Modal({ label, onClose, children, narrow }: { label: string; onClose: () => void; children: ReactNode; narrow?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
+  return (
+    <dialog ref={ref} className={narrow ? 'narrow' : ''} aria-label={label}
+      onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
+      onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
+      {children}
+    </dialog>
+  );
+}
+
+export interface Ask { title: string; body: ReactNode; yes: string; danger?: boolean; run: () => void }
+export function Confirm({ ask, onClose }: { ask: Ask | null; onClose: () => void }) {
+  if (!ask) return null;
+  return (
+    <Modal label={ask.title} onClose={onClose} narrow>
+      <div className="dbody"><h2>{ask.title}</h2><div>{ask.body}</div></div>
+      <div className="dfoot">
+        <button className="btn" onClick={onClose}>취소</button>
+        <button className={`btn ${ask.danger ? 'danger' : 'pri'}`} onClick={() => { onClose(); ask.run(); }}>{ask.yes}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** 알림. popover를 써서 열려 있는 창 위에도 보이게 한다. */
+export function Toasts() {
+  const { toasts } = useApp();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el?.showPopover) return;
+    try { el.hidePopover(); if (toasts.length) el.showPopover(); } catch { /* 이미 닫힌 상태 */ }
+  }, [toasts]);
+  return (
+    <div className="toasts" ref={ref} popover="manual" role="status">
+      {toasts.map((t) => <button key={t.id} className={`toast ${t.tone}`} onClick={() => dismiss(t.id)}>{t.text}</button>)}
+    </div>
+  );
+}
+
+export function useSort<K extends string>(init: K, desc = true) {
+  const [s, set] = useState<{ key: K; desc: boolean }>({ key: init, desc });
+  const Th = ({ k, children, cls = '' }: { k: K; children: ReactNode; cls?: string }) => (
+    <th className={cls} aria-sort={s.key === k ? (s.desc ? 'descending' : 'ascending') : undefined}>
+      <button data-on={s.key === k} onClick={() => set({ key: k, desc: s.key === k ? !s.desc : true })}>{children}{s.key === k ? (s.desc ? ' ↓' : ' ↑') : ''}</button>
+    </th>
+  );
+  return { ...s, Th };
+}

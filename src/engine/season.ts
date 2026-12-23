@@ -1,0 +1,215 @@
+/** 일정, 1·2군 운영, 성장, 포스트시즌 */
+import type { BatRatings, GameResult, GameState, PitRatings, Player, PostSeries, Position } from './types';
+import { FIRST_SQUAD } from './data/config';
+import { TEAMS, teamName, teamShort } from './data/teams';
+import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
+import { emptyBat, emptyPit } from './stats';
+import { calcOvr } from './value';
+import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
+
+/* ---------- 정규시즌 일정: 팀당 144경기, 상대별 16경기 ---------- */
+export function makeSchedule(s: GameState, year: number): GameResult[] {
+  const ids = shuffle(s, TEAMS.map((t) => t.id));
+  const rounds: [string, string][][] = [];
+  for (let r = 0; r < 9; r++) {
+    const arr = [ids[0], ...ids.slice(1).map((_, i) => ids[1 + ((i + r) % 9)])];
+    rounds.push([0, 1, 2, 3, 4].map((i) => [arr[i], arr[9 - i]]));
+  }
+  const homeFirst = (a: string, b: string) => (ids.indexOf(a) + ids.indexOf(b)) % 2 === (a < b ? 0 : 1);
+  let d = `${year}-03-24`;
+  while (weekday(d) !== 2) d = addDays(d, 1);
+  const out: GameResult[] = [];
+  const put = (day: string, r: number, flip: boolean) => {
+    for (const [a, b] of rounds[r]) {
+      const aHome = homeFirst(a, b) !== flip;
+      out.push({ d: day, h: aHome ? a : b, a: aHome ? b : a, hs: 0, as: 0, done: false });
+    }
+  };
+  let rest = false;
+  for (let k = 0; k < 45; k++) {
+    // 7월 둘째 주말은 올스타 휴식기
+    if (!rest && d >= `${year}-07-09` && weekday(d) === 5) { d = addDays(d, 4); rest = true; }
+    for (let g = 0; g < 3; g++) put(addDays(d, g), k % 9, Math.floor(k / 9) % 2 === 1);
+    d = addDays(d, weekday(d) === 2 ? 3 : 4);
+  }
+  while (weekday(d) !== 2) d = addDays(d, 1);
+  // 잔여 9경기는 화·목·토에 편성
+  for (let k = 0; k < 9; k++) { put(d, k, true); d = addDays(d, weekday(d) === 6 ? 3 : 2); }
+  return out;
+}
+export const openingDay = (s: GameState) => s.schedule[0]?.d ?? `${s.year}-03-30`;
+export const closingDay = (s: GameState) => s.schedule[s.schedule.length - 1]?.d ?? `${s.year}-09-28`;
+
+/* ---------- 엔트리 ---------- */
+export function setSquad(s: GameState, teamId: string, announce: boolean) {
+  const all = Object.values(s.players).filter((p) => p.teamId === teamId && p.status === '프로');
+  const ok = all.filter((p) => canPlay(s, p));
+  const score = new Map(ok.map((p) => [p.id, usage(s, p) + (p.squad === '1군' ? 1.5 : 0) + (ageOf(s, p) <= 23 && p.pot >= 75 ? 1.5 : 0) + (p.nationality !== '대한민국' ? 6 : 0)]));
+  const by = (a: Player, b: Player) => score.get(b.id)! - score.get(a.id)!;
+  const chosen = new Set<string>();
+  const take = (list: Player[], n: number) => list.filter((p) => !chosen.has(p.id)).sort(by).slice(0, n).forEach((p) => chosen.add(p.id));
+  take(ok.filter((p) => p.pos === 'SP'), FIRST_SQUAD.SP);
+  take(ok.filter((p) => p.pos === 'RP'), FIRST_SQUAD.RP);
+  take(ok.filter((p) => p.pos === 'C'), FIRST_SQUAD.C);
+  for (const pos of ['1B', '2B', '3B', 'SS'] as Position[]) take(ok.filter((p) => p.pos === pos), 1);
+  take(ok.filter((p) => groupOf(p.pos) === 'IF'), FIRST_SQUAD.IF - 4);
+  for (const pos of ['LF', 'CF', 'RF'] as Position[]) take(ok.filter((p) => p.pos === pos), 1);
+  take(ok.filter((p) => groupOf(p.pos) === 'OF'), FIRST_SQUAD.OF - 3);
+  for (const p of all) {
+    const next = chosen.has(p.id) ? '1군' : '2군';
+    if (next === p.squad) continue;
+    p.squad = next;
+    if (p.agencyId !== 'me') continue;
+    if (next === '1군') {
+      addTrust(p, 1);
+      if (announce) addNews(s, '선수', `${p.name}, 1군 승격`, `${josa(teamName(teamId), '이/가')} ${josa(p.name, '을/를')} 1군 엔트리에 등록했다.`, { playerId: p.id, teamId });
+    } else if (announce && !p.injury) {
+      addTrust(p, -1);
+      addNews(s, '선수', `${p.name}, 2군행`, `${josa(teamName(teamId), '이/가')} ${josa(p.name, '을/를')} 1군 엔트리에서 말소했다.`, { playerId: p.id, teamId });
+    }
+  }
+}
+
+export function injure(s: GameState, p: Player) {
+  if (p.injury) return;
+  const { name, days } = rollInjury(s, p);
+  p.injury = { name, until: addDays(s.date, days) };
+  p.injuries.unshift({ name, from: s.date, days });
+  if (p.injuries.length > 12) p.injuries.length = 12;
+  if (p.agencyId === 'me' || p.ovr >= 76) {
+    addNews(s, '부상', `${p.name}, ${josa(name, '으로/로')} 이탈`, `${teamName(p.teamId)} 소속 ${p.pos}. 예상 결장 기간은 ${days}일이다.`, { playerId: p.id, teamId: p.teamId ?? undefined });
+  }
+}
+export function recover(s: GameState) {
+  for (const p of Object.values(s.players)) {
+    if (!p.injury || p.injury.until > s.date) continue;
+    const long = (p.injuries[0]?.days ?? 0) >= 150;
+    if (long) {
+      const r = p.ratings as unknown as Record<string, number>;
+      const k = isPitcher(p) ? 'velocity' : 'speed';
+      r[k] = clamp(r[k] - range(s, 1, 4), 20, 99);
+      refreshOvr(s, p);
+    }
+    p.injury = null;
+    if (p.agencyId === 'me') addNews(s, '부상', `${p.name}, 부상 회복`, '훈련과 경기 출전이 가능한 상태로 돌아왔다.', { playerId: p.id });
+  }
+}
+
+/* ---------- 하루 경기 ---------- */
+export function playDay(s: GameState) {
+  const today = s.schedule.filter((g) => g.d === s.date && !g.done);
+  const open = s.date >= openingDay(s) && s.date <= closingDay(s);
+  if (open) for (const p of Object.values(s.players)) if (p.status === '프로' && p.squad === '1군') p.regDays++;
+  if (today.length) {
+    const pros = Object.values(s.players).filter((p) => p.status === '프로');
+    const hurt = new Set<string>();
+    for (const g of today) {
+      const r = playGame(s, g, pros, 'cur');
+      for (const p of r.injured) { injure(s, p); if (p.teamId) hurt.add(p.teamId); }
+      const h = s.teams[g.h], a = s.teams[g.a];
+      h.rs += r.hs; h.ra += r.as; a.rs += r.as; a.ra += r.hs;
+      const res = (t: typeof h, d: number) => {
+        if (d > 0) { t.w++; t.streak = t.streak > 0 ? t.streak + 1 : 1; } else if (d < 0) { t.l++; t.streak = t.streak < 0 ? t.streak - 1 : -1; } else t.t++;
+      };
+      res(h, r.hs - r.as); res(a, r.as - r.hs);
+    }
+    hurt.forEach((t) => setSquad(s, t, true));
+  }
+  if (open && weekday(s.date) !== 1) minorDay(s);
+}
+
+function minorDay(s: GameState) {
+  for (const p of Object.values(s.players)) {
+    if (p.squad !== '2군' || !canPlay(s, p)) continue;
+    if (p.pos === 'SP') {
+      if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { quickPit(s, p.ratings as PitRatings, 15, 1, 1, 50, (p.minorPit ??= emptyPit())); p.lastPitch = s.date; }
+    } else if (p.pos === 'RP') {
+      if (chance(s, 0.28)) quickPit(s, p.ratings as PitRatings, 3, 1, 0, 50, (p.minorPit ??= emptyPit()));
+    } else if (chance(s, 0.55)) quickBat(s, p.ratings as BatRatings, p.form, 4, 1, 50, (p.minorBat ??= emptyBat()));
+  }
+}
+
+export function weeklyForm(s: GameState) {
+  for (const p of Object.values(s.players)) if (p.status === '프로') p.form = Math.round(clamp(p.form * 0.7 + gauss(s, 0, 1.3), -5, 5) * 10) / 10;
+}
+
+/* ---------- 성장과 노쇠화 ---------- */
+export function refreshOvr(s: GameState, p: Player) {
+  p.ovr = Math.round(calcOvr(p.pos, p.ratings));
+  if (p.pot < p.ovr || ageOf(s, p) >= 31) p.pot = p.ovr;
+}
+export function monthlyGrowth(s: GameState) {
+  for (const p of Object.values(s.players)) {
+    if (p.status === '은퇴') continue;
+    const age = ageOf(s, p);
+    let delta = 0;
+    if (age <= 30) {
+      const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
+      const cond = p.injury ? 0.3 : p.trainUntil && p.trainUntil >= addDays(s.date, -30) ? 1.5 : 1;
+      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * cond * (p.personality === '성실' ? 1.1 : 1) * range(s, 0.3, 1.7);
+    } else if (age >= 32) {
+      delta = -(age - 31) * 0.065 * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1) * range(s, 0, 2);
+      if (p.trainUntil && p.trainUntil >= addDays(s.date, -30)) delta *= 0.5;
+    }
+    const r = p.ratings as unknown as Record<string, number>;
+    for (const k of Object.keys(r)) {
+      const phys = k === 'speed' || k === 'velocity' || k === 'stamina';
+      const d = delta * (delta < 0 ? (phys ? 1.5 : 0.85) : 1);
+      r[k] = Math.round(clamp(r[k] + d + gauss(s, 0, 0.12), 20, 99) * 100) / 100;
+    }
+    const before = p.ovr;
+    refreshOvr(s, p);
+    if (p.agencyId === 'me' && p.ovr >= before + 2) addNews(s, '선수', `${p.name}, 눈에 띄는 성장`, `훈련 성과로 능력치가 ${before}에서 ${p.ovr}(으)로 올랐다.`, { playerId: p.id });
+  }
+}
+
+/* ---------- 순위와 포스트시즌 ---------- */
+export const pct = (t: { w: number; l: number }) => (t.w + t.l ? t.w / (t.w + t.l) : 0);
+export function standings(s: GameState) {
+  const list = Object.values(s.teams).sort((a, b) => pct(b) - pct(a) || b.rs - b.ra - (a.rs - a.ra) || (a.id < b.id ? -1 : 1));
+  const top = list[0];
+  return list.map((t, i) => ({ ...t, rank: i + 1, pct: pct(t), gb: (top.w - t.w + (t.l - top.l)) / 2 }));
+}
+
+const ROUND = [
+  { name: '와일드카드 결정전', needHi: 1, needLo: 2 },
+  { name: '준플레이오프', needHi: 3, needLo: 3 },
+  { name: '플레이오프', needHi: 3, needLo: 3 },
+  { name: '챔피언십 시리즈', needHi: 4, needLo: 4 },
+];
+export function startPostseason(s: GameState) {
+  const seeds = standings(s).slice(0, 5).map((t) => t.id);
+  s.post = { seeds, series: [], next: addDays(s.date, 3) };
+  addSeries(s, 0, seeds[3], seeds[4]);
+  addNews(s, '리그', `정규시즌 종료, ${teamName(seeds[0])} 1위`, `포스트시즌 진출 팀은 ${seeds.map(teamShort).join(', ')}이다. 와일드카드 결정전은 ${fmtShort(s.post.next)}에 시작한다.`, { teamId: seeds[0] });
+}
+function addSeries(s: GameState, round: number, hi: string, lo: string) {
+  s.post!.series.push({ round, ...ROUND[round], hi, lo, hiW: 0, loW: 0, games: [] });
+}
+/** 포스트시즌 하루 진행. 챔피언이 결정되면 true */
+export function playPost(s: GameState): boolean {
+  const ps = s.post;
+  if (!ps || ps.champion || s.date < ps.next) return false;
+  const sr: PostSeries = ps.series[ps.series.length - 1];
+  const n = sr.games.length;
+  // 상위 시드 홈: 1·2차전과 5·7차전
+  const hiHome = sr.round === 0 || n < 2 || n >= 4 && n !== 5;
+  const g: GameResult = { d: s.date, h: hiHome ? sr.hi : sr.lo, a: hiHome ? sr.lo : sr.hi, hs: 0, as: 0, done: false };
+  const r = playGame(s, g, Object.values(s.players).filter((p) => p.status === '프로'), 'ps');
+  for (const p of r.injured) { injure(s, p); if (p.teamId) setSquad(s, p.teamId, true); }
+  sr.games.push(g);
+  if (r.hs === r.as) { if (sr.round === 0) sr.hiW++; } else if ((r.hs > r.as) === hiHome) sr.hiW++; else sr.loW++;
+  ps.next = addDays(s.date, n === 1 || n === 3 ? 2 : 1);
+  if (sr.hiW < sr.needHi && sr.loW < sr.needLo) return false;
+  sr.winner = sr.hiW >= sr.needHi ? sr.hi : sr.lo;
+  const loser = sr.winner === sr.hi ? sr.lo : sr.hi;
+  if (sr.round === 3) {
+    ps.champion = sr.winner;
+    addNews(s, '리그', `${teamName(sr.winner)}, ${s.year}시즌 우승`, `${josa(teamName(loser), '을/를')} 시리즈 전적 ${Math.max(sr.hiW, sr.loW)}승 ${Math.min(sr.hiW, sr.loW)}패로 꺾고 정상에 올랐다.`, { teamId: sr.winner });
+    return true;
+  }
+  addNews(s, '리그', `${teamName(sr.winner)}, ${sr.name} 통과`, `${josa(teamName(loser), '을/를')} 꺾고 ${ROUND[sr.round + 1].name}에 진출했다.`, { teamId: sr.winner });
+  addSeries(s, sr.round + 1, ps.seeds[2 - sr.round], sr.winner);
+  ps.next = addDays(s.date, 3);
+  return false;
+}

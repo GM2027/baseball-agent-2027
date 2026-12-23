@@ -1,0 +1,42 @@
+import { deflateRawSync, crc32 } from 'node:zlib';
+import { expect, test } from 'vitest';
+import { newGame } from '../src/engine/newGame';
+import { applyRosterPatch } from '../src/engine/rosterPatch';
+import { readZip, writeZip } from '../src/save/zip';
+import { makeRosterZip, readRosterZip } from '../src/save/rosterZip';
+
+const enc = (t: string) => new TextEncoder().encode(t);
+const buf = (u: Uint8Array) => u.slice().buffer as ArrayBuffer;
+const photo = async (b: Blob) => `data:${b.type};base64,AA==`;
+const s = newGame({ agentName: 'Z', agentAge: 30, agencyName: 'Z', difficulty: 'normal', slot: 1, seed: 1 });
+
+/** 탐색기 등이 만드는 deflate 압축 ZIP을 흉내 낸다 */
+function deflated(name: string, text: string): ArrayBuffer {
+  const data = Buffer.from(text), z = deflateRawSync(data), n = Buffer.from(name);
+  const l = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
+  l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt16LE(n.length, 26);
+  c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(crc32(data), 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 8); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + n.length, 12); e.writeUInt32LE(30 + n.length + z.length, 16);
+  return buf(new Uint8Array(Buffer.concat([l, n, z, c, n, e])));
+}
+
+test('내려받은 양식을 그대로 다시 적용할 수 있다', async () => {
+  const patch = await readRosterZip(buf(makeRosterZip(s)), photo);
+  expect(applyRosterPatch(s, patch).updated).toBe(patch.players.length);
+});
+test('압축 ZIP, 하위 폴더, 사진을 읽는다', async () => {
+  const id = Object.values(s.players).find((p) => p.status === '프로')!.id;
+  const json = JSON.stringify({ type: 'baseball-agent-roster', players: [{ id, name: '가나다' }] });
+  expect((await readRosterZip(deflated('패치/roster.json', json), photo)).players[0].name).toBe('가나다');
+  const z = writeZip([{ name: 'a/roster.json', data: enc(json.replace('"가나다"', '"가나다","photo":"photos/1.png"')) }, { name: 'a/photos/1.png', data: enc('x') }]);
+  const r = applyRosterPatch(s, await readRosterZip(buf(z), photo));
+  expect(r.state.players[id].photo).toContain('data:image/png');
+});
+test('잘못된 ZIP은 이유를 알려 준다', async () => {
+  await expect(readZip(buf(enc('not zip')))).rejects.toThrow('ZIP 파일이 아니거나');
+  await expect(readRosterZip(buf(writeZip([{ name: 'a.txt', data: enc('') }])), photo)).rejects.toThrow('roster.json');
+  await expect(readRosterZip(buf(writeZip([{ name: 'roster.json', data: enc('{') }])), photo)).rejects.toThrow('문법');
+  const bad = writeZip([{ name: 'roster.json', data: enc('{"a":1}') }]);
+  bad[45] ^= 1;
+  await expect(readZip(buf(bad))).rejects.toThrow('손상');
+});

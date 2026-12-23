@@ -1,0 +1,95 @@
+/**
+ * 로스터 패치: 실제 또는 사용자 제작 로스터를 진행 중인 게임에 적용한다.
+ * - id 또는 (match.teamId + match.name)으로 기존 선수를 찾아 지정한 값만 바꾼다.
+ * - 찾을 조건이 없으면(match·id 생략) 새 선수를 추가한다.
+ * 하나라도 잘못된 항목이 있으면 아무것도 바꾸지 않는다.
+ */
+import type { GameState, Position, Ratings } from './types';
+import { TEAM } from './data/teams';
+import { MIN_SALARY } from './data/config';
+import { contract, makePlayer } from './playerGen';
+import { calcOvr, ratingKeys } from './value';
+import { clamp } from './util';
+
+export interface PatchPlayer {
+  id?: string;
+  match?: { teamId: string; name: string };
+  name?: string; age?: number; nationality?: string; pos?: Position; teamId?: string; hand?: string;
+  ratings?: Record<string, number>; pot?: number; salary?: number; endYear?: number; fame?: number; service?: number; photo?: string;
+}
+export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; players: PatchPlayer[] }
+
+const POS = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
+
+export function applyRosterPatch(state: GameState, raw: unknown): { state: GameState; updated: number; added: number } {
+  const patch = raw as RosterPatch;
+  if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players)) throw new Error('로스터 패치 파일이 아닙니다.');
+  const s = structuredClone(state);
+  let updated = 0, added = 0;
+  patch.players.forEach((x, i) => {
+    const at = `${i + 1}번째 선수${x?.name ? `(${x.name})` : ''}`;
+    const num = (v: unknown, lo: number, hi: number, label: string) => {
+      if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi)) throw new Error(`${at}: ${label} 값은 ${lo}~${hi}여야 합니다.`);
+    };
+    if (!x || typeof x !== 'object') throw new Error(`${at}: 형식이 잘못됐습니다.`);
+    if (x.pos !== undefined && !POS.includes(x.pos)) throw new Error(`${at}: 알 수 없는 포지션 ${x.pos}`);
+    if (x.teamId !== undefined && !TEAM[x.teamId]) throw new Error(`${at}: 알 수 없는 구단 ${x.teamId}`);
+    if (x.name !== undefined && (typeof x.name !== 'string' || !x.name.trim() || x.name.length > 30)) throw new Error(`${at}: 이름이 잘못됐습니다.`);
+    if (x.photo !== undefined && !/^(https:\/\/|data:image\/)/.test(x.photo)) throw new Error(`${at}: 사진은 https 주소 또는 이미지 데이터여야 합니다.`);
+    num(x.age, 15, 50, '나이'); num(x.pot, 20, 99, '잠재력'); num(x.salary, MIN_SALARY, 1000000, '연봉');
+    num(x.endYear, s.year, s.year + 10, '계약 종료 연도'); num(x.fame, 0, 100, '인지도'); num(x.service, 0, 25, '1군 시즌');
+    let p = x.id ? s.players[x.id] : x.match ? Object.values(s.players).find((q) => q.teamId === x.match!.teamId && q.name === x.match!.name) : undefined;
+    if ((x.id || x.match) && !p) throw new Error(`${at}: 대상 선수를 찾을 수 없습니다.`);
+    if (!p) {
+      if (!x.name || !x.pos || !x.teamId || x.age === undefined) throw new Error(`${at}: 새 선수에는 name, pos, teamId, age가 필요합니다.`);
+      p = makePlayer(s, new Set(), { pos: x.pos, age: x.age, ovr: 55, teamId: x.teamId });
+      p.contract = contract(x.teamId, '연봉', x.salary ?? MIN_SALARY, s.year, x.endYear ?? s.year, s.date);
+      s.players[p.id] = p;
+      added++;
+    } else updated++;
+    if (x.pos && x.pos !== p.pos) {
+      const pit = (v: string) => v === 'SP' || v === 'RP';
+      if (pit(x.pos) !== pit(p.pos) && !x.ratings) throw new Error(`${at}: 투수와 야수를 바꿀 때는 ratings가 필요합니다.`);
+      if (pit(x.pos) !== pit(p.pos)) p.ratings = {} as Ratings;
+      p.pos = x.pos;
+    }
+    if (x.name) p.name = x.name.trim();
+    if (x.age !== undefined) p.birthYear = s.year - x.age;
+    if (x.nationality) p.nationality = String(x.nationality);
+    if (x.hand) p.hand = String(x.hand);
+    if (x.photo) p.photo = x.photo;
+    if (x.fame !== undefined) p.fame = x.fame;
+    if (x.service !== undefined) { p.service = x.service; p.faService = Math.min(x.service, 8); }
+    if (x.ratings) {
+      const r = p.ratings as unknown as Record<string, number>;
+      const keys = ratingKeys(p).map(([k]) => k);
+      for (const [k, v] of Object.entries(x.ratings)) {
+        if (!keys.includes(k)) throw new Error(`${at}: ${p.pos} 포지션에 없는 능력치 ${k}`);
+        num(v, 20, 99, k);
+        r[k] = v;
+      }
+      const miss = keys.filter((k) => r[k] === undefined);
+      if (miss.length) throw new Error(`${at}: 능력치 ${miss.join(', ')}이(가) 없습니다.`);
+      p.ovr = Math.round(calcOvr(p.pos, p.ratings));
+    }
+    p.pot = clamp(x.pot ?? p.pot, p.ovr, 99);
+    if (x.teamId && p.status === '프로') { p.teamId = x.teamId; if (p.contract) p.contract.teamId = x.teamId; }
+    if (p.contract) {
+      if (x.salary !== undefined) p.contract.salary = Math.round(x.salary);
+      if (x.endYear !== undefined) p.contract.endYear = x.endYear;
+    }
+  });
+  return { state: s, updated, added };
+}
+
+/** 현재 로스터를 패치 형식으로 내보낸다. 이 파일을 편집해 다시 적용할 수 있다. */
+export function exportRoster(s: GameState): RosterPatch {
+  return {
+    type: 'baseball-agent-roster', name: `${s.year} 로스터`,
+    players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({
+      id: p.id, name: p.name, age: s.year - p.birthYear, nationality: p.nationality, pos: p.pos, teamId: p.teamId!, hand: p.hand,
+      ratings: Object.fromEntries(Object.entries(p.ratings).map(([k, v]) => [k, Math.round(v as number)])), pot: p.pot, fame: p.fame, service: p.service,
+      ...(p.contract ? { salary: p.contract.salary, ...(p.contract.endYear >= s.year ? { endYear: p.contract.endYear } : {}) } : {}),
+    })),
+  };
+}

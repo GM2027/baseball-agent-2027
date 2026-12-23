@@ -1,0 +1,110 @@
+/** 화면과 엔진을 잇는 단일 저장소. 엔진 동작은 복사본에서 실행하고 성공했을 때만 반영한다. */
+import { useSyncExternalStore } from 'react';
+import type { GameState } from '../engine/types';
+import * as db from '../save/db';
+
+interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
+interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null }
+
+let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null };
+const subs = new Set<() => void>();
+const set = (p: Partial<AppState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+export const useApp = () => useSyncExternalStore(sub, () => state);
+export const useGame = () => useApp().game!;
+
+let tid = 0;
+export function toast(text: string, tone: Toast['tone'] = 'info') {
+  if (!text) return;
+  const id = ++tid;
+  set({ toasts: [...state.toasts.slice(-2), { id, text, tone }] });
+  setTimeout(() => dismiss(id), 5200);
+}
+export const dismiss = (id: number) => set({ toasts: state.toasts.filter((t) => t.id !== id) });
+
+/* ---------- 자동 저장 ---------- */
+const AUTO_KEY = 'ba27:autosave';
+export const autosaveOn = () => { try { return localStorage.getItem(AUTO_KEY) !== 'off'; } catch { return true; } };
+export const setAutosave = (on: boolean) => { try { localStorage.setItem(AUTO_KEY, on ? 'on' : 'off'); } catch { /* 저장소 차단 환경 */ } set({}); };
+let timer: ReturnType<typeof setTimeout> | undefined;
+let dirty = false;
+// 저장 요청을 순서대로 처리해 오래된 상태가 최신 저장을 덮지 않게 한다
+let queue: Promise<unknown> = Promise.resolve();
+function write(game: GameState, kind: db.SaveKind): Promise<void> {
+  const job = queue.then(() => db.save(game, kind)).then((m) => set({ savedAt: m.savedAt, saveError: null }));
+  queue = job.catch(() => undefined);
+  return job;
+}
+export function flush() {
+  clearTimeout(timer);
+  if (!dirty || !state.game || !autosaveOn()) return;
+  dirty = false;
+  write(state.game, 'auto').catch((e: Error) => { dirty = true; set({ saveError: e.message }); });
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+function commit(game: GameState) {
+  set({ game });
+  dirty = true;
+  clearTimeout(timer);
+  timer = setTimeout(flush, 500);
+}
+
+/** 엔진 함수를 실행한다. 예외가 나면 게임 상태는 그대로 유지된다. */
+export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}): T | undefined {
+  if (!state.game) return undefined;
+  const next = structuredClone(state.game);
+  try {
+    const r = fn(next);
+    commit(next);
+    if (!opt.silent && r && typeof r === 'object' && 'msg' in r) {
+      const x = r as { ok?: boolean; msg: string };
+      toast(x.msg, x.ok === false ? 'bad' : 'ok');
+    } else if (!opt.silent && typeof r === 'string') toast(r, 'bad');
+    return r;
+  } catch (e) {
+    console.error(e);
+    toast(`처리하지 못했습니다: ${(e as Error).message}`, 'bad');
+    return undefined;
+  }
+}
+
+export function startGame(g: GameState) { commit(g); flush(); }
+export function openGame(g: GameState) { dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null }); }
+export function exitGame() { flush(); set({ game: null }); }
+export function replaceGame(g: GameState) { commit(g); }
+
+export async function manualSave(slot: number): Promise<boolean> {
+  if (!state.game) return false;
+  if (slot !== state.game.slot) set({ game: { ...state.game, slot } });
+  try { await write(state.game!, 'manual'); toast(`슬롯 ${slot}에 저장했습니다.`, 'ok'); return true; } catch (e) { toast(`저장하지 못했습니다: ${(e as Error).message}`, 'bad'); return false; }
+}
+
+/* ---------- 해시 라우팅: 뒤로 가기로 선수 창이 닫힌다 ---------- */
+export type View = 'home' | 'clients' | 'market' | 'nego' | 'scout' | 'league' | 'agency' | 'news' | 'settings';
+const read = () => (typeof location === 'undefined' ? '' : location.hash);
+const hashSub = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); };
+export function useRoute(): { view: View; player: string | null } {
+  const [v, p] = useSyncExternalStore(hashSub, read).replace(/^#\/?/, '').split('/');
+  return { view: (v || 'home') as View, player: p || null };
+}
+export const go = (v: View) => { location.hash = `/${v}`; window.scrollTo(0, 0); };
+export const openPlayer = (id: string) => { const v = read().replace(/^#\/?/, '').split('/')[0] || 'home'; location.hash = `/${v}/${id}`; };
+export const closePlayer = () => { const v = read().replace(/^#\/?/, '').split('/')[0] || 'home'; location.hash = `/${v}`; };
+
+export function download(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+/** 업로드한 사진을 저장에 부담 없는 크기로 줄인다 */
+export async function shrinkPhoto(file: Blob): Promise<string> {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('이미지를 읽을 수 없습니다.'); });
+  const size = 200, k = Math.max(size / bmp.width, size / bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  c.getContext('2d')!.drawImage(bmp, (size - bmp.width * k) / 2, Math.min(0, (size - bmp.height * k) * 0.25), bmp.width * k, bmp.height * k);
+  return c.toDataURL('image/jpeg', 0.82);
+}

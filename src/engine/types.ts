@@ -1,0 +1,320 @@
+/**
+ * 게임 전체 데이터 모델.
+ * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
+ * 구조를 바꿀 때는 SAVE_VERSION을 올리고 save/migrate.ts에 변환 단계를 추가한다.
+ */
+export const SAVE_VERSION = 1;
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Position = 'SP' | 'RP' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF';
+export type PlayerStatus = '프로' | '아마추어' | '무소속' | '은퇴';
+export type Squad = '1군' | '2군';
+export type Personality = '성실' | '야심' | '의리' | '다혈질' | '신중' | '낙천';
+export type GrowthType = '조숙' | '꾸준' | '대기만성';
+export type CareerGoal = '1군 정착' | '주전 확보' | '개인 타이틀' | '우승' | 'FA 대박';
+/** 에이전트를 고를 때 가장 중요하게 보는 것 */
+export type AgentPriority = '낮은 수수료' | '에이전시 명성' | '세심한 관리' | '짧은 계약' | '장기 동행';
+
+export interface BatRatings { contact: number; power: number; eye: number; speed: number; defense: number }
+export interface PitRatings { velocity: number; control: number; breaking: number; stamina: number; mental: number }
+export type Ratings = BatRatings | PitRatings;
+
+export interface BatLine {
+  g: number; pa: number; ab: number; h: number; d: number; t: number; hr: number;
+  rbi: number; r: number; bb: number; so: number; sb: number; cs: number;
+}
+export interface PitLine {
+  g: number; gs: number; outs: number; w: number; l: number; sv: number; hld: number;
+  h: number; hr: number; r: number; er: number; bb: number; so: number; bf: number;
+}
+
+export interface SeasonRecord {
+  year: number;
+  teamId: string | null;
+  regDays: number;
+  bat?: BatLine;
+  pit?: PitLine;
+  minorBat?: BatLine;
+  minorPit?: PitLine;
+  salary: number;
+  awards: string[];
+}
+
+export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인';
+export interface Contract {
+  type: ContractType;
+  teamId: string;
+  /** 연봉 */
+  salary: number;
+  startYear: number;
+  endYear: number;
+  /** 계약금 총액 */
+  bonus: number;
+  /** 시즌별 인센티브 (출전 조건 달성 시) */
+  incentive: number;
+  signedOn: string;
+}
+
+export interface AgentContract {
+  since: string;
+  end: string;
+  /** 수수료율(%) */
+  fee: number;
+}
+
+export interface Injury { name: string; until: string }
+export interface InjuryRecord { name: string; from: string; days: number }
+
+export interface Player {
+  id: string;
+  name: string;
+  birthYear: number;
+  nationality: string;
+  status: PlayerStatus;
+  teamId: string | null;
+  squad: Squad;
+  pos: Position;
+  hand: string;
+  ratings: Ratings;
+  ovr: number;
+  pot: number;
+  personality: Personality;
+  growth: GrowthType;
+  /** 개인별 성장 속도 */
+  dev: number;
+  goal: CareerGoal;
+  goalDone: boolean;
+  priority: AgentPriority;
+  favTeams: string[];
+  /** 인지도 0~100 */
+  fame: number;
+  /** 아마추어 학교 정보 */
+  school?: { name: string; level: '고교' | '대학'; grade: number };
+  draft?: { year: number; round: number; pick: number; teamId: string };
+  college: boolean;
+
+  contract: Contract | null;
+  nextContract: Contract | null;
+  /** 1군 등록 시즌 누계와 FA 산정 시즌 */
+  service: number;
+  faService: number;
+  hadFa: boolean;
+  regDays: number;
+
+  agencyId: string | null;
+  agent: AgentContract | null;
+  /** 현 에이전트에 대한 신뢰도 0~100 */
+  trust: number;
+  /** 영입·갱신 제안을 다시 할 수 있는 날짜 */
+  recruitCooldown?: string;
+  /** 영입 경쟁 중인 에이전시의 제안 */
+  rivalBid?: { agencyId: string; fee: number; date: string };
+  /** 선수가 직접 제시한 조건. 그대로 다시 제안하면 성사된다. */
+  promised?: { fee: number; years: number; date: string };
+  /** FA 시장에 나온 상태. 이 경우 formerTeam은 원소속구단 */
+  faMarket?: boolean;
+  formerTeam?: string;
+  releasedYear?: number;
+
+  bat?: BatLine;
+  pit?: PitLine;
+  minorBat?: BatLine;
+  minorPit?: PitLine;
+  psBat?: BatLine;
+  psPit?: PitLine;
+  career: SeasonRecord[];
+  awards: string[];
+  seasonAwards: string[];
+  recent?: string[];
+
+  injury: Injury | null;
+  injuries: InjuryRecord[];
+  lastPitch?: string;
+  /** 경기력 기복 -5~5 */
+  form: number;
+  /** 구단 면담 등으로 얻은 기용 가산점의 만료일 */
+  favorUntil?: string;
+  trainUntil?: string;
+  rehabFor?: string;
+  lastMeeting?: string;
+  lastSponsorPitch?: string;
+  /** 스카우팅 정확도 0~100 */
+  scout: number;
+  favKnown: boolean;
+  photo?: string;
+  shortlist?: boolean;
+}
+
+export interface TeamState {
+  id: string;
+  w: number; l: number; t: number; rs: number; ra: number;
+  streak: number;
+  /** 총연봉 한도 */
+  cap: number;
+}
+
+export interface GameResult { d: string; h: string; a: string; hs: number; as: number; done: boolean }
+
+export interface PostSeries {
+  round: number;
+  name: string;
+  hi: string;
+  lo: string;
+  hiW: number;
+  loW: number;
+  needHi: number;
+  needLo: number;
+  games: GameResult[];
+  winner?: string;
+}
+export interface PostSeason { seeds: string[]; series: PostSeries[]; next: string; champion?: string }
+
+export type AgencyStyle = '공격적' | '안정적' | '관계 중시' | '실리형';
+export type AgencySpecialty = '투수' | '야수' | '유망주' | '베테랑' | '스타' | '종합';
+export interface RivalAgency {
+  id: string;
+  name: string;
+  reputation: number;
+  prevReputation: number;
+  cash: number;
+  specialty: AgencySpecialty;
+  negotiation: number;
+  style: AgencyStyle;
+}
+
+export type StaffRole = '스카우터' | '계약 담당자' | '홍보 담당자';
+export interface Staff { id: string; name: string; role: StaffRole; skill: number; salary: number; hiredOn?: string }
+
+export interface Agency {
+  name: string;
+  cash: number;
+  reputation: number;
+  office: number;
+  staff: Staff[];
+  candidates: Staff[];
+  /** 이번 주 남은 활동력 */
+  ap: number;
+  overdue: number;
+  deferCount: number;
+}
+
+export type LedgerCategory =
+  | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
+  | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
+  | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장';
+export interface LedgerEntry {
+  /** 중복 정산 방지용 고유 키 */
+  key: string;
+  date: string;
+  category: LedgerCategory;
+  memo: string;
+  amount: number;
+  balance: number;
+  playerId?: string;
+}
+
+export interface ClubOffer {
+  teamId: string;
+  interest: number;
+  salary: number;
+  years: number;
+  bonus: number;
+  incentive: number;
+  /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
+  ceiling: number;
+  maxYears: number;
+  patience: number;
+  final: boolean;
+  /** 우리 요구를 구단이 수용한 상태 */
+  agreed: boolean;
+  expires: string;
+}
+export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단';
+export interface Negotiation {
+  id: string;
+  playerId: string;
+  kind: NegotiationKind;
+  status: '진행' | '타결' | '종료';
+  opened: string;
+  deadline: string | null;
+  startYear: number;
+  /** 선수가 만족하는 연평균 금액과 최소 수용 금액 */
+  want: number;
+  floor: number;
+  wantYears: number;
+  offers: ClubOffer[];
+  log: { date: string; text: string }[];
+}
+
+export type InboxType = 'bill' | 'sponsor' | 'issue' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice';
+export interface InboxItem {
+  id: string;
+  type: InboxType;
+  title: string;
+  body: string;
+  date: string;
+  expires?: string;
+  /** true면 처리 전까지 날짜를 진행할 수 없다 */
+  blocking: boolean;
+  playerId?: string;
+  negId?: string;
+  amount?: number;
+  data?: Record<string, number | string>;
+  options: { id: string; label: string; hint?: string; primary?: boolean }[];
+}
+
+export type NewsCategory = '리그' | '계약' | '에이전시' | '선수' | '드래프트' | '부상' | '업계';
+export interface NewsItem {
+  id: string;
+  date: string;
+  category: NewsCategory;
+  title: string;
+  body: string;
+  playerId?: string;
+  teamId?: string;
+  image?: string;
+  mine: boolean;
+  read: boolean;
+}
+
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '2군'; due: string; quality: number }
+
+export interface SeasonSummary {
+  year: number;
+  standings: { teamId: string; w: number; l: number; t: number }[];
+  champion: string;
+  awards: { name: string; playerId: string; playerName: string; teamId: string | null; note: string }[];
+  agencyRank: number;
+  revenue: number;
+  expense: number;
+}
+
+export interface GameState {
+  version: number;
+  id: string;
+  slot: number;
+  createdAt: string;
+  savedAt: string;
+  rng: number;
+  seq: number;
+  startDate: string;
+  date: string;
+  year: number;
+  difficulty: Difficulty;
+  agent: { name: string; age: number };
+  agency: Agency;
+  players: Record<string, Player>;
+  teams: Record<string, TeamState>;
+  rivals: RivalAgency[];
+  schedule: GameResult[];
+  post: PostSeason | null;
+  negotiations: Negotiation[];
+  inbox: InboxItem[];
+  news: NewsItem[];
+  ledger: LedgerEntry[];
+  missions: ScoutMission[];
+  history: SeasonSummary[];
+  /** 연 1회 이벤트의 중복 실행 방지 */
+  done: Record<string, true>;
+  gameOver?: string;
+}

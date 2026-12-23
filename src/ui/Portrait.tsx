@@ -1,4 +1,8 @@
-/** 선수 프로필 이미지: 배경 → 얼굴 → 유니폼 레이어를 CSS로 겹친다. 모든 레이어는 384×384 기준. */
+/**
+ * 선수 프로필 이미지: 배경 → 얼굴 → 유니폼.
+ * 유니폼은 선수마다 하나씩 있는 마스크(원본 사진의 언더셔츠 영역) 안에만 그린다.
+ * 이적하면 마스크는 그대로 두고 원단(kit)만 바뀐다.
+ */
 import { useState } from 'react';
 import type { Look, Player } from '../engine/types';
 import { TEAM } from '../engine/data/teams';
@@ -6,14 +10,21 @@ import { leagueOf } from '../engine/data/overseas';
 import { LOOK, LOOK_RANGE } from '../engine/faces';
 import { hash01 } from '../engine/util';
 import { act } from './store';
+import { KIT_NECK, MASK_NECK } from './fits';
 
-/** 어깨에 비해 머리가 커 보이지 않게 얼굴 레이어를 줄여 놓는다. 유니폼 목둘레는 이 크기에 맞춰 만들었다. */
-const FACE_BOX = { width: '87%', height: '87%', left: '6.5%' };
+/** 원단은 어깨가 넓은 선수도 채울 수 있게 사방 48px 여유를 둔 480×480 이미지다 */
+const S = 384, CLOTH = 480, PAD = 48;
+/** 원단의 목둘레가 선수 마스크의 목둘레에 겹치도록 놓을 자리 */
+export function clothBox(face: string, kit: string) {
+  const [l, r, t, b] = MASK_NECK[face] ?? MASK_NECK.none, [kl, kr, kt, kb] = KIT_NECK[kit] ?? KIT_NECK.FREE;
+  const sx = (r - l) / (kr - kl), sy = (b - t) / (kb - kt), pc = (v: number) => `${(v / S) * 100}%`;
+  return { left: pc(l - (kl + PAD) * sx), top: pc(b - (kb + PAD) * sy), width: pc(CLOTH * sx), height: pc(CLOTH * sy), maxWidth: 'none' };
+}
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
 
 /** 학교 유니폼 가짓수 (public/kit/HS1~) */
-export const SCHOOL_KITS = 7;
+export const SCHOOL_KITS = 12;
 /** 현재 소속에 맞는 유니폼 파일. 아마추어는 학교마다 정해진 유니폼을, 소속이 없으면 무소속 유니폼을 쓴다. */
 export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school'>, kit: Look['kit']): string {
   if (p.status === '아마추어' && p.school) return `HS${1 + Math.floor(hash01(p.school.name + 'kit') * SCHOOL_KITS)}`;
@@ -29,16 +40,21 @@ export function Portrait({ p, size, look }: { p: Player; size: number; look?: Lo
   const kit = kitOf(p, l.kit);
   const face = p.faceId && broken !== p.faceId ? p.faceId : 'none';
   const img = (path: string, style?: React.CSSProperties, onError?: () => void) => <img key={path} src={asset(path)} alt="" loading="lazy" decoding="async" style={style} onError={onError} />;
+  const mask = `url("${asset(`mask/${face}`)}")`;
+  // 얼굴과 유니폼은 항상 함께 움직인다. 확대한 만큼만 옮길 수 있어 빈 곳이 생기지 않는다
+  const s = Math.max(1, l.s), room = (s - 1) * 50, x = Math.min(room, Math.max(-room, l.x)), y = Math.min(room, Math.max(-room, l.y));
   return (
     <span className="portrait" style={box} aria-hidden="true">
       {img('face/bg')}
-      {img(`face/${face}`, { ...FACE_BOX, transform: `translate(${l.x}%, ${l.y}%) scale(${l.s})`, transformOrigin: '50% 70%' }, () => setBroken(p.faceId ?? null))}
-      {img(`kit/${kit}`)}
+      <span className="body" style={s > 1 ? { transform: `translate(${x}%, ${y}%) scale(${s})` } : undefined}>
+        {img(`face/${face}`, undefined, () => setBroken(p.faceId ?? null))}
+        <span className="cloth" style={{ maskImage: mask, WebkitMaskImage: mask }}>{img(`kit/${kit}`, clothBox(face, kit))}</span>
+      </span>
     </span>
   );
 }
 
-/** 큰 프로필 이미지와 유니폼 선택, 위치 보정 */
+/** 큰 프로필 이미지와 유니폼 선택, 사진 확대·이동 */
 export function Wardrobe({ p }: { p: Player }) {
   const saved = { ...LOOK, ...p.look };
   const [draft, setDraft] = useState<Look | null>(null);
@@ -57,8 +73,8 @@ export function Wardrobe({ p }: { p: Player }) {
           {draft ? <>
             {(Object.keys(LOOK_RANGE) as (keyof typeof LOOK_RANGE)[]).map((k) => { const [min, max, step, label] = LOOK_RANGE[k]; return (
               <label key={k} className="slide"><span className="sub small">{label}</span><input type="range" min={min} max={max} step={step} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })} /><span className="num small r">{k === 's' ? `${Math.round(draft[k] * 100)}%` : draft[k]}</span></label>); })}
-            <div className="row"><button className="btn sm pri" onClick={() => { save(draft); setDraft(null); }}>보정 저장</button><button className="btn sm" onClick={() => setDraft({ ...LOOK, kit: draft.kit })}>기본값</button><button className="btn sm" onClick={() => setDraft(null)}>취소</button></div>
-          </> : <div><button className="btn sm" onClick={() => setDraft(saved)}>위치 보정</button></div>}
+            <div className="row"><button className="btn sm pri" onClick={() => { save(draft); setDraft(null); }}>저장</button><button className="btn sm" onClick={() => setDraft({ ...LOOK, kit: draft.kit })}>기본값</button><button className="btn sm" onClick={() => setDraft(null)}>취소</button></div>
+          </> : <div><button className="btn sm" onClick={() => setDraft(saved)}>사진 확대·이동</button></div>}
         </div>
       )}
     </div>

@@ -1,3 +1,5 @@
+import { KIT_NECK, MASK_NECK } from '../src/ui/fits';
+import { clothBox, kitOf, SCHOOL_KITS } from '../src/ui/Portrait';
 import { LOGOS } from '../src/ui/Brand';
 import { existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
@@ -137,7 +139,20 @@ describe('프로필 이미지', () => {
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
     for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
-    for (const f of ['kit/FREE', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `kit/HS${n}`), 'face/none', 'face/bg', ...['field', 'talent', 'contract', 'night', 'logo'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+    for (const f of ['kit/FREE', ...Object.keys(KIT_NECK).map((n) => `kit/${n}`), ...Object.keys(MASK_NECK).flatMap((n) => [`mask/${n}`, `face/${n}`]), 'face/none', 'face/bg', ...['field', 'talent', 'contract', 'night', 'logo'].map((n) => `prologue/${n}`), ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+  });
+  test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
+    const s = start(2);
+    const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.v + 1);
+    const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
+    expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
+    for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();
+    // 어떤 조합이어도 원단이 화면 좌우와 아래를 덮는다
+    for (const f of Object.keys(MASK_NECK)) for (const k of Object.keys(KIT_NECK)) {
+      const b = clothBox(f, k), n = (v: string) => parseFloat(v);
+      expect(n(b.left) <= 0 && n(b.left) + n(b.width) >= 100 && n(b.top) + n(b.height) >= 100, `${f} ${k}`).toBe(true);
+    }
   });
   test('얼굴은 해가 바뀌어도 유지되고, 이전 저장에는 불러올 때 배정된다', () => {
     const s = start(4);

@@ -29,5 +29,5 @@ export function assignFaces(s: GameState) {
 /** x·y는 이미지 크기 대비 %, s는 배율 */
 export const LOOK: Look = { kit: 'home', x: 0, y: 0, s: 1 };
 export const LOOK_RANGE = {
-  x: [-10, 10, 0.5, '얼굴 좌우'], y: [-10, 10, 0.5, '목 높이'], s: [0.85, 1.15, 0.01, '얼굴 크기'],
+  s: [1, 1.4, 0.01, '확대'], x: [-20, 20, 0.5, '좌우'], y: [-20, 20, 0.5, '상하'],
 } as const;

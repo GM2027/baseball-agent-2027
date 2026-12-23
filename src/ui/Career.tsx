@@ -4,7 +4,7 @@ import type { AgentOrigin, Difficulty, Philosophy } from '../engine/types';
 import { DIFF, OFFICES, START_DATE } from '../engine/data/config';
 import { agencyName, koreanName } from '../engine/data/names';
 import { TEAMS } from '../engine/data/teams';
-import { budget, budgetError, CAPITALS, HOMETOWNS, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, RESERVE_MONTHS, SKILLS, START_CLIENTS, START_REPS } from '../engine/founding';
+import { budget, HOMETOWNS, ORIGINS, PHILOSOPHY, REGIONS, rentFactor, SKILLS } from '../engine/founding';
 import { newGame, validateNewGame, type NewGameOptions } from '../engine/newGame';
 import { applyRosterPatch, type RosterPatch } from '../engine/rosterPatch';
 import { fmtDate, won } from '../engine/util';
@@ -18,19 +18,21 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export interface Draft {
   agentName: string; agentAge: string; hometown: string; origin: AgentOrigin;
-  agencyName: string; logo: string; color: string; region: string; office: number; philosophy: Philosophy;
-  difficulty: Difficulty; capital: number; startClients: number; startRep: number; autosave: boolean; slot: number;
+  agencyName: string; logo: string; color: string; region: string; philosophy: Philosophy;
+  difficulty: Difficulty; autosave: boolean; slot: number;
   roster: { file: string; patch: RosterPatch; updated: number; added: number } | null;
 }
 export const newDraft = (saves: db.SaveMeta[]): Draft => ({
   agentName: '', agentAge: '32', hometown: '서울', origin: 'player',
-  agencyName: '', logo: LOGOS[0], color: DEFAULT_COLOR, region: '서울', office: 0, philosophy: 'care',
-  difficulty: 'normal', capital: 5000, startClients: 0, startRep: 0, autosave: autosaveOn(), slot: db.SLOTS.find((s) => !saves.some((m) => m.slot === s)) ?? 1, roster: null,
+  agencyName: '', logo: LOGOS[0], color: DEFAULT_COLOR, region: '서울', philosophy: 'care',
+  difficulty: 'normal', autosave: autosaveOn(), slot: db.SLOTS.find((s) => !saves.some((m) => m.slot === s)) ?? 1, roster: null,
 });
+/** 모든 커리어가 같은 조건에서 시작한다: 소형 사무실, 자본금 5,000만 원, 소속 선수 없음, 무명 */
+const START = { office: 0, capital: 5000, startClients: 0, startRep: 0 };
 const toOptions = (d: Draft): NewGameOptions => ({
   agentName: d.agentName, agentAge: Number(d.agentAge), origin: d.origin, hometown: d.hometown,
-  agencyName: d.agencyName, logo: d.logo, color: d.color, region: d.region, office: d.office, philosophy: d.philosophy,
-  difficulty: d.difficulty, capital: d.capital, startClients: d.startClients, startRep: d.startRep, slot: d.slot, roster: d.roster?.patch,
+  agencyName: d.agencyName, logo: d.logo, color: d.color, region: d.region, philosophy: d.philosophy,
+  difficulty: d.difficulty, ...START, slot: d.slot, roster: d.roster?.patch,
 });
 /** 해당 단계에서 입력한 값만 검사한다 */
 function stepError(d: Draft, step: number): string | null {
@@ -126,7 +128,7 @@ function AgencyStep({ d, set }: StepProps) {
       </section>
       <section className="cbox">
         <Group title="본사 지역" hint="임대료가 다르고, 연고 구단 선수를 영입하기 쉬워집니다." cls="regions">{REGIONS.map((r) => <Choice key={r.id} name="region" checked={d.region === r.id} onPick={() => set({ region: r.id })} art={<>{TEAMS.filter((t) => t.city === r.id).map((t) => <Logo key={t.id} id={t.id} size={22} />)}</>} title={r.id}>임대료 {Math.round(r.rent * 100)}%</Choice>)}</Group>
-        <Group title="초기 사무실" hint="소형 사무실에서 시작합니다. 더 큰 사무실은 게임 중 에이전시 경영의 사무실 탭에서 이전할 수 있습니다." cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={d.office === i} disabled={i > 0} why="창립 후 이전 가능" onPick={() => set({ office: 0 })} art={<Building level={i} />} title={o.name}>
+        <Group title="초기 사무실" hint="소형 사무실에서 시작합니다. 더 큰 사무실은 게임 중 에이전시 경영의 사무실 탭에서 이전할 수 있습니다." cls="offices">{OFFICES.map((o, i) => <Choice key={o.name} name="office" checked={i === START.office} disabled={i !== START.office} why="창립 후 이전 가능" onPick={() => undefined} art={<Building level={i} />} title={o.name}>
           <span className="ospec"><span>이전 비용</span><b>{o.price ? won(o.price) : '없음'}</b><span>월 임대료</span><b>{won(Math.round(o.rent * f))}</b><span>직원 · 선수</span><b>{o.staff}명 · {o.clients}명</b></span></Choice>)}</Group>
         <Group title="경영 철학" cls="phils">{(Object.keys(PHILOSOPHY) as Philosophy[]).map((k) => <Choice key={k} name="phil" checked={d.philosophy === k} onPick={() => set({ philosophy: k })} art={PHIL_ART[k]} title={PHILOSOPHY[k].label}>{PHILOSOPHY[k].desc}</Choice>)}</Group>
       </section>
@@ -136,8 +138,7 @@ function AgencyStep({ d, set }: StepProps) {
 
 function CareerStep({ d, set, saves }: StepProps) {
   const [busy, setBusy] = useState(false);
-  const b = budget(d);
-  const fits = (p: Partial<Draft>) => budget({ ...d, ...p }).ok;
+  const b = budget(toOptions(d));
   const roster = async (f: File) => {
     setBusy(true);
     try {
@@ -152,11 +153,8 @@ function CareerStep({ d, set, saves }: StepProps) {
   return (
     <div className="cgrid">
       <section className="cbox">
-        <Group title="난이도" cls="c3">{(Object.keys(DIFF) as Difficulty[]).map((k) => <Choice key={k} name="diff" checked={d.difficulty === k} disabled={!fits({ difficulty: k }) && d.difficulty !== k} why="고정비를 감당할 수 없음" onPick={() => set({ difficulty: k })} title={DIFF[k].label}>{DIFF[k].desc}</Choice>)}</Group>
-        <Group title="시작 자본금" hint={`${RESERVE_MONTHS}개월 고정비를 낼 수 있는 금액만 고를 수 있습니다.`} cls="c5">{CAPITALS.map((c) => <Choice key={c} name="cap" checked={d.capital === c} disabled={!fits({ capital: c })} why="자본금 부족" onPick={() => set({ capital: c })} title={won(c)} />)}</Group>
-        <Group title="초기 소속 선수" cls="c4">{START_CLIENTS.map((n) => <Choice key={n} name="cli" checked={d.startClients === n} disabled={!fits({ startClients: n })} why="자본금 부족" onPick={() => set({ startClients: n })} title={n ? `${n}명` : '없음'} />)}</Group>
-        <Group title="시작 명성" cls="c4">{START_REPS.map((n, i) => <Choice key={n} name="rep" checked={d.startRep === n} onPick={() => set({ startRep: n })} title={['무명', '신생', '유망', '유명'][i]}>명성 {n}</Choice>)}</Group>
-        <dl className="kv budget"><dt>시작 자본금</dt><dd className="num">{won(b.capital)}</dd><dt>예상 월 고정비</dt><dd className="num">약 {won(b.monthly)}</dd></dl>
+        <Group title="난이도" cls="c3">{(Object.keys(DIFF) as Difficulty[]).map((k) => <Choice key={k} name="diff" checked={d.difficulty === k} onPick={() => set({ difficulty: k })} title={DIFF[k].label}>{DIFF[k].desc}</Choice>)}</Group>
+        <Group title="시작 조건" hint="누구나 같은 조건에서 시작해 회사를 키워 나갑니다." cls="c1"><dl className="kv budget"><dt>시작 자본금</dt><dd className="num">{won(b.capital)}</dd><dt>소속 선수</dt><dd>없음</dd><dt>명성</dt><dd>무명 ({START.startRep})</dd><dt>예상 월 고정비</dt><dd className="num">약 {won(b.monthly)}</dd></dl></Group>
       </section>
       <section className="cbox">
         <Group title="로스터" cls="c2">
@@ -173,7 +171,7 @@ function CareerStep({ d, set, saves }: StepProps) {
 }
 
 function ReportStep({ d, saves }: StepProps) {
-  const b = budget(d), o = ORIGINS[d.origin];
+  const b = budget(toOptions(d)), o = ORIGINS[d.origin];
   const old = saves.find((s) => s.slot === d.slot);
   const part = (title: string, rows: [string, ReactNode][]) => <div><h3>{title}</h3><dl className="kv">{rows.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>;
   return (
@@ -181,9 +179,9 @@ function ReportStep({ d, saves }: StepProps) {
       <header><AgencyLogo a={{ name: d.agencyName, logo: d.logo, color: d.color }} size={72} /><div className="grow"><h2>{d.agencyName.trim()}</h2><p>창립 보고서, {fmtDate(START_DATE)}</p></div></header>
       <div className="rgrid">
         {part('대표 에이전트', [['이름', d.agentName.trim()], ['나이', `${d.agentAge}세`], ['출신 지역', d.hometown], ['이전 직업', o.label], ...SKILLS.map(([k, l]) => [l, o.skills[k]] as [string, ReactNode])])}
-        {part('회사', [['본사', d.region], ['사무실', OFFICES[d.office].name], ['정원', `직원 ${OFFICES[d.office].staff}명, 선수 ${OFFICES[d.office].clients}명`], ['경영 철학', PHILOSOPHY[d.philosophy].label], ['대표 색상', <i key="c" className="dot" style={{ background: d.color }} />]])}
+        {part('회사', [['본사', d.region], ['사무실', OFFICES[START.office].name], ['정원', `직원 ${OFFICES[START.office].staff}명, 선수 ${OFFICES[START.office].clients}명`], ['경영 철학', PHILOSOPHY[d.philosophy].label], ['대표 색상', <i key="c" className="dot" style={{ background: d.color }} />]])}
         {part('재정', [['시작 자본금', won(b.capital)], ['예상 월 고정비', `약 ${won(b.monthly)}`]])}
-        {part('커리어', [['난이도', DIFF[d.difficulty].label], ['초기 소속 선수', d.startClients ? `${d.startClients}명` : '없음'], ['시작 명성', d.startRep], ['로스터', d.roster ? d.roster.file : '기본 로스터'], ['자동 저장', d.autosave ? '켜기' : '끄기'], ['저장 슬롯', `슬롯 ${d.slot}`]])}
+        {part('커리어', [['난이도', DIFF[d.difficulty].label], ['소속 선수', '없음'], ['시작 명성', `무명 (${START.startRep})`], ['로스터', d.roster ? d.roster.file : '기본 로스터'], ['자동 저장', d.autosave ? '켜기' : '끄기'], ['저장 슬롯', `슬롯 ${d.slot}`]])}
       </div>
       <p className="rnote">{old ? `게임을 시작하면 슬롯 ${d.slot}의 ${old.agency} 저장이 이 게임으로 바뀝니다.` : `게임을 시작하면 슬롯 ${d.slot}에 저장합니다.`}</p>
     </section>
@@ -202,8 +200,6 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
   useEffect(() => { latest.current = d; }, [d]);
   const set = (p: Partial<Draft>) => {
     const next = { ...latest.current, ...p };
-    // 지역·철학을 바꿔 자본금이 모자라게 되면 고를 수 있는 가장 적은 금액으로 올린다
-    if (('region' in p || 'philosophy' in p) && !budget(next).ok) next.capital = CAPITALS.find((c) => budget({ ...next, capital: c }).ok) ?? next.capital;
     latest.current = next; setErr(''); setDraft(next);
   };
   const move = (to: number) => {
@@ -231,7 +227,6 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
     else void start();
   };
   const Step = STEPS[step][1];
-  const warn = err || (step === 2 ? budgetError(d) : null);
   return (
     <main className="career" style={{ '--brand': d.color } as React.CSSProperties}>
       <img className="cbg" src={`${import.meta.env.BASE_URL}title.webp`} alt="" />
@@ -242,7 +237,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
       </header>
       <div className="cbody" ref={top}><div className="cstep" key={step}><h2 className="ctitle">{STEPS[step][0]}</h2><Step d={d} set={set} saves={saves} /></div></div>
       <footer className="cfoot">
-        <p className="bad grow" role="alert">{warn}</p>
+        <p className="bad grow" role="alert">{err}</p>
         {step > 0 && <button className="btn big" onClick={() => { setErr(''); setStep(step - 1); top.current?.scrollTo(0, 0); }}>이전</button>}
         {step < 3 ? <button className="btn pri big" onClick={() => move(step + 1)}>다음</button> : <button className="btn pri big" disabled={busy} onClick={confirmStart}>게임 시작</button>}
       </footer>

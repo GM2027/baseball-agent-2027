@@ -48,6 +48,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `public/face/none`, `bg` | 기본 실루엣, 배경 |
 | `public/kit/{구단}-home·away` | 구단별 유니폼. `AMB`·`JPL`은 해외 리그 공용, `FREE`는 무소속 |
 | `public/kit/HS1~HS7` | 고교·대학 선수 유니폼. 학교마다 하나로 정해진다 |
+| `public/agency/<id>` | 에이전시 로고 48종(a1~d12). 투명 배경이며 대표 색상은 테두리에 쓴다 |
 | `public/logo/{구단}` | 구단 로고 160×160 |
 
 ## 해외 구단 계약

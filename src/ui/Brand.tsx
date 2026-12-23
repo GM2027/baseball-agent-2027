@@ -5,7 +5,7 @@ export const COLORS = ['#c9a24f', '#1f4e8c', '#8e2435', '#1f6b55', '#5b4796', '#
 export const DEFAULT_COLOR = COLORS[0];
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-/** 48×48 기준 로고 도형. m5는 회사 이름의 첫 글자를 쓴다. */
+/** 예전 저장에서 고른 48×48 로고 도형. m5는 회사 이름의 첫 글자를 쓴다. 새 커리어에서는 LOGOS만 고를 수 있다. */
 const MARKS: Record<string, ReactNode> = {
   m1: <><path {...line} d="M24 8 40 24 24 40 8 24Z" /><path fill="currentColor" d="M24 4l4 4-4 4-4-4zM40 20l4 4-4 4-4-4zM8 20l4 4-4 4-4-4zM20 36h8v3l-4 4-4-4z" /></>,
   m2: <><circle {...line} cx="24" cy="24" r="17" /><path {...line} strokeWidth={2.4} d="M13 11c6 7 6 19 0 26M35 11c-6 7-6 19 0 26M14 18l5-1M15 24h5M14 30l5 1M34 18l-5-1M33 24h-5M34 30l-5 1" /></>,
@@ -15,7 +15,10 @@ const MARKS: Record<string, ReactNode> = {
   m7: <><path fill="currentColor" d="M24 7l4.7 10 11 1.3-8.1 7.4 2.2 10.8L24 31l-9.800 5.500 2.200-10.800-8.100-7.400 11-1.300z" /><path {...line} strokeWidth={2.6} d="M10 42h28" /></>,
   m8: <><circle {...line} strokeWidth={4} cx="18" cy="24" r="10" /><circle {...line} strokeWidth={4} cx="30" cy="24" r="10" /></>,
 };
-export const LOGOS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'];
+/** public/agency/<id>.webp. 투명 배경이며 색은 고정이다. */
+export const LOGOS = ['a', 'b', 'c', 'd'].flatMap((s) => Array.from({ length: 12 }, (_, i) => `${s}${i + 1}`));
+/** 색이 밝아 어두운 바탕이 필요한 로고 */
+const PALE = new Set(['d8']);
 
 /** 밝은 회사 색에는 어두운 글자를 쓴다 */
 function ink(color: string) {
@@ -25,6 +28,8 @@ function ink(color: string) {
 export function AgencyLogo({ a, size }: { a: { name: string; logo?: string; color?: string }; size: number }) {
   const color = a.color ?? DEFAULT_COLOR, logo = a.logo ?? 'm5';
   if (logo.startsWith('data:image/')) return <img className="alogo" src={logo} alt="" width={size} height={size} />;
+  // 대표 색상은 테두리로 보인다
+  if (LOGOS.includes(logo)) return <img className="alogo tile" src={`${import.meta.env.BASE_URL}agency/${logo}.webp`} alt="" width={size} height={size} style={{ border: `${Math.max(2, Math.round(size / 32))}px solid ${color}`, padding: Math.round(size * 0.06), background: PALE.has(logo) ? '#14294a' : '#f4f2ec' }} />;
   return (
     <svg className="alogo" width={size} height={size} viewBox="0 0 48 48" style={{ background: color, color: ink(color) }} aria-hidden="true">
       <g transform="translate(6 6) scale(.75)">{MARKS[logo] ?? <text x="24" y="26" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="34" fontWeight="800">{[...(a.name.trim() || 'A')][0]}</text>}</g>

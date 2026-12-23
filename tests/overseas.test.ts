@@ -1,3 +1,4 @@
+import { LOGOS } from '../src/ui/Brand';
 import { existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { GameState, Player } from '../src/engine/types';
@@ -136,7 +137,7 @@ describe('프로필 이미지', () => {
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
     const ids = [...TEAMS.map((t) => t.id), ...new Set(OVERSEAS_CLUBS.map((c) => c.league))];
     for (const id of ids) for (const k of ['home', 'away']) expect(existsSync(`public/kit/${id}-${k}.webp`), `${id} ${k}`).toBe(true);
-    for (const f of ['kit/FREE', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `kit/HS${n}`), 'face/none', 'face/bg', ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
+    for (const f of ['kit/FREE', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `kit/HS${n}`), 'face/none', 'face/bg', ...LOGOS.map((l) => `agency/${l}`), ...TEAMS.map((t) => `logo/${t.id}`)]) expect(existsSync(`public/${f}.webp`), f).toBe(true);
   });
   test('얼굴은 해가 바뀌어도 유지되고, 이전 저장에는 불러올 때 배정된다', () => {
     const s = start(4);

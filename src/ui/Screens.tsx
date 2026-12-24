@@ -1,13 +1,13 @@
 /** 에이전시(첫 화면), 소속 선수, 선수 발굴, 야구 뉴스 */
 import { Abroad } from './Abroad';
 import { useMemo, useState, type ReactNode } from 'react';
-import type { FirstGoal, GameState, InboxItem, Player, AdCond, ScoutMission } from '../engine/types';
+import type { FirstGoal, GameState, Player, ScoutMission } from '../engine/types';
 import { GROW_GRANT, MISSION_COST, MISSION_FINDS, OFFICES } from '../engine/data/config';
 import { TEAMS } from '../engine/data/teams';
 import { ageOf, clients, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { latestLine, lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
-import { resolveInbox, upcoming } from '../engine/advance';
+import { upcoming } from '../engine/advance';
 import { expectedMonthlyFee, grantFor, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
 import { GOALS, GOAL_SCOPE, PHILOSOPHY, setFirstGoal } from '../engine/founding';
 import { found, indie, missionLimit, missionLock, recruitBlock, recruitScope, scopeText, startMission, wishOdds } from '../engine/recruiting';
@@ -16,8 +16,8 @@ import { activeNeg } from '../engine/negotiation';
 import { Indie, Confirm, Empty, Panel, Delta, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
 import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
-import { AgencyLogo, OfficePhoto, CompanyLogo } from './Brand';
-import { COND, payPlan } from '../engine/ads';
+import { AgencyLogo, OfficePhoto } from './Brand';
+import { MailBox, Todo } from './Mail';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
@@ -26,43 +26,9 @@ import { Finds } from './Finds';
 import { DraftInfo, HighSchool } from './Draft';
 import { Futures, Games, Leaders, Past, Post, Standings } from './League';
 import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
-import { act, go, goTab, openPlayer, setTab, useGame, useTab } from './store';
+import { act, go, openPlayer, setTab, useGame, useTab } from './store';
 
 /* ---------- 에이전시 ---------- */
-function Inbox({ open }: { open: (t: 'report') => void }) {
-  const g = useGame();
-  const [ask, setAsk] = useState<Ask | null>(null);
-  const run = (it: InboxItem, opt: string) => {
-    if (opt === 'report') { act((s) => resolveInbox(s, it.id, opt), { silent: true }); openScout('finds'); return; }
-    if (opt === 'annual') { act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); open('report'); return; }
-    if (opt === 'nego') { go('nego'); return; }
-    if (opt === 'draft') { act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); goTab('news', 'draft'); return; }
-    if (opt === 'open') { if (it.type === 'notice') act((s) => resolveInbox(s, it.id, 'ok'), { silent: true }); openPlayer(it.playerId!, 'deal'); return; }
-    act((s) => resolveInbox(s, it.id, opt));
-  };
-  const click = (it: InboxItem, o: InboxItem['options'][number]) => {
-    if (o.id === 'defer' || o.id === 'refuse') setAsk({ title: `${it.title}: ${o.label}`, body: o.hint, yes: o.label, danger: true, run: () => run(it, o.id) });
-    else run(it, o.id);
-  };
-  const ads = g.inbox.filter((i) => i.type === 'sponsor');
-  const rank = (i: InboxItem) => (i.blocking ? 0 : i.type === 'request' ? 1 : i.type === 'sponsor' ? 3 : 2);
-  const list = [...g.inbox].sort((a, b) => rank(a) - rank(b));
-  return (
-    <Panel title="처리할 일" tour="inbox" extra={<div className="row">{ads.length > 1 && <button className="btn sm" onClick={() => act((s) => { let n = 0; for (const a of ads) if (resolveInbox(s, a.id, 'accept').ok) n++; return { ok: n > 0, msg: `광고 계약 ${n}건을 승인했습니다.${n < ads.length ? ' 한 선수가 맡을 수 있는 광고 수를 넘은 제안은 남겨 두었습니다.' : ''}` }; })}>광고 {ads.length}건 모두 승인</button>}{list.length > 0 && <span className="count">{list.length}</span>}</div>} flush>
-      {list.length ? <ul className="items">{list.map((it) => (
-        <li key={it.id} className="stack" style={{ gap: 7 }}>
-          <div className="hd"><b className="who1">{it.type === 'sponsor' && it.data?.brand && <CompanyLogo name={String(it.data.brand)} size={30} />}<span>{it.title}</span></b>{it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null}</div>
-          <p className="sub">{it.body}</p>
-          {it.type === 'sponsor' && !!it.data?.pays && <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]}</p>}
-          {it.type === 'request' || it.type === 'path' ? <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(it, o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div> : <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(it, o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
-            {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>}
-        </li>
-      ))}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 월 정산이 이곳에 도착합니다.</Empty>}
-      <Confirm ask={ask} onClose={() => setAsk(null)} />
-    </Panel>
-  );
-}
-
 function FirstSteps() {
   const g = useGame(), goal = g.agency.firstGoal;
   const start = (k: FirstGoal) => { act((s) => { setFirstGoal(s, k); }); openScout(k === 'prospect' ? 'amateur' : k); };
@@ -70,11 +36,12 @@ function FirstSteps() {
   return <Panel title="첫 선수를 찾아보세요"><div className="goals">{(Object.keys(GOALS) as FirstGoal[]).filter((k) => GOAL_SCOPE[k] <= recruitScope(g)).map((k) => <button key={k} className="goal" onClick={() => start(k)}><b>{GOALS[k].label}</b><span className="sub small">{GOALS[k].desc}</span></button>)}</div>{recruitScope(g) < 2 && <p className="sub small" style={{ marginTop: 10 }}>스카우팅으로 찾아낸 선수만 영입할 수 있고, 처음에는 고교·대학 유망주와 독립리그 선수만 가능합니다. {scopeText(1)} {scopeText(2)}</p>}</Panel>;
 }
 
+const toFinds = () => openScout('finds');
 export function Agency() {
-  const tab = useTab('home'), open = (t: string) => setTab('home', t);
+  const tab = useTab('home'), n = useGame().inbox.length, open = (t: string) => setTab('home', t);
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '연간 보고서'], ['money', '수입·지출'], ['office', '사무실']]} />
-      {tab === 'now' && <Now open={open} />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
+    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '연간 보고서'], ['money', '수입·지출'], ['office', '사무실']]} />
+      {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
 }
@@ -88,7 +55,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
     <div className="two">
       <div className="stack">
         {!a.firstGoalDone && (a.firstGoal || !mine.length) && <FirstSteps />}
-        <Inbox open={open} />
+        <Todo open={open} scout={toFinds} />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length} / ${OFFICES[a.office].clients}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
           {mob ? <ul className="pcs">{mine.slice(0, 5).map((p) => <PlayerTile key={p.id} p={p} sub={<><Team id={clubOf(p)} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={lineText(p.bat ?? p.osBat, p.pit ?? p.osPit)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
             <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubOf(p)} /></td><td className="r">{p.ovr}</td><td className="r"><Trust v={p.trust} /></td><td className="hm small">{lineText(p.bat ?? p.osBat, p.pit ?? p.osPit)}</td></tr>)}</tbody></table></div>}</Panel>}

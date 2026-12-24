@@ -92,7 +92,7 @@ function finish(s: GameState, c: Cup, win: string) {
     addFind(s, dark.p, '대회', 60);
     s.inbox.unshift({
       id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), playerId: dark.p.id, title: `${c.name}에서 눈에 띈 선수: ${dark.p.name}`,
-      body: `${dark.p.school!.name} ${dark.p.school!.grade}학년 ${dark.p.pos}, OVR ${dark.p.ovr}. 큰 주목을 받지 못했지만 이번 대회에서 ${lineText(dark.l.bat, dark.l.pit)}를 기록했습니다.`,
+      body: `${dark.p.school!.name} ${dark.p.school!.grade}학년 ${dark.p.pos}, OVR ${dark.p.ovr}. 큰 주목을 받지 못했지만 이번 대회에서 ${josa(lineText(dark.l.bat, dark.l.pit), '을/를')} 기록했습니다.`,
       options: [{ id: 'report', label: '보고서 보기', primary: true }, { id: 'ok', label: '확인' }],
     });
   }

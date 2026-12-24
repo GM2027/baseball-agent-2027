@@ -3,6 +3,7 @@
  * 최종 승인은 사용자의 클릭으로만 호출된다. NPC 선수도 같은 구단 평가식을 사용한다. */
 import { keepTeam } from './clubs';
 import type { ClubOffer, Contract, GameState, Negotiation, NegotiationKind, Player } from './types';
+import { file } from './mail';
 import { DIFF, MIN_SALARY } from './data/config';
 import { TEAMS, teamName } from './data/teams';
 import {
@@ -290,7 +291,7 @@ function notify(s: GameState, n: Negotiation) {
   // 사용자가 확인한 알림은 새 구단이 나타났을 때만 다시 올린다
   if (!old && n.offers.length <= seen) return;
   const text = { title: `${p.name} ${n.kind} 제안 ${n.offers.length}건`, body: `가장 좋은 조건은 ${teamName(best.teamId)}의 ${best.years}년, 최대 총액 ${won(totalOf(best))}입니다.` };
-  if (old) Object.assign(old, text);
+  if (old) { if (n.offers.length > seen) delete old.seen; Object.assign(old, text); }
   else s.inbox.unshift({ id: nextId(s, 'i'), type: 'notice', blocking: false, playerId: p.id, negId: n.id, date: s.date, ...text, options: [{ id: 'nego', label: '제안 비교', primary: true }, { id: 'ok', label: '확인' }] });
 }
 
@@ -468,6 +469,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   applyContract(s, p, n.kind, teamId, o, n.startYear);
   n.status = '타결';
   n.log.unshift({ date: s.date, text: `${josa(teamName(teamId), '과/와')} 계약 체결` });
+  for (const i of s.inbox) if (i.negId === n.id) file(s, i, '협상 종료');
   s.inbox = s.inbox.filter((i) => i.negId !== n.id);
   if (o.bonus) post(s, `bonus:${n.id}`, '계약금 수수료', feeOf(o.bonus, bonusFeeOf(p.agent)), `${p.name} ${n.kind} 계약금 ${won(o.bonus)}의 ${bonusFeeOf(p.agent)}%`, p.id);
   const ratio = annual(o) / wantOf(n, teamId);

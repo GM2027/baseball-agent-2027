@@ -493,7 +493,11 @@ export interface Negotiation {
 }
 
 export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert';
+/** 수신함에서 처리했거나 기한이 지난 항목. how는 고른 답 */
+export interface Mail { id: string; type: InboxType; title: string; body: string; date: string; done: string; how: string; msg?: string; playerId?: string; brand?: string }
 export interface InboxItem {
+  /** 수신함에서 펼쳐 본 항목 */
+  seen?: true;
   id: string;
   type: InboxType;
   title: string;
@@ -579,6 +583,8 @@ export interface GameState {
   post: PostSeason | null;
   negotiations: Negotiation[];
   inbox: InboxItem[];
+  /** 수신함의 처리한 기록. 최근 것이 앞 */
+  mail?: Mail[];
   ads: AdContract[];
   news: NewsItem[];
   ledger: LedgerEntry[];

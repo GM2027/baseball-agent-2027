@@ -35,7 +35,7 @@ export const baseData = () => newGame({ agentName: '에디터', agentAge: 32, ag
 function fromBase(o: NewGameOptions, fresh: GameState, seed: number): GameState {
   const { players: _p, teams: _t, rivals: _r, schedule: _s, ...rest } = fresh;
   let s: GameState = { ...structuredClone(o.base!), ...rest };
-  delete (s as { legacy?: unknown }).legacy; delete s.tally; delete s.edits;
+  delete (s as { legacy?: unknown }).legacy; delete s.tally; delete s.edits; delete s.mail;
   if (o.roster) s = applyRosterPatch(s, o.roster, { create: true }).state;
   for (const r of s.rivals) if (r.logo === s.agency.logo) delete (r as { logo?: string }).logo;
   fillRivals(s);

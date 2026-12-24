@@ -1,5 +1,6 @@
 /** 날짜 진행과 처리할 일(inbox). 날짜는 사용자의 명령으로만 진행된다. */
 import type { GameState, InboxItem, Negotiation } from './types';
+import { file } from './mail';
 import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
 import { addDays, addMonth, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
@@ -67,7 +68,9 @@ export const blockers = (s: GameState) => s.inbox.filter((i) => i.blocking);
 
 function expireInbox(s: GameState) {
   const out = s.inbox.filter((i) => i.expires && i.expires < s.date);
-  if (out.length) s.inbox = s.inbox.filter((i) => !out.includes(i));
+  if (!out.length) return;
+  s.inbox = s.inbox.filter((i) => !out.includes(i));
+  for (const i of out) file(s, i, '기한이 지남');
 }
 
 function agentContracts(s: GameState): boolean {
@@ -217,10 +220,12 @@ export function advance(s: GameState, mode: Step): { days: number; msg: string }
 export function resolveInbox(s: GameState, id: string, opt: string): Result {
   const it = s.inbox.find((x) => x.id === id);
   if (!it) return { ok: false, msg: '이미 처리한 항목입니다.' };
-  if (!it.options.some((o) => o.id === opt)) return { ok: false, msg: '선택할 수 없는 항목입니다.' };
-  const done = (msg: string): Result => { s.inbox = s.inbox.filter((x) => x.id !== id); return { ok: true, msg }; };
+  // 처리하는 동안 선택지가 바뀔 수 있으므로 고른 답의 이름을 먼저 적어 둔다
+  const chosen = it.options.find((o) => o.id === opt)?.label;
+  if (!chosen) return { ok: false, msg: '선택할 수 없는 항목입니다.' };
+  const done = (msg: string, how = chosen): Result => { s.inbox = s.inbox.filter((x) => x.id !== id); file(s, it, how, msg === '확인했습니다.' ? '' : msg); return { ok: true, msg }; };
   const p = it.playerId ? s.players[it.playerId] : null;
-  if (it.playerId && (!p || (p.agencyId !== 'me' && it.type !== 'notice'))) return done('더 이상 소속 선수가 아니어서 항목을 정리했습니다.');
+  if (it.playerId && (!p || (p.agencyId !== 'me' && it.type !== 'notice'))) return done('더 이상 소속 선수가 아니어서 항목을 정리했습니다.', '정리');
   switch (it.type) {
     case 'bill': {
       const err = resolveBill(s, it, opt);

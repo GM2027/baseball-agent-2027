@@ -8,6 +8,7 @@ import { ICON } from './Mobile';
 import { goTab, openEditor, requestExit, useGame, useTab, type View } from './store';
 
 const more = {
+  mail: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   money: <path d="M4 7h16v11H4zM4 11h16M15 15h2" />,
   office: <path d="M5 20V5h9v15M14 10h5v10M3 20h18M8 9h3M8 12.500h3M8 16h3" />,
   report: <path d="M5 20h15M7.500 16v-4M12 16V7M16.500 16v-6.500" />,
@@ -26,6 +27,7 @@ interface Row { v: View; tab?: string; also?: string[]; name: string; icon: Reac
 const GROUPS: [string, Row[]][] = [
   ['회사', [
     { v: 'home', tab: 'now', name: '에이전시 현황', icon: ICON.home },
+    { v: 'home', tab: 'mail', name: '수신함', icon: more.mail },
     { v: 'home', tab: 'money', name: '수입·지출', icon: more.money },
     { v: 'home', tab: 'office', name: '사무실', icon: more.office },
     { v: 'home', tab: 'report', name: '연간 보고서', icon: more.report },
@@ -54,7 +56,7 @@ export function Sidebar({ view, badge }: { view: View; badge: (v: View) => numbe
   const g = useGame(), home = useTab('home'), news = useTab('news');
   const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
   const item = (r: Row) => {
-    const n = !r.tab || r.tab === 'now' ? badge(r.v) : 0;
+    const n = !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
     return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{clients(g).length}/{OFFICES[g.agency.office].clients}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
   };
   return (

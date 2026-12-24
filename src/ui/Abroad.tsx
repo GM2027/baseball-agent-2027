@@ -5,7 +5,8 @@ import { abroadStandings, clubLeague, GAMES } from '../engine/abroad';
 import { FULL_NAME, GROUPS, LEAGUES, MAJORS, type MajorId } from '../engine/data/overseas';
 import { fmtDate } from '../engine/util';
 import { lineText, rate3 } from '../engine/stats';
-import { Empty, Panel, PLink, Team } from './parts';
+import { clubLogo } from '../engine/data/teams';
+import { Logo, Empty, Panel, PLink, Team } from './parts';
 import { useGame } from './store';
 
 export function Abroad() {
@@ -15,7 +16,7 @@ export function Abroad() {
   const men = Object.values(g.players).filter((p) => p.status === '해외' && clubLeague(p.overseas!) === k).sort((a, b) => rank(b) - rank(a) || b.ovr - a.ovr);
   const past = (g.osLog ?? []).filter((x) => x.win[k]);
   return <>
-    <div className="row" role="group" aria-label="해외 리그">{MAJORS.map((x) => <button key={x} type="button" className={`btn ${x === k ? 'pri' : ''}`} aria-pressed={x === k} onClick={() => { setK(x); setBack(0); }}>{AREA[x]}</button>)}<span className="sub small"><b>{LEAGUES[k].name}</b> {FULL_NAME[k]}, {GROUPS[k].reduce((n, x) => n + x.ids.length, 0)}개 구단, 팀당 {GAMES[k]}경기</span></div>
+    <div className="row" role="group" aria-label="해외 리그">{MAJORS.map((x) => <button key={x} type="button" className={`btn ${x === k ? 'pri' : ''}`} aria-pressed={x === k} onClick={() => { setK(x); setBack(0); }}>{AREA[x]}</button>)}{clubLogo(k) && <Logo id={k} size={30} />}<span className="sub small"><b>{LEAGUES[k].name}</b> {FULL_NAME[k]}, {GROUPS[k].reduce((n, x) => n + x.ids.length, 0)}개 구단, 팀당 {GAMES[k]}경기</span></div>
     <div className="futs os">{GROUPS[k].map((G) => <Panel key={G.name} title={`${g.year} ${G.name}`} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r">승</th><th className="r">패</th>{jp && <th className="r">무</th>}<th className="r">승률</th><th className="r">승차</th><th className="r hm">득실</th><th className="r hm">연속</th></tr></thead>
       <tbody>{abroadStandings(g, G.ids).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><Team id={t.id} /></td><td className="r">{t.w}</td><td className="r">{t.l}</td>{jp && <td className="r">{t.t}</td>}<td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs - t.ra > 0 ? '+' : ''}{t.rs - t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>)}</div>
     <Panel title={day ? `최근 경기, ${fmtDate(day.d)}` : '최근 경기'} extra={days.length > 1 && <div className="row"><button type="button" className="btn sm" disabled={back >= days.length - 1} onClick={() => setBack(back + 1)}>이전 날</button><button type="button" className="btn sm" disabled={!back} onClick={() => setBack(back - 1)}>다음 날</button></div>}>

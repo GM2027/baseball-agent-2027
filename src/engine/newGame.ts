@@ -25,6 +25,34 @@ export interface NewGameOptions { agentName: string; agentAge: number; agencyNam
   origin?: AgentOrigin; logo?: string; color?: string; region?: string;
   /** 시작할 때 적용할 로스터 패치 */
   roster?: RosterPatch;
+  /** 에디터로 만든 초기 데이터베이스. 없으면 선수를 새로 만든다 */
+  base?: GameState;
+}
+/** 에디터가 여는 기본 데이터베이스. 언제 열어도 같다 */
+export const baseData = () => newGame({ agentName: '에디터', agentAge: 32, agencyName: '내 에이전시', difficulty: 'normal', slot: 0, seed: 2027 });
+
+/** 저장해 둔 데이터베이스의 선수, 구단, 에이전시로 새 커리어를 연다. 원본은 바꾸지 않는다 */
+function fromBase(o: NewGameOptions, fresh: GameState, seed: number): GameState {
+  const { players: _p, teams: _t, rivals: _r, schedule: _s, ...rest } = fresh;
+  let s: GameState = { ...structuredClone(o.base!), ...rest };
+  delete (s as { legacy?: unknown }).legacy; delete s.tally; delete s.edits;
+  if (o.roster) s = applyRosterPatch(s, o.roster, { create: true }).state;
+  for (const r of s.rivals) if (r.logo === s.agency.logo) delete (r as { logo?: string }).logo;
+  fillRivals(s);
+  setClubs(s);
+  s.schedule = makeSchedule(s, START_YEAR);
+  if (o.roster) TEAMS.forEach((t) => setSquad(s, t.id, false));
+  assignFaces(s);
+  ensureLegacy(s, `${seed}`); ensureBase(s); ensureTally(s); ensureNatives(s); ensureMarket(s);
+  for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
+  s.agency.ap = maxAp(s);
+  openingNews(s);
+  return s;
+}
+function openingNews(s: GameState) {
+  const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;
+  addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(START_CASH)}, 소속 선수는 아직 없다.`, { mine: true });
+  addNews(s, '리그', `${START_YEAR}시즌 연봉 협상 막바지`, `등록 선수 ${pros}명 가운데 상당수가 아직 도장을 찍지 않았다. 마감은 1월 31일이다.`);
 }
 
 export function validateNewGame(o: NewGameOptions): string | null {
@@ -55,6 +83,7 @@ export function newGame(o: NewGameOptions): GameState {
     },
     players: {}, teams: {}, rivals: [], schedule: [], post: null, negotiations: [], inbox: [], ads: [], news: [], ledger: [], missions: [], finds: [], cups: [], history: [], honors: [], reports: [], done: {},
   } as unknown as GameState;
+  if (o.base) return fromBase(o, s, seed);
   s.rivals = makeRivals(s);
   fillRivals(s);
   const used = new Set<string>();
@@ -111,8 +140,6 @@ export function newGame(o: NewGameOptions): GameState {
   // 새 게임은 지난해 말 능력치에서 시작한다. 시작 전의 추정 성장을 첫 시즌 성장에 더해 보이지 않게 한다
   for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
   s.agency.ap = maxAp(s);
-  const pros = Object.values(s.players).filter((p) => p.status === '프로' && ageOf(s, p) > 0).length;
-  addNews(s, '에이전시', `${s.agency.name} 개업`, `${s.agent.name} 에이전트가 ${s.agency.region ? s.agency.region + ' ' : ''}${OFFICES[s.agency.office].name}에서 첫발을 내디뎠다. 자본금은 ${won(START_CASH)}, 소속 선수는 아직 없다.`, { mine: true });
-  addNews(s, '리그', `${START_YEAR}시즌 연봉 협상 막바지`, `등록 선수 ${pros}명 가운데 상당수가 아직 도장을 찍지 않았다. 마감은 1월 31일이다.`);
+  openingNews(s);
   return s;
 }

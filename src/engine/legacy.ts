@@ -161,6 +161,8 @@ export function recordSeason(s: GameState) {
   for (const p of clients(s)) { const x = person(s, p.id); if (!x) continue; x.seasons++; x.peak = Math.max(x.peak, p.ovr); x.points = careerPoints(p); }
 }
 
+/** 등번호. 에디터로 정하지 않은 선수는 id로 정한다 */
+export const numberOf = (p: Player) => p.no ?? 1 + Math.floor(hash01(p.id + 'no') * 60);
 export const NUMBER_POINTS = 850, HOF_POINTS = 750, HOF_WAIT = 3;
 /** 은퇴하는 선수. mine은 은퇴할 때 우리 소속이었는지 */
 export function onRetire(s: GameState, p: Player, mine: boolean) {
@@ -173,7 +175,7 @@ export function onRetire(s: GameState, p: Player, mine: boolean) {
   for (const c of p.career) if (c.teamId) by.set(c.teamId, (by.get(c.teamId) ?? 0) + 1);
   const [team, years] = [...by].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
   if (pts < NUMBER_POINTS || years < 6) return;
-  const no = 1 + Math.floor(hash01(p.id + 'no') * 60);
+  const no = numberOf(p);
   p.awards.push(`${s.year} ${teamName(team)} 영구결번`);
   addNews(s, '리그', `${teamName(team)}, ${p.name}의 등번호 ${no}번 영구결번 지정`, `${years}시즌을 함께한 구단의 상징이다.`, { playerId: p.id, mine: !!p.alumni });
   if (p.alumni) add(s.legacy.ids.numbers, p.id);

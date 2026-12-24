@@ -1,4 +1,4 @@
-import type { GameState } from '../types';
+import type { GameState, LeagueRules } from '../types';
 import { INDIE, INDIE_BASE, INDIE_IDS } from './indie';
 import { ABROAD_BASE, LEAGUE_BASE, LEAGUES, OVERSEAS, OVERSEAS_CLUBS } from './overseas';
 
@@ -18,10 +18,13 @@ export const TEAMS: TeamInfo[] = [
   { id: 'GP', name: '광주 팬서스', short: '팬서스', city: '광주', stadium: '광주 팬서스 필드', color: '#e0344a' },
 ];
 export const TEAM: Record<string, TeamInfo> = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
-const BASE = TEAMS.map(({ name, short, stadium }) => ({ name, short, stadium }));
+const BASE = TEAMS.map(({ name, short, stadium, city, color }) => ({ name, short, stadium, city, color }));
 /** 게임의 원래 구단 이름과 구장 */
 export const clubBase = (id: string) => ({ ...BASE[TEAMS.findIndex((t) => t.id === id)] });
-export type ClubNames = Record<string, { name: string; short: string; stadium?: string }>;
+export type ClubNames = Record<string, { name: string; short: string; stadium?: string; city?: string; color?: string }>;
+export const RULES_BASE: Readonly<LeagueRules> = { games: 144, foreign: 3, rounds: 8, faHigh: 8, faCollege: 7, faAgain: 4 };
+/** 지금 여는 게임의 리그 규정 */
+export const RULES: LeagueRules = { ...RULES_BASE };
 const HOME_BASE = { KPB: 'KPB 리그', FUT: '퓨처스리그' };
 /** 국내 리그 이름. KPB는 1군, FUT는 2군 리그 */
 export const HOME = { ...HOME_BASE };
@@ -29,13 +32,14 @@ export const HOME = { ...HOME_BASE };
 export const LEAGUE_NAMES: Record<string, string> = { ...HOME_BASE, ...LEAGUE_BASE };
 let logos: Record<string, string> = {};
 /** 지금 여는 게임의 구단, 리그, 구장 이름과 로고를 쓴다. 비우면 원래대로 돌아간다 */
-export function setClubs(s?: Pick<GameState, 'clubNames' | 'clubLogos' | 'labels'>) {
+export function setClubs(s?: Pick<GameState, 'clubNames' | 'clubLogos' | 'labels' | 'rules'>) {
   const l = s?.labels;
   TEAMS.forEach((t, i) => Object.assign(t, BASE[i], s?.clubNames?.[t.id]));
   OVERSEAS_CLUBS.forEach((c, i) => Object.assign(c, ABROAD_BASE[i], l?.abroad?.[c.id]));
   INDIE_IDS.forEach((id, i) => { INDIE[i] = l?.indie?.[id] ?? INDIE_BASE[i]; });
   for (const L of Object.values(LEAGUES)) L.name = l?.leagues?.[L.id] ?? LEAGUE_BASE[L.id];
   Object.assign(HOME, HOME_BASE, { ...(l?.leagues?.KPB && { KPB: l.leagues.KPB }), ...(l?.leagues?.FUT && { FUT: l.leagues.FUT }) });
+  Object.assign(RULES, RULES_BASE, s?.rules);
   logos = s?.clubLogos ?? {};
 }
 /** 로스터 패치로 바꾼 로고 이미지. 없으면 게임의 원래 로고를 쓴다 */

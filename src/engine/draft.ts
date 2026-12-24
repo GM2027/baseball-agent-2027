@@ -5,7 +5,7 @@
  */
 import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
-import { TEAMS, teamName } from './data/teams';
+import { RULES, TEAMS, teamName } from './data/teams';
 import type { DraftPick, GameState, InboxItem, Player, Position } from './types';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick, rookieFade } from './util';
 import { closeAll, closeYouth, INDIE, stageForm } from './gems';
@@ -16,7 +16,6 @@ import { clubRel } from './relations';
 import { gmOf, remember } from './gm';
 
 export const DRAFT_DAY = '09-13';
-export const DRAFT_ROUNDS = 8;
 const POS: Position[] = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 export const MIN_POS: Record<string, number> = { SP: 9, RP: 11, C: 3, '1B': 2, '2B': 2, '3B': 2, SS: 3, LF: 2, CF: 2, RF: 2 };
 /** 전력을 잴 때 보는 선수 수 */
@@ -50,8 +49,8 @@ const openValue = (p: Player) => p.ovr * 1.15 + (stageForm(p) ?? 0) * 1.6 + (p.s
 export const board = (s: GameState) => draftPool(s).map((p) => ({ p, v: openValue(p) })).sort((a, b) => b.v - a.v).map((x) => x.p);
 const roundOf = (i: number) => Math.floor(i / TEAMS.length) + 1;
 /** 예상 라운드 범위. 지명을 장담하기 어려우면 hi가 9 */
-export const expectAt = (i: number): [number, number] => [roundOf(Math.max(0, i - 6 - i * 0.1)), Math.min(DRAFT_ROUNDS + 1, roundOf(i + 8 + i * 0.12))];
-export const expectText = ([lo, hi]: [number, number]) => (lo > DRAFT_ROUNDS ? '지명 불투명' : hi > DRAFT_ROUNDS ? `${lo}라운드 이후 또는 미지명` : lo === hi ? `${lo}라운드` : `${lo}~${hi}라운드`);
+export const expectAt = (i: number): [number, number] => [roundOf(Math.max(0, i - 6 - i * 0.1)), Math.min(RULES.rounds + 1, roundOf(i + 8 + i * 0.12))];
+export const expectText = ([lo, hi]: [number, number]) => (lo > RULES.rounds ? '지명 불투명' : hi > RULES.rounds ? `${lo}라운드 이후 또는 미지명` : lo === hi ? `${lo}라운드` : `${lo}~${hi}라운드`);
 export interface ClubPlan { id: string; needs: string[]; likes: Player[] }
 /** 구단별 포지션 수요와 관심 선수 */
 export function clubPlans(s: GameState, list = board(s)): ClubPlan[] {
@@ -162,7 +161,7 @@ export function runDraft(s: GameState) {
   const pool = new Set(Object.values(s.players).filter((p) => eligible(p, s.year))), d = depths(s), picks: DraftPick[] = [];
   let mine = 0;
   const form = new Map([...pool].map((p) => [p.id, clamp(stageForm(p) ?? 0, -2, 2)]));
-  for (let r = 1; r <= DRAFT_ROUNDS; r++) {
+  for (let r = 1; r <= RULES.rounds; r++) {
     order.forEach((tid, i) => {
       let best: Player | null = null, bv = -1e9;
       for (const p of pool) {

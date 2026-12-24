@@ -1,5 +1,6 @@
 import type { BatLine, BatRatings, PitLine, PitRatings, Player, Position, Ratings } from './types';
 import { MAX_SALARY, MIN_SALARY } from './data/config';
+import { RULES } from './data/teams';
 import { ageOf, clamp, hash01, isPitcher, tidy } from './util';
 import { era, latestLine, ops } from './stats';
 
@@ -85,7 +86,7 @@ export function targetSalary(s: Clock, p: Player): number {
   return clamp(tidy(old * 0.25 + v * 0.75), Math.max(MIN_SALARY, tidy(old * 0.6)), Math.max(MIN_SALARY * 2, old * 4));
 }
 
-export const faNeed = (p: Player) => (p.hadFa ? 4 : p.college ? 7 : 8);
+export const faNeed = (p: Player) => (p.hadFa ? RULES.faAgain : p.college ? RULES.faCollege : RULES.faHigh);
 export const faLeft = (p: Player) => Math.max(0, faNeed(p) - p.faService);
 
 /** FA 시장에서 기대되는 계약 기간 */

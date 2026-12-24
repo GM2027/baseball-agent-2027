@@ -10,7 +10,7 @@ import { nativesYear } from './foreign';
 import { playAbroad } from './abroad';
 import { optionDay, resolveOption } from './options';
 import { note } from './report';
-import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
+import { closingDay, gamesOf, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
   declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, salaryDeadline, settleSeason, signRookies, winterMarket,
 } from './offseason';
@@ -135,7 +135,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
 
   const openNeg = (pid: string) => openNegotiation(s, pid);
   if (md === '02-01') { TEAMS.forEach((t) => setSquad(s, t.id, false)); addNews(s, '리그', '스프링캠프 시작', '10개 구단이 새 시즌 준비에 들어갔다.'); }
-  if (s.date === openingDay(s)) { TEAMS.forEach((t) => setSquad(s, t.id, true)); addNews(s, '리그', `${s.year} 정규시즌 개막`, '팀당 144경기의 대장정이 시작됐다.'); stop = true; }
+  if (s.date === openingDay(s)) { TEAMS.forEach((t) => setSquad(s, t.id, true)); addNews(s, '리그', `${s.year} 정규시즌 개막`, `팀당 ${gamesOf(s)}경기의 대장정이 시작됐다.`); stop = true; }
   playDay(s);
   dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));

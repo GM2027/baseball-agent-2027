@@ -20,7 +20,7 @@ import { autosaveOn, playIntro, setTheme, themeOf, toast, useApp } from './store
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export interface Draft { agentName: string; origin: AgentOrigin; agencyName: string; logo: string; color: string; region: string; slot: number; roster?: StartRoster }
+export interface Draft { agentName: string; origin: AgentOrigin; agencyName: string; logo: string; color: string; region: string; slot: number; roster?: StartRoster; /** 커스텀 로스터의 저장 키. 빈 문자열이면 기본 로스터, 없으면 가장 최근 것 */ start?: string }
 export const newDraft = (saves: db.SaveMeta[]): Draft => ({
   agentName: '', origin: 'player', agencyName: '', logo: LOGOS[0], color: DEFAULT_COLOR, region: '서울',
   slot: db.SLOTS.find((s) => !saves.some((m) => m.slot === s)) ?? 1,
@@ -50,6 +50,8 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
   const latest = useRef(d);
   useEffect(() => { latest.current = d; }, [d]);
   useEffect(() => { void preloadPrologue(); }, []);
+  const [starts, setStarts] = useState<db.SaveMeta[]>([]), start0 = d.start ?? starts[0]?.key ?? '';
+  useEffect(() => { db.listOf('start').then(setStarts, () => undefined); }, []);
   const set = (p: Partial<Draft>) => { const next = { ...latest.current, ...p }; latest.current = next; setErr(''); setDraft(next); };
   const full = db.SLOTS.every((s) => saves.some((m) => m.slot === s));
   const inSlot = (slot: number) => saves.filter((s) => s.slot === slot).sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0];
@@ -59,7 +61,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
     setBusy(true);
     primeBgm();
     try {
-      const g = newGame(toOptions(d));
+      const g = newGame({ ...toOptions(d), ...(start0 ? { base: await db.load(start0) } : {}) });
       const kind: db.SaveKind = autosaveOn() ? 'auto' : 'manual';
       try {
         // 새 게임을 먼저 저장한 뒤, 같은 슬롯에 남은 이전 게임의 다른 저장을 지운다
@@ -115,7 +117,8 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
           </section>
           <section className="cbox">
             <Head n={4} title="추가 설정" sub="건너뛰어도 됩니다." />
-            <div className="field"><span>로스터 패치</span><div className="row">{d.roster ? <><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.roster.file}, {patchText(d.roster.patch)}</span><button type="button" className="btn" onClick={() => set({ roster: undefined })}>빼기</button></> : <FileButton label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={roster} />}</div></div>
+            <label className="field"><span>시작 로스터</span><select value={start0} onChange={(e) => set({ start: e.target.value })}><option value="">기본 로스터 (선수를 새로 만듭니다)</option>{starts.map((m) => <option key={m.key} value={m.key}>{m.agency}</option>)}</select></label>
+            <div className="field"><span>로스터 ZIP 추가</span><div className="row">{d.roster ? <><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.roster.file}, {patchText(d.roster.patch)}</span><button type="button" className="btn" onClick={() => set({ roster: undefined })}>빼기</button></> : <FileButton label="ZIP 넣기" accept=".zip,application/zip" onFile={roster} />}</div></div>
             <label className="field"><span>{full ? '저장 슬롯 (빈 슬롯이 없습니다)' : '저장 슬롯'}</span><select value={d.slot} onChange={(e) => set({ slot: Number(e.target.value) })}>{db.SLOTS.map((s) => <option key={s} value={s}>슬롯 {s}: {inSlot(s)?.agency ?? '비어 있음'}</option>)}</select></label>
           </section>
         </div>

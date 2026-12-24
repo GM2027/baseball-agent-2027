@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
-import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
+import { onDuty, ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
@@ -34,10 +34,9 @@ import { Rehire } from './Rehire';
 import { RecoButton } from './Reco';
 import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
-import { PlayerEditor } from './Editor';
 import { Indie, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
-import { act, closePlayer, go, shrinkPhoto, toast, useApp, useGame, type CardTab } from './store';
+import { act, closePlayer, go, openEditor, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
   return p.agencyId === 'me' ? g.agency.name : p.agencyId === 'overseas' ? '해외 에이전시' : g.rivals.find((r) => r.id === p.agencyId)?.name ?? '없음';
@@ -49,7 +48,6 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const mine = p?.agencyId === 'me';
   const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
-  const { edit } = useApp(), [editing, setEditing] = useState(false);
   if (!p) return null;
   const before = stintsOf(g, p).reverse(), crest = clubOf(p) ?? indieId(p.indie);
   const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
@@ -58,11 +56,11 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
       <div className="dhead">
         <Portrait p={p} size={64} />
         <div className="grow">
-          <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2><span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
+          <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? <>독립리그 <Indie name={p.indie} /></> : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
-        {crest && (TEAM[crest] || clubLogo(crest)) && <Logo id={crest} size={48} />}{edit && p.status !== '은퇴' && <button className="btn sm" onClick={() => setEditing(true)}>편집</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
+        {crest && (TEAM[crest] || clubLogo(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
@@ -102,6 +100,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {!!p.favTeams.length && <><dt>희망 구단</dt><dd>{p.favKnown ? p.favTeams.map(teamShort).join(', ') : mine ? '면담으로 확인' : '미확인'}</dd></>}
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
+              {p.duty && <><dt>군 복무</dt><dd>{p.duty.until ? `${fmtShort(p.duty.until)} 전역` : '군필'}</dd></>}
               {p.injury && <><dt>부상</dt><dd className="bad">{fmtShort(p.injury.until)} 복귀 예정</dd></>}
             </dl>
           </div>
@@ -113,7 +112,6 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         {tab === 'deal' && (mine ? <Manage p={p} ask={setAsk} /> : <Recruit p={p} />)}
       </div>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
-      {editing && <PlayerEditor p={p} onClose={() => setEditing(false)} />}
     </Modal>
   );
 }

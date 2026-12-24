@@ -275,6 +275,14 @@ export interface Player {
   scout: number;
   favKnown: boolean;
   photo?: string;
+  /** 에디터로 정한 등번호 */
+  no?: number;
+  /** 에디터로 정한 군 복무. until까지는 경기에 나서지 않고 연봉도 받지 않는다 */
+  duty?: { until?: string; done?: true };
+  /** 로스터 ZIP이나 에디터로 직접 넣은 선수 */
+  custom?: true;
+  /** 로스터 ZIP이 바꾸기 전의 이름과 사진. 패치를 새로 적용할 때 되돌린다 */
+  was?: { name: string; nationality: string; hand: string; photo?: string };
   /** 고유 얼굴 이미지 (public/face). 없으면 기본 실루엣 */
   faceId?: string;
   look?: Look;
@@ -317,6 +325,8 @@ export interface TeamState {
   cap: number;
   /** 우리 회사와의 관계 0~100. 없으면 50 */
   rel?: number;
+  /** 에디터로 정한 구단 명성과 육성 능력 0~100. 없으면 50(보통) */
+  fame?: number; grow?: number;
   /** 단장이 기억하는 우리와의 지난 거래. 최근 것이 앞 */
   memo?: { d: string; t: string; v: number }[];
 }
@@ -424,7 +434,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '에디터 조정';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -525,6 +535,9 @@ export interface SeasonSummary {
   expense: number;
 }
 
+/** 국내 리그 규정: 팀당 경기 수, 구단별 외국인 선수, 드래프트 라운드, FA에 필요한 1군 시즌(고졸, 대졸, 재자격) */
+export interface LeagueRules { games: number; foreign: number; rounds: number; faHigh: number; faCollege: number; faAgain: number }
+
 export interface GameState {
   version: number;
   id: string;
@@ -542,7 +555,11 @@ export interface GameState {
   players: Record<string, Player>;
   teams: Record<string, TeamState>;
   /** 로스터 패치로 바꾼 구단 이름 */
-  clubNames?: Record<string, { name: string; short: string; stadium?: string }>;
+  clubNames?: Record<string, { name: string; short: string; stadium?: string; city?: string; color?: string }>;
+  /** 에디터로 바꾼 리그 규정. 바꾸지 않은 것은 없다 */
+  rules?: Partial<LeagueRules>;
+  /** 에디터로 저장한 수정 내역. 최근 것이 앞 */
+  edits?: { at: string; d: string; list: string[] }[];
   /** 로스터 패치로 바꾼 리그, 해외 구단, 독립리그 구단. 바꾸지 않은 것은 없다 */
   labels?: { leagues?: Record<string, string>; abroad?: Record<string, { name: string; short: string; color: string }>; indie?: Record<string, string> };
   /** 로스터 패치로 바꾼 구단 로고. 이미지 데이터이며 바꾸지 않은 구단은 없다 */

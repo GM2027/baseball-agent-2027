@@ -1,18 +1,15 @@
 /** 시작화면, 새 게임, 저장 슬롯, 설정 */
 import { useCallback, useEffect, useState } from 'react';
 import type { Difficulty } from '../engine/types';
-import { DIFF } from '../engine/data/config';
-import { applyRosterPatch, clubText, dropHidden } from '../engine/rosterPatch';
+import { DIFF, VERSION } from '../engine/data/config';
 import { fmtDate, won } from '../engine/util';
 import * as db from '../save/db';
 import { Career, newDraft, type Draft } from './Career';
-import { readPatch, saveForm, TitleRoster } from './RosterZip';
 import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
-import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, setAutosave, setEdit, setTheme, themeOf, toast, useApp, useGame } from './store';
+import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, openEditor, setAutosave, setTheme, themeOf, toast, useApp, useGame } from './store';
 import { setVolume, volumeOf } from './sound';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
-export const VERSION = '1.21.0';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSaves() {
@@ -66,6 +63,15 @@ async function importJson(f: File) {
   } catch (e) { toast(msg(e), 'bad'); }
 }
 
+/** 에디터와 업데이트가 남긴 자동 백업. 게임 안에서는 에디터의 로스터 관리에서도 되돌린다 */
+function Backups() {
+  const [list, set] = useState<db.SaveMeta[]>([]), [ask, setAsk] = useState<Ask | null>(null);
+  useEffect(() => { db.listOf('backup').then((l) => set(l.filter((m) => m.slot > 0)), () => undefined); }, []);
+  if (!list.length) return null;
+  const run = async (m: db.SaveMeta) => { try { const g = await db.load(m.key); openGame(g); replaceGame(g); go('home'); toast('백업한 게임을 열었습니다.', 'ok'); } catch (e) { toast(msg(e), 'bad'); } };
+  return <div><h3 style={{ marginBottom: 4 }}>자동 백업</h3><ul className="items">{list.map((m) => <li key={m.key} className="row"><div className="grow" style={{ flexBasis: 120 }}>{m.agency}, {fmtDate(m.date)}<div className="sub small">슬롯 {m.slot}, {m.note}</div></div><button className="btn sm" onClick={() => void exportSave(m)}>JSON 내보내기</button><button className="btn sm" onClick={() => setAsk({ title: '이 백업을 열까요?', body: `슬롯 ${m.slot}의 자동 저장이 이 백업으로 바뀝니다. 수동 저장은 그대로 남습니다.`, yes: '열기', run: () => void run(m) })}>열기</button></li>)}</ul><Confirm ask={ask} onClose={() => setAsk(null)} /></div>;
+}
+
 /* ---------- 시작화면 ---------- */
 export function Title() {
   const { saves, reload } = useSaves();
@@ -82,6 +88,7 @@ export function Title() {
           {last && <button className="plate gold cont" onClick={() => void loadKey(last.key)}>이어하기<small>{last.agency}, {fmtDate(last.date)}</small></button>}
           <button className="plate gold" disabled={!saves} onClick={() => { setDraft(draft ?? newDraft(saves ?? [])); setOpen('new'); }}>새 게임</button>
           <button className="plate silver" disabled={!saves} onClick={() => setOpen('load')}>불러오기</button>
+          <button className="plate silver" onClick={() => openEditor()}>에디터</button>
           <button className="plate silver" onClick={() => setOpen('set')}>설정</button>
           <a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a>
         </nav>
@@ -94,8 +101,8 @@ export function Title() {
         <div><h3 style={{ marginBottom: 8 }}>자동 저장</h3><AutoSwitch /></div>
         <div><h3 style={{ marginBottom: 8 }}>저장 파일</h3><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} />
           {saves?.length ? <ul className="items" style={{ marginTop: 8 }}>{saves.map((m) => <li key={m.key} className="row"><div className="grow">{m.agency}<div className="sub small">슬롯 {m.slot} {m.kind === 'manual' ? '수동' : '자동'} 저장, {fmtDate(m.date)}</div></div><button className="btn sm" onClick={() => void exportSave(m)}>JSON 내보내기</button></li>)}</ul> : <p className="sub small" style={{ marginTop: 6 }}>저장된 게임이 있으면 여기에서 JSON 파일로 내보낼 수 있습니다.</p>}</div>
-        <div><h3 style={{ marginBottom: 8 }}>로스터 패치</h3><TitleRoster saves={saves ?? []} onNew={(roster) => { setDraft({ ...(draft ?? newDraft(saves ?? [])), roster }); setOpen('new'); }} /></div>
-        <p className="sub small">버전 {VERSION}. 난이도와 LIVE EDITOR는 게임 안의 설정에서 바꿀 수 있습니다.</p></div></Modal>}
+        <Backups />
+        <p className="sub small">버전 {VERSION}. 난이도는 게임 안의 설정에서 바꿀 수 있습니다.</p></div></Modal>}
     </main>
   );
 }
@@ -106,23 +113,10 @@ function SoundSwitch() { useApp(); const [v, set] = useState(volumeOf()); return
 function AutoSwitch() { useApp(); return <label className="row"><input type="checkbox" checked={autosaveOn()} onChange={(e) => setAutosave(e.target.checked)} />행동하거나 날짜를 진행할 때마다 저장</label>; }
 export function Settings() {
   const g = useGame();
-  const { savedAt, saveError, edit } = useApp();
+  const { savedAt, saveError } = useApp();
   const { saves, reload } = useSaves();
   const [ask, setAsk] = useState<Ask | null>(null);
   useEffect(() => { void reload(); }, [savedAt, reload]);
-  const roster = async (f: File) => {
-    try {
-      const file = await readPatch(f);
-      // 비공개 성장 값은 편집 모드에서만 바꿀 수 있다
-      const { patch, hid } = edit ? { patch: file, hid: false } : dropHidden(file);
-      const r = applyRosterPatch(g, patch);
-      setAsk({
-        title: '로스터 패치를 적용할까요?', yes: '적용',
-        body: <><p>{clubText(r) && `${clubText(r)}을 바꾸고 `}선수 {r.updated}명을 수정하고 {r.added}명을 추가합니다.</p>{hid && <p>파일에 든 비공개 성장 값은 LIVE EDITOR를 켠 상태에서만 적용됩니다.</p>}<p className="sub">진행 중인 날짜, 재정, 기록은 유지됩니다. 되돌리려면 적용 전에 수동 저장해 두세요.</p></>,
-        run: () => { replaceGame(r.state); toast(`로스터 패치를 적용했습니다. ${clubText(r) ? `${clubText(r)}, ` : ''}수정 ${r.updated}명, 추가 ${r.added}명`, 'ok'); },
-      });
-    } catch (e) { toast(msg(e), 'bad'); }
-  };
   return (
     <div className="page"><div className="two">
       <Panel title="저장 슬롯" extra={<button className="btn sm pri" onClick={() => void manualSave(g.slot).then(reload)}>슬롯 {g.slot}에 저장</button>} flush>
@@ -134,8 +128,7 @@ export function Settings() {
         <Panel title="난이도"><div className="row" role="group" aria-label="난이도">{(Object.keys(DIFF) as Difficulty[]).map((k) => <button key={k} className={`btn ${g.difficulty === k ? 'pri' : ''}`} aria-pressed={g.difficulty === k} onClick={() => act((s) => { s.difficulty = k; })}>{DIFF[k].label}</button>)}</div><p className="sub small" style={{ marginTop: 6 }}>{DIFF[g.difficulty].desc}</p></Panel>
         <Panel title="자동 저장"><AutoSwitch /><p className={`small ${saveError ? 'bad' : 'sub'}`} style={{ marginTop: 6 }}>{saveError ? `저장 오류: ${saveError}` : savedAt ? `마지막 저장 ${when(savedAt)}` : ''}</p></Panel>
         <Panel title="저장 파일"><p className="sub" style={{ marginBottom: 10 }}>브라우저 데이터를 지우면 저장도 사라집니다. 중요한 게임은 파일로 보관하세요.</p><div className="row"><button className="btn" onClick={() => download(fileName(g.agency.name, g.date), db.toJson(g), 'application/json')}>JSON 내보내기</button><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => setAsk({ title: '저장 파일을 불러올까요?', body: '빈 슬롯에 저장한 뒤 그 게임으로 이동합니다. 현재 게임은 자동 저장에 남습니다.', yes: '불러오기', run: () => void importJson(f) })} /></div></Panel>
-        <Panel title="로스터 패치"><p className="sub" style={{ marginBottom: 10 }}>ZIP 파일로 리그 명칭, 국내·해외·독립리그 구단의 이름과 로고, 구장, 선수 이름, 소속, 능력치, 연봉, 사진을 바꾸거나 선수를 추가합니다. 양식에는 현재 로스터와 작성 방법이 들어 있습니다.</p><div className="row"><FileButton pri label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={(f) => void roster(f)} /><button className="btn" onClick={() => saveForm(g, edit)}>양식 ZIP 내려받기</button></div></Panel>
-        <Panel title="LIVE EDITOR" extra={edit && <span className="tag gold">켜짐</span>}><label className="row"><input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} />편집 모드</label><p className="sub small" style={{ marginTop: 6 }}>켜면 선수 정보 창에 편집 버튼이 나오고, 일반 플레이에서 감춰 둔 성장 수치까지 보고 바꿀 수 있습니다. 게임을 나가면 꺼집니다.</p></Panel>
+        <Panel title="에디터"><p className="sub" style={{ marginBottom: 10 }}>선수, 구단, 리그, 에이전시, 계약을 고치고 로스터 ZIP을 넣거나 내보냅니다. 저장을 승인하기 전에는 커리어가 바뀌지 않습니다.</p><div className="row"><button className="btn pri" onClick={() => openEditor()}>에디터 열기</button><button className="btn" onClick={() => openEditor({ tab: 'roster' })}>로스터 ZIP</button></div></Panel>
         <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>버전 {VERSION}</p><div className="row"><button className="btn" onClick={startTour}>튜토리얼 보기</button><button className="btn" onClick={requestExit}>타이틀 화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
       </div>
     </div><Confirm ask={ask} onClose={() => setAsk(null)} /></div>

@@ -1,19 +1,19 @@
 /** 야구 뉴스 안의 리그 기록 탭 */
 import { useMemo, useState } from 'react';
 import type { FutName, Player } from '../engine/types';
-import { HOME, TEAM, TEAMS, teamName, teamShort } from '../engine/data/teams';
+import { clubLogo, HOME, TEAM, TEAMS, teamName, teamShort } from '../engine/data/teams';
 import { fmtDate, fmtShort, WEEK, weekday } from '../engine/util';
 import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
 import { phase } from '../engine/advance';
 import { standings } from '../engine/season';
 import { DIVISIONS, futColor, futName, futStandings, type Side } from '../engine/futures';
-import { Empty, Panel, PLink, Team, useSort } from './parts';
+import { Logo, Empty, Panel, PLink, Team, useSort } from './parts';
 import { Cup, cupOf } from './Art';
 import { useGame } from './store';
 
 export function Standings() {
   const g = useGame();
-  return <Panel title={`${g.year} ${HOME.KPB} 순위`} extra={<span className="sub small">{phase(g)}</span>} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
+  return <Panel title={`${g.year} ${HOME.KPB} 순위`} extra={<span className="row sub small">{phase(g)}{clubLogo('KPB') && <Logo id="KPB" size={26} />}</span>} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
         <tbody>{standings(g).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><Team id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>;
 }
 /** 퓨처스리그 북부와 남부 순위 */
@@ -45,7 +45,7 @@ export function Leaders() {
   const b = useSort<'avg' | 'hr' | 'rbi' | 'h' | 'sb' | 'ops' | 'pa'>('ops');
   const t = useSort<'era' | 'w' | 'so' | 'sv' | 'hld' | 'outs' | 'whip'>('era', false);
   const rows = Object.values(g.players).flatMap((p) => { const r = year ? p.career.find((c) => c.year === year) : { teamId: p.teamId, bat: p.bat, pit: p.pit }; return r && (!team || r.teamId === team) ? [{ p, teamId: r.teamId, bat: r.bat, pit: r.pit }] : []; });
-  const teamG = year ? 144 : Math.max(1, ...Object.values(g.teams).map((x) => x.w + x.l + x.t));
+  const teamG = year ? Math.max(1, ...(g.history.find((h) => h.year === year)?.standings.map((x) => x.w + x.l + x.t) ?? [144])) : Math.max(1, ...Object.values(g.teams).map((x) => x.w + x.l + x.t));
   const bats = rows.filter((r) => r.bat && (b.key === 'avg' || b.key === 'ops' ? r.bat.pa >= teamG * 3.1 : r.bat.pa > 0));
   const pits = rows.filter((r) => r.pit && (t.key === 'era' || t.key === 'whip' ? r.pit.outs >= teamG * 3 : r.pit.bf > 0));
   const bv = (r: (typeof rows)[number]) => (b.key === 'avg' ? avg(r.bat!) : b.key === 'ops' ? ops(r.bat!) : r.bat![b.key]);

@@ -2,14 +2,14 @@
 import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
-import { teamName, TEAMS } from './data/teams';
+import { RULES, teamName, TEAMS } from './data/teams';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
 import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { summarize } from './finance';
 import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
 import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
-import { standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
+import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
@@ -23,7 +23,9 @@ import { MIN_POS, toFree } from './draft';
 import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
 
-const SERVICE_DAYS = 145;
+/** 144경기 기준의 값을 올해 경기 수에 맞춘다 */
+const per = (s: GameState, n: number) => Math.round((n * gamesOf(s)) / 144);
+const serviceDays = (s: GameState) => per(s, 145);
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
 
 /* ---------- 11월 1일: 시상과 시즌 결산 ---------- */
@@ -33,8 +35,8 @@ export function settleSeason(s: GameState) {
   const list = pros(s);
   const bats = list.filter((p) => p.bat && p.bat.pa > 0);
   const pits = list.filter((p) => p.pit && p.pit.bf > 0);
-  const qb = bats.filter((p) => p.bat!.pa >= 446);
-  const qp = pits.filter((p) => p.pit!.outs >= 432);
+  const qb = bats.filter((p) => p.bat!.pa >= per(s, 446));
+  const qp = pits.filter((p) => p.pit!.outs >= per(s, 432));
   const awards: SeasonSummary['awards'] = [];
   const give = (name: string, p: Player | undefined, note: string, rep = 1.2) => {
     if (!p) return;
@@ -87,7 +89,7 @@ export function settleSeason(s: GameState) {
         ...(p.bat ? { bat: p.bat } : {}), ...(p.pit ? { pit: p.pit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
       });
       storySeason(s, p);
-      if (p.regDays >= SERVICE_DAYS) { p.service++; p.faService++; }
+      if (p.regDays >= serviceDays(s)) { p.service++; p.faService++; }
     }
     p.seasonAwards = []; p.regDays = 0; p.form = 0;
     delete p.bat; delete p.pit; delete p.minorBat; delete p.minorPit;
@@ -101,8 +103,8 @@ export function settleSeason(s: GameState) {
 
 function checkGoal(s: GameState, p: Player, champion: string) {
   if (p.goalDone) return;
-  const hit = p.goal === '1군 정착' ? p.regDays >= SERVICE_DAYS
-    : p.goal === '주전 확보' ? (p.bat?.pa ?? 0) >= 446 || (p.pit?.outs ?? 0) >= (p.pos === 'SP' ? 360 : 165)
+  const hit = p.goal === '1군 정착' ? p.regDays >= serviceDays(s)
+    : p.goal === '주전 확보' ? (p.bat?.pa ?? 0) >= per(s, 446) || (p.pit?.outs ?? 0) >= per(s, p.pos === 'SP' ? 360 : 165)
       : p.goal === '개인 타이틀' ? p.seasonAwards.length > 0
         : p.goal === '우승' ? p.teamId === champion : false;
   if (!hit) return;
@@ -133,6 +135,11 @@ export function refuseRookie(s: GameState, p: Player) {
 }
 
 /* ---------- 11월 6일: 은퇴와 방출 ---------- */
+export function endCareer(p: Player) {
+  p.status = '은퇴'; p.teamId = null; p.contract = null; p.nextContract = null; p.agencyId = null; p.agent = null; p.injury = null;
+  for (const c of p.career) { delete c.minorBat; delete c.minorPit; }
+  delete p.faMarket; delete p.recent; delete p.indie;
+}
 export function retireAndRelease(s: GameState) {
   if (s.done[`retire:${s.year}`]) return;
   s.done[`retire:${s.year}`] = true;
@@ -159,9 +166,7 @@ export function retireAndRelease(s: GameState) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
       onRetire(s, p, mine);
       if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); note(s, 'retired', p, `${age}세`); leave(s, p, '은퇴'); }
-      p.status = '은퇴'; p.teamId = null; p.contract = null; p.nextContract = null; p.agencyId = null; p.agent = null; p.injury = null;
-      for (const c of p.career) { delete c.minorBat; delete c.minorPit; }
-      delete p.faMarket; delete p.recent; delete p.indie;
+      endCareer(p);
     } else delete s.players[p.id];
   }
   hallOfFame(s);
@@ -279,8 +284,9 @@ export function addForeigners(s: GameState) {
     const cur = pros(s).filter((p) => p.teamId === t.id && p.nationality !== '대한민국');
     const sp = cur.filter(isPitcher).length;
     const want: Position[] = [];
-    for (let i = sp; i < 2; i++) want.push('SP');
-    if (cur.length - sp < 1) want.push(pick(s, ['1B', 'LF', 'RF', '3B'] as Position[]));
+    const arms = Math.min(2, Math.ceil((RULES.foreign * 2) / 3));
+    for (let i = sp; i < arms; i++) want.push('SP');
+    for (let i = cur.length - sp; i < RULES.foreign - arms; i++) want.push(pick(s, ['1B', 'LF', 'RF', '3B'] as Position[]));
     for (const pos of want) { const p = makeForeigner(s, t.id, pos, s.date); s.players[p.id] = p; }
   }
 }

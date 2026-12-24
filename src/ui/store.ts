@@ -6,9 +6,10 @@ import { play, soundOf } from './sound';
 import { setClubs } from '../engine/data/teams';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
-interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean; /** 튜토리얼 단계. 저장하지 않는다 */ tour: number | null; /** LIVE EDITOR. 기억하지 않으며 게임을 나가면 꺼진다 */ edit: boolean }
+interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean; /** 튜토리얼 단계. 저장하지 않는다 */ tour: number | null; /** 열려 있는 에디터 */ editor: EditorAt | null }
+export interface EditorAt { tab?: 'player' | 'roster'; id?: string }
 
-let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null, leaving: false, tour: null, edit: false };
+let state: AppState = { game: null, toasts: [], savedAt: null, saveError: null, intro: null, leaving: false, tour: null, editor: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<AppState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -94,9 +95,11 @@ export function enterIntro() {
 }
 export const endIntro = () => set({ intro: null, tour: state.game ? 0 : null });
 export const setTour = (tour: number | null) => set({ tour });
-export const setEdit = (edit: boolean) => set({ edit });
+/** 게임 안에서 열면 현재 커리어를, 시작 화면에서 열면 초기 데이터베이스를 고친다 */
+export const openEditor = (at: EditorAt = {}) => { if (state.game) closePlayer(); set({ editor: at }); };
+export const closeEditor = () => { setClubs(state.game ?? undefined); set({ editor: null }); };
 export const startTour = () => { go('home'); setTour(0); };
-export function openGame(g: GameState) { setClubs(g); dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null, tour: null, edit: false }); }
+export function openGame(g: GameState) { setClubs(g); dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null, tour: null, editor: null }); }
 /** 시작화면으로 나간다. 자동 저장이 켜져 있으면 저장이 끝난 뒤에 나가고, 실패하면 게임에 남는다(force 제외). */
 export async function exitGame(force = false) {
   clearTimeout(timer);
@@ -110,7 +113,7 @@ export async function exitGame(force = false) {
   }
   setClubs();
   dirty = false;
-  set({ game: null, leaving: false, tour: null, edit: false });
+  set({ game: null, leaving: false, tour: null, editor: null });
   go('home');
 }
 /** 저장되지 않은 진행이 있으면 먼저 묻는다 */

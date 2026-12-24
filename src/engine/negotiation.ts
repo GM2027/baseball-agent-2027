@@ -98,6 +98,8 @@ export function clubFit(s: GameState, p: Player, teamId: string): { score: numbe
   if (role === '주전') reasons.push('주전 자리'); else if (role === '백업' || role === '육성') reasons.push('적은 출전 기회');
   if (rank !== null && rank <= 3) { score += 4 * big; reasons.push('우승을 노리는 팀'); } else if (rank !== null && rank >= 9) { score -= 3 * big; reasons.push('약한 전력'); }
   if (!p.favTeams.includes(teamId) && p.favTeams.some((t) => AREA[t] === AREA[teamId])) { score += 3; reasons.push('바라던 지역'); }
+  const fame = s.teams[teamId]?.fame ?? 50;
+  if (fame !== 50) { score += (fame - 50) * 0.12; if (fame >= 70) reasons.push('명문 구단'); }
   return { score, reasons };
 }
 /** 비교 화면에 보여 줄 선호도 */

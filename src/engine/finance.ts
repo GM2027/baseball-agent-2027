@@ -1,7 +1,7 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
 import { CARE_COST, DIFF, GROW_GRANT, OFFICES } from './data/config';
 import { careFactor, rentFactor } from './founding';
-import { addNews, addReputation, addTrust, clients, nextId, won } from './util';
+import { addNews, addReputation, addTrust, clients, nextId, onDuty, won } from './util';
 
 /**
  * 모든 현금 변동은 이 함수만 거친다.
@@ -27,7 +27,7 @@ export function installment(salary: number, feePct: number, idx: number): number
 }
 export const isPayday = (date: string) => { const m = Number(date.slice(5, 7)); return date.endsWith('-05') && m >= 2 && m <= 11; };
 export const isPaid = (s: GameState, p: Player) =>
-  (p.status === '프로' || p.status === '해외') && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+  (p.status === '프로' || p.status === '해외') && !(p.duty && onDuty(s, p)) && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
 export function payCommissions(s: GameState) {
   const idx = Number(s.date.slice(5, 7)) - 1;

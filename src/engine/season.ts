@@ -1,7 +1,7 @@
 /** 일정, 1·2군 운영, 성장, 포스트시즌 */
 import type { BatRatings, GameResult, GameState, PitRatings, Player, PostSeries, Position } from './types';
 import { FIRST_SQUAD } from './data/config';
-import { TEAMS, teamName, teamShort } from './data/teams';
+import { RULES, TEAMS, teamName, teamShort } from './data/teams';
 import { addDays, addNews, addTrust, ageOf, chance, clamp, clubOf, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
 import { calcOvr, perfOvr } from './value';
@@ -9,6 +9,10 @@ import { endFutures, playFutures } from './futures';
 import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
 
 /* ---------- 정규시즌 일정: 팀당 144경기, 상대별 16경기 ---------- */
+/** 경기 수는 27경기 단위로 바꿀 수 있다. 상대마다 같은 수로 만난다 */
+export const GAME_COUNTS = [90, 117, 144];
+/** 올해 일정에서 센 팀당 경기 수 */
+export const gamesOf = (s: GameState) => (s.schedule.length ? Math.round(s.schedule.length / 5) : 144);
 export function makeSchedule(s: GameState, year: number): GameResult[] {
   const ids = shuffle(s, TEAMS.map((t) => t.id));
   const rounds: [string, string][][] = [];
@@ -27,7 +31,7 @@ export function makeSchedule(s: GameState, year: number): GameResult[] {
     }
   };
   let rest = false;
-  for (let k = 0; k < 45; k++) {
+  for (let k = 0; k < (RULES.games - 9) / 3; k++) {
     // 7월 둘째 주말은 올스타 휴식기
     if (!rest && d >= `${year}-07-09` && weekday(d) === 5) { d = addDays(d, 4); rest = true; }
     for (let g = 0; g < 3; g++) put(addDays(d, g), k % 9, Math.floor(k / 9) % 2 === 1);
@@ -84,6 +88,7 @@ export function injure(s: GameState, p: Player) {
 }
 export function recover(s: GameState) {
   for (const p of Object.values(s.players)) {
+    if (p.duty?.until && p.duty.until <= s.date) { p.duty = { done: true }; if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, 군 복무를 마치고 복귀`, '훈련과 경기 출전이 가능한 상태로 돌아왔다.', { playerId: p.id }); }
     if (!p.injury || p.injury.until > s.date) continue;
     const care = p.injuries[0]?.care, long = (p.injuries[0]?.days ?? 0) >= 150;
     if (long) {
@@ -181,7 +186,7 @@ export function monthlyGrowth(s: GameState) {
       const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
       // 어린 선수는 2군에서도 자라지만, 24세부터는 1군 경험이 필요하다
       const chanceF = p.status !== '프로' ? 1 : p.squad === '1군' ? 1.1 : age <= 23 ? 1 : 0.8;
-      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * range(s, 0.3, 1.7);
+      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
     } else if (age >= 32) {
       delta = -(age - 31) * 0.065 * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1) * (p.injury ? 1.2 : 1) * (2 - play) * range(s, 0, 2);
     }

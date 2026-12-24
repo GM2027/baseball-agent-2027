@@ -1,6 +1,6 @@
 /** 타석 단위 경기 시뮬레이션. 모든 기록은 여기서 한 번만 누적된다. */
 import type { BatLine, BatRatings, GameResult, GameState, PitLine, PitRatings, Player, Position } from './types';
-import { chance, clamp, diffDays, isPitcher, pick, rnd, range } from './util';
+import { onDuty, chance, clamp, diffDays, isPitcher, pick, rnd, range } from './util';
 import { emptyBat, emptyPit, ip } from './stats';
 
 const AVG = 63;
@@ -28,7 +28,7 @@ const GROUP: Record<string, Position[]> = { C: ['C'], IF: ['1B', '2B', '3B', 'SS
 export const groupOf = (pos: Position) => (GROUP.C.includes(pos) ? 'C' : GROUP.IF.includes(pos) ? 'IF' : GROUP.OF.includes(pos) ? 'OF' : pos);
 
 export const canPlay = (s: { date: string; year: number }, p: Player) =>
-  p.status === '프로' && !p.injury && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+  p.status === '프로' && !p.injury && !(p.duty && onDuty(s, p)) && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
 /** 기용 평가: 능력 + 컨디션 + 구단 면담으로 얻은 가산 */
 export const usage = (s: { date: string }, p: Player) => p.ovr + p.form + (p.favorUntil && p.favorUntil >= s.date ? 5 : 0);

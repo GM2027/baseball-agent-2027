@@ -5,7 +5,7 @@ import { GRADES } from '../engine/legacy';
 import { clients } from '../engine/util';
 import { AgencyLogo } from './Brand';
 import { ICON } from './Mobile';
-import { goTab, requestExit, useGame, useTab, type View } from './store';
+import { goTab, openEditor, requestExit, useGame, useTab, type View } from './store';
 
 const more = {
   money: <path d="M4 7h16v11H4zM4 11h16M15 15h2" />,
@@ -18,6 +18,7 @@ const more = {
   games: <path d="M5 6h14v14H5zM5 10.500h14M9 3.500v4M15 3.500v4" />,
   draft: <path d="M9 5h9v15H6V5h3M9 3.500h6v3H9zM9 12l2 2 4-4" />,
   school: <path d="m3 9 9-4 9 4-9 4zM7 11v5c3 2.200 7 2.200 10 0v-5M21 9v5" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
   exit: <path d="M13 4H6v16h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" />,
 };
 /** also는 메뉴에 따로 없지만 이 줄에 속하는 탭 */
@@ -61,7 +62,7 @@ export function Sidebar({ view, badge }: { view: View; badge: (v: View) => numbe
       <div className="brand">BASEBALL AGENT <span>2027</span></div>
       <button className="mybrand" onClick={() => goTab('home', 'now')}><AgencyLogo a={g.agency} size={38} /><span><b>{g.agency.name}</b><small>{GRADES[g.legacy.grade].name}</small></span></button>
       <div className="navs">{GROUPS.map(([name, rows]) => <div className="navg" role="group" aria-label={name} key={name}><h2>{name}</h2>{rows.map(item)}</div>)}</div>
-      <div className="foot">{item({ v: 'settings', name: '설정', icon: ICON.settings })}<button className="nav" onClick={requestExit}><Svg>{more.exit}</Svg><span className="grow">타이틀 화면으로</span></button></div>
+      <div className="foot"><button className="nav" onClick={() => openEditor()}><Svg>{more.edit}</Svg><span className="grow">에디터</span></button>{item({ v: 'settings', name: '설정', icon: ICON.settings })}<button className="nav" onClick={requestExit}><Svg>{more.exit}</Svg><span className="grow">타이틀 화면으로</span></button></div>
     </nav>
   );
 }

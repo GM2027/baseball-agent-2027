@@ -4,8 +4,9 @@ import type { Cup, DraftPick } from '../engine/types';
 import { teamName } from '../engine/data/teams';
 import { ageOf, fmtShort } from '../engine/util';
 import { stageText } from '../engine/gems';
-import { board, clubPlans, DRAFT_DAY, DRAFT_ROUNDS, draftScore, expectAt, expectText } from '../engine/draft';
+import { board, clubPlans, DRAFT_DAY, draftScore, expectAt, expectText } from '../engine/draft';
 import { CUPS, ROUND } from '../engine/cups';
+import { RULES } from '../engine/data/teams';
 import { Indie, Empty, Logo, Modal, Panel, PLink, Team } from './parts';
 import { Portrait } from './Portrait';
 import { RecoButton } from './Reco';
@@ -22,7 +23,7 @@ export function DraftInfo() {
     {before && <Before />}
     {!before && !done && <Panel title="신인 드래프트"><p className="sub">올해 드래프트는 이미 끝났습니다. 내년부터 지명 과정과 결과를 볼 수 있습니다.</p></Panel>}
     {g.draft && <>
-      <Panel title={`${g.draft.year} 신인 드래프트 결과`} extra={<div className="row"><select aria-label="라운드" style={{ width: 'auto' }} value={tab} onChange={(e) => setTab(Number(e.target.value))}>{Array.from({ length: DRAFT_ROUNDS }, (_, i) => <option key={i} value={i + 1}>{i + 1}라운드</option>)}</select>{done && <button className="btn sm" onClick={() => setAgain(true)}>발표 다시 보기</button>}</div>} flush>
+      <Panel title={`${g.draft.year} 신인 드래프트 결과`} extra={<div className="row"><select aria-label="라운드" style={{ width: 'auto' }} value={tab} onChange={(e) => setTab(Number(e.target.value))}>{Array.from({ length: RULES.rounds }, (_, i) => <option key={i} value={i + 1}>{i + 1}라운드</option>)}</select>{done && <button className="btn sm" onClick={() => setAgain(true)}>발표 다시 보기</button>}</div>} flush>
         <table className="dr-list"><tbody>{g.draft.picks.filter((x) => x.r === tab).map((x) => <tr key={x.id} className={x.by === 'me' ? 'me' : ''}><td className="r">{x.n}</td><td><Team id={x.t} /></td><td>{g.players[x.id] ? <PLink p={g.players[x.id]} /> : x.name} <span className="sub small">{x.pos}</span><div className="sub small">{x.from}{x.early && ', 얼리 드래프트'}</div></td><td className="r">{x.ovr}</td><td className="r hm">{mark(x)}</td></tr>)}</tbody></table></Panel>
       <div className="two"><Mine /><Panel title="에이전시별 드래프트 실적" flush>{draftScore(g).length ? <table><thead><tr><th>에이전시</th><th className="r">지명</th><th className="r">1라운드</th><th className="r">최고 순번</th></tr></thead><tbody>{draftScore(g).slice(0, 10).map((x) => <tr key={x.id} className={x.id === 'me' ? 'me' : ''}><td>{x.name}</td><td className="r">{x.n}명</td><td className="r">{x.first || '-'}</td><td className="r">{x.best.r}라운드 {x.best.n}순위</td></tr>)}</tbody></table> : <Empty>에이전시와 계약한 지명 선수가 없습니다.</Empty>}</Panel></div></>}
     {again && <Show onClose={() => setAgain(false)} />}
@@ -62,7 +63,7 @@ function Show({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (end) return; const t = setTimeout(() => setI(i + 1), first ? 4200 : me ? 3600 : x.r === 1 ? 1500 : x.r <= 3 ? 650 : 280); return () => clearTimeout(t); }, [i, end]); // eslint-disable-line
   useEffect(() => { if (!end) play(me ? 'pick' : 'tick'); }, [i]); // eslint-disable-line
   const jump = () => { const n = list.findIndex((y, k) => k > i && y.r > x.r); setI(n < 0 ? list.length : n); };
-  const r = end ? DRAFT_ROUNDS : x.r, mine = list.filter((y) => y.by === 'me'), here = list.filter((y, k) => y.r === r && (end || k <= i));
+  const r = end ? RULES.rounds : x.r, mine = list.filter((y) => y.by === 'me'), here = list.filter((y, k) => y.r === r && (end || k <= i));
   return <Modal label={`${g.draft!.year} 신인 드래프트`} onClose={onClose}>
     <div className="dhead"><div className="grow"><h2 style={{ fontSize: 19 }}>{g.draft!.year} 신인 드래프트</h2><span className="sub small">{end ? '모든 지명이 끝났습니다' : `${x.r}라운드 ${x.n}순위 지명 중`}</span></div><button className="btn sm" onClick={onClose}>닫기</button></div>
     <div className="dbody">

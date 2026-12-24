@@ -1,4 +1,4 @@
-import { Component, StrictMode, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './ui/styles.css';
 import './ui/mobile.css';
@@ -19,6 +19,8 @@ import { SeasonAwards } from './ui/Annual';
 import { Tour } from './ui/Tour';
 import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
 
+/** 에디터는 열 때 내려받는다 */
+const Editor = lazy(() => import('./ui/Editor').then((m) => ({ default: m.Editor })));
 /** 휴대폰 아래쪽 막대의 메뉴. PC는 ui/Sidebar.tsx */
 const MENU: [View, string][] = [['home', '에이전시'], ['clients', '선수'], ['scout', '발굴'], ['nego', '협상'], ['news', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
@@ -81,5 +83,5 @@ class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
     return this.state.err ? <div className="page"><h1>화면을 표시하지 못했습니다</h1><p className="sub">{this.state.err.message}</p><p>저장된 게임은 그대로 있습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => { location.hash = '/home'; location.reload(); }}>다시 시작</button></div> : this.props.children;
   }
 }
-const App = () => { const { game, intro } = useApp(); return <>{game ? <Shell /> : <Title />}{intro && <Intro g={intro} />}<Toasts /></>; };
+const App = () => { const { game, intro, editor } = useApp(); return <>{game ? <Shell /> : <Title />}{editor && <Suspense fallback={null}><Editor at={editor} /></Suspense>}{intro && <Intro g={intro} />}<Toasts /></>; };
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>);

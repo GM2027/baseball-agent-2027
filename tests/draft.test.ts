@@ -3,7 +3,8 @@ import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
 import type { GameState, Player } from '../src/engine/types';
 import { nextDay, resolveInbox } from '../src/engine/advance';
-import { board, clubPlans, DRAFT_ROUNDS, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
+import { board, clubPlans, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
+import { RULES_BASE } from '../src/engine/data/teams';
 import { recruitFactors, wishes } from '../src/engine/recruiting';
 import { activeNeg, openNegotiation } from '../src/engine/negotiation';
 import { bodyOf, pitchOf } from '../src/engine/profile';
@@ -46,7 +47,7 @@ test('드래프트: 공개 정보로만 예상하고, 지명은 80명이며, 다
   const me = sign(s, list[0]);
   until(s, '2027-09-07'); expect(s.inbox.length + s.news.length).toBeGreaterThan(0);
   until(s, '2027-09-13');
-  const D = s.draft!; expect([D.year, D.picks.length, D.seen]).toEqual([2027, DRAFT_ROUNDS * 10, undefined]);
+  const D = s.draft!; expect([D.year, D.picks.length, D.seen]).toEqual([2027, RULES_BASE.rounds * 10, undefined]);
   expect(new Set(D.picks.map((x) => x.id)).size).toBe(80);
   expect(D.picks.every((x) => s.players[x.id]?.draft?.teamId === x.t && s.players[x.id].draft!.round === x.r)).toBe(true);
   expect(draftScore(s).reduce((n, x) => n + x.n, 0)).toBe(D.picks.filter((x) => x.by).length);

@@ -7,7 +7,7 @@ import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
 import { onDuty, ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, potOf, ratingKeys } from '../engine/value';
-import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
+import { avg, careerTotal, era, ip, ops, rate3, sumLines, whip } from '../engine/stats';
 import { recentLine } from '../engine/recent';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
@@ -45,6 +45,7 @@ import { contractName, kindName, negoName } from '../engine/dealName';
 import { AbroadMark, Nat } from './Flag';
 import { jobless } from '../engine/rehire';
 import { Rehire } from './Rehire';
+import { HomeDesk, HomeInfo } from './Homecoming';
 import { RecoButton } from './Reco';
 import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
@@ -112,7 +113,6 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
-              {p.homeTeam && <><dt>국내 원소속</dt><dd>{teamName(p.homeTeam)}</dd></>}
               {p.status === '해외' && p.adapt && !isNative(p) && <><dt>현지 적응</dt><dd>{adaptText(p.adapt.v)} <span className="num sub small">{Math.round(p.adapt.v)}</span></dd></>}
               {isNative(p) ? <><dt>활동 리그</dt><dd>{leagueOf(p.overseas)?.name ?? '없음'}</dd></> : <><dt>1군 경력</dt><dd>{p.service}시즌</dd></>}
               <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
@@ -127,6 +127,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
           </div>
         )}
         {tab === 'info' && !!needsOf(g, p).length && <div><h3>요구 조건</h3><NeedList p={p} list={mine ? nowNeeds(g, p) : needsOf(g, p)} /><p className="sub small">나이, 계약, 부상, 결혼 같은 상황에 따라 달라집니다.{mine && ' 채워 주면 신뢰도가 오르고, 필수 조건을 놓치면 떨어집니다.'} 출전 기회와 주전 자리는 구단이 정하므로 보장할 수 없습니다.</p></div>}
+        {tab === 'info' && <HomeInfo p={p} />}
         {tab === 'info' && <Abroad p={p} />}
         {tab === 'info' && (p.status === '프로' || p.status === '해외' || p.status === '무소속') && <Market key={p.id} p={p} />}
         {tab === 'record' && <Records p={p} />}
@@ -161,7 +162,7 @@ function Bond({ p }: { p: Player }) {
 function Story({ p }: { p: Player }) {
   const g = useGame(), a = arcOf(g, p), list = timelineOf(g, p);
   if (!a && !list.length) return null;
-  return <div><h3>커리어 타임라인</h3>{a && <p style={{ margin: '4px 0' }}><span className="tag gold">{a.name}</span> {a.text}</p>}<ol className="lg-time" style={{ padding: '6px 0' }}>{list.map((x, i) => <li key={i}><span className="num sub">{x.date.slice(0, 7).replace('-', '.')}</span><span>{x.text}</span></li>)}</ol></div>;
+  return <section><h3>커리어 타임라인</h3>{a && <p style={{ margin: '4px 0' }}><span className="tag gold">{a.name}</span> {a.text}</p>}<ol className="lg-time" style={{ padding: '6px 0' }}>{list.map((x, i) => <li key={i}><span className="num sub">{x.date.slice(0, 7).replace('-', '.')}</span><span>{x.text}</span></li>)}</ol></section>;
 }
 function Ads({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame(), list = [...adsOf(g, p.id)].reverse();
@@ -171,58 +172,76 @@ function Ads({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
 
 /** 1.41.1까지 2군 투수의 승패와 세이브는 기록하지 않았다. 없는 기록을 0으로 보이지 않게 한다 */
 const unkept = (l: PitLine, lo?: boolean) => !!lo && l.g >= 5 && !(l.w + l.l + l.sv + l.hld);
-const pitCells = (l: PitLine, lo?: boolean) => [l.g, ...(unkept(l, lo) ? ['-', '-', '-', '-'] : [l.w, l.l, l.sv, l.hld]), ip(l.outs), l.so, l.bb, era(l).toFixed(2), whip(l).toFixed(2)];
-const batCells = (l: BatLine) => [l.g, l.pa, l.h, l.hr, l.rbi, l.r, l.sb, l.bb, l.so, rate3(avg(l)), rate3(ops(l))];
-/** 가장 최근 시즌의 핵심 성적을 크게 보여 준다 */
+type Line = BatLine | PitLine;
+type Level = '1군' | '2군' | '해외' | '하부리그' | '포스트시즌';
+interface RecRow { key: string; y: number; at: Level; now?: boolean; team: string | null; line: Line; ovr?: number }
+/** 시즌 표의 칸. main은 휴대폰에서 늘 보이는 칸, best는 1군 최고 시즌을 금색으로 표시하는 칸 */
+interface Col { l: string; v: (x: Line, no: boolean) => string | number; main?: boolean; best?: 1 | -1; n?: (x: Line) => number }
+const B = (x: Line) => x as BatLine, P = (x: Line) => x as PitLine;
+const BAT_COLS: Col[] = [
+  { l: '경기', v: (x) => x.g, main: true }, { l: '타석', v: (x) => B(x).pa }, { l: '타율', v: (x) => rate3(avg(B(x))), main: true, best: 1, n: (x) => avg(B(x)) }, { l: '안타', v: (x) => x.h }, { l: '홈런', v: (x) => x.hr, main: true, best: 1, n: (x) => x.hr },
+  { l: '타점', v: (x) => B(x).rbi, main: true, best: 1, n: (x) => B(x).rbi }, { l: '득점', v: (x) => x.r }, { l: '도루', v: (x) => B(x).sb }, { l: '볼넷', v: (x) => x.bb }, { l: '삼진', v: (x) => x.so }, { l: 'OPS', v: (x) => rate3(ops(B(x))), main: true, best: 1, n: (x) => ops(B(x)) },
+];
+/** 불펜 투수는 승패 대신 세이브와 홀드를 앞세운다 */
+const pitCols = (pen: boolean): Col[] => [
+  { l: '경기', v: (x) => x.g }, { l: 'ERA', v: (x) => era(P(x)).toFixed(2), main: true, best: -1, n: (x) => era(P(x)) }, { l: '승', v: (x, no) => (no ? '-' : P(x).w), main: !pen, best: pen ? undefined : 1, n: (x) => P(x).w }, { l: '패', v: (x, no) => (no ? '-' : P(x).l), main: !pen },
+  { l: '세이브', v: (x, no) => (no ? '-' : P(x).sv), main: pen, best: pen ? 1 : undefined, n: (x) => P(x).sv }, { l: '홀드', v: (x, no) => (no ? '-' : P(x).hld), main: pen, best: pen ? 1 : undefined, n: (x) => P(x).hld }, { l: '이닝', v: (x) => ip(P(x).outs), main: true }, { l: '탈삼진', v: (x) => x.so, main: true, best: 1, n: (x) => x.so }, { l: '볼넷', v: (x) => x.bb }, { l: 'WHIP', v: (x) => whip(P(x)).toFixed(2) },
+];
+/** 가장 최근 시즌의 핵심 성적. 1군이면 통산 기록을 함께 적는다 */
 function Latest({ p }: { p: Player }) {
   const g = useGame(), r = recentLine(g, p);
   if (!r) return null;
-  const l = r.pit, b = r.bat, facts: [string, string | number][] = l ? [['평균자책점', era(l).toFixed(2)], ...(unkept(l, r.at !== '1군') ? [] : [['승패', `${l.w}승 ${l.l}패`] as [string, string]]), ...(l.sv ? [['세이브', l.sv] as [string, number]] : []), ...(l.hld ? [['홀드', l.hld] as [string, number]] : []), ['이닝', ip(l.outs)], ['탈삼진', l.so], ['WHIP', whip(l).toFixed(2)]]
-    : [['타율', rate3(avg(b!))], ['홈런', b!.hr], ['타점', b!.rbi], ['안타', b!.h], ['도루', b!.sb], ['OPS', rate3(ops(b!))]];
-  return <section className="recs"><div className="hd"><h3>{r.y === g.year ? '올해 성적' : `${r.y}년 성적`}</h3><span className="tag gold">{r.at}</span><span className="sub small">{(l ?? b)!.g}경기 출전</span></div><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+  const l = r.pit, b = r.bat, all = careerTotal(p), more = r.at === '1군' && p.career.filter((c) => c.bat || c.pit).length + (p.bat || p.pit ? 1 : 0) > 1, T = more && all.pit, C = more && all.bat;
+  const big: [string, string, string | false | undefined][] = l ? [['평균자책점', era(l).toFixed(2), T && era(T).toFixed(2)], ['WHIP', whip(l).toFixed(2), T && whip(T).toFixed(2)]] : [['타율', rate3(avg(b!)), C && rate3(avg(C))], ['OPS', rate3(ops(b!)), C && rate3(ops(C))]];
+  const facts: [string, string | number][] = l ? [['이닝', ip(l.outs)], ['탈삼진', l.so], ...(unkept(l, r.at !== '1군') ? [] : [['승', l.w], ['패', l.l]] as [string, number][]), ...(l.sv ? [['세이브', l.sv] as [string, number]] : []), ...(l.hld ? [['홀드', l.hld] as [string, number]] : [])] : [['홈런', b!.hr], ['타점', b!.rbi], ['안타', b!.h], ['득점', b!.r], ['도루', b!.sb]];
+  return <section className="rnow"><div className="hd"><h3>{r.y === g.year ? '올해 성적' : `${r.y}년 성적`}</h3><span className="sub small">{r.at}, {(l ?? b)!.g}경기</span></div>
+    <div className="rnow-b"><dl className="big">{big.map(([k, v, c]) => <div key={k}><dt>{k}</dt><dd>{v}</dd>{c && <dd className="sub small">통산 {c}</dd>}</div>)}</dl><dl className="etc">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div></section>;
+}
+/** 시즌별 성적. 리그별로 나눠 보고, 고른 리그의 통산을 맨 아래에 적는다 */
+function Seasons({ p }: { p: Player }) {
+  const g = useGame(), pit = isPitcher(p), [at, setAt] = useState<Level | '전체'>('전체'), [all, setAll] = useState(false);
+  const rows: RecRow[] = [], add = (key: string, y: number, lv: Level, team: string | null, line?: Line, ovr?: number, now?: boolean) => { if (line) rows.push({ key, y, at: lv, team, line, ovr, now }); };
+  add('c', g.year, '1군', p.teamId, pit ? p.pit : p.bat, p.ovr, true);
+  if (p.status === '프로') add('cm', g.year, '2군', p.teamId, pit ? p.minorPit : p.minorBat, p.bat || p.pit ? undefined : p.ovr, true);
+  add('ps', g.year, '포스트시즌', p.teamId, pit ? p.psPit : p.psBat, undefined, true);
+  if (p.status === '해외' && p.overseas) add('of', g.year, '하부리그', clubAt(p), pit ? p.minorPit : p.minorBat, p.osBat || p.osPit ? undefined : p.ovr, true);
+  add('os', g.year, '해외', p.overseas ?? null, pit ? p.osPit : p.osBat, p.ovr, true);
+  [...p.career].reverse().forEach((c) => {
+    add(`${c.year}o`, c.year, '해외', c.overseas ?? null, pit ? c.osPit : c.osBat, c.ovr);
+    add(`${c.year}`, c.year, '1군', c.teamId, pit ? c.pit : c.bat, c.ovr);
+    add(`${c.year}m`, c.year, c.overseas ? '하부리그' : '2군', c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, !c.osBat && !c.osPit && !c.bat && !c.pit ? c.ovr : undefined);
+  });
+  if (!rows.length) return <p className="sub">아직 프로 기록이 없습니다.</p>;
+  const levels = (['1군', '해외', '2군', '하부리그', '포스트시즌'] as Level[]).filter((x) => rows.some((r) => r.at === x)), cur = at !== '전체' && levels.includes(at) ? at : '전체', list = cur === '전체' ? rows : rows.filter((r) => r.at === cur);
+  const lost = (r: RecRow) => pit && unkept(r.line as PitLine, r.at === '2군' || r.at === '하부리그');
+  const sums = (cur === '전체' ? levels.filter((x) => x === '1군' || x === '해외') : [cur]).map((x) => { const l = rows.filter((r) => r.at === x); return { x, n: new Set(l.map((r) => r.y)).size, no: l.some(lost), line: sumLines<Line>(l.map((r) => r.line))! }; }).filter((x) => x.n > 1 || cur !== '전체');
+  const top = rows.filter((r) => r.at === '1군'), sum = sumLines<Line>(top.map((r) => r.line)), cols = pit ? pitCols(!!sum && P(sum).sv + P(sum).hld > P(sum).w + P(sum).l) : BAT_COLS;
+  // 최고 시즌은 어느 정도 출전한 1군 시즌이 둘 이상일 때만 고른다
+  const full = top.filter((r) => (pit ? P(r.line).outs >= 90 : B(r.line).pa >= 150)), best = cols.map((c) => { if (!c.best || !c.n || full.length < 2) return null; const v = full.map((r) => c.n!(r.line) * c.best!), m = Math.max(...v); return m === 0 && c.best > 0 ? null : m; });
+  const showOvr = list.filter((r) => r.ovr !== undefined).length > 1, gold = list.some((r) => full.includes(r)) && best.some((x) => x !== null);
+  return <section className="recwrap"><div className="hd rhd"><h3>시즌별 성적</h3>{levels.length > 1 && <div className="rseg" role="group" aria-label="리그 고르기">{(['전체', ...levels] as const).map((x) => <button key={x} type="button" aria-pressed={cur === x} onClick={() => setAt(x)}>{x}</button>)}</div>}</div>
+    <div className="scroll"><table className="rectab" data-all={all}>
+      <thead><tr><th>시즌</th><th>소속</th>{showOvr && <th className="r">OVR</th>}{cols.map((c) => <th key={c.l} className="r">{c.l}</th>)}</tr></thead>
+      <tbody>{list.map((r) => <tr key={r.key} className={r.at === '1군' || r.at === '해외' ? '' : 'lo'}><td className="yr"><b>{r.y}</b> <span className="sub small">{r.at}{r.now && ', 올해'}</span></td><td className="tm"><Team id={r.team} /></td>{showOvr && <td className="r x" data-l="OVR">{r.ovr ?? ''}</td>}{cols.map((c, i) => <td key={c.l} data-l={c.l} className={`r${c.main ? '' : ' x'}${best[i] !== null && full.includes(r) && c.n!(r.line) * c.best! === best[i] ? ' top1' : ''}`}>{c.v(r.line, lost(r))}</td>)}</tr>)}
+        {sums.map((r) => <tr key={r.x} className="sum"><td className="yr"><b>{r.x} 통산</b> <span className="sub small">{r.n}시즌</span></td><td className="tm" />{showOvr && <td className="r x none" />}{cols.map((c) => <td key={c.l} data-l={c.l} className={`r${c.main ? '' : ' x'}`}>{c.v(r.line, r.no)}</td>)}</tr>)}</tbody></table></div>
+    <div className="rfoot">{gold && <span className="sub small"><i className="gdot" />1군 개인 최고 기록</span>}<button type="button" className="btn sm rall" aria-pressed={all} onClick={() => setAll(!all)}>{all ? '주요 기록만 보기' : '모든 기록 보기'}</button></div></section>;
 }
 function Records({ p }: { p: Player }) {
-  const pit = isPitcher(p);
-  const cols = pit ? ['경기', '승', '패', '세', '홀드', '이닝', '삼진', '볼넷', 'ERA', 'WHIP'] : ['경기', '타석', '안타', '홈런', '타점', '득점', '도루', '볼넷', '삼진', '타율', 'OPS'];
-  const total = careerTotal(p);
-  const rows: { key: string; label: string; team: string | null; line?: BatLine | PitLine; sub?: boolean; ovr?: number }[] = [];
-  const add = (key: string, label: string, team: string | null, line?: BatLine | PitLine, sub?: boolean, ovr?: number) => { if (line) rows.push({ key, label, team, line, sub, ovr }); };
-  add('c', '올해 1군', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
-  if (p.status === '프로') add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true, p.bat || p.pit ? undefined : p.ovr);
-  add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
-  if (p.status === '해외' && p.overseas) add('of', '올해 하부리그', clubAt(p), pit ? p.minorPit : p.minorBat, true, p.osBat || p.osPit ? undefined : p.ovr);
-  add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true, p.ovr);
-  [...p.career].reverse().forEach((c) => {
-    add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true, c.ovr);
-    add(`${c.year}`, `${c.year} 1군`, c.teamId, pit ? c.pit : c.bat, false, c.ovr);
-    add(`${c.year}m`, c.overseas ? `${c.year} 하부리그` : `${c.year} 2군`, c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, true, !c.osBat && !c.osPit && !c.bat && !c.pit ? c.ovr : undefined);
-  });
-  const t = pit ? total.pit : total.bat;
   const g = useGame(), fut = futHonors(g, p.id), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];
-  const cells = (l: BatLine | PitLine, lo?: boolean) => (pit ? pitCells(l as PitLine, lo) : batCells(l as BatLine)), key = pit ? 8 : 9;
+  const by = new Map<string, string[]>(); for (const a of p.awards) by.set(a.slice(5), [...(by.get(a.slice(5)) ?? []), a.slice(0, 4)]);
   return (
-    <>
+    <div className="rec">
       <Latest p={p} />
-      {rows.length ? (
-        <div className="recwrap"><h3>시즌별 성적</h3><div className="scroll"><table className="rectab">
-          <thead><tr><th>시즌</th><th>소속</th><th className="r">OVR</th>{cols.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r) => <tr key={r.key} className={r.sub ? 'lo' : ''}><td className="nw">{r.label}</td><td><Team id={r.team} /></td><td className="r">{r.ovr ?? '-'}</td>{cells(r.line!, r.sub).map((c, i) => <td key={i} className={i === key ? 'r key' : 'r'}>{c}</td>)}</tr>)}
-            {t && <tr className="b sum"><td className="nw gold">1군 통산</td><td /><td />{cells(t).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>}
-          </tbody>
-        </table></div></div>
-      ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
-      {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
-      {!!p.intl?.length && <div><h3>월드 다이아몬드컵</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={c.y} style={{ display: 'contents' }}><dt>{c.y}년 <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
-      {!!p.cups?.length && <div><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
-      {!!fut.length && <div><h3>{HOME.FUT} 수상</h3><p>{fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p></div>}
-      <div className="half">
-        <div><h3>수상</h3><CupRow awards={p.awards} /><p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
-        <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>
-      </div>
+      <Seasons p={p} />
+      {!!p.recent?.length && <section><h3>최근 경기</h3><ul className="rgame">{p.recent.map((r, i) => { const [d, o, t2] = r.split('|'); return <li key={i}><span className="sub num">{fmtShort(d)}</span><span className="sub">{teamShort(o)}전</span><span>{t2}</span></li>; })}</ul></section>}
+      {(!!p.awards.length || !!fut.length) && <section><h3>수상</h3><CupRow awards={p.awards} />{!!by.size && <ul className="rgame aw">{[...by].map(([k, y]) => <li key={k}><b>{k}</b><span className="sub num">{y.join(', ')}</span></li>)}</ul>}{!!fut.length && <p className="small"><span className="sub">{HOME.FUT}</span> {fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p>}</section>}
+      {!!p.intl?.length && <section><h3>월드 다이아몬드컵</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={c.y} style={{ display: 'contents' }}><dt>{c.y}년 <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></section>}
+      {!!school.length && <section><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></section>}
+      {!!p.cups?.length && <section><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></section>}
       <Story p={p} />
-      {!!p.recent?.length && <div><h3>최근 경기</h3>{p.recent.map((r, i) => { const [d, o, t2] = r.split('|'); return <div key={i} className="small"><span className="sub num">{fmtShort(d)} {teamShort(o)}전</span> {t2}</div>; })}</div>}
-    </>
+      {!!p.injuries.length && <section><h3>부상 이력</h3><ul className="rgame">{p.injuries.map((x, i) => <li key={i}><span className="sub num">{fmtDate(x.from)}</span><span>{x.name}</span><span className="sub">{x.days}일</span></li>)}</ul></section>}
+      {!p.awards.length && !fut.length && !p.injuries.length ? <p className="sub small">수상 경력과 부상 이력이 없습니다.</p> : !p.awards.length && !fut.length ? <p className="sub small">수상 경력이 없습니다.</p> : !p.injuries.length ? <p className="sub small">부상 이력이 없습니다.</p> : null}
+    </div>
   );
 }
 
@@ -301,6 +320,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       </div>
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${negoName(neg, p)} 계약 협상이 진행 중입니다.` : `지금 ${kindName(kind!.kind, p)} 계약 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
+      <HomeDesk p={p} />
       {jobless(p) && <Rehire p={p} ask={ask} />}
       <TermSheet p={p} />
       <ClubDesk p={p} ask={ask} />
@@ -314,7 +334,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
-      <AidDesk p={p} ask={ask} />
+      <AidDesk p={p} />
       <Ads p={p} ask={ask} />
       <Studio p={p} ask={ask} />
       <div><h3 style={{ marginBottom: 8 }}>에이전트 재계약</h3><Terms key={p.agent!.end} p={p} renew /></div>

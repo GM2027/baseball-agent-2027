@@ -15,6 +15,7 @@ import { addSat } from './relations';
 import { toFree } from './draft';
 import { marketSalary } from './value';
 import { AREA } from './world';
+import { homeLine } from './trip';
 import { addDays, addNews, addReputation, addTrust, addYears, ageOf, clamp, clients, diffDays, fmtShort, gauss, hash01, josa, nextId, tidy, won } from './util';
 
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -154,7 +155,7 @@ export function comeHome(s: GameState, pid: string): Result {
   const p = s.players[pid], why = p ? homeBlock(s, p) : '선수를 찾을 수 없습니다.';
   if (why) return no(why);
   const club = teamName(p.overseas), want = p.goal !== '해외 진출' || p.rel?.exit === p.overseas || (p.adapt?.v ?? 60) < 45;
-  freeAgain(s, p, toFree); addTrust(p, want ? 2 : -4);
-  addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 해지하고 국내 복귀 추진`, '남은 연봉을 받지 않기로 하고 자유로운 신분이 됐다. 국내 구단과 다른 해외 구단 모두 협상할 수 있다.', { playerId: p.id });
-  return { ok: true, msg: `${josa(p.name, '이/가')} 자유로운 신분이 됐습니다. 계약 협상에서 새 팀을 찾으세요.` };
+  freeAgain(s, p, toFree); addTrust(p, want || p.trip?.go === 'home' ? 2 : -4); if (p.trip) p.trip.go = 'home';
+  addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 해지하고 국내 복귀 추진`, `남은 연봉을 받지 않기로 하고 자유로운 신분이 됐다. ${homeLine(s, p)}`, { playerId: p.id });
+  return { ok: true, msg: `${josa(p.name, '이/가')} 자유로운 신분이 됐습니다. ${homeLine(s, p)}` };
 }

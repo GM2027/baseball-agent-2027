@@ -24,6 +24,7 @@ import { MIN_POS, toFree } from './draft';
 import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
 import { hitGoal } from './goals';
+import { waitsHome } from './trip';
 
 /** 144경기 기준의 값을 올해 경기 수에 맞춘다 */
 const per = (s: GameState, n: number) => Math.round((n * gamesOf(s)) / 144);
@@ -122,7 +123,7 @@ export function signRookies(s: GameState) {
 /** 지명 구단과 계약하지 않은 선수 처리 */
 export function refuseRookie(s: GameState, p: Player) {
   const hs = p.school?.level === '고교', early = !!p.early && p.school?.level === '대학';
-  delete p.draft; delete p.early;
+  delete p.draft; delete p.early; p.turned = s.year;
   // 얼리 드래프트로 나온 선수는 다니던 학교로 돌아간다
   if (early) void 0; else if (hs) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
@@ -157,6 +158,8 @@ export function retireAndRelease(s: GameState) {
     if (mine && p.rel?.farewell === s.year && !locked) retire = true;
     // 독립리그에서 뛰는 젊은 선수는 한 해 더 도전한다
     if (jobless) retire = mine ? age >= 30 || (p.releasedYear ?? 0) <= s.year - 2 : !(p.indie && age <= 27 && (p.releasedYear ?? 0) >= s.year - 1);
+    // 유예기간이나 드래프트를 기다리는 해외파는 소속팀이 없어도 도전을 이어간다
+    if (jobless && waitsHome(s, p)) retire = false;
     if (!retire) continue;
     if (mine || (p.service >= 7 && p.fame >= 45)) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
@@ -228,6 +231,8 @@ export function openFaMarket(s: GameState) {
 export function winterMarket(s: GameState) {
   const md = s.date.slice(5);
   const fall = md >= '11-10';
+  // 연봉 계약이 끝난 채 우리 회사를 떠난 선수는 구단과 바로 계약을 맺는다
+  if (!fall && md > '01-31') for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.status === '프로' && p.nationality === '대한민국' && p.contract && !p.nextContract && p.contract.endYear < s.year) npcSign(s, p, '연봉', s.year);
   if (!fall && md > '02-28') return;
   const next = fall ? s.year + 1 : s.year;
   const last = md === '01-31';

@@ -11,12 +11,14 @@ import { recentText } from '../engine/recent';
 import { clubLogo } from '../engine/data/teams';
 import { Logo, Empty, Panel, PLink, Team } from './parts';
 import { BridgeDesk } from './Bridge';
+import { HomeList } from './Homecoming';
 import { useGame } from './store';
 
 export function Abroad() {
   const [k, setK] = useState<MajorId>('AMB'), [lv, setLv] = useState<FarmId | null>(null), levels = FARMS.filter((x) => FARM[x].of === k);
   return <>
     <div className="row" role="group" aria-label="해외 리그">{MAJORS.map((x) => <button key={x} type="button" className={`btn ${x === k ? 'pri' : ''}`} aria-pressed={x === k} onClick={() => { setK(x); setLv(null); }}>{AREA[x]}</button>)}<span className="oslv" role="group" aria-label="단계">{[null, ...levels].map((x) => <button key={x ?? 'top'} type="button" className={`btn sm ${x === lv ? 'pri' : ''}`} aria-pressed={x === lv} onClick={() => setLv(x)}>{x ? farmTitle(x) : `${LEAGUES[k].name} 1군`}</button>)}</span></div>
+    <HomeList />
     <BridgeDesk />
     {lv ? <Farm key={lv} k={lv} /> : <Top key={k} k={k} />}
   </>;

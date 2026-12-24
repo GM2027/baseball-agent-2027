@@ -5,7 +5,7 @@ import type { GameState, Look, Player } from './types';
 import { ageOf, hash01 } from './util';
 
 /** public/face 에 있는 얼굴 수. y = 유망주와 신인, 10대, t = 20대 프로선수, o = 32세 이상 프로선수, v = 그 밖의 27세 이상, j = 일본 선수, a = 미국·중남미 선수. 파일을 추가하면 숫자만 늘리면 된다. */
-export const FACE_COUNT = { y: 277, t: 60, o: 60, v: 72, j: 48, a: 120 };
+export const FACE_COUNT = { y: 385, t: 60, o: 60, v: 72, j: 48, a: 120 };
 /** 뺀 얼굴. 원본에 몸이 없어 유니폼 마스크를 만들 수 없다. 남은 얼굴의 번호는 바꾸지 않는다. */
 export const REMOVED_FACES = new Set(['y025', ...Array.from({ length: 12 }, (_, i) => `y0${38 + i}`)]);
 const ids = (k: keyof typeof FACE_COUNT) => Array.from({ length: FACE_COUNT[k] }, (_, i) => `${k}${String(i + 1).padStart(3, '0')}`).filter((id) => !REMOVED_FACES.has(id));

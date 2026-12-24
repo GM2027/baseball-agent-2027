@@ -165,8 +165,8 @@ describe('프로필 이미지', () => {
     for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
     // 신인은 유망주·신인 사진을 쓴다
     expect(own.filter((p) => p.draft?.year === s.year - 1 && ageOf(s, p) <= 26).every((p) => p.faceId![0] === 'y')).toBe(true);
-    // v1.41에 넣은 사진(y218~)도 고교, 대학, 독립리그 선수에게 고루 쓴다
-    for (const k of ['고교', '대학', '독립리그']) expect(own.some((p) => (p.status === '아마추어' ? p.school?.level === k : k === '독립리그' && !!p.indie) && p.faceId! >= 'y218' && p.faceId! <= 'y277'), k).toBe(true);
+    // v1.41과 v1.42에 넣은 사진(y218~)도 고교, 대학, 독립리그 선수에게 고루 쓴다
+    for (const k of ['고교', '대학', '독립리그']) expect(own.some((p) => (p.status === '아마추어' ? p.school?.level === k : k === '독립리그' && !!p.indie) && p.faceId! >= 'y218' && p.faceId! <= 'y385'), k).toBe(true);
     // 20대와 32세 이상 프로선수는 모두 나이대 전용 사진을 쓰고, 다른 선수는 쓰지 않는다
     for (const k of ['t', 'o']) expect(own.every((p) => (p.faceId![0] === k) === (ownPool(s, p) === k)), k).toBe(true);
     expect(own.filter((p) => p.status === '프로' && ageOf(s, p) >= 32).every((p) => p.faceId![0] === 'o')).toBe(true);

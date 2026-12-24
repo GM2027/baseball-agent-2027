@@ -31,6 +31,7 @@ import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
 import { checkEndings, resolveCrisis } from './endings';
 import { dailyWorks, weeklyWorks } from './work';
 import { dailyRaids } from './raid';
+import { homeDay } from './homecoming';
 import { changeGms } from './desk';
 import { dailyArb } from './arb';
 import { dailyCases, lateCase, weeklyCases } from './cases';
@@ -203,7 +204,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (agentContracts(s)) stop = true;
   checkPromises(s);
   checkVows(s);
-  const works = [...dailyRaids(s), ...dailyArb(s), ...dailyWorks(s), ...dailyCases(s)];
+  const works = [...homeDay(s), ...dailyRaids(s), ...dailyArb(s), ...dailyWorks(s), ...dailyCases(s)];
   if (dow === 1) { weeklyRequests(s); weeklyEvents(s); const w = weeklyWorks(s); if (w) works.push(`새 업무: ${w}`); const c = weeklyCases(s); if (c) works.push(`새 분쟁: ${c}`); weeklyPress(s); }
   if (isPayday(s.date) || md === '07-15' || md === '11-01' || md === '11-07') for (const c of s.cases ?? []) if (c.d === s.date) works.push(`새 분쟁: ${s.players[c.pid].name}, ${c.who}`);
   works.push(...dailyPress(s));

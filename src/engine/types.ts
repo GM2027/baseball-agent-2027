@@ -203,6 +203,21 @@ export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string;
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
 
+/** 해외 진출 유형: 포스팅, FA, 프로 입단 전 직행, 드래프트 미지명 후, 방출 후 (v1.42) */
+export type TripKind = 'posting' | 'fa' | 'direct' | 'undrafted' | 'released';
+export type FaGrade = 'A' | 'B' | 'C';
+/**
+ * 해외 진출 이력. d 떠난 날, from 국내 원소속 구단, grade와 pay는 FA 등급과 직전 연봉, end 해외 계약이 실제로 끝난 날, req 임의해지 복귀 신청일,
+ * free 보류권이나 드래프트 의무가 풀림, back 국내 구단과 계약한 날, go 선수와 정한 방향, est 예전 기록으로 짐작한 유형, waive 보류권 포기를 마지막으로 요청한 날
+ */
+export interface OsTrip { k: TripKind; d: string; from?: string; grade?: FaGrade; pay?: number; end?: string; req?: string; free?: true; back?: string; go?: 'home' | 'stay'; est?: true; waive?: string }
+/** 국내 복귀 업무. st는 해외에 있는 동안의 단계이고, 돌아온 뒤의 단계는 homecoming.ts가 계산한다 */
+export interface HomeCase {
+  id: string; pid: string; d: string; due: string; st: '신규 의뢰' | '자격 검토' | '구단 조사' | '결정 대기' | '계약 만료 대기'; x: string; own?: true; clubs?: { id: string; want: string; role: string }[];
+  /** 원소속 구단의 제안을 받았는지, 결렬된 날, 영입 경쟁 소식을 냈는지, 마지막으로 알린 단계 */
+  offer?: true; fail?: string; race?: true; seen?: string; log: { d: string; t: string }[]; end?: string; res?: '복귀 완료' | '해외 잔류' | '종료'; out?: string;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -267,6 +282,8 @@ export interface Player {
   /** 해외 소속 구단과 떠나기 전 국내 구단 (status가 '해외'일 때만) */
   overseas?: string;
   homeTeam?: string;
+  /** 해외 진출 유형과 국내 복귀 자격 (v1.42). turned는 지명 구단과의 계약을 거부한 해 */
+  trip?: OsTrip; turned?: number;
   /** 해외 하부리그 신분: 지금 단계(1군이면 없음), 40인 명단, 마이너 옵션을 쓴 시즌, 이동 기록 */
   minor?: { at?: FarmId; man?: true; opt?: number[]; log?: { d: string; t: string }[] };
   /** 해외 리그 적응도 0~100 */
@@ -589,6 +606,8 @@ export interface Negotiation {
   offers: ClubOffer[];
   /** 육성선수 계약으로 끝난 협상 */
   dev?: true;
+  /** 해외파의 복귀 협상이면 해외 진출 유형 */
+  home?: TripKind;
   /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
   talk?: { first: number; n: number; hold?: string; held?: true };
   /** 이전 직업의 협상 방법을 이미 썼는지 (v1.38) */
@@ -666,6 +685,8 @@ export interface GameState {
   /** 계약 분쟁과 언론 취재 (v1.35) */
   cases?: Dispute[];
   press?: Press[];
+  /** 국내 복귀 업무 (v1.42) */
+  homes?: HomeCase[];
   version: number;
   id: string;
   slot: number;

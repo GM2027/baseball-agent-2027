@@ -33,6 +33,7 @@ import { clubNeeds, clubPull, NEEDS, NEED_SCORE } from './needs';
 import { jobEdge } from './jobs';
 import { gain } from './skill';
 import { dealPic, queueScene } from './data/visuals';
+import { canSign, capped, closeCase, COMP, compOf, homeEdge, homeRule, landHome, openTrip, signBlock, tripOf } from './trip';
 
 /** 연평균 환산 금액. 인센티브는 달성 확률을 감안해 출장은 절반, 성적은 35%만 인정한다. */
 export const annual = (o: { salary: number; years: number; bonus: number; incentive: number; perf?: number }) =>
@@ -131,6 +132,8 @@ export function clubInterest(s: GameState, p: Player, teamId: string): number {
   const rank = clubRank(s, teamId);
   if (rank !== null) i += rank <= 4 && age >= 30 && v >= starter ? 5 : rank >= 8 && age <= 27 ? 4 : rank >= 8 && age >= 33 ? -6 : 0;
   if (p.status === '무소속' && !p.faMarket) i += clamp((stageForm(p) ?? 0) * 4, -4, 8);
+  // 해외에서 돌아오는 선수는 현지 성적, 부상 이력, 이름값을 함께 본다
+  if (p.status === '무소속' && p.trip) i += homeEdge(s, p);
   return Math.round(clamp(i, 0, 98));
 }
 
@@ -153,7 +156,8 @@ export function shape(kind: NegotiationKind, ann: number, years: number, share: 
   if (kind === '연봉' || kind === '입단') return { salary: Math.max(MIN_SALARY, tidy(net)), years, bonus: 0, incentive: inc };
   const total = net * years;
   const salary = Math.max(min, tidy((total * (1 - share)) / years));
-  return { salary, years, bonus: Math.max(0, tidy(total - salary * years)), incentive: inc };
+  // 계약금이 없는 계약은 연봉을 반올림하고 남은 금액도 계약금으로 돌리지 않는다
+  return { salary, years, bonus: share ? Math.max(0, tidy(total - salary * years)) : 0, incentive: inc };
 }
 
 /* ---------- 계약 기간 ---------- */
@@ -191,7 +195,14 @@ export function setYears(s: GameState, negId: string, years: number): { ok: bool
 /** 구단의 첫 제안. power는 에이전트의 협상력 */
 export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId: string, power: number): ClubOffer | null {
   if (leagueOf(teamId)) return overseasOffer(s, p, teamId, power);
+  // 복귀 자격이 없는 선수에게는 어떤 국내 구단도 제안할 수 없다
+  if (!canSign(s, p, teamId)) return null;
   let interest = clubInterest(s, p, teamId);
+  const own = homeRule(s, p)?.holder === teamId, comp = compOf(s, p, teamId);
+  // 해외로 바로 갔던 선수의 첫 계약은 규약으로 정해져 있다: 계약금 없이 1년, 최저 연봉
+  if (capped(p) && (kind === '신인' || kind === '입단' || kind === 'FA')) return kind !== '신인' && interest < 32 ? null : { teamId, interest, salary: MIN_SALARY, years: 1, bonus: 0, incentive: 0, ceiling: MIN_SALARY, maxYears: 1, final: true, agreed: false, expires: addDays(s.date, 45), ...(kind !== '신인' && roleOf(s, p, teamId) === '육성' ? { trainee: true as const } : {}) };
+  // 보류권을 가진 구단은 다른 구단에 갈 수 없는 선수를 쉽게 포기하지 않고, 보상이 필요한 구단은 조금 망설인다
+  if (own) interest = Math.max(interest, 45); if (comp) interest -= COMP[comp].cool;
   let ceiling: number, maxYears = 1, years = 1;
   if (kind === '연봉') {
     // 팀에서 맡는 역할과 구단의 총연봉 여유가 예산을 조금 바꾼다
@@ -205,11 +216,11 @@ export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId
     if (interest < 32) return null;
     const market = marketSalary(s, p);
     const room = s.teams[teamId].cap - payroll(s, teamId);
-    const capF = room >= market ? 1 : room > market * 0.5 ? 0.88 : room > 0 ? 0.74 : 0.6;
+    const capF = room >= market ? 1 : room > market * 0.5 ? 0.88 : room > 0 || own ? 0.74 : 0.6;
     if (capF <= 0.6 && market > 8000 && kind !== '다년') return null;
     maxYears = kind === '입단' ? (ageOf(s, p) >= 34 ? 1 : interest >= 58 ? 3 : interest >= 42 ? 2 : 1) : Math.max(1, faYears(s, p));
     const base = kind === '입단' ? 0.62 : kind === '다년' ? clamp(0.55 + p.service * 0.05, 0.6, 0.95) : 1;
-    ceiling = market * base * (0.8 + interest / 260) * capF * range(s, 0.93, 1.09) * (unsignedFa(s, p) ? 0.82 : 1);
+    ceiling = market * base * (0.8 + interest / 260) * capF * range(s, 0.93, 1.09) * (unsignedFa(s, p) ? 0.82 : 1) * (comp ? COMP[comp].pay : 1);
   }
   ceiling = Math.max(MIN_SALARY, ceiling * power * (p.agencyId === 'me' ? (1 + (clubRel(s, teamId) - 50) * 0.0007) * tagPay(s, teamId, kind) * ((kind === '연봉' || kind === '다년') && p.pledge?.t === teamId && p.pledge.y >= s.year ? 1.03 : 1) : 1));
   const first = Math.max(MIN_SALARY, ceiling * (range(s, ...FIRST_OFFER) + (p.agencyId === 'me' ? gmOf(teamId, s)?.trait.first ?? 0 : 0)));
@@ -218,7 +229,7 @@ export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId
   const risk = kind !== 'FA' || first < 8000 ? 0 : 0.05 + (ageOf(s, p) >= 33 ? 0.05 : 0) + Math.min(0.08, p.injuries.slice(0, 4).filter((x) => x.from >= addDays(s.date, -730)).reduce((a, x) => a + x.days, 0) / 1500);
   // 프로 경험이 없고 자리도 없는 선수에게는 육성선수 계약을 제안한다
   const trainee = kind === '입단' && p.agencyId === 'me' && !p.service && roleOf(s, p, teamId) === '육성';
-  const terms = shape(kind, first, trainee ? 1 : years, kind === 'FA' ? 0.35 : 0.2, first * risk);
+  const terms = shape(kind, first, trainee ? 1 : years, kind === 'FA' ? (p.trip?.k === 'posting' && !p.trip.back ? 0 : 0.35) : 0.2, first * risk);
   return {
     teamId, interest, ...terms, ceiling: Math.round(ceiling), maxYears: trainee ? 1 : maxYears, ...(trainee ? { trainee: true as const } : {}),
     final: false, agreed: false,
@@ -256,7 +267,7 @@ const clubsFor = (p: Player) => OVERSEAS_CLUBS.filter((c) => canMove(p, leagueOf
 export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind, startYear: number): Negotiation {
   const pid = p.id;
   const power = negoPower(s);
-  const pool = kind === '해외' ? [] : kind === '신인' ? [p.draft!.teamId] : kind === '연봉' || kind === '다년' ? [p.teamId!] : TEAMS.map((t) => t.id);
+  const pool = kind === '해외' ? [] : kind === '신인' ? [p.draft!.teamId] : kind === '연봉' || kind === '다년' ? [p.teamId!] : TEAMS.map((t) => t.id).filter((t) => canSign(s, p, t)), home = p.status !== '프로' && p.status !== '해외' ? homeRule(s, p)?.t.k : undefined;
   const ask = (ids: string[], max: number) => ids.map((t) => makeOffer(s, p, kind, t, power))
     .filter((o): o is ClubOffer => !!o)
     // 시장이 열린 첫날부터 모든 구단이 제안하지는 않는다
@@ -266,7 +277,7 @@ export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind
   if (overseasMax(kind)) offers.push(...ask(clubsFor(p).map((c) => c.id), overseasMax(kind)));
   const f = WANT_F[p.personality], step = kind === '연봉' ? raiseStep(s, p) : 0;
   const want = kind === '연봉' ? targetSalary(s, p) * f * longPay(step, offers[0]?.years ?? 1)
-    : kind === '신인' ? MIN_SALARY + rookieSlot(p) * f
+    : kind === '신인' ? (capped(p) ? MIN_SALARY : MIN_SALARY + rookieSlot(p) * f)
       // 해외로 바로 가려는 학생 선수는 드래프트에서 받을 계약금과 견준다. 하부리그 계약 기간에 맞춰 3년으로 나눈다
       : p.status === '아마추어' ? (MIN_SALARY + draftHope(s, p) / 3) * f
       : kind === '입단' ? Math.max(MIN_SALARY, marketSalary(s, p) * 0.55)
@@ -276,7 +287,7 @@ export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind
     id: nextId(s, 'g'), playerId: pid, kind, status: '진행', opened: s.date, startYear,
     deadline: kind === '연봉' ? `${startYear}-01-31` : kind === '신인' ? `${s.year}-10-31` : kind === '다년' ? addDays(s.date, 45) : kind === '해외' && !isNative(p) ? (p.status === '아마추어' ? `${s.year}-09-12` : addDays(s.date, POSTING_DAYS)) : null,
     want: Math.round(want), floor: Math.round(want * 0.85), wantYears: kind === 'FA' || kind === '다년' || kind === '해외' ? faYears(s, p) : 1,
-    offers, log: [], ...(kind === '연봉' && offers.length ? { talk: { first: offers[0].salary, n: 0 }, step } : {}),
+    offers, log: [], ...(home ? { home } : {}), ...(kind === '연봉' && offers.length ? { talk: { first: offers[0].salary, n: 0 }, step } : {}),
   };
   n.log.push({ date: s.date, text: offers.length ? `${offers.map((o) => clubName(o)).join(', ')}의 첫 제안을 받았습니다.` : '아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단이 나타날 수 있습니다.' });
   s.negotiations.unshift(n);
@@ -287,6 +298,8 @@ export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind
 /** 이 구단에 기대하는 연평균 금액. 해외 구단에는 리그 시세만큼 더 기대한다. */
 export const wantOf = (n: Negotiation, teamId: string, farm?: FarmId) => {
   const L = leagueOf(teamId);
+  // 규약으로 첫해 연봉이 정해진 복귀 선수는 그 금액을 알고 있다
+  if (!L && n.home === 'direct') return MIN_SALARY;
   // 하부리그에서는 그 단계의 연봉 표를 받아들이되, 국내에서 받을 금액과 차이가 크면 망설인다
   return farm ? Math.round(clamp(n.want * 0.6, FARM_PAY[farm], FARM_PAY[farm] * (farm === 'SA' || farm === 'RK' ? 1.5 : 1.25))) : L ? Math.round(n.want * L.mult * 0.85) : n.want;
 };
@@ -365,7 +378,7 @@ export function bargain(s: GameState, negId: string, teamId: string, push: Push)
 /* ---------- 막힌 협상 풀기 ---------- */
 export const REOPENS = 2, SOFT_DAYS = 7;
 /** 최종안을 받은 구단에 재협상을 요청할 수 없는 이유 */
-export const reopenBlock = (s: GameState, n: Negotiation, o: ClubOffer) => (n.status !== '진행' ? '끝난 협상' : n.arb?.res === '조정 결정' ? '조정 결정으로 확정된 금액' : !o.final ? '아직 협상 중' : (o.re ?? 0) >= REOPENS ? `구단마다 ${REOPENS}번까지 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
+export const reopenBlock = (s: GameState, n: Negotiation, o: ClubOffer) => (n.status !== '진행' ? '끝난 협상' : n.arb?.res === '조정 결정' ? '조정 결정으로 확정된 금액' : n.home === 'direct' && !leagueOf(o.teamId) ? '규약으로 정해진 조건' : !o.final ? '아직 협상 중' : (o.re ?? 0) >= REOPENS ? `구단마다 ${REOPENS}번까지 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
 /** 최종안을 물리고 협상을 다시 연다. 지금 조건은 그대로지만, 거듭할수록 구단이 요구를 덜 받아들인다 */
 export function reopen(s: GameState, negId: string, teamId: string): { ok: boolean; msg: string } {
   const n = s.negotiations.find((x) => x.id === negId), o = n?.offers.find((x) => x.teamId === teamId);
@@ -491,6 +504,9 @@ export function consent(s: GameState, n: Negotiation, o: ClubOffer | Terms & { t
     if (p.personality === '야심') { score += 10; reasons.push('해외 도전 의지'); }
     if (p.personality === '의리') { score -= 8; reasons.push('국내 생활 선호'); }
   }
+  if (p.trip?.go && !p.trip.back && !isNative(p)) {
+    if (p.trip.go === 'home' && !overseas) { score += 8; reasons.push('국내 복귀 의지'); } else if (p.trip.go === 'stay' && overseas) { score += 8; reasons.push('해외에서 더 뛰고 싶은 마음'); } else score -= 4;
+  }
   if (wantYears > 1 && o.years < wantYears) { score -= (wantYears - o.years) * 6; reasons.push('짧은 계약 기간'); }
   if (wantYears > 1 && o.years >= wantYears) { score += 3; reasons.push('안정적인 계약 기간'); }
   if (wantYears === 1 && o.years >= 2 && (n.kind === '연봉' || n.kind === '입단')) { score += 3; reasons.push('안정적인 계약 기간'); }
@@ -517,6 +533,8 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
     ...(t.farm ? { farm: t.farm, low: t.salary, up: t.up, ...(t.prep && { prep: t.prep }), ...(t.invite && { invite: t.invite }) } : {}),
   };
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
+  if (leagueOf(teamId)) { if (p.status === '무소속') closeCase(s, p, '해외 잔류', `${josa(teamName(offerClub({ teamId, farm: t.farm })), '과/와')} 계약해 해외에서 계속 뜁니다.`); openTrip(s, p); }
+  else if (landHome(s, p, teamId)?.k === 'posting' && kind === 'FA') c.type = t.years > 1 ? '다년' : '입단';
   p.contract = c;
   if ((c.trainee || c.prep) && !p.draft && !p.entry) p.entry = { year: Number(s.date.slice(0, 4)), teamId, by: p.agencyId ?? '' };
   storyDeal(s, p, kind, teamId, totalOf(t));
@@ -547,8 +565,9 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   const n = s.negotiations.find((x) => x.id === negId);
   const base = n?.offers.find((x) => x.teamId === teamId);
   if (!n || !base || n.status !== '진행') return { ok: false, msg: '이미 끝난 협상입니다.' };
-  const o = withPlan(n, base, plan);
-  const p = s.players[n.playerId];
+  const p = s.players[n.playerId], barred = leagueOf(teamId) ? null : signBlock(s, p, teamId);
+  if (barred) return { ok: false, msg: `지금은 이 구단과 계약할 수 없습니다. (${barred})` };
+  const o = !leagueOf(teamId) && capped(p) ? { ...base, salary: MIN_SALARY, years: 1, bonus: 0, incentive: 0 } : { ...withPlan(n, base, plan), ...(!leagueOf(teamId) && tripOf(s, p)?.k === 'posting' ? { bonus: 0 } : {}) };
   if (p.agencyId !== 'me' || !p.agent) return { ok: false, msg: '더 이상 소속 선수가 아닙니다.' };
   const c = consent(s, n, o);
   if (!c.ok) {
@@ -558,9 +577,10 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   }
   const back = p.status === '무소속' && !p.faMarket && p.career.length > 0, from0 = p.overseas, from1 = p.formerTeam;
   const school = p.status === '아마추어' ? p.school?.name : undefined, L = leagueOf(teamId), from = p.teamId, met = clubNeeds(s, p, n, o), trust0 = p.trust, rep0 = s.agency.reputation, best0 = s.legacy.deals?.[0]?.v ?? 0, nth = s.legacy.deals?.length ?? 0;
+  const trip = tripOf(s, p), again = !!trip && !!L && p.status === '무소속';
   const dev = !!o.trainee || !!o.prep || (n.kind === '연봉' && !!p.contract?.trainee);
   applyContract(s, p, n.kind, teamId, o, n.startYear);
-  n.status = '타결'; if (dev) n.dev = true;
+  n.status = '타결'; if (dev) n.dev = true; if (L) delete n.home;
   const word = negoName(n); if (n.arb && !n.arb.res) n.arb.res = '상호 합의';
   // 한 선수의 계약은 하나뿐이다. 남은 구단과의 협상은 모두 끝난다
   const others = n.offers.filter((x) => x !== base).map((x) => clubName(x)); if (others.length) n.log.unshift({ date: s.date, text: `${others.join(', ')}에 협상 종료를 알렸습니다.` });
@@ -596,7 +616,8 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   const scene = big ? 'fa' : moved && n.kind !== '신인' ? 'abroad' : o.years >= 4 && total >= BIG_FA * 0.4 && teamId === from ? 'renew' : nth >= 5 && total > best0 && total >= BIG_FA * 0.2 && n.kind !== '신인' ? 'best' : null;
   if (scene) queueScene(s, scene, p.id, { team: offerClub(o), years: o.years, total, from: from ?? from1, fee: feeOf(o.bonus, bonusFeeOf(p.agent)), trust: p.trust - trust0, rep: s.agency.reputation - rep0 });
   const text = dev && !L ? `연봉 ${won(o.salary)}` : n.kind === '연봉' && o.years < 2 ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;
-  addNews(s, '계약', `${big ? '[대형 FA] ' : ''}${p.name}, ${josa(clubName(o), '과/와')} ${dev ? `육성선수 계약${L ? `, ${text}` : ''}` : `${text}에 계약`}`, `${s.agency.name} ${s.agent.name} 에이전트가 협상을 맡았다. ${dev && !L ? '육성선수 신분이라 정식 선수로 전환해야 1군 경기에 나설 수 있다. ' : ''}${L && school ? `${school} 졸업을 앞두고 국내 드래프트 대신 해외로 직행한다. ` : ''}${o.farm ? `${o.prep ? '육성선수' : '하부리그'} 계약이며, 1군에 오르면 있는 동안 연봉 ${won(o.up!)}을 받는다. 승격은 보장되지 않는다. ` : ''}${o.bonus ? `계약금 ${won(o.bonus)}, ` : ''}연봉 ${won(o.salary)}${o.incentive + (o.perf ?? 0) ? `, 연간 인센티브 최대 ${won(o.incentive + (o.perf ?? 0))}` : ''}.${o.opt || o.out ? ` ${optionText(o, n.startYear)} 조항이 있다.` : ''}${L?.posting && from && n.kind === '해외' ? ` ${josa(teamName(from), '은/는')} 포스팅 비용 ${won(tidy(total * L.postingFee))}을 받는다.` : ''}`, { playerId: p.id, teamId, mine: true, ev: dealPic(n.kind, { abroad: !!L, big, moved: L ? teamId !== from0 : teamId !== (from ?? from1) }) });
+  if (again) addNews(s, '선수', `${p.name}, 해외 잔류 결정`, `국내 복귀 대신 ${clubName(o)}에서 해외 도전을 이어간다.`, { playerId: p.id, mine: true, ev: 'overseas_arrival' });
+  addNews(s, '계약', `${trip && !L ? '[국내 복귀] ' : big ? '[대형 FA] ' : ''}${p.name}, ${josa(clubName(o), '과/와')} ${dev ? `육성선수 계약${L ? `, ${text}` : ''}` : `${text}에 계약`}`, `${s.agency.name} ${s.agent.name} 에이전트가 협상을 맡았다. ${trip && !L ? `해외 생활을 마치고 국내 무대로 돌아온다. ${trip.k === 'direct' ? '규약에 따라 계약금 없이 첫해 최저 연봉을 받는다. ' : ''}` : ''}${dev && !L ? '육성선수 신분이라 정식 선수로 전환해야 1군 경기에 나설 수 있다. ' : ''}${L && school ? `${school} 졸업을 앞두고 국내 드래프트 대신 해외로 직행한다. ` : ''}${o.farm ? `${o.prep ? '육성선수' : '하부리그'} 계약이며, 1군에 오르면 있는 동안 연봉 ${won(o.up!)}을 받는다. 승격은 보장되지 않는다. ` : ''}${o.bonus ? `계약금 ${won(o.bonus)}, ` : ''}연봉 ${won(o.salary)}${o.incentive + (o.perf ?? 0) ? `, 연간 인센티브 최대 ${won(o.incentive + (o.perf ?? 0))}` : ''}.${o.opt || o.out ? ` ${optionText(o, n.startYear)} 조항이 있다.` : ''}${L?.posting && from && n.kind === '해외' ? ` ${josa(teamName(from), '은/는')} 포스팅 비용 ${won(tidy(total * L.postingFee))}을 받는다.` : ''}`, { playerId: p.id, teamId, mine: true, ev: dealPic(n.kind, { abroad: !!L, big, moved: L ? teamId !== from0 : teamId !== (from ?? from1) }) });
   if (p.goal === '해외 진출' && L) hitGoal(s, p);
   if (p.goal === 'FA 대박' && n.kind === 'FA' && ratio >= 1.02 && !p.goalDone) { p.goalDone = true; addTrust(p, 10); addReputation(s, 2); }
   checkLegacy(s);
@@ -624,7 +645,7 @@ function bidWar(s: GameState, n: Negotiation, p: Player) {
     const top = Math.max(...home.map(annual));
     const o = home.filter((x) => !x.agreed && annual(x) < top && x.ceiling > annual(x) * 1.02).sort((a, b) => b.interest - a.interest)[0];
     if (o) {
-      Object.assign(o, shape('FA', Math.min(o.ceiling, annual(o) * range(s, 1.03, 1.1)), o.years, 0.35, o.incentive));
+      Object.assign(o, shape('FA', Math.min(o.ceiling, annual(o) * range(s, 1.03, 1.1)), o.years, n.home === 'posting' ? 0 : 0.35, o.incentive));
       if (o.expires < addDays(s.date, 10)) o.expires = addDays(s.date, 10);
       const text = `${josa(clubName(o), '이/가')} 경쟁에서 밀리지 않으려고 조건을 올렸습니다. (연평균 ${won(annual(o))})`;
       n.log.unshift({ date: s.date, text });
@@ -683,7 +704,7 @@ export function updateNegotiations(s: GameState) {
     }
     if (n.kind === '해외') { if (isNative(p)) n.startYear = availableKind(s, p)?.startYear ?? n.startYear; continue; }
     if (n.offers.length - abroad < DOMESTIC_MAX && chance(s, p0)) {
-      const rest = TEAMS.filter((t) => !n.offers.some((o) => o.teamId === t.id) && !n.no?.includes(t.id));
+      const rest = TEAMS.filter((t) => !n.offers.some((o) => o.teamId === t.id) && !n.no?.includes(t.id) && canSign(s, p, t.id));
       const t = rest[Math.floor(rnd(s) * rest.length)];
       let o = t ? makeOffer(s, p, n.kind, t.id, negoPower(s)) : null;
       // 오래 남은 선수에게는 최저 연봉 수준의 테스트 계약이 들어온다
@@ -708,7 +729,7 @@ export function updateNegotiations(s: GameState) {
 export function npcSign(s: GameState, p: Player, kind: NegotiationKind, startYear: number): boolean {
   const rival = s.rivals.find((r) => r.id === p.agencyId);
   const power = rival ? 0.96 + rival.negotiation * 0.0011 : 0.95;
-  const pool = kind === '연봉' ? [p.teamId!] : kind === '신인' ? [p.draft!.teamId] : TEAMS.map((t) => t.id);
+  const pool = kind === '연봉' ? [p.teamId!] : kind === '신인' ? [p.draft!.teamId] : TEAMS.map((t) => t.id).filter((t) => canSign(s, p, t)), trip = tripOf(s, p);
   let best: ClubOffer | null = null, bv = -1;
   for (const t of pool) {
     const o = makeOffer(s, p, kind, t, power);
@@ -717,11 +738,12 @@ export function npcSign(s: GameState, p: Player, kind: NegotiationKind, startYea
     if (v > bv) { bv = v; best = o; }
   }
   if (!best) return false;
-  const t = shape(kind, best.ceiling * range(s, 0.9, 1), best.years, kind === 'FA' ? 0.35 : 0, 0);
+  const t = shape(kind, best.ceiling * range(s, 0.9, 1), best.years, kind === 'FA' && trip?.k !== 'posting' ? 0.35 : 0, 0);
   const from = p.formerTeam;
   applyContract(s, p, kind, best.teamId, t, startYear);
   addDeal(s, p.agencyId, totalOf(t), undefined, fairTotal(s, p, kind, best.teamId, t.years));
-  if (kind === 'FA') {
+  if (trip) addNews(s, '계약', `[국내 복귀] ${p.name}, ${josa(clubName(best), '과/와')} ${kind === '신인' ? '신인 계약' : `${t.years}년 ${won(totalOf(t))}에 계약`}`, `해외 생활을 마치고 국내 무대로 돌아온다. ${trip.k === 'direct' ? '규약에 따라 계약금 없이 첫해 최저 연봉을 받는다.' : trip.k === 'posting' && !trip.free ? '보류권을 가진 원소속 구단으로 복귀했다.' : rival ? `${josa(rival.name, '이/가')} 협상을 맡았다.` : ''}`, { playerId: p.id, teamId: best.teamId, ev: 'contract_success' });
+  else if (kind === 'FA') {
     addNews(s, '계약', `${totalOf(t) >= BIG_FA ? '[대형 FA] ' : 'FA '}${p.name}, ${clubName(best)}${from === best.teamId ? ' 잔류' : '행'}`, `${t.years}년 총액 ${won(totalOf(t))}. ${rival ? `${josa(rival.name, '이/가')} 협상을 맡았다.` : ''}`, { playerId: p.id, teamId: best.teamId, ev: from === best.teamId ? 'contract_renewal' : totalOf(t) >= BIG_FA ? 'mega_deal' : 'fa_introduction' });
   }
   return true;

@@ -16,7 +16,7 @@ export const EVENT_IMGS = [
 export type EventImg = (typeof EVENT_IMGS)[number];
 /** public 폴더 안의 경로. 확장자는 webp */
 export type Pic = `task/task_${TaskImg}` | `event/${EventImg}` | 'annual/annual_reception';
-const task = (k: TaskImg): Pic => `task/task_${k}`, event = (k: EventImg): Pic => `event/${k}`;
+export const task = (k: TaskImg): Pic => `task/task_${k}`, event = (k: EventImg): Pic => `event/${k}`;
 
 /* ---------- 업무 ---------- */
 const IMG = new Map(WORKS.map((w) => [w.id, w.img]));

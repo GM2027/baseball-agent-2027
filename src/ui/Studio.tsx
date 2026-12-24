@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { FanKind, Player, RivalAgency } from '../engine/types';
 import { BRAND_KINDS, brandBlock, brandPay, BRANDS, FAN_KINDS, fanBlock, FANS, freeDay, openBrand, planFan } from '../engine/brand';
-import { AID_KINDS, aidBlock, AIDS, clubView, comeHome, giveAid, homeBlock } from '../engine/bridge';
+import { AID_KINDS, aidBlock, AIDS, clubView, giveAid } from '../engine/bridge';
 import { STAGES, type Watcher } from '../engine/interest';
 import { leagueOf } from '../engine/data/overseas';
 import { adFeeOf } from '../engine/agentTerms';
@@ -31,14 +31,12 @@ export function Studio({ p, ask }: { p: Player; ask: Asker }) {
   </>;
 }
 
-/** 해외에서 뛰는 선수의 현지 지원과 조기 복귀 */
-export function AidDesk({ p, ask }: { p: Player; ask: Asker }) {
-  const g = useGame(), home = homeBlock(g, p);
+/** 해외에서 뛰는 선수의 현지 지원 */
+export function AidDesk({ p }: { p: Player }) {
+  const g = useGame();
   if (p.status !== '해외' || p.nationality !== '대한민국') return null;
   return <div><h3 style={{ marginBottom: 4 }}>현지 지원</h3>
-    <ul className="items">{AID_KINDS.map((k) => { const A = AIDS[k], no = aidBlock(g, p, k); return <li key={k} className="row" style={{ padding: '7px 0' }}><div className="grow"><b>{A.name}</b><div className="sub small">{A.desc}. {won(A.cost)}{A.ap ? `, 활동력 ${A.ap}` : ''}</div></div><button className="btn sm" disabled={!!no} onClick={() => act((s) => giveAid(s, p.id, k))}>{no ?? '지원하기'}</button></li>; })}
-      <li className="row" style={{ padding: '7px 0' }}><div className="grow"><b>국내 복귀 상담</b><div className="sub small">남은 연봉을 포기하고 계약을 끝낸 뒤 새 팀을 찾습니다. {p.goal === '해외 진출' ? '해외에서 뛰는 것이 목표라 반기지 않습니다.' : '선수도 받아들일 뜻이 있습니다.'}</div></div>
-        <button className="btn sm" disabled={!!home} onClick={() => ask({ title: `${p.name}의 해외 계약을 끝낼까요?`, body: `${p.contract!.endYear}년까지 남은 연봉 ${won(p.contract!.salary)}씩을 받지 못합니다. 되돌릴 수 없습니다.`, yes: '계약 해지', danger: true, run: () => act((s) => comeHome(s, p.id)) })}>{home ?? '복귀 추진'}</button></li></ul></div>;
+    <ul className="items">{AID_KINDS.map((k) => { const A = AIDS[k], no = aidBlock(g, p, k); return <li key={k} className="row" style={{ padding: '7px 0' }}><div className="grow"><b>{A.name}</b><div className="sub small">{A.desc}. {won(A.cost)}{A.ap ? `, 활동력 ${A.ap}` : ''}</div></div><button className="btn sm" disabled={!!no} onClick={() => act((s) => giveAid(s, p.id, k))}>{no ?? '지원하기'}</button></li>; })}</ul></div>;
 }
 
 /** 관심 구단 한 곳의 자세한 사정 */

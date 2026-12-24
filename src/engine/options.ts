@@ -28,12 +28,14 @@ const COST: Record<Extra, number> = { 연장: 1, 선수: 0.96, 구단: 1.04, 상
 const LIKE: Record<Extra, number> = { 연장: 2, 선수: 4, 구단: -5, 상호: 1 };
 
 /** 계약 종류와 리그 규정에 따라 쓸 수 있는 옵션 */
-export function allowed(n: Pick<Negotiation, 'kind'>, o: Pick<ClubOffer, 'teamId' | 'years' | 'salary' | 'bonus' | 'farm'>): Set<OptKey> {
+export function allowed(n: Pick<Negotiation, 'kind' | 'home'>, o: Pick<ClubOffer, 'teamId' | 'years' | 'salary' | 'bonus' | 'farm'>): Set<OptKey> {
   if (o.farm) return new Set();
   const L = leagueOf(o.teamId);
-  let list: OptKey[] = n.kind === '신인' ? [] : L ? [...L.opts] : n.kind === '연봉' || n.kind === '입단' ? ['play', 'perf'] : ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
+  let list: OptKey[] = n.kind === '신인' || (n.home === 'direct' && !L) ? [] : L ? [...L.opts] : n.kind === '연봉' || n.kind === '입단' ? ['play', 'perf'] : ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
   if (o.years < 2) list = list.filter((k) => k === 'play' || k === 'perf');
   if (o.years < 3) list = list.filter((k) => k !== 'out');
+  // 포스팅으로 나갔다 돌아온 선수는 FA가 아니라 계약금을 받을 수 없다
+  if (!L && n.home === 'posting') list = list.filter((k) => k !== 'bonus');
   // 최저 연봉에 가까운 계약은 떼어 낼 금액이 없다
   if (((o.salary * o.years + o.bonus) * 0.86) / o.years < (L?.min ?? MIN_SALARY) * 1.02) list = list.filter((k) => k !== 'play' && k !== 'perf');
   return new Set(list);
@@ -49,7 +51,7 @@ export function withPlan(n: Negotiation, o: ClubOffer, plan: Plan = {}): ClubOff
   const share = bonus === 'none' ? 0 : bonus === 'high' ? Math.min(0.5, o.bonus / was + 0.2) : o.bonus / was;
   const salary = Math.max(min, tidy((sure * (1 - share)) / o.years));
   return {
-    ...o, salary, bonus: n.kind === '연봉' || n.kind === '입단' ? 0 : Math.max(0, tidy(sure - salary * o.years)),
+    ...o, salary, bonus: n.kind === '연봉' || n.kind === '입단' || (n.home === 'posting' && !leagueOf(o.teamId)) ? 0 : Math.max(0, tidy(sure - salary * o.years)),
     incentive: o.incentive + tidy(a / o.years / 0.5), ...(perf ? { perf: tidy(b / o.years / 0.35) } : {}), ...(x ? { opt: x } : {}), ...(out ? { out: outAfter(o.years) } : {}),
   };
 }

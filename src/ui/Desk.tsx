@@ -1,7 +1,7 @@
 /** 업무 센터: 접수한 업무, 진행 중인 협상, 언론 대응, 계약 분쟁을 한곳에서 보고, 구단과의 관계를 관리한다 */
 import { negoName } from '../engine/dealName';
 import { useState, type ReactNode } from 'react';
-import type { Dispute, GameState, Negotiation, Player, Press, Work } from '../engine/types';
+import type { Dispute, GameState, HomeCase, Negotiation, Player, Press, Work } from '../engine/types';
 import { TEAMS } from '../engine/data/teams';
 import { leagueOf } from '../engine/data/overseas';
 import { casePic, negoPic, pressPic, workPic, type Pic } from '../engine/data/visuals';
@@ -16,6 +16,8 @@ import { mediaName, mediaOf, openPress } from '../engine/press';
 import { arbOpen } from '../engine/arb';
 import { CaseDetail } from './Cases';
 import { PressDetail } from './Press';
+import { homeDue, homeMine, homeNote, homePic, homeStage, homeWait, openHomes } from '../engine/homecoming';
+import { HomeDetail } from './Homecoming';
 import { diffDays, fmtDate, fmtShort, won } from '../engine/util';
 import { SceneBanner, ScenePic } from './Art';
 import { AgencyLogo, CompanyLogo } from './Brand';
@@ -30,14 +32,15 @@ const tone = (v: number) => (v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub');
 
 /* ---------- 업무 한 건 ---------- */
 /** 업무, 협상, 분쟁, 취재를 같은 줄로 보여 주기 위한 모양 */
-export interface Row { id: string; pic: Pic; who?: Player; team?: string | null; brand?: string; title: string; st: string; due: string | null; hi: number; note: string; cat: WorkCat; /** 우리가 답할 차례 */ mine: boolean; fresh?: boolean; wait?: boolean; late?: boolean; end?: string; w?: Work; n?: Negotiation; c?: Dispute; y?: Press }
+export interface Row { id: string; pic: Pic; who?: Player; team?: string | null; brand?: string; title: string; st: string; due: string | null; hi: number; note: string; cat: WorkCat; /** 우리가 답할 차례 */ mine: boolean; fresh?: boolean; wait?: boolean; late?: boolean; end?: string; w?: Work; n?: Negotiation; c?: Dispute; y?: Press; h?: HomeCase }
 const clubOf = (p?: Player) => p?.teamId ?? p?.overseas ?? null;
 export function rowsOf(g: GameState): Row[] {
   const w = (g.works ?? []).filter((x) => !x.pid || g.players[x.pid]).map((x): Row => { const D = defOf(x), p = g.players[x.pid] as Player | undefined; return { id: x.id, pic: workPic(x), who: p, team: D.who === '구단' ? clubOf(p) : null, brand: x.brand, title: D.title, st: x.st, due: x.end ? null : x.due, hi: x.hi, note: x.end ? x.res ?? '' : x.turn && x.turn !== '-' ? x.turn : D.want, cat: TASKS[D.img].cat, mine: needsMe(x), fresh: x.st === '신규 의뢰', wait: !!x.ans, late: x.late, end: x.end, w: x }; });
   const n = g.negotiations.filter((x) => x.status === '진행' && g.players[x.playerId]).map((x): Row => ({ id: x.id, pic: negoPic(x), who: g.players[x.playerId], team: x.offers.length === 1 ? x.offers[0].teamId : clubOf(g.players[x.playerId]), title: `${negoName(x, g.players[x.playerId])} 계약 협상`, st: x.talk?.hold || arbOpen(x) || !x.offers.length ? '답변 대기' : '협의 중', due: x.deadline, hi: 3, note: arbOpen(x) ? '연봉 조정 진행 중' : x.offers.length ? `받은 제안 ${x.offers.length}건` : '제안을 기다리는 중', cat: '계약 협상', mine: !!x.offers.length && !x.talk?.hold && !arbOpen(x), wait: !!x.talk?.hold || arbOpen(x) || !x.offers.length, n: x }));
   const c = (g.cases ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, pic: casePic(x), who: g.players[x.pid], team: x.tid, title: CASES[x.k].name, st: x.end ? x.res! : x.st, due: x.end || x.st === '결정 도착' ? null : x.due, hi: 3, note: x.end ? x.out ?? '' : `상대 ${x.who}`, cat: '언론·법무', mine: !x.end && x.st !== '답변 대기' && x.st !== '중재 중', wait: x.st === '답변 대기' || x.st === '중재 중', fresh: x.st === '확인 중' && !x.chk && !x.met, end: x.end, c: x }));
   const y = (g.press ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, pic: pressPic(x), who: g.players[x.pid], team: x.tid, title: x.t, st: x.end ? '완료' : x.b, due: x.end ? null : x.due, hi: x.big ? 3 : 2, note: x.end ? x.res ?? '' : '답변을 기다리는 취재', cat: '언론·법무', mine: !x.end, fresh: !x.end && !x.conf, end: x.end, y: x }));
-  return [...w, ...n, ...c, ...y];
+  const h = (g.homes ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, pic: homePic(g, x), who: g.players[x.pid], team: clubOf(g.players[x.pid]), title: '국내 복귀', st: homeStage(g, x), due: homeDue(g, x), hi: 3, note: homeNote(g, x), cat: '계약 협상', mine: homeMine(g, x), wait: homeWait(g, x), fresh: !x.end && homeStage(g, x) === '신규 의뢰', end: x.end, h: x }));
+  return [...h, ...w, ...n, ...c, ...y];
 }
 const FINAL = new Set(['결정 대기', '결정 도착', '합의안 도착']);
 const left = (g: GameState, r: Row) => (r.due ? diffDays(g.date, r.due) : 999);
@@ -86,7 +89,7 @@ export function WorkCenter() {
           <select aria-label="유형" value={cat} onChange={(e) => { setCat(e.target.value as WorkCat | ''); setId(null); }}><option value="">모든 유형</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></div>
           {list.length ? <ul>{list.map((r) => <li key={r.id}><button className="mrow wrow" aria-current={cur?.id === r.id} data-new={!!r.fresh} onClick={() => setId(r.id)}><RowBody g={g} r={r} /></button></li>)}</ul>
             : <Empty>{kind === 'done' ? '마친 업무가 아직 없습니다.' : kind === 'late' ? '기한을 넘긴 업무가 없습니다.' : '이 분류에 해당하는 업무가 없습니다. 선수와 회사의 상황에 따라 새 의뢰가 들어옵니다.'}</Empty>}</div>
-        <div className="mread" onClickCapture={() => { if (cur) setId(cur.id); }}>{cur ? <>{mob && <button className="btn sm" style={{ marginBottom: 10 }} onClick={() => setId(null)}>목록으로</button>}{cur.w ? <Detail key={cur.id} w={cur.w} p={cur.who} /> : cur.c ? <CaseDetail key={cur.id} c={cur.c} /> : cur.y ? <PressDetail key={cur.id} y={cur.y} /> : <article className="stack"><SceneBanner pic={cur.pic}><span className="nmeta"><span className="tag">계약 협상</span><Due g={g} to={cur.due} /></span><h3>{cur.title}</h3></SceneBanner><People p={cur.who} team={cur.team} /><p>{cur.n!.log[0]?.text ?? cur.note}</p><div className="row"><button className="btn pri" onClick={() => go('nego')}>협상 화면 열기</button></div></article>}</> : <Empty>읽을 업무를 골라 주세요.</Empty>}</div>
+        <div className="mread" onClickCapture={() => { if (cur) setId(cur.id); }}>{cur ? <>{mob && <button className="btn sm" style={{ marginBottom: 10 }} onClick={() => setId(null)}>목록으로</button>}{cur.w ? <Detail key={cur.id} w={cur.w} p={cur.who} /> : cur.c ? <CaseDetail key={cur.id} c={cur.c} /> : cur.y ? <PressDetail key={cur.id} y={cur.y} /> : cur.h ? <HomeDetail key={cur.id} c={cur.h} /> : <article className="stack"><SceneBanner pic={cur.pic}><span className="nmeta"><span className="tag">계약 협상</span><Due g={g} to={cur.due} /></span><h3>{cur.title}</h3></SceneBanner><People p={cur.who} team={cur.team} /><p>{cur.n!.log[0]?.text ?? cur.note}</p><div className="row"><button className="btn pri" onClick={() => go('nego')}>협상 화면 열기</button></div></article>}</> : <Empty>읽을 업무를 골라 주세요.</Empty>}</div>
       </div>
     </Panel>
     <Clubs />
@@ -131,11 +134,11 @@ function Detail({ w, p }: { w: Work; p?: Player }) {
   </article>;
 }
 /** 아직 답하거나 정하지 않은 일의 수: 새 의뢰, 결정할 업무, 취재, 답이 온 분쟁 */
-export const freshCount = (g: GameState) => openWorks(g).filter((w) => w.st === '신규 의뢰' || w.win).length + openPress(g).length + openCases(g).filter((c) => c.st !== '답변 대기' && c.st !== '중재 중').length;
-export const deskCount = (g: GameState) => openWorks(g).length + openPress(g).length + openCases(g).length;
+export const freshCount = (g: GameState) => openWorks(g).filter((w) => w.st === '신규 의뢰' || w.win).length + openPress(g).length + openCases(g).filter((c) => c.st !== '답변 대기' && c.st !== '중재 중').length + openHomes(g).filter((c) => homeMine(g, c)).length;
+export const deskCount = (g: GameState) => openHomes(g).length + openWorks(g).length + openPress(g).length + openCases(g).length;
 /** 선수 화면의 업무 목록 */
 export function PlayerWorks({ p }: { p: Player }) {
-  const g = useGame(), l = rowsOf(g).filter((r) => r.w && !r.end && r.who?.id === p.id);
+  const g = useGame(), l = rowsOf(g).filter((r) => (r.w || r.h) && !r.end && r.who?.id === p.id);
   return l.length ? <div><h3>맡긴 업무</h3><ul className="wlist">{l.map((r) => <li key={r.id}><button className="mrow wrow" onClick={() => openWork(r.id)}><RowBody g={g} r={r} /></button></li>)}</ul></div> : null;
 }
 

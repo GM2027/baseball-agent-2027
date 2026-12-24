@@ -17,6 +17,7 @@ import { INDIE, stageForm } from './gems';
 import { leave, type Result } from './recruiting';
 import { note } from './report';
 import { onRetire } from './legacy';
+import { capped, signBlock, tripOf } from './trip';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const PITCH_GAP = 30;
@@ -39,6 +40,7 @@ export function clubJobs(s: GameState, p: Player): ClubJob[] {
 function shut(s: GameState, p: Player, t: string): string | null {
   const n = activeNeg(s, p.id);
   if (!jobless(p)) return '소속팀이 없는 선수만 가능';
+  const bar = signBlock(s, p, t); if (bar) return bar;
   if (n?.offers.some((o) => o.teamId === t)) return '제안 받음';
   if (n?.no?.includes(t)) return '협상 종료';
   return p.job?.test?.t === t ? `${fmtShort(p.job.test.d)} 결과` : null;
@@ -84,10 +86,10 @@ function testResult(s: GameState, p: Player) {
   const t = p.job!.test!.t, d = depthOf(s, p, t), v = showing(s, p), club = teamName(t);
   delete p.job!.test;
   const roster = Object.values(s.players).filter((x) => x.teamId === t && x.status === '프로').length, full = roster >= 66;
-  const kind = full ? 'no' : v >= d.depth + 3 ? 'pro' : v >= d.depth - (ageOf(s, p) <= 27 ? 7 : 4) ? 'dev' : 'no';
+  const kind = full || signBlock(s, p, t) ? 'no' : v >= d.depth + 3 ? 'pro' : v >= d.depth - (ageOf(s, p) <= 27 ? 7 : 4) ? 'dev' : 'no';
   let body: string;
   if (kind === 'no') { body = full ? `${josa(club, '은/는')} 기량은 인정했지만 남은 자리가 없다고 합니다.` : `${club}의 기준에 조금 못 미쳤습니다. 다른 구단이나 독립리그에서 다시 도전할 수 있습니다.`; addTrust(p, -1); } else {
-    const n = negOf(s, p), salary = kind === 'dev' ? MIN_SALARY : Math.max(MIN_SALARY, tidy(marketSalary(s, p) * 0.5));
+    const n = negOf(s, p), salary = kind === 'dev' || capped(p) ? MIN_SALARY : Math.max(MIN_SALARY, tidy(marketSalary(s, p) * 0.5));
     // 테스트까지 본 선수는 금액보다 기회를 먼저 생각한다
     n.want = Math.min(n.want, salary); n.floor = Math.min(n.floor, Math.round(salary * 0.85));
     if (!n.offers.some((o) => o.teamId === t)) offer(s, p, n, { teamId: t, interest: 40, salary, years: 1, bonus: 0, incentive: 0, ceiling: Math.round(salary * 1.1), maxYears: 1, final: false, agreed: false, expires: addDays(s.date, 30), ...(kind === 'dev' ? { trainee: true as const } : {}) });
@@ -151,7 +153,7 @@ export function rehireDay(s: GameState) {
   for (const p of clients(s)) {
     if (!jobless(p)) continue;
     if (p.job?.test && p.job.test.d <= s.date) testResult(s, p);
-    if (p.job || !p.career.length || p.releasedYear !== s.year || p.faMarket) continue;
+    if (p.job || !p.career.length || p.releasedYear !== s.year || p.faMarket || tripOf(s, p)) continue;
     p.job = { pitch: {} };
     const l = clubJobs(s, p).filter((x) => x.want === '높음').map((x) => teamName(x.id));
     s.inbox.unshift({

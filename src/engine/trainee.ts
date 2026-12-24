@@ -101,7 +101,7 @@ function othersMonthly(s: GameState, m: number) {
   if (!clubs.length) return;
   const seen = new Set(s.finds.map((f) => f.pid));
   // 사용자가 발굴했거나 지켜보는 선수, 드래프트에 다시 나가는 선수는 건드리지 않는다
-  const free = Object.values(s.players).filter((p) => p.status === '무소속' && p.agencyId !== 'me' && p.nationality === '대한민국' && !p.draft && !p.service && !p.career.length && !p.faMarket && !p.retry && !p.promised && !p.shortlist && !seen.has(p.id) && ageOf(s, p) <= 25).sort((a, b) => b.ovr - a.ovr);
+  const free = Object.values(s.players).filter((p) => p.status === '무소속' && p.agencyId !== 'me' && p.nationality === '대한민국' && !p.draft && !p.service && !p.career.length && !p.faMarket && !p.retry && !p.trip && !p.promised && !p.shortlist && !seen.has(p.id) && ageOf(s, p) <= 25).sort((a, b) => b.ovr - a.ovr);
   for (const t of clubs) { const p = free.shift(); if (p) signTrainee(s, p, t.id, m >= 8 ? s.year + 1 : s.year); }
 }
 /** 매달 1일: 기준을 채운 육성선수에게 구단이 먼저 제안하고, 10월에는 방출 대상을 알린다 */

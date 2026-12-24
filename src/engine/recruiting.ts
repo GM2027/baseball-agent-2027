@@ -18,6 +18,7 @@ import { appeal, noteMove, rivalFee, versus } from './rivals';
 import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
 import { isNative, nativeBarrier } from './foreign';
+import { closeCase } from './trip';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -246,6 +247,7 @@ export function leave(s: GameState, p: Player, why = '계약 종료') {
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   s.inbox = s.inbox.filter((i) => i.playerId !== p.id);
   for (const w of s.works ?? []) if (w.pid === p.id && !w.end) { w.st = '해결 실패'; w.end = s.date; w.res = '선수가 회사를 떠나 업무를 끝냈습니다.'; delete w.ans; delete w.win; }
+  closeCase(s, p, '종료', '선수가 회사를 떠나 업무를 끝냈습니다.');
 }
 
 export function terminate(s: GameState, pid: string): Result {

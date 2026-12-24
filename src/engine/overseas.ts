@@ -24,6 +24,7 @@ import { payIncentives, playMet } from './options';
 import { exitCase } from './cases';
 import { addClubRel, clubRel } from './relations';
 import { tagPay } from './desk';
+import { endTrip, homeLine } from './trip';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
@@ -187,16 +188,16 @@ export function midseasonCut(s: GameState, toFree: (s: GameState, p: Player) => 
     if (p.agencyId === 'me' && p.agent) { post(s, `cut:${p.id}:${s.year}`, '연봉 수수료', feeOf(rest, p.agent.fee), `${p.name} 방출 정산금 ${won(rest)}`, p.id); addTrust(p, -3); exitCase(s, p, c.teamId, rest); }
     if (p.agencyId === 'me') queueScene(s, 'release', p.id, { team: c.teamId });
     freeAgain(s, p, toFree);
-    addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. 국내 복귀와 다른 해외 리그를 모두 찾아볼 수 있다.`, { playerId: p.id, ev: 'player_release' });
+    addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. ${homeLine(s, p)}`, { playerId: p.id, ev: 'player_release' });
   }
 }
 /** 하부리그 방출. 마이너 계약은 남은 연봉을 보장하지 않는다 */
 function dropFarm(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
-  const out = clubAt(p), club = teamName(out), line = p.minorBat || p.minorPit ? `${lineText(p.minorBat, p.minorPit)}. ` : '', mine = p.agencyId === 'me', body = `${line}하부리그 계약이라 남은 연봉은 받지 못한다. 국내 구단과 다른 해외 구단을 다시 찾아볼 수 있다.`;
+  const out = clubAt(p), club = teamName(out), line = p.minorBat || p.minorPit ? `${lineText(p.minorBat, p.minorPit)}. ` : '', mine = p.agencyId === 'me', body = `${line}하부리그 계약이라 남은 연봉은 받지 못한다. `;
   p.career.push(seasonOf(s, p, []));
   clearLines(p); freeAgain(s, p, toFree);
   if (mine) { addTrust(p, -2); queueScene(s, 'release', p.id, { team: out }); }
-  addNews(s, '계약', `${club}, ${p.name} 방출`, body, { playerId: p.id, ev: 'player_release' });
+  addNews(s, '계약', `${club}, ${p.name} 방출`, body + homeLine(s, p), { playerId: p.id, ev: 'player_release' });
 }
 const seasonOf = (s: GameState, p: Player, awards: string[]): Player['career'][number] => ({
   year: s.year, ovr: p.ovr, teamId: null, overseas: p.overseas, regDays: 0, salary: p.contract!.salary, awards, ...(p.minor?.at ? { farm: p.minor.at } : {}),
@@ -204,9 +205,11 @@ const seasonOf = (s: GameState, p: Player, awards: string[]): Player['career'][n
 });
 const clearLines = (p: Player) => { delete p.osBat; delete p.osPit; delete p.minorBat; delete p.minorPit; };
 export function freeAgain(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
+  endTrip(s, p);
   if (p.homeTeam) p.formerTeam = p.homeTeam;
-  // 하부리그에서 끝난 선수는 FA가 아니라 무소속으로 새 팀을 찾는다
-  if (!p.minor?.at) p.faMarket = true;
+  // 하부리그에서 끝난 선수는 FA가 아니라 무소속으로 새 팀을 찾는다. FA로 나갔던 선수는 어디서 뛰었든 FA 신분을 지키고, 국내 프로에 입단한 적이 없으면 FA가 될 수 없다
+  const k = p.trip?.back ? undefined : p.trip?.k;
+  if (k === 'fa' || (!p.minor?.at && k !== 'direct' && k !== 'undrafted')) p.faMarket = true;
   delete p.overseas; delete p.homeTeam; delete p.aid;
   toFree(s, p);
 }
@@ -271,12 +274,12 @@ export function settleOverseas(s: GameState) {
   }
 }
 
-/** 해외 계약이 끝난 선수는 FA 신분으로 국내 시장에 돌아온다 */
+/** 해외 계약이 끝난 선수는 새 팀을 찾는다. 국내 구단과 언제 계약할 수 있는지는 진출 유형에 따라 다르다 */
 export function returnHome(s: GameState, toFree: (s: GameState, p: Player) => void) {
   for (const p of Object.values(s.players)) {
     if (p.status !== '해외' || isNative(p) || !p.contract || p.contract.endYear > s.year) continue;
     const club = teamName(clubAt(p)), at = p.minor?.at;
     freeAgain(s, p, toFree);
-    addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 만료`, at ? `${at === 'JDL' ? '무소속' : '마이너 FA'} 신분으로 새 팀을 찾는다. 국내 구단과 해외 구단 모두 협상할 수 있다.` : 'FA 신분으로 새 팀을 찾는다. 국내 구단과 해외 구단 모두 협상할 수 있다.', { playerId: p.id });
+    addNews(s, '계약', `${p.name}, ${josa(club, '과/와')} 계약 만료`, `${at ? (at === 'JDL' ? '무소속 신분으로 새 팀을 찾는다. ' : '마이너 FA 신분으로 새 팀을 찾는다. ') : '새 팀을 찾는다. '}${homeLine(s, p)}`, { playerId: p.id });
   }
 }

@@ -20,6 +20,7 @@ import { refreshValue } from './market';
 import { declareFa, endCareer } from './offseason';
 import { abroadClub, FARM_CLUBS, FARM_NAME } from './data/farm';
 import { startAdapt } from './overseas';
+import { endTrip, openTrip, tripOf } from './trip';
 import { contract, makePlayer } from './playerGen';
 import { leave, type Result } from './recruiting';
 import { ensureRelations } from './relations';
@@ -169,7 +170,8 @@ function move(s: GameState, p: Player, to: string, salary?: number, endYear?: nu
   stop(s, p);
   if (p.status === '프로' && home) { keepTeam(s, p); p.teamId = to; p.squad = '2군'; if (p.contract) p.contract.teamId = to; if (p.nextContract) p.nextContract.teamId = to; }
   else {
-    const old = p.teamId ?? p.homeTeam;
+    const old = p.teamId ?? p.homeTeam, trip = tripOf(s, p);
+    if (L) openTrip(s, p); else if (home && trip) { p.trip = trip; trip.back = s.date; } else if (!home) endTrip(s, p);
     if (p.status === '아마추어' || p.status === '무소속') closeYouth(s, p);
     closeLine(s, p);
     if (home || L) {

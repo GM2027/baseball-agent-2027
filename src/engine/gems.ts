@@ -69,7 +69,8 @@ export function kindOf(s: GameState, p: Player): FindKind {
 /** 주목받지 못했지만 성적이나 실력이 눈에 띄는 선수인지 */
 function overlooked(s: GameState, p: Player, bar: Record<string, number>): boolean {
   const f = stageForm(p), age = ageOf(s, p);
-  if (p.status === '아마추어') return p.ovr < bar[p.school!.level] && f !== null && f >= 0.5;
+  // 독립리그나 해외에서 돌아와 지명받은 선수는 학교가 없다
+  if (p.status === '아마추어') return !!p.school && p.ovr < bar[p.school.level] && f !== null && f >= 0.5;
   if (p.status === '프로') return p.squad === '2군' && age <= 28 && p.fame < 35 && (f !== null && f >= 0.6 || p.ovr >= bar.first);
   return p.status === '무소속' && age <= 34 && (f !== null && f >= 0.4 || p.ovr >= bar.first - 3);
 }

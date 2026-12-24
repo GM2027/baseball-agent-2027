@@ -16,6 +16,8 @@ import { clubRel } from './relations';
 import { signTrainee } from './negotiation';
 import { DEV_MAX, devCount } from './trainee';
 import { gmOf, remember } from './gm';
+import { draftBarred } from './trip';
+import { lastClub } from './homecoming';
 
 export const DRAFT_DAY = '09-13';
 const POS: Position[] = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -25,7 +27,9 @@ const CORE: Record<string, number> = { SP: 4, RP: 5 };
 
 /** 올해 드래프트에 나올 수 있는 선수. 독립리그에서 재도전하기로 한 선수도 들어간다 */
 export const eligible = (p: Player, year?: number) => (p.status === '아마추어' && !p.draft && ((p.school?.level === '고교' && p.school.grade === 3) || (p.school?.level === '대학' && (p.school.grade === 4 || (year !== undefined && p.early === year && p.school.grade === 2)))))
-  || (year !== undefined && p.status === '무소속' && p.retry === year && !p.contract);
+  || (year !== undefined && p.status === '무소속' && p.retry === year && !p.contract && !draftBarred(p, year));
+/** 명단에 적는 출신. 해외에서 돌아온 선수는 마지막 해외 구단이다 */
+const fromOf = (p: Player) => p.school?.name ?? (p.trip && !p.trip.back ? lastClub(p) : p.indie ?? '독립리그');
 export const draftPool = (s: GameState) => (s.done[`draft:${s.year}`] ? [] : Object.values(s.players).filter((p) => eligible(p, s.year)));
 
 /* ---------- 구단의 포지션 수요 ---------- */
@@ -183,7 +187,7 @@ export function runDraft(s: GameState) {
       const p = best as Player, ex = expectAt(rank.get(p.id) ?? 99);
       pool.delete(p);
       d[tid][p.pos].n++; d[tid][p.pos].gap = 0;
-      picks.push({ r, n: i + 1, t: tid, id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ex, ...(p.agencyId ? { by: p.agencyId } : {}), ...(p.early === s.year ? { early: true as const } : {}) });
+      picks.push({ r, n: i + 1, t: tid, id: p.id, name: p.name, pos: p.pos, from: fromOf(p), ovr: p.ovr, ex, ...(p.agencyId ? { by: p.agencyId } : {}), ...(p.early === s.year ? { early: true as const } : {}) });
       if (p.status === '무소속') { closeYouth(s, p); keepTeam(s, p); p.status = '아마추어'; delete p.indie; delete p.releasedYear; for (const n of s.negotiations) if (n.playerId === p.id && n.status === '진행') n.status = '종료'; s.inbox = s.inbox.filter((x) => !(x.playerId === p.id && x.negId)); }
       delete p.retry;
       p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid, ...(p.agencyId ? { by: p.agencyId } : {}) };
@@ -197,13 +201,13 @@ export function runDraft(s: GameState) {
         addReputation(s, (r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5) * rookieFade(mine++));
         if (s.agency.reputation > was) picks.at(-1)!.up = r2(s.agency.reputation - was);
         if (up) { addTrust(p, 3); p.fame = Math.min(50, p.fame + 2); } else if (down) addTrust(p, -1);
-        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}${told > 1 ? '우리가 추천했던 구단입니다. ' : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.`, { playerId: p.id, teamId: tid });
+        addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}${told > 1 ? '우리가 추천했던 구단입니다. ' : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.${p.trip?.k === 'direct' && !p.trip.back ? ' 해외 직행 선수라 계약금 없이 첫해 최저 연봉을 받습니다.' : ''}`, { playerId: p.id, teamId: tid });
       }
     });
   }
   const one = picks.filter((x) => x.r === 1), jump = picks.filter((x) => x.r <= 3).sort((a, b) => b.ex[0] - b.r - (a.ex[0] - a.r))[0];
   addNews(s, '드래프트', `${s.year} 신인 드래프트, 전체 1순위 ${one[0] ? `${one[0].name}(${teamName(one[0].t)})` : '-'}`, `1라운드: ${one.map((x) => `${x.n}. ${x.name}(${teamName(x.t)})`).join(', ')}.${jump && jump.ex[0] > jump.r ? ` ${teamName(jump.t)}의 ${jump.name} ${jump.r}라운드 지명은 예상을 앞지른 선택으로 꼽힌다.` : ''}`, { teamId: one[0]?.t });
-  s.draft = { year: s.year, picks, out: [], rep: r2(s.agency.reputation - rep0), left: [...pool].map((p) => ({ id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ...(p.agencyId ? { by: p.agencyId } : {}) })) };
+  s.draft = { year: s.year, picks, out: [], rep: r2(s.agency.reputation - rep0), left: [...pool].map((p) => ({ id: p.id, name: p.name, pos: p.pos, from: fromOf(p), ovr: p.ovr, ...(p.agencyId ? { by: p.agencyId } : {}) })) };
   // 지명이 끝나면 구단마다 지명받지 못한 선수 가운데 둘까지 육성선수로 데려간다. 우리 선수의 진로는 사용자와 선수가 정한다
   const dev = new Map<Player, string>(), full = devCount(s);
   for (let k = 0; k < 2; k++) for (const tid of order) {
@@ -218,6 +222,8 @@ export function runDraft(s: GameState) {
   }
   if (dev.size) addNews(s, '드래프트', `지명받지 못한 ${dev.size}명, 육성선수로 입단`, `${[...dev].slice(0, 8).map(([p, t]) => `${p.name}(${teamName(t)})`).join(', ')}${dev.size > 8 ? ' 등' : ''}. 육성선수 계약은 1년이며 정식 선수로 전환해야 1군 경기에 나설 수 있다.`);
   for (const p of pool) {
+    // 드래프트에 다시 나와 지명받지 못하면 입단을 거부한 기록은 사라지고, 해외파는 드래프트 의무를 마친다
+    delete p.turned; const os = p.status === '무소속' && !!p.trip && !p.trip.back; if (os) p.trip!.free = true;
     const to = dev.get(p);
     if (to) { signTrainee(s, p, to, s.year + 1); continue; }
     const back = p.early === s.year;
@@ -229,7 +235,7 @@ export function runDraft(s: GameState) {
     }
     if (p.status === '무소속') {
       delete p.retry;
-      if (p.agencyId === 'me') addNews(s, '드래프트', `${p.name}, 드래프트 재도전 실패`, `독립리그 ${p.indie ?? ''}에 남아 구단의 입단 제안을 기다린다.`, { playerId: p.id });
+      if (p.agencyId === 'me') addNews(s, '드래프트', `${p.name}, 드래프트 재도전 실패`, os ? '해외에서 돌아와 드래프트에 나섰지만 이름이 불리지 않았다. 의무를 마쳐 이제 국내 구단과 육성선수나 입단 계약을 맺을 수 있다.' : `독립리그 ${p.indie ?? ''}에 남아 구단의 입단 제안을 기다린다.`, { playerId: p.id });
     } else if (p.agencyId === 'me') askPath(s, p);
     else if (p.school?.level === '고교' && chance(s, 0.5)) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; }
     else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);

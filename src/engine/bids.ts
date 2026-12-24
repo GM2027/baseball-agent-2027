@@ -10,6 +10,7 @@ import { gmLine, gmOf, remember } from './gm';
 import { addClubRel, clubRel, countDeal } from './desk';
 import { annual, clubOdds, dropOffer, makeOffer, negoPower, openMarket, shape, totalOf, type Terms } from './negotiation';
 import type { Result } from './recruiting';
+import { canSign, homeRule } from './trip';
 import { addDays, addNews, chance, clamp, fmtShort, josa, range, tidy, won } from './util';
 
 /** 밸런스 설정값: 추가 제안을 다시 요청할 수 있는 간격, 한 번에 연락하는 구단 수, 늘려 주는 답변 기한 */
@@ -49,7 +50,7 @@ export function tune(s: GameState, id: string, team: string, k: Tune): Result {
 /* ---------- 경쟁 제안 활용 ---------- */
 /** 이 구단보다 좋은, 실제로 받은 다른 구단의 제안 */
 export const rivalOffer = (n: Negotiation, o: ClubOffer) => n.offers.filter((x) => x !== o && annual(x) > annual(o) * 1.01).sort((a, b) => annual(b) - annual(a))[0];
-export const leverBlock = (s: GameState, n: Negotiation, o: ClubOffer) => (o.lever ? '구단마다 한 번만 가능' : o.farm ? '하부리그 연봉은 정해져 있음' : !rivalOffer(n, o) ? '더 좋은 다른 제안이 있을 때 가능' : s.agency.ap < 1 ? '활동력 부족' : null);
+export const leverBlock = (s: GameState, n: Negotiation, o: ClubOffer) => (o.lever ? '구단마다 한 번만 가능' : o.farm ? '하부리그 연봉은 정해져 있음' : n.home === 'direct' && !leagueOf(o.teamId) ? '규약으로 정해진 조건' : !rivalOffer(n, o) ? '더 좋은 다른 제안이 있을 때 가능' : s.agency.ap < 1 ? '활동력 부족' : null);
 export type Reply = '제안 상향' | '기존 제안 유지' | '인센티브 추가' | '최종 제안' | '협상 철수';
 export function leverage(s: GameState, id: string, team: string): Result & { reply?: Reply } {
   const x = find(s, id, team); if (!x) return no('이미 끝난 협상입니다.');
@@ -72,12 +73,12 @@ export function leverage(s: GameState, id: string, team: string): Result & { rep
 }
 
 /* ---------- 추가 제안 요청, 보류 ---------- */
-export const seekBlock = (s: GameState, n: Negotiation) => (!openMarket(n) || n.status !== '진행' ? '여러 구단과 협상하는 계약만 가능' : n.kind === '해외' ? '해외 구단은 직접 제안을 보냄' : n.seek && addDays(n.seek, BIDS.seek) > s.date ? `${fmtShort(addDays(n.seek, BIDS.seek))}부터 가능` : n.offers.filter((o) => !leagueOf(o.teamId)).length >= BIDS.max ? '국내 제안이 이미 가득함' : s.agency.ap < 1 ? '활동력 부족' : null);
+export const seekBlock = (s: GameState, n: Negotiation) => (!openMarket(n) || n.status !== '진행' ? '여러 구단과 협상하는 계약만 가능' : n.kind === '해외' ? '해외 구단은 직접 제안을 보냄' : !TEAMS.some((t) => canSign(s, s.players[n.playerId], t.id)) ? '국내 계약 자격을 먼저 갖춰야 함' : homeRule(s, s.players[n.playerId])?.holder ? '원소속 구단하고만 협상 가능' : n.seek && addDays(n.seek, BIDS.seek) > s.date ? `${fmtShort(addDays(n.seek, BIDS.seek))}부터 가능` : n.offers.filter((o) => !leagueOf(o.teamId)).length >= BIDS.max ? '국내 제안이 이미 가득함' : s.agency.ap < 1 ? '활동력 부족' : null);
 /** 아직 제안하지 않은 구단에 뜻을 묻는다. 관계가 좋은 구단부터 연락하고, 실제 평가와 예산이 맞을 때만 제안이 온다 */
 export function seekOffers(s: GameState, id: string): Result {
   const n = s.negotiations.find((x) => x.id === id); if (!n) return no('이미 끝난 협상입니다.');
   const b = seekBlock(s, n); if (b) return no(b);
-  const p = s.players[n.playerId], rest = TEAMS.filter((t) => !n.offers.some((o) => o.teamId === t.id) && !n.no?.includes(t.id)).sort((x, y) => clubRel(s, y.id) - clubRel(s, x.id)).slice(0, BIDS.ask), got: ClubOffer[] = [];
+  const p = s.players[n.playerId], rest = TEAMS.filter((t) => !n.offers.some((o) => o.teamId === t.id) && !n.no?.includes(t.id) && canSign(s, p, t.id)).sort((x, y) => clubRel(s, y.id) - clubRel(s, x.id)).slice(0, BIDS.ask), got: ClubOffer[] = [];
   s.agency.ap--; n.seek = s.date;
   for (const t of rest) {
     if (n.offers.filter((o) => !leagueOf(o.teamId)).length >= BIDS.max) break;

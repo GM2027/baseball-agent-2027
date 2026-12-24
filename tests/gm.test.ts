@@ -1,3 +1,4 @@
+import { persuade, reopen, softBlock } from '../src/engine/negotiation';
 /** 드래프트 전 추천, 구단 단장, 성장 속도, 스카우팅으로만 나오는 선수, 효과음 */
 import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
@@ -145,4 +146,25 @@ test('유니폼: 고교·대학 선수는 지명된 날부터, 프로 선수는 
   expect(signDeal(s, n.id, to).ok).toBe(true); expect(kitOf(p, 'home')).toBe(to + '-home');
   // 입단을 거부한 고교생은 대학 유니폼
   const kid = Object.values(s.players).find((x) => x.status === '아마추어' && x.draft && x.school?.level === '고교')!; refuseRookie(s, kid); expect(kitOf(kid, 'home')).toMatch(/^HS\d+$/);
+});
+
+test('최종안을 받아도 재협상을 두 번까지 요청할 수 있고, 거듭할수록 확률이 낮아진다', () => {
+  const s = make(24), o = { ...offer('SD'), final: true }, n = nego(s, o), t = pushTerms(n, o, 'firm'), base = clubOdds(s, o, t), cash = s.agency.cash; s.agency.ap = 5; s.negotiations = [n];
+  expect(bargain(s, n.id, 'SD', 'firm').ok).toBe(false);
+  expect(reopen(s, n.id, 'SD').ok).toBe(true); expect([n.offers[0].final, s.agency.ap]).toEqual([false, 4]);
+  expect(clubOdds(s, n.offers[0], t)).toBeLessThan(base);
+  expect(reopen(s, n.id, 'SD').ok).toBe(false);
+  n.offers[0].final = true; expect(reopen(s, n.id, 'SD').ok).toBe(true); n.offers[0].final = true; expect(reopen(s, n.id, 'SD').ok).toBe(false);
+  expect([s.agency.cash, n.status]).toEqual([cash, '진행']);
+});
+test('선수 설득은 거부한 조건에만 쓰고, 성공하면 희망 금액이 낮아진다', () => {
+  let won = 0, lost = 0;
+  for (let i = 0; i < 30; i++) {
+    const s = make(24), o = { ...offer('SD'), final: true }, n = nego(s, o), p = s.players[n.playerId]; s.negotiations = [n]; s.agency.ap = 5; s.rng = i * 7919; p.agencyId = 'me';
+    n.want = 1; expect(persuade(s, n.id, 'SD').msg).toMatch(/이미 동의/); expect(s.agency.ap).toBe(5);
+    n.want = 10_000_000; const trust = p.trust;
+    if (persuade(s, n.id, 'SD').ok) { won++; expect(n.want).toBe(9_200_000); } else { lost++; expect(n.want).toBe(10_000_000); expect(p.trust).toBeLessThan(trust); }
+    expect(softBlock(s, n)).toMatch(/부터/); expect(n.status).toBe('진행');
+  }
+  expect(won).toBeGreaterThan(0); expect(lost).toBeGreaterThan(0);
 });

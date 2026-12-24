@@ -105,11 +105,12 @@ export function postingNotice(s: GameState) {
 export function npcExodus(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.agencyId === 'me' || p.nationality !== '대한민국' || ageOf(s, p) > 32) continue;
-    const v = valueOvr(p);
-    const fa = p.status === '무소속' && p.faMarket && v >= 77 && chance(s, 0.22);
-    const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= 81 && chance(s, 0.12);
+    // 영입 기준에 가까운 선수만 도전한다. 실제 계약은 구단의 관심도와 제안 확률이 정한다
+    const v = valueOvr(p), bar = LEAGUES.JPL.bar;
+    const fa = p.status === '무소속' && p.faMarket && v >= bar - 3 && chance(s, 0.4);
+    const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= bar - 1 && chance(s, 0.25);
     // 자리를 잃은 선수도 해외에서 새 기회를 찾는다
-    const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= 50 && chance(s, 0.16);
+    const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= bar - 5 && chance(s, 0.3);
     if (fa || posted || again) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
   }
 }

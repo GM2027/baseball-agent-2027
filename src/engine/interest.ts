@@ -1,6 +1,7 @@
 /**
- * 해외 구단의 관심도. 최근 세 시즌 성적, 나이, 장점, 국가대표 경력, 부상, 구단의 포지션 수요로 정한다.
- * 숨은 성장 데이터는 쓰지 않는다. 관심이 높아도 제안을 보장하지 않으며, 제안은 협상 시장에서만 나온다.
+ * 해외 구단의 관심도. 리그가 요구하는 1군 기준 기량에 능력치를 견주고, 최근 세 시즌 성적, 나이, 국가대표와 수상,
+ * 부상, 포지션 수요, 적응 가능성, 성장세를 더한다. 1군은 당장의 전력을 뽑으므로 숨은 성장 데이터는 쓰지 않는다.
+ * 관심이 높아도 제안을 보장하지 않으며, 제안은 협상 시장에서만 나온다.
  */
 import type { GameState, Player } from './types';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS, OVERSEAS_CLUBS, SCOUTS, type OverseasLeague } from './data/overseas';
@@ -45,27 +46,35 @@ export const demandText = (clubId: string, pos: string, year: number) => { const
 export const richness = (clubId: string) => 0.92 + hash01(`${clubId}rich`) * 0.16;
 
 export interface Reason { name: string; v: number }
+/** 관심도를 정하는 항목. 화면 안내에도 쓴다 */
+export const FACTORS = '능력치, 최근 3시즌 성적, 나이, 국가대표와 수상, 부상 이력, 포지션 수요, 적응 가능성, 성장세';
+/** 기준 기량에 딱 맞고 다른 조건이 평범한 선수의 관심도. 현지 선수는 옮겨 오는 부담이 없어 조금 높다 */
+const BASE = 44, HOME_BASE = 50;
+/** 관심을 보인 구단이 실제로 제안할 확률. 기준을 갓 넘은 선수는 셋 중 한 곳 남짓만 제안한다 */
+export const abroadOdds = (interest: number) => clamp((interest - 14) / 90, 0.15, 0.8);
 export function interestParts(s: GameState, p: Player, clubId: string): Reason[] {
-  const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
+  const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), home = isNative(p), bar = home ? L.need : L.bar, last = p.career.at(-1), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
   const tools = isPitcher(p) ? ['velocity', 'control', 'breaking'] : ['power', 'contact', 'defense'], best = tools.reduce((a, b) => (r[b] > r[a] ? b : a));
   const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat;
   return [
-    { name: '최근 3시즌 기량', v: (v - L.need) * 6 },
-    { name: '나이', v: L.posting ? -Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
+    { name: '능력치', v: Math.min(18, (p.ovr - bar) * (p.ovr < bar ? 6 : 4)) },
+    { name: '최근 3시즌 성적', v: (v - p.ovr) * 5 },
+    { name: '나이', v: L.posting ? (age <= 26 ? 2 : 0) - Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
     { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },
-    { name: '국가대표와 수상', v: Math.min(5, nat * 1.5 + titles * 1.5) },
-    { name: '부상 이력', v: -Math.min(9, hurt / 25) },
-    { name: '적응 기대', v: (p.career.some((c) => c.overseas) ? 4 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },
+    { name: '국가대표와 수상', v: Math.min(8, nat * 2 + titles * 2) },
+    { name: '부상 이력', v: -Math.min(12, hurt / 20) },
+    { name: '적응 가능성', v: (p.career.some((c) => c.overseas) ? 6 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },
     { name: `${p.pos} 수요`, v: (demand(clubId, p.pos, s.year) - 0.5) * 16 },
     { name: '스카우트 평가', v: (hash01(clubId + p.id + s.year) - 0.5) * 12 },
-    { name: '예산 부담', v: L.posting ? 0 : -Math.max(0, v - L.need - 8) * 9 },
+    { name: '성장세', v: age <= 27 ? clamp((p.ovr - (last?.ovr ?? p.ovr)) * 0.8, 0, 4) : 0 },
+    { name: '예산 부담', v: L.posting ? 0 : -Math.max(0, v - bar - 8) * 9 },
     { name: '현재 소속', v: p.overseas === clubId ? 10 : 0 },
   ];
 }
 export function overseasInterest(s: GameState, p: Player, clubId: string): number {
   const L = leagueOf(clubId)!;
   if (!canRegister(s, p, L) || !scouting(p, clubId)) return 0;
-  return Math.round(clamp(50 + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
+  return Math.round(clamp((isNative(p) ? HOME_BASE : BASE) + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
 }
 
 /* ---------- 소속 선수의 관심 단계 기록 ---------- */

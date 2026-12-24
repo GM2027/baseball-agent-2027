@@ -9,8 +9,10 @@ export const MAJORS: readonly MajorId[] = ['AMB', 'JPL'];
 export const isMajor = (id: string | undefined): id is MajorId => id === 'AMB' || id === 'JPL';
 export interface OverseasLeague {
   id: LeagueId; name: string; country: string;
-  /** 주전급으로 평가받는 시장 OVR */
+  /** 현지 주전급의 OVR. 현지 선수의 기량과 구단 전력에 쓴다 */
   need: number;
+  /** 다른 나라 선수를 영입할 때 요구하는 1군 기준 기량. 넘어도 계약을 보장하지 않는다 */
+  bar: number;
   /** 상대 전력 수준 (국내 1군 평균은 63) */
   level: number;
   /** 국내 FA 시세 대비 연봉 배율과 리그 최저 연봉(만원) */
@@ -28,11 +30,11 @@ export interface OverseasLeague {
 }
 const ALL: readonly OptKey[] = ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
 export const LEAGUES: Record<LeagueId, OverseasLeague> = {
-  AMB: { id: 'AMB', name: 'APB', country: '미국', need: 79, level: 74, mult: 3, min: 100000, years: 5, postingFee: 0.2, posting: true, cur: '달러', rate: 1350, rule: '38세 이하', maxAge: 38, needPro: false, opts: ALL },
-  JPL: { id: 'JPL', name: 'JPB', country: '일본', need: 74, level: 69, mult: 1.7, min: 20000, years: 3, postingFee: 0.15, posting: true, cur: '엔', rate: 9, rule: '38세 이하', maxAge: 38, needPro: false, opts: ['play', 'perf', 'bonus', '선수', '구단', '상호'] },
-  TWL: { id: 'TWL', name: '타이완 다이아몬드 리그', country: '대만', need: 63, level: 60, mult: 0.75, min: 5000, years: 2, postingFee: 0, posting: false, cur: '대만 달러', rate: 42, rule: '프로 1군이나 해외 경력이 있는 선수', maxAge: 40, needPro: true, opts: ['play', 'perf', 'bonus', '구단'] },
-  AUL: { id: 'AUL', name: '오스트레일리안 베이스볼 서킷', country: '호주', need: 53, level: 51, mult: 0.4, min: 3000, years: 1, postingFee: 0, posting: false, cur: '호주 달러', rate: 880, rule: '34세 이하, 1년 계약만', maxAge: 34, needPro: false, opts: ['play'] },
-  MXL: { id: 'MXL', name: '리가 솔 데 메히코', country: '멕시코', need: 59, level: 56, mult: 0.55, min: 3500, years: 1, postingFee: 0, posting: false, cur: '페소', rate: 72, rule: '나이 제한 없음, 1년 계약만', maxAge: 99, needPro: false, opts: ['play', 'perf'] },
+  AMB: { id: 'AMB', name: 'APB', country: '미국', need: 79, bar: 88, level: 74, mult: 3, min: 100000, years: 5, postingFee: 0.2, posting: true, cur: '달러', rate: 1350, rule: '38세 이하', maxAge: 38, needPro: false, opts: ALL },
+  JPL: { id: 'JPL', name: 'JPB', country: '일본', need: 74, bar: 82, level: 69, mult: 1.7, min: 20000, years: 3, postingFee: 0.15, posting: true, cur: '엔', rate: 9, rule: '38세 이하', maxAge: 38, needPro: false, opts: ['play', 'perf', 'bonus', '선수', '구단', '상호'] },
+  TWL: { id: 'TWL', name: '타이완 다이아몬드 리그', country: '대만', need: 63, bar: 68, level: 60, mult: 0.75, min: 5000, years: 2, postingFee: 0, posting: false, cur: '대만 달러', rate: 42, rule: '프로 1군이나 해외 경력이 있는 선수', maxAge: 40, needPro: true, opts: ['play', 'perf', 'bonus', '구단'] },
+  AUL: { id: 'AUL', name: '오스트레일리안 베이스볼 서킷', country: '호주', need: 53, bar: 58, level: 51, mult: 0.4, min: 3000, years: 1, postingFee: 0, posting: false, cur: '호주 달러', rate: 880, rule: '34세 이하, 1년 계약만', maxAge: 34, needPro: false, opts: ['play'] },
+  MXL: { id: 'MXL', name: '리가 솔 데 메히코', country: '멕시코', need: 59, bar: 64, level: 56, mult: 0.55, min: 3500, years: 1, postingFee: 0, posting: false, cur: '페소', rate: 72, rule: '나이 제한 없음, 1년 계약만', maxAge: 99, needPro: false, opts: ['play', 'perf'] },
 };
 export interface OverseasClub { id: string; name: string; short: string; color: string; league: LeagueId }
 const club = (league: LeagueId, one?: string) => (n: string): OverseasClub => {

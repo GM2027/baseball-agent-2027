@@ -7,7 +7,7 @@ import { activeNeg, annual, availableKind, createNegotiation, holdBlock, holdTal
 import { allowed, optionDay, payIncentives, withPlan } from '../src/engine/options';
 import { LEAGUES, leagueOf, OVERSEAS_CLUBS, type LeagueId } from '../src/engine/data/overseas';
 import { fillNatives, isNative, nativesYear } from '../src/engine/foreign';
-import { scouting, canMove, canRegister, overseasInterest, stageOf, updateWatch, watchersOf } from '../src/engine/interest';
+import { scouting, canMove, canRegister, overseasInterest, stageOf, updateWatch, watchersOf, abroadOdds, interestParts, MIN_INTEREST } from '../src/engine/interest';
 import { midseasonCut, monthlyAdapt, startAdapt } from '../src/engine/overseas';
 import { declareFa } from '../src/engine/offseason';
 import { recruitBlock } from '../src/engine/recruiting';
@@ -181,4 +181,30 @@ test('이전 저장을 불러오면 현지 선수가 생기고 기존 선수와 
   expect(Object.values(g.players).filter(isNative).length).toBeGreaterThan(30);
   for (const p of Object.values(old.players)) expect(g.players[p.id].contract).toEqual(p.contract);
   expect(upgrade(structuredClone(g))).toEqual(g);
+});
+
+describe('해외 진출 난이도', () => {
+  const plain = (s: GameState, ovr: number) => { const p = own(s, pro(s)[0]); Object.assign(p, { ovr, birthYear: s.year - 28, career: [], awards: [], injuries: [], personality: '성실' }); delete p.bat; delete p.pit; return p; };
+  const near = (s: GameState, p: Player, l: string) => OVERSEAS_CLUBS.filter((c) => c.league === l && scouting(p, c.id)).map((c) => overseasInterest(s, p, c.id));
+  test('미국은 88, 일본은 82를 기준으로 보고, 기준에 못 미치면 관심이 빠르게 준다', () => {
+    expect([LEAGUES.AMB.bar, LEAGUES.JPL.bar, LEAGUES.AMB.need, LEAGUES.JPL.need]).toEqual([88, 82, 79, 74]);
+    const s = start(), many = (ovr: number, l: string) => near(s, plain(s, ovr), l).filter((v) => v >= MIN_INTEREST).length;
+    expect([many(76, 'JPL'), many(80, 'AMB'), many(82, 'AMB')]).toEqual([0, 0, 0]);
+    expect(many(82, 'JPL')).toBeGreaterThan(0); expect(many(88, 'AMB')).toBeGreaterThan(0);
+    expect(many(86, 'JPL')).toBeGreaterThanOrEqual(many(82, 'JPL'));
+  });
+  test('기준을 채워도 제안을 보장하지 않고, 조건이 좋을수록 제안이 잦다', () => {
+    const rate = (ovr: number) => { let n = 0; for (let i = 0; i < 40; i++) { const s = start(), p = plain(s, ovr); s.rng = i * 7919; s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true; if (createNegotiation(s, p, 'FA', 2028).offers.some((o) => leagueOf(o.teamId))) n++; } return n / 40; };
+    const a = rate(82), b = rate(90);
+    expect(rate(76)).toBe(0); expect(a).toBeGreaterThan(0.1); expect(a).toBeLessThan(1); expect(b).toBeGreaterThan(a);
+    expect(abroadOdds(44)).toBeLessThan(0.4); expect(abroadOdds(98)).toBeLessThanOrEqual(0.8);
+  });
+  test('성적, 수상, 부상, 해외 경험, 성장세가 따로 반영된다', () => {
+    const s = start(), p = plain(s, 82), c = OVERSEAS_CLUBS.find((x) => x.league === 'JPL' && scouting(p, x.id))!.id, part = (k: string) => interestParts(s, p, c).find((x) => x.name === k)!.v;
+    expect(['능력치', '최근 3시즌 성적', '국가대표와 수상', '부상 이력', '성장세'].map(part).every((v) => Math.abs(v) < 0.001)).toBe(true);
+    p.awards = ['2026 국가대표', '2026 MVP']; expect(part('국가대표와 수상')).toBeGreaterThan(0);
+    p.injuries = [{ from: '2026-05-01', name: '어깨', days: 120 } as never]; expect(part('부상 이력')).toBeLessThan(0);
+    const was = part('적응 가능성'); p.birthYear = s.year - 25; p.career = [{ year: 2026, ovr: 78, teamId: null, overseas: c, regDays: 0, salary: 0, awards: [] }];
+    expect(part('적응 가능성')).toBeGreaterThan(was); expect(part('성장세')).toBeGreaterThan(0);
+  });
 });

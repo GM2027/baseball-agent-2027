@@ -9,7 +9,7 @@ import { teamName, TEAMS } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, gauss, josa, nextId, pick, tidy } from './util';
 import { marketOvr, marketSalary } from './value';
 import { activeNeg, annual, availableKind, clubInterest, clubRoom, createNegotiation, depthOf, makeOffer, negoPower, roleOf } from './negotiation';
-import { ABROAD_FROM, abroadShut, canMove } from './interest';
+import { ABROAD_FROM, abroadOdds, abroadShut, canMove } from './interest';
 import { clubRel } from './relations';
 import { INDIE, stageForm } from './gems';
 import { leave, type Result } from './recruiting';
@@ -120,9 +120,9 @@ export function pitchAbroad(s: GameState, pid: string, k: LeagueId): Result {
   s.agency.ap -= 2; jobOf(p).pitch[k] = s.date;
   const n = negOf(s, p), got: ClubOffer[] = [];
   for (const c of OVERSEAS_CLUBS.filter((x) => x.league === k)) {
-    if (got.length >= 2 || n.no?.includes(c.id) || n.offers.some((o) => o.teamId === c.id) || !chance(s, 0.5)) continue;
+    if (got.length >= 2 || n.no?.includes(c.id) || n.offers.some((o) => o.teamId === c.id) ) continue;
     const o = makeOffer(s, p, n.kind, c.id, negoPower(s));
-    if (o) { offer(s, p, n, o); got.push(o); }
+    if (o && chance(s, abroadOdds(o.interest))) { offer(s, p, n, o); got.push(o); }
   }
   return { ok: true, msg: got.length ? `${got.map((o) => teamName(o.teamId)).join(', ')}의 제안을 받았습니다. 협상 화면에서 확인하세요.` : `${LEAGUES[k].name} 구단 가운데 지금 관심을 보인 곳은 없습니다.` };
 }

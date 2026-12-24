@@ -16,7 +16,7 @@ import { bonusFeeOf, dealVow } from './agentTerms';
 import { EDGE, effect } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS, startAdapt } from './overseas';
-import { canMove, scouting } from './interest';
+import { abroadOdds, canMove, scouting } from './interest';
 import { isNative } from './foreign';
 import { optionMood, optionText, withPlan, type Extra, type Plan } from './options';
 import { addDeal } from './feats';
@@ -219,7 +219,7 @@ export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind
   const ask = (ids: string[], max: number) => ids.map((t) => makeOffer(s, p, kind, t, power))
     .filter((o): o is ClubOffer => !!o)
     // 시장이 열린 첫날부터 모든 구단이 제안하지는 않는다
-    .filter((o) => ids.length === 1 || chance(s, 0.25 + o.interest / 160))
+    .filter((o) => ids.length === 1 || chance(s, leagueOf(o.teamId) && !isNative(p) ? abroadOdds(o.interest) : 0.25 + o.interest / 160))
     .sort((x, y) => annual(y) - annual(x)).slice(0, max);
   const offers = ask(pool, DOMESTIC_MAX);
   if (overseasMax(kind)) offers.push(...ask(clubsFor(p).map((c) => c.id), overseasMax(kind)));
@@ -267,8 +267,8 @@ export const openMarket = (n: Negotiation) => n.kind === 'FA' || n.kind === '입
 /** 요구가 거절됐을 때 구단이 아예 물러날 확률 */
 export const walkRisk = (n: Negotiation, push: Push, grade: number) => (openMarket(n) ? { safe: 0, firm: 0.12, bold: 0.35 }[push] * (1 - grade * EDGE.walk) : 0);
 /** 화면에 보이는 확률과 실제 판정에 함께 쓰는 값: 예산, 성장 단계, 단장의 성향, 지난 거래의 기억 */
-export const clubOdds = (s: GameState, o: ClubOffer, t: Terms) => clamp(pushOdds(o, t, s.legacy.grade) + gmOdds(s, o.teamId, annual(t) / annual(o) - 1), 0.05, 0.97);
-export const clubWalk = (s: GameState, n: Negotiation, o: ClubOffer, push: Push) => walkRisk(n, push, s.legacy.grade) * (gmOf(o.teamId)?.trait.walk ?? 1);
+export const clubOdds = (s: GameState, o: ClubOffer, t: Terms) => clamp(pushOdds(o, t, s.legacy.grade) + gmOdds(s, o.teamId, annual(t) / annual(o) - 1) - (o.re ?? 0) * 0.12, 0.05, 0.97);
+export const clubWalk = (s: GameState, n: Negotiation, o: ClubOffer, push: Push) => clamp((walkRisk(n, push, s.legacy.grade) + (openMarket(n) ? (o.re ?? 0) * 0.1 : 0)) * (gmOf(o.teamId)?.trait.walk ?? 1), 0, 0.9);
 function drop(n: Negotiation, teamId: string) { n.offers = n.offers.filter((x) => x.teamId !== teamId); (n.no ??= []).push(teamId); }
 /** 구단의 제안을 거절한다. 이 협상에서는 다시 제안하지 않는다 */
 export function rejectOffer(s: GameState, negId: string, teamId: string): { ok: boolean; msg: string } {
@@ -316,6 +316,37 @@ export function bargain(s: GameState, negId: string, teamId: string, push: Push)
   n.log.unshift({ date: s.date, text: msg });
   return { ok: win, msg };
 }
+/* ---------- 막힌 협상 풀기 ---------- */
+export const REOPENS = 2, SOFT_DAYS = 7;
+/** 최종안을 받은 구단에 재협상을 요청할 수 없는 이유 */
+export const reopenBlock = (s: GameState, n: Negotiation, o: ClubOffer) => (n.status !== '진행' ? '끝난 협상' : !o.final ? '아직 협상 중' : (o.re ?? 0) >= REOPENS ? `구단마다 ${REOPENS}번까지 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
+/** 최종안을 물리고 협상을 다시 연다. 지금 조건은 그대로지만, 거듭할수록 구단이 요구를 덜 받아들인다 */
+export function reopen(s: GameState, negId: string, teamId: string): { ok: boolean; msg: string } {
+  const n = s.negotiations.find((x) => x.id === negId), o = n?.offers.find((x) => x.teamId === teamId);
+  if (!n || !o) return { ok: false, msg: '이미 끝난 협상입니다.' };
+  const b = reopenBlock(s, n, o); if (b) return { ok: false, msg: b };
+  s.agency.ap -= 1; o.re = (o.re ?? 0) + 1; o.final = false; o.agreed = false; delete o.say;
+  if (n.talk) { n.talk.n = Math.min(n.talk.n, TALKS - 1); delete n.talk.hold; }
+  if (!leagueOf(teamId)) addClubRel(s, teamId, -0.5);
+  const msg = `${josa(teamName(teamId), '이/가')} 재협상에 응했습니다. 지금 조건에서 한 번 더 요구할 수 있습니다.`;
+  n.log.unshift({ date: s.date, text: msg });
+  return { ok: true, msg };
+}
+export const softOdds = (p: Player) => clamp(0.25 + p.trust / 150 + (p.personality === '낙천' || p.personality === '의리' ? 0.08 : p.personality === '야심' || p.personality === '다혈질' ? -0.08 : 0), 0.15, 0.9);
+export const softBlock = (s: GameState, n: Negotiation) => (n.status !== '진행' ? '끝난 협상' : n.soft && addDays(n.soft, SOFT_DAYS) > s.date ? `${fmtShort(addDays(n.soft, SOFT_DAYS))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
+/** 선수와 이야기해 희망 금액을 낮춘다. 이미 동의하는 조건에는 쓰지 않는다. 계약은 체결되지 않는다 */
+export function persuade(s: GameState, negId: string, teamId: string): { ok: boolean; msg: string } {
+  const n = s.negotiations.find((x) => x.id === negId), o = n?.offers.find((x) => x.teamId === teamId), p = n && s.players[n.playerId];
+  if (!n || !o || !p || p.agencyId !== 'me') return { ok: false, msg: '이미 끝난 협상입니다.' };
+  const b = consent(s, n, o).ok ? '선수가 이미 동의하는 조건입니다.' : softBlock(s, n); if (b) return { ok: false, msg: b };
+  const win = chance(s, softOdds(p));
+  s.agency.ap -= 1; n.soft = s.date;
+  if (win) { n.want = Math.round(n.want * 0.92); n.floor = Math.round(n.floor * 0.92); } else addTrust(p, -1);
+  const msg = win ? `${josa(p.name, '이/가')} 희망 금액을 연평균 ${won(wantOf(n, teamId))}으로 낮췄습니다.` : `${josa(p.name, '은/는')} 생각을 바꾸지 않았습니다. ${SOFT_DAYS}일 뒤 다시 이야기할 수 있습니다.`;
+  n.log.unshift({ date: s.date, text: msg });
+  return { ok: win, msg };
+}
+
 /* ---------- 연봉 협상: 최대 세 번 주고받는다 ---------- */
 export type TalkMode = 'ask' | 'mid';
 export const TALKS = 3;
@@ -570,7 +601,7 @@ export function updateNegotiations(s: GameState) {
       const rest = clubsFor(p).filter((c) => !n.offers.some((o) => o.teamId === c.id) && !n.no?.includes(c.id));
       const c = rest[Math.floor(rnd(s) * rest.length)];
       const o = c && overseasOffer(s, p, c.id, negoPower(s));
-      if (o) {
+      if (o && (isNative(p) || chance(s, abroadOdds(o.interest)))) {
         n.offers.push(o);
         n.log.unshift({ date: s.date, text: `${josa(c.name, '이/가')} 새로 제안했습니다. (연평균 ${won(annual(o))})` });
         addNews(s, '계약', `${c.name}, ${p.name} 영입 제안`, `연평균 ${won(annual(o))}, ${o.years}년.`, { playerId: p.id });
@@ -625,7 +656,7 @@ export function npcSign(s: GameState, p: Player, kind: NegotiationKind, startYea
 /** NPC 선수의 해외 이적. 포스팅, FA, 방출 뒤 새 출발 */
 export function npcOverseas(s: GameState, p: Player, kind: '해외' | 'FA' | '입단'): boolean {
   const rival = s.rivals.find((r) => r.id === p.agencyId);
-  const offers = clubsFor(p).map((c) => overseasOffer(s, p, c.id, rival ? 0.96 + rival.negotiation * 0.0011 : 0.95)).filter((o): o is ClubOffer => !!o);
+  const offers = clubsFor(p).map((c) => overseasOffer(s, p, c.id, rival ? 0.96 + rival.negotiation * 0.0011 : 0.95)).filter((o): o is ClubOffer => !!o && chance(s, abroadOdds(o.interest)));
   if (!offers.length) return false;
   const best = offers.reduce((a, b) => (b.ceiling > a.ceiling ? b : a));
   const t = shape('해외', best.ceiling * range(s, 0.9, 1), best.years, 0.12, 0, leagueOf(best.teamId)!.min);

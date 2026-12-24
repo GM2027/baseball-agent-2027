@@ -447,6 +447,8 @@ export interface LedgerEntry {
 }
 
 export interface ClubOffer {
+  /** 최종안을 받은 뒤 다시 연 협상 횟수 */
+  re?: number;
   teamId: string;
   interest: number;
   salary: number;
@@ -471,6 +473,8 @@ export interface ClubOffer {
 }
 export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';
 export interface Negotiation {
+  /** 마지막으로 선수를 설득한 날 */
+  soft?: string;
   id: string;
   playerId: string;
   kind: NegotiationKind;

@@ -12,7 +12,7 @@ import { lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
 import { similar } from '../engine/market';
 import { gradeEdge, GRADES } from '../engine/legacy';
-import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, TALKS, talkTerms, type TalkMode, activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, clubOdds, pushTerms, rejectOffer, roleOf, signDeal, unsignedFa, clubWalk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
+import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, TALKS, talkTerms, type TalkMode, activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, clubOdds, pushTerms, persuade, rejectOffer, reopen, REOPENS, reopenBlock, roleOf, softBlock, softOdds, signDeal, unsignedFa, clubWalk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
 import { Confirm, Empty, Panel, PLink, Tabs, Team, type Ask } from './parts';
 import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
@@ -181,6 +181,17 @@ function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {
   );
 }
 
+/** 최종안이 나왔거나 선수가 거부해 막혔을 때 할 수 있는 일 */
+function Stuck({ n, o, ok, back }: { n: Negotiation; o: ClubOffer; ok: boolean; back: () => void }) {
+  const g = useGame(), p = g.players[n.playerId], re = reopenBlock(g, n, o), soft = softBlock(g, n);
+  if (!o.final && ok) return null;
+  return <div><h3>{ok ? '더 요구하고 싶다면' : '선수가 동의하지 않을 때'}</h3><div className="pushes">
+    {o.final && <button type="button" className="push" disabled={!!re} onClick={() => act((s) => reopen(s, n.id, o.teamId))}><b>재협상 요청</b><span>지금 조건에서 다시 요구합니다</span><span className="sub small">{re ?? `활동력 1, ${REOPENS - (o.re ?? 0)}번 남음. 수락 확률이 낮아집니다`}</span></button>}
+    {!ok && <button type="button" className="push" disabled={!!soft} onClick={() => act((s) => persuade(s, n.id, o.teamId))}><b>선수 설득</b><span>희망 금액을 낮추도록 이야기합니다</span><span className={soft ? 'sub small' : 'gold small'}>{soft ?? `성공 확률 ${Math.round(softOdds(p) * 100)}%, 활동력 1`}</span></button>}
+    {!ok && openMarket(n) && <button type="button" className="push" onClick={back}><b>다른 구단 보기</b><span>{n.offers.length > 1 ? `다른 제안 ${n.offers.length - 1}건` : '기다리면 새 제안이 올 수 있습니다'}</span></button>}
+  </div>{!ok && n.kind === '신인' && <p className="sub small">신인은 지명한 구단하고만 계약할 수 있습니다. 마감({n.deadline ? fmtShort(n.deadline) : '10월 31일'})이 가까워지면 마음이 기울기도 합니다. 끝내 입단을 거부하면 {p.early ? '학교에 남아 4학년에 다시 드래프트에 나갑니다' : p.school?.level === '고교' ? '대학에 진학해 다음 드래프트를 준비합니다' : '무소속이 되어 입단 테스트, 독립리그, 다른 구단을 알아봅니다'}.</p>}</div>;
+}
+
 function Bargain({ n, base, plan, setPlan, back, next }: { n: Negotiation; base: ClubOffer; plan: Plan; setPlan: (p: Plan) => void; back: () => void; next: () => void }) {
   const g = useGame(), p = g.players[n.playerId], o = withPlan(n, base, plan);
   const c = consent(g, n, o);
@@ -192,11 +203,12 @@ function Bargain({ n, base, plan, setPlan, back, next }: { n: Negotiation; base:
         {clubNeeds(g, p, n, o).some((x) => x.ok !== null) && <div><NeedList p={p} list={clubNeeds(g, p, n, o).filter((x) => x.ok !== null)} /><p className="sub small">출전 기회와 주전 자리는 구단의 현재 계획입니다. 계약으로 보장하지 않습니다.</p></div>}
         {n.kind !== '신인' && <Split o={o} />}
         <Options n={n} o={base} plan={plan} set={setPlan} />
-        {n.kind === '연봉' ? <Salary n={n} o={base} /> : base.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}{!c.ok && (n.deadline ? ' 선수가 아직 망설이고 있습니다. 마감이 가까워지면 마음이 바뀔 수 있습니다.' : ' 선수가 받아들이지 않습니다. 다른 구단의 제안을 살펴보세요.')}</p> : <>
+        {n.kind === '연봉' ? <Salary n={n} o={base} /> : base.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}</p> : <>
           <p>더 좋은 조건을 한 번 요구할 수 있습니다. 거절당하면 지금 제안이 최종안이 됩니다.{openMarket(n) && ' 무리하게 요구하면 구단이 제안을 거둬들일 수 있습니다.'} 선수 희망은 연평균 {won(wantOf(n, o.teamId))}입니다.</p>
           <Edge />
           <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, base, k); return (
             <button key={k} className="push" onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(clubOdds(g, base, t) * 100)}%</span>{clubWalk(g, n, base, k) > 0 && <span className="bad small">철회 위험 {Math.round((1 - clubOdds(g, base, t)) * clubWalk(g, n, base, k) * 100)}%</span>}</button>); })}</div></>}
+        <Stuck n={n} o={base} ok={c.ok} back={back} />
       </div>
       <div className="dfoot"><button className="btn" onClick={back}>다른 제안 보기</button><button className="btn pri" disabled={!c.ok} onClick={next}>{c.ok ? '이 조건으로 진행' : '선수가 동의하지 않음'}</button></div>
     </>

@@ -272,7 +272,7 @@ export function rookieDeadline(s: GameState, open: (pid: string) => unknown) {
     const o = n.offers[0];
     s.inbox.unshift({
       id: nextId(s, 'i'), type: 'negDeadline', blocking: true, date: s.date, playerId: p.id, negId: n.id, title: `${p.name} 신인 계약 마감`,
-      body: `${teamName(o.teamId)}의 현재 제안은 계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}입니다. 오늘이 계약 마감일입니다.`,
+      body: `${teamName(o.teamId)}의 현재 제안은 계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}입니다. 오늘이 계약 마감일입니다. 선수가 동의하지 않으면 계약 협상에서 선수를 설득하거나 재협상을 요청할 수 있습니다.`,
       options: [{ id: 'accept', label: '현재 제안으로 계약', primary: true }, { id: 'refuse', label: '입단 거부', hint: p.early ? '학교에 남아 4학년에 다시 나갑니다' : '고졸은 대학 진학, 대졸은 무소속' }],
     });
   }

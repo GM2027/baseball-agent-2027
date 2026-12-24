@@ -4,22 +4,26 @@ import type { Dispute, Negotiation } from '../engine/types';
 import { actCase, CASES, CASE, caseActs, caseOdds, dropCase, settleCase } from '../engine/cases';
 import { ARB, arbAsks, arbBlock, arbCase, ARB_NOTE, arbOpen, dropArb, fileArb } from '../engine/arb';
 import { diffDays, fmtDate, fmtShort, won } from '../engine/util';
-import { Confirm, PLink, type Ask } from './parts';
-import { Portrait } from './Portrait';
+import { Confirm, type Ask } from './parts';
+import { casePic } from '../engine/data/visuals';
+import { outlookOf } from '../engine/work';
+import { SceneBanner } from './Art';
+import { Due, People, Steps } from './Desk';
 import { act, useGame } from './store';
 
 const STEPS = ['기록 확인', '선수 면담', '공식 답변', '합의안', '중재·조정', '결과 확정'];
 const stepOf = (c: Dispute) => (c.end || c.st === '결정 도착' ? 5 : c.st === '중재 중' ? 4 : c.st === '합의안 도착' ? 3 : c.st === '답변 대기' || c.met ? 2 : c.chk ? 1 : 0);
 export function CaseDetail({ c }: { c: Dispute }) {
   const g = useGame(), p = g.players[c.pid], D = CASES[c.k], [ask, setAsk] = useState<Ask | null>(null), at = stepOf(c), pct = c.st === '결정 도착' ? c.dec : c.off, v = Math.round(c.amt * (pct ?? 0));
-  const kv: [string, ReactNode][] = [['상대', c.who], ['발생일', fmtDate(c.d)], ['처리 기한', c.end ? '종료' : c.st === '결정 도착' ? '없음' : `${fmtDate(c.due)} (${Math.max(0, diffDays(g.date, c.due))}일 남음)`], [D.us ? '요구 금액' : '상대가 요구한 금액', c.amt ? won(c.amt) : '없음'], ['예상 기간', D.days], ['예상 비용', D.us || c.k === 'ad' ? `중재하면 ${won(CASE.cost)}` : '없음'], ['우리 뜻이 통할 가능성', c.end ? '-' : `${Math.round(caseOdds(g, c) * 100)}%`]];
+  const kv: [string, ReactNode][] = [['상대', c.who], ['발생일', fmtDate(c.d)], ['처리 기한', c.end ? '종료' : c.st === '결정 도착' ? '없음' : `${fmtDate(c.due)} (${Math.max(0, diffDays(g.date, c.due))}일 남음)`], [D.us ? '요구 금액' : '상대가 요구한 금액', c.amt ? won(c.amt) : '없음'], ['예상 기간', D.days], ['예상 비용', D.us || c.k === 'ad' ? `중재하면 ${won(CASE.cost)}` : '없음'], ['전망', c.end ? '-' : outlookOf(caseOdds(g, c))]];
   const effect = c.k === 'late' ? `구단이 연봉 ${won(c.amt)}을 지급하고 우리 수수료 ${won(c.fee!)}이 들어옵니다.` : c.k === 'fee' ? `우리 회사가 ${won(v)}을 선수에게 돌려줍니다.` : c.k === 'ad' ? `선수가 ${won(v)}을 부담합니다. 우리 회사의 비용은 없습니다.` : c.k === 'read' ? '해석 기준만 문서로 남기며 계약 금액은 바뀌지 않습니다.' : `선수가 ${won(v)}을 받고, 그 ${c.pct}%가 우리 수수료로 들어옵니다.`;
   return <article className="stack">
-    <header><Portrait p={p} size={54} /><div className="grow"><h3>{D.name}</h3><div className="sub small"><PLink p={p} /></div></div><span className={`tag ${c.st === '합의안 도착' || c.st === '결정 도착' ? 'gold' : ''}`}>{c.end ? c.res : c.st}</span></header>
+    <SceneBanner pic={casePic(c)}><span className="nmeta"><span className="tag">계약 분쟁</span><Due g={g} to={c.end || c.st === '결정 도착' ? null : c.due} /></span><h3>{D.name}</h3><p className="small">{c.end ? c.res : c.st}</p></SceneBanner>
+    <People p={p} team={c.tid} />
     <p>{c.txt}</p>
     <p><span className="sub">관련 조항 </span><b>{D.clause}</b></p>
     <dl className="wk-kv">{kv.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
-    <ol className="case-steps">{STEPS.map((t, i) => <li key={t} data-on={i === at} data-done={i < at}>{t}</li>)}</ol>
+    <Steps list={STEPS} at={at} end={!!c.end} />
     {c.end ? <p className="mdone"><b>{c.res}</b><span className="sub small">{fmtDate(c.end)}</span><span>{c.out}</span></p> : <>
       {(c.st === '답변 대기' || c.st === '중재 중') && <p>{fmtShort(c.ans!)}쯤 {c.st === '중재 중' ? '중재 결정이' : '답이'} 옵니다. 날짜를 진행하면 그날 알려 드립니다.</p>}
       {pct !== undefined && c.st !== '중재 중' && <div className="offer"><b>{c.st === '결정 도착' ? '중재 결정' : '합의안'}: {c.k === 'read' ? (pct >= 0.5 ? '선수에게 유리한 해석' : '기존 문구 유지') : won(v)}</b><span className="small">{effect}</span>

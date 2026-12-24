@@ -1,6 +1,6 @@
 /** 새 게임: 한 화면에서 끝난다. 시작 버튼을 누르기 전에는 저장이나 지출이 일어나지 않는다. */
 import { patchText } from '../engine/rosterPatch';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AgentOrigin } from '../engine/types';
 import { OFFICES, START_CASH, START_DATE } from '../engine/data/config';
 import { agencyName, koreanName } from '../engine/data/names';
@@ -11,6 +11,7 @@ import { newGame, validateNewGame, type NewGameOptions } from '../engine/newGame
 import { fmtDate, won } from '../engine/util';
 import * as db from '../save/db';
 import { Emblem } from './Art';
+import { JobCards } from './Job';
 import { preloadPrologue } from './Intro';
 import { primeBgm } from './prologueBgm';
 import { AgencyLogo, COLORS, DEFAULT_COLOR, LOGOS, OfficePhoto, shrinkLogo } from './Brand';
@@ -30,13 +31,6 @@ const toOptions = (d: Draft): NewGameOptions => ({ ...d, roster: d.roster?.patch
 /** 랜덤 이름은 게임 난수와 무관하며, 방금 나온 이름은 다시 나오지 않는다. */
 const dice = () => ({ rng: Math.floor(Math.random() * 2 ** 31) });
 
-const JOB: Record<AgentOrigin, ReactNode> = {
-  player: <path d="m5 19 9.500-9.500M14 6.500l3.500-3 3 3-3 3.500zM4 17.500 6.500 20M6 7.500a2.500 2.500 0 1 0 0-.1" />,
-  scout: <><circle cx="7" cy="15.500" r="3.500" /><circle cx="17" cy="15.500" r="3.500" /><path d="M10.500 15.500h3M4 14l2-8h3l1 6M20 14l-2-8h-3l-1 6" /></>,
-  front: <path d="M4 20V9l8-5 8 5v11M3 20h18M9 20v-5h6v5M8.500 11h.01M12 11h.01M15.500 11h.01" />,
-  marketing: <path d="M4 10v4h3l8 4.500v-13L7 10zM18 9.500c1.300 1.400 1.300 3.600 0 5M8 14.500 9.500 20" />,
-  rookie: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2" />,
-};
 /** 성장 단계마다 새로 영입할 수 있는 선수 (recruiting.ts의 recruitScope) */
 const ROAD = ['고교·대학 유망주와 독립리그 선수', '프로 2군과 무소속 선수', '프로 1군과 FA 선수'];
 const Head = ({ n, title, sub }: { n: number; title: string; sub: string }) => <header className="cstep"><i className="num">{n}</i><h2>{title}</h2><span className="sub small">{sub}</span></header>;
@@ -98,7 +92,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
           <section className="cbox">
             <Head n={1} title="대표 에이전트" sub="회사를 이끌 사람입니다." />
             <div className="field"><label htmlFor="agent-name">이름</label><div className="withbtn"><input id="agent-name" autoFocus maxLength={12} autoComplete="off" placeholder="12자까지" value={d.agentName} onChange={(e) => set({ agentName: e.target.value })} /><button type="button" className="btn" onClick={() => set({ agentName: koreanName(dice(), new Set([d.agentName])) })}>랜덤 이름</button></div></div>
-            <fieldset className="cgroup"><legend>이전 직업</legend><div className="choices jobs">{(Object.keys(ORIGINS) as AgentOrigin[]).map((k) => <label key={k} className="choice"><input type="radio" className="sr" name="origin" checked={d.origin === k} onChange={() => set({ origin: k })} /><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{JOB[k]}</svg><b>{ORIGINS[k].label}</b></label>)}</div><p className="sub small cnote">{ORIGINS[d.origin].desc} 능력 차이는 없습니다.</p></fieldset>
+            <JobCards value={d.origin} onChange={(origin) => set({ origin })} color={d.color} />
           </section>
           <section className="cbox">
             <Head n={2} title="에이전시" sub="이름과 본사를 정합니다." />

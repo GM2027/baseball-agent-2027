@@ -1,6 +1,7 @@
 /** 에이전시 성장 단계, 순위, 업적 화면과 축하 연출, 엔딩 */
 import { clubAt } from '../engine/data/farm';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { SCENES, type SceneKind } from '../engine/data/visuals';
 import type { EndingId, GameState } from '../engine/types';
 import { ageOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
@@ -10,10 +11,11 @@ import { Anniversary, MergeDesk } from './Archive';
 import { PRIZES } from '../engine/gala';
 import { AgencyLogo, RivalLogo } from './Brand';
 import { Empty, Logo, Modal, Panel, PLink, Tabs, Team } from './parts';
-import { TEAM, teamName } from '../engine/data/teams';
+import { clubLogo, TEAM, teamName } from '../engine/data/teams';
+import { hasCrest } from './Crest';
 import { Portrait } from './Portrait';
 import { Ceremony } from './Annual';
-import { Emblem, FeatIcon } from './Art';
+import { Art, Emblem, FeatIcon } from './Art';
 import { Country } from './Flag';
 import { act, closePlayer, useApp, useGame } from './store';
 import { play } from './sound';
@@ -119,19 +121,30 @@ function Banner({ id, done }: { id: string; done: () => void }) {
   useEffect(() => { try { ref.current?.showPopover?.(); } catch { /* 이미 열린 상태 */ } const t = setTimeout(() => end.current(), 4200); return () => clearTimeout(t); }, []);
   return <button ref={ref} popover="manual" className="lg-banner" onClick={done}><span role="status"><FeatIcon id={id} on now /><span><small>업적 달성</small><b>{a?.name ?? id}</b><span>{a?.desc}</span></span></span></button>;
 }
-/** 대형 FA 발표 */
+/** 뜻깊은 계약, 은퇴, 방출의 결과. 결렬과 방출은 화려한 효과 없이 차분하게 알린다 */
 function BigDeal({ id, done }: { id: string; done: () => void }) {
-  const g = useGame(), [pid, team, years, total, from] = id.split('|'), p = g.players[pid], sum = Number(total), [v, setV] = useState(0);
+  const g = useGame(), [pid, team, years, total, from, k = 'fa', fee = '0', trust = '0', rep = '0'] = id.split('|'), S = SCENES[k as SceneKind] ?? SCENES.fa, p = g.players[pid], sum = Number(total), [v, setV] = useState(0), deal = sum > 0, stay = !from || from === team;
   useEffect(() => {
+    if (!sum) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(sum); return; }
-    const t0 = performance.now() + 900; let f = 0;
-    const tick = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 1300)); setV(Math.round((sum * (1 - (1 - k) ** 3)) / 100) * 100); if (k < 1) f = requestAnimationFrame(tick); else setV(sum); };
+    const t0 = performance.now() + 700; let f = 0;
+    const tick = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 1100)); setV(Math.round((sum * (1 - (1 - k) ** 3)) / 100) * 100); if (k < 1) f = requestAnimationFrame(tick); else setV(sum); };
     f = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(f);
   }, [sum]);
-  return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up lg-deal" aria-label="대형 FA 계약 발표" onCancel={(e) => { e.preventDefault(); done(); }}>
-    <i className="lg-rays" /><p className="lg-from">대형 FA 계약 발표</p><span className="lg-emblem">{p && <Portrait p={p} size={128} />}{TEAM[team] && <Logo id={team} size={64} />}</span><h2>{p?.name ?? '선수'}</h2><p>{from && from !== team ? `${teamName(from)} → ` : ''}{teamName(team)}{from === team ? ' 잔류' : ''}</p><p className="lg-sum num" aria-label={won(sum)}>{years}년 {won(v)}</p><p className="lg-fx">{g.agency.name} {g.agent.name} 에이전트가 협상을 맡았습니다</p><button className="btn pri big" autoFocus onClick={done}>확인</button></dialog>;
+  useEffect(() => { if (S.calm) return; const t = setTimeout(() => play('award'), 350); return () => clearTimeout(t); }, [S]);
+  const sign = (x: string) => `${Number(x) > 0 ? '+' : ''}${x}`, c = p?.career ?? [], seasons = new Set(c.map((x) => x.year)).size;
+  const facts: [string, string][] = deal ? [['계약 기간', `${years}년`], ...(Number(fee) > 0 ? [['오늘 받은 수수료', won(Number(fee))] as [string, string]] : []), ...(Number(trust) ? [['선수 신뢰도', sign(trust)] as [string, string]] : []), ...(Number(rep) ? [['명성', sign(rep)] as [string, string]] : [])] : k === 'retire' ? [['프로 시즌', `${seasons}시즌`], ['수상', `${p?.awards.length ?? 0}회`]] : [];
+  const text = k === 'retire' ? '긴 여정을 마치고 유니폼을 벗습니다.' : k === 'release' ? `${teamName(team)}에서 나왔습니다. 계약 협상과 선수 화면에서 새 팀을 함께 찾을 수 있습니다.` : k === 'fail' ? '기한 안에 합의하지 못했습니다. 지금 소속으로 다음 기회를 준비합니다.' : '';
+  return <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="lg-up scene" data-calm={!!S.calm} style={{ '--co': g.agency.color ?? '#d9b566' } as CSSProperties} aria-label={S.title} onCancel={(e) => { e.preventDefault(); done(); }}>
+    <Art src={`event/${S.img}`} w={352} h={352} cls="scene-bg" now /><i className="scene-dim" />
+    <div className="scene-body"><p className="lg-from">{S.title}</p><div className="scene-man">{p && <Portrait p={p} size={96} />}<div><h2>{p?.name ?? '선수'}</h2><p className="who1">{hasClub(team) && <Logo id={team} size={34} />}{deal && !stay ? `${teamName(from)} → ` : ''}{team ? teamName(team) : ''}{deal && stay ? (k === 'fa' || k === 'renew' ? ' 잔류' : '') : ''}</p></div></div>
+      {deal && <p className="lg-sum num" aria-label={won(sum)}>{won(v)}</p>}{text && <p>{text}</p>}
+      {!!facts.length && <dl className="scene-kv">{facts.map(([a, b]) => <div key={a}><dt>{a}</dt><dd className="num">{b}</dd></div>)}</dl>}
+      {!S.calm && <p className="lg-fx who1"><AgencyLogo a={g.agency} size={26} />{g.agency.name}, {g.agent.name} 에이전트</p>}
+      <button className="btn pri big" autoFocus onClick={done}>확인</button></div></dialog>;
 }
+const hasClub = (id: string) => !!TEAM[id] || !!clubLogo(id) || hasCrest(id);
 function Promotion({ to, done }: { to: number; done: () => void }) {
   const g = useGame(), G = GRADES[to];
   useEffect(() => { const t = setTimeout(() => play('up'), 250); return () => clearTimeout(t); }, []);

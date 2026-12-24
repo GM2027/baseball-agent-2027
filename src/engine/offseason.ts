@@ -1,4 +1,5 @@
 /** 시상, 결산, 은퇴·방출, FA, 연도 전환 */
+import { queueScene } from './data/visuals';
 import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
@@ -126,7 +127,7 @@ export function refuseRookie(s: GameState, p: Player) {
   if (early) void 0; else if (hs) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   addTrust(p, -8);
-  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id });
+  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id, ev: 'negotiation_failed' });
 }
 
 /* ---------- 11월 6일: 은퇴와 방출 ---------- */
@@ -160,7 +161,7 @@ export function retireAndRelease(s: GameState) {
     if (mine || (p.service >= 7 && p.fame >= 45)) {
       if (p.service >= 5 && p.fame >= 45) names.push(p.name);
       onRetire(s, p, mine);
-      if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true }); note(s, 'retired', p, `${age}세`); leave(s, p, '은퇴'); }
+      if (mine) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 선수 생활을 마무리했다. 에이전트 계약도 종료된다.`, { playerId: p.id, mine: true, ev: 'retirement_ceremony' }); note(s, 'retired', p, `${age}세`); queueScene(s, 'retire', p.id, { team: p.teamId ?? p.formerTeam }); leave(s, p, '은퇴'); }
       endCareer(p);
     } else delete s.players[p.id];
   }
@@ -182,8 +183,8 @@ export function retireAndRelease(s: GameState) {
       cnt[p.pos]--; size--;
       storyRelease(s, p);
       toFree(s, p);
-      if (p.agencyId === 'me') note(s, 'released', p, t.name);
-      if (p.agencyId === 'me') addNews(s, '계약', `${t.name}, ${p.name} 방출`, '보류 선수 명단에서 제외됐다. 계약 협상에서 새 구단을 찾을 수 있습니다.', { playerId: p.id, teamId: t.id });
+      if (p.agencyId === 'me') { note(s, 'released', p, t.name); queueScene(s, 'release', p.id, { team: t.id }); }
+      if (p.agencyId === 'me') addNews(s, '계약', `${t.name}, ${p.name} 방출`, '보류 선수 명단에서 제외됐다. 계약 협상에서 새 구단을 찾을 수 있습니다.', { playerId: p.id, teamId: t.id, ev: 'player_release' });
     }
   }
 }

@@ -1,4 +1,5 @@
 import type { FarmId } from './data/farm';
+import type { EventImg } from './data/visuals';
 /**
  * 게임 전체 데이터 모델.
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
@@ -14,6 +15,8 @@ export interface AgentProfile {
   age: number;
   origin?: AgentOrigin;
   region?: string;
+  /** 분야별로 쌓은 경험 (v1.38) */
+  exp?: Partial<Record<SkillArea, number>>;
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -124,13 +127,15 @@ export interface Relation {
   exit?: string;
   /** 마음에 둔 다른 에이전시. 우리와의 계약이 끝나야 옮긴다 */
   suitor?: { agencyId: string; fee: number };
+  /** 계약 기간 중에 접근한 다른 에이전시. by에 결정하고, held는 우리가 붙잡아 낮춘 가능성 (v1.38) */
+  raid?: { agencyId: string; fee: number; by: string; held?: number };
   /** 마지막으로 확인한 요구 조건과 결혼 여부. 달라지면 소식으로 알린다 */
   needs?: string; wed?: boolean;
   /** 은퇴하기로 한 해, 더 뛰기로 한 해 */
   farewell?: number; keepOn?: number;
 }
 export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client' | 'after';
-export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move';
+export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move' | 'raid';
 
 /** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
 export type NeedKey = 'pay' | 'fee' | 'long' | 'play' | 'pos' | 'metro' | 'local' | 'win' | 'abroad' | 'pro' | 'care' | 'ad' | 'family' | 'stay';
@@ -146,12 +151,12 @@ export interface Honor { year: number; win: { k: GalaKey; id: string; name: stri
 export interface Named { id: string; name: string; t?: string }
 export interface DealNote { id: string; name: string; k: string; team: string; y: number; v: number }
 /** 올해 일어난 일의 집계. 새해에 연간 보고서로 굳힌다 */
-export interface Tally { year: number; partial?: true; cash: number; rep: number; grade: number; joined: Named[]; left: Named[]; renewed: number; failed: number; deals: DealNote[]; awards: Named[]; nat: Named[]; drafted: Named[]; retired: Named[]; released: Named[] }
+export interface Tally { year: number; partial?: true; cash: number; rep: number; grade: number; joined: Named[]; left: Named[]; renewed: number; failed: number; deals: DealNote[]; awards: Named[]; nat: Named[]; drafted: Named[]; retired: Named[]; released: Named[]; /** 끝낸 업무: 해결, 부분 해결, 실패 (v1.38) */ works?: [number, number, number] }
 /** 연간 결산 보고서. [a, b]는 [시작, 끝] 또는 [건수, 금액], plan은 추정이다 */
 export interface AnnualReport {
   year: number; partial?: true; grade: [number, number]; rep: [number, number]; cash: [number, number]; revenue: number; expense: number; by: Record<string, number>; fees: number;
   joined: Named[]; left: Named[]; renewed: number; failed: number; kinds: Record<string, [number, number]>; ads: [number, number]; top?: DealNote;
-  n: number; debut: Named[]; drafted: Named[]; nat: Named[]; awards: Named[]; abroad: Named[]; ovr: [number, number]; retired: Named[]; released: Named[]; grown?: Named; best?: Named;
+  n: number; debut: Named[]; drafted: Named[]; nat: Named[]; awards: Named[]; abroad: Named[]; ovr: [number, number]; retired: Named[]; released: Named[]; grown?: Named; best?: Named; works?: [number, number, number];
   plan: { agents: Named[]; clubs: Named[]; fa: Named[]; watch: Named[]; sure: number; maybe: number; cost: number; goals: string[] };
 }
 
@@ -358,7 +363,12 @@ export interface FutYear { y: number; win?: { id: string; w: number; l: number; 
 export interface FutRecord { w: number; l: number; t: number; rs: number; ra: number; streak: number }
 /** 구단 협상 창구. rel은 해외 구단의 관계도(국내는 TeamState.rel), m은 이번 달에 내려간 폭 */
 export interface ClubDesk { rel?: number; bond: number; ok: number; fail: number; cases: number; log: { d: string; t: string; v: number }[]; m?: { k: string; v: number }; /** 마지막 면담 요청일과 실제로 만난 날 */ asked?: string; last?: string }
-export type WorkState = '신규 의뢰' | '검토 중' | '협의 중' | '답변 대기' | '해결 완료' | '부분 해결' | '해결 실패';
+export type WorkState = '신규 의뢰' | '검토 중' | '협의 중' | '답변 대기' | '직원 검토' | '결정 대기' | '해결 완료' | '부분 해결' | '해결 실패';
+/** 업무의 종류이자 그림 이름 */
+export type TaskImg = 'contract' | 'counseling' | 'club_meeting' | 'player_analysis' | 'sponsorship' | 'media' | 'medical' | 'legal' | 'overseas' | 'family' | 'management' | 'retirement';
+/** 대표 에이전트의 전문 분야 */
+export type SkillArea = 'deal' | 'care' | 'data' | 'brand' | 'club' | 'global';
+export type CrewRole = 'care' | 'deal' | 'brand' | 'law' | 'global';
 /** 계약 분쟁. us가 요구하는 금액 amt, 합의안 off와 중재 결정 dec는 그 비율. key는 장부 키, fee와 cut은 미뤄진 급여의 수수료와 제휴 몫 */
 export type CaseKind = 'late' | 'inc' | 'opt' | 'exit' | 'read' | 'fee' | 'ad';
 export interface Dispute {
@@ -369,8 +379,12 @@ export interface Dispute {
 export type PressKind = 'fa' | 'extend' | 'abroad' | 'trade' | 'rumor' | 'conflict' | 'deal' | 'rookie' | 'comeback' | 'retire';
 /** 언론 취재 요청. b는 보도의 성격, x는 근거, conf는 기자회견에서 고른 답 번호(-1은 보류), art는 최종 기사 */
 export interface Press { id: string; k: PressKind; pid: string; tid?: string; d: string; due: string; b: '확인된 사실' | '언론의 추측' | '공식 발표'; t: string; x: string; big?: true; met?: true; chk?: true; conf?: number[]; end?: string; res?: string; art?: { t: string; x: string } }
-/** 선수가 맡긴 업무. k는 업무 종류, due는 기한, ans는 답변이 올 날 */
-export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string }
+/**
+ * 업무. k는 업무 종류, pid는 맡긴 선수(회사 업무는 빈 문자열), due는 기한, ans는 답변이 올 날.
+ * v1.38: x 접수할 때의 상황, brand 관련 기업, ways 써 본 대응 방법(마지막이 지금 것), win 상대가 받아들여 최종 결정만 남음, turn 상대의 수정 제안,
+ * by 맡긴 직원, op 직원의 추천안, from 앞선 업무, late 기한을 넘김, up 추가 요구가 통함
+ */
+export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string; who?: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string; x?: string; brand?: string; ways?: string[]; win?: true; turn?: string; by?: CrewRole; op?: { way: string; t: string }; from?: string; late?: true; up?: true }
 export interface TeamState {
   id: string;
   w: number; l: number; t: number; rs: number; ra: number;
@@ -477,6 +491,8 @@ export interface Finale {
 }
 
 export interface Agency {
+  /** 트로피 진열장의 디자인과, 마지막으로 봤을 때의 트로피 수 (v1.38) */
+  cabinet?: string; shown?: Partial<Record<string, number>>;
   name: string;
   cash: number;
   reputation: number;
@@ -502,6 +518,8 @@ export interface Agency {
   autoPay?: boolean;
   /** 언론 평가 0~100. 없으면 50(보통) */
   media?: number;
+  /** 기업과의 관계 0~100. 없으면 50 (v1.38) */
+  biz?: number;
 }
 
 export type LedgerCategory =
@@ -570,6 +588,8 @@ export interface Negotiation {
   offers: ClubOffer[];
   /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
   talk?: { first: number; n: number; hold?: string; held?: true };
+  /** 이전 직업의 협상 방법을 이미 썼는지 (v1.38) */
+  job?: number;
   /** 마지막으로 추가 제안을 요청한 날 */
   seek?: string;
   /** 연봉 조정: 신청일, 결정일, 우리와 구단이 낸 금액, 받아들여질 가능성, 결과 */
@@ -612,6 +632,8 @@ export interface NewsItem {
   playerId?: string;
   teamId?: string;
   image?: string;
+  /** 상황 그림 (v1.38). 없으면 분류와 제목으로 고른 사진을 쓴다 */
+  ev?: EventImg;
   mine: boolean;
   read: boolean;
 }
@@ -636,6 +658,8 @@ export interface GameState {
   desk?: Record<string, ClubDesk>;
   gms?: Record<string, { name: string; style: '원칙' | '승부' | '분석' | '의리' | '실리'; since: string }>;
   works?: Work[];
+  /** 앞선 업무에서 이어질 업무 (v1.38) */
+  workDue?: { k: string; pid: string; on: string; from: string }[];
   /** 계약 분쟁과 언론 취재 (v1.35) */
   cases?: Dispute[];
   press?: Press[];

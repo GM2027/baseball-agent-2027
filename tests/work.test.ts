@@ -1,9 +1,18 @@
 /** 선수 업무와 구단 관계: 승인 전에는 비용이 없고, 반복되지 않으며, 관계가 급락하지 않는다 */
 import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
-import type { GameState, Player } from '../src/engine/types';
+import { existsSync } from 'node:fs';
+import type { AnnualReport, GameState, Honor, Negotiation, Player, Work } from '../src/engine/types';
+import { CATS, TASKS } from '../src/engine/data/workdef';
+import { WAYS } from '../src/engine/data/ways';
+import { EVENT_IMGS, SCENES, TASK_IMGS, workPic } from '../src/engine/data/visuals';
+import { awardCup, countCups, newCups, seeCups, SKINS, SLOTS, winsOf } from '../src/engine/cabinet';
+import { useJob } from '../src/engine/jobs';
+import { meet } from '../src/engine/management';
+import { dailyRaids, raider, raidPay } from '../src/engine/raid';
+import { gain, levelOf } from '../src/engine/skill';
 import { WORKS } from '../src/engine/data/works';
-import { actWork, addWork, dailyWorks, facts, openWorks, WORK, workActs, workMax, workOdds, weeklyWorks } from '../src/engine/work';
+import { actWork, addWork, dailyWorks, facts, openWorks, WORK, workActs, workMax, workOdds, workPay, waysFor, weeklyWorks } from '../src/engine/work';
 import { addClubRel, changeGms, clubLevel, clubRel, DESK, DESK_CLUBS, deskOf, meetClub, meetBlock, staffOf, tagPay, TAGS } from '../src/engine/desk';
 import { gmOf } from '../src/engine/gm';
 import { startRelation } from '../src/engine/relations';
@@ -14,40 +23,118 @@ const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, a
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
 const pro = (s: GameState, n = 0) => sign(s, Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국' && p.agencyId !== 'me')[n]);
 
-test('업무는 30종이 넘고 세 분류를 고루 다룬다', () => {
-  expect(WORKS.length).toBeGreaterThanOrEqual(30); expect(new Set(WORKS.map((w) => w.id)).size).toBe(WORKS.length); expect(new Set(WORKS.map((w) => w.title)).size).toBe(WORKS.length);
-  for (const c of ['계약', '커리어', '지원'] as const) expect(WORKS.filter((w) => w.cat === c).length).toBeGreaterThanOrEqual(9);
+test('업무는 100종이 넘고 여섯 분류와 열두 그림을 고루 쓴다', () => {
+  expect(WORKS.length).toBeGreaterThanOrEqual(100); expect(new Set(WORKS.map((w) => w.id)).size).toBe(WORKS.length); expect(new Set(WORKS.map((w) => w.title)).size).toBe(WORKS.length);
+  for (const c of CATS) expect(WORKS.filter((w) => TASKS[w.img].cat === c).length, c).toBeGreaterThanOrEqual(8);
+  for (const k of TASK_IMGS) expect(WORKS.filter((w) => w.img === k).length, k).toBeGreaterThan(0);
+  for (const w of WORKS) for (const k of Object.values(w.next ?? {})) if (typeof k === 'string') expect(WORKS.some((x) => x.id === k), `${w.id} -> ${k}`).toBe(true);
 });
 
-test('모든 업무: 수락과 보류에는 비용이 없고, 협의를 고른 때에만 한 번 지출한다', () => {
+test('모든 업무: 방법을 고르기 전에는 비용이 없고, 고른 만큼만 지출하며, 중요한 합의는 승인해야 끝난다', () => {
   for (const D of WORKS) {
-    const s = make(41), p = pro(s), w = addWork(s, p, D.id)!; s.agency.cash = 50000; s.agency.ap = 9;
-    const cash = s.agency.cash, before = JSON.stringify([p.contract, p.teamId, p.pot, p.ratings]);
+    const s = make(41), p = pro(s), firm = !!D.firm, w = addWork(s, firm ? null : p, D.id)!; s.agency.cash = 50000; s.agency.ap = 9;
+    const before = JSON.stringify([p.contract?.salary, p.teamId, p.pot, p.ratings]), out = () => 0 - s.ledger.filter((l) => l.key.startsWith(`work:${w.id}:`) && l.amount < 0).reduce((n, l) => n + l.amount, 0);
     expect(facts(s, w).length).toBeGreaterThan(5); expect(workOdds(s, w)).toBeGreaterThan(0); expect(workOdds(s, w)).toBeLessThan(1);
-    expect(actWork(s, w.id, 'reach').ok).toBe(false);
-    expect(actWork(s, w.id, 'take').ok).toBe(true); actWork(s, w.id, 'talk'); actWork(s, w.id, 'info'); expect(s.agency.cash).toBe(cash);
-    expect(actWork(s, w.id, 'reach').ok).toBe(true); expect(cash - s.agency.cash).toBe(D.cost); expect(w.st).toBe('답변 대기');
-    expect(actWork(s, w.id, 'reach').ok).toBe(false);
-    for (let i = 0; i < 60 && !w.end; i++) { s.date = addDays(s.date, 1); dailyWorks(s); if (w.mid && !w.end && !w.ans) actWork(s, w.id, i % 2 ? 'done' : 'reach'); }
-    expect(['해결 완료', '부분 해결', '해결 실패']).toContain(w.st); expect(cash - s.agency.cash).toBe(D.cost); expect(workActs(s, w)).toEqual([]);
-    expect(JSON.stringify([p.contract, p.teamId, p.pot, p.ratings])).toBe(before); expect(p.agencyId).toBe('me');
+    const l = waysFor(s, w); expect(l.length, D.id).toBeGreaterThanOrEqual(3); expect(l.length).toBeLessThanOrEqual(5); expect(waysFor(s, w)).toEqual(l);
+    expect(actWork(s, w.id, 'accept').ok).toBe(false); actWork(s, w.id, 'talk'); actWork(s, w.id, 'info'); expect(out()).toBe(0);
+    let paid = 0;
+    for (let i = 0; i < 160 && !w.end; i++) {
+      s.agency.ap = 9; const o = workActs(s, w).find((x) => x.way);
+      if (w.win) { const cash = s.agency.cash; s.date = addDays(s.date, 1); dailyWorks(s); expect(w.win, D.id).toBe(true); expect(s.agency.cash).toBe(cash); actWork(s, w.id, 'accept'); break; }
+      if (o) { paid += o.cost!; expect(actWork(s, w.id, o.id).ok).toBe(true); expect(out(), D.id).toBe(paid); expect(w.st).toBe('답변 대기'); expect(actWork(s, w.id, o.id).ok).toBe(false); }
+      s.date = addDays(s.date, 1); dailyWorks(s);
+    }
+    expect(['해결 완료', '부분 해결', '해결 실패'], D.id).toContain(w.st); expect(out()).toBe(paid); expect(workActs(s, w)).toEqual([]);
+    expect(JSON.stringify([p.contract?.salary, p.teamId, p.pot, p.ratings])).toBe(before); expect(p.agencyId).toBe('me');
   }
 });
 
 test('기한을 넘겨도 에이전트 계약은 끊기지 않고, 자료와 면담은 가능성을 높인다', () => {
-  const s = make(42), p = pro(s), w = addWork(s, p, 'mediate')!, t = p.trust;
+  const s = make(42), p = pro(s), w = addWork(s, p, 'play')!, t = p.trust;
   s.date = w.due; dailyWorks(s);
-  expect(w.st).toBe('해결 실패'); expect(p.agencyId).toBe('me'); expect(t - p.trust).toBeLessThanOrEqual(2);
-  const x = addWork(s, p, 'play')!, a = workOdds(s, x); actWork(s, x.id, 'take'); s.agency.ap = 5; actWork(s, x.id, 'talk'); const b = workOdds(s, x); actWork(s, x.id, 'info');
+  expect(w.st).toBe('해결 실패'); expect(w.late).toBe(true); expect(p.agencyId).toBe('me'); expect(t - p.trust).toBeLessThanOrEqual(2);
+  const x = addWork(s, p, 'play')!, a = workOdds(s, x); s.agency.ap = 5; actWork(s, x.id, 'talk'); const b = workOdds(s, x); actWork(s, x.id, 'info');
   expect(b).toBeGreaterThan(a); expect(workOdds(s, x)).toBeGreaterThan(b);
+});
+
+test('승인하지 않은 합의는 기한이 지나면 사라질 뿐 저절로 체결되지 않는다', () => {
+  const s = make(49), p = pro(s), D = WORKS.find((x) => x.pay)!, w = addWork(s, p, D.id)!; w.win = true; w.st = '결정 대기'; const cash = s.agency.cash;
+  for (let i = 0; i < 80 && !w.end; i++) { s.date = addDays(s.date, 1); dailyWorks(s); }
+  expect(w.st).toBe('해결 실패'); expect(s.agency.cash).toBe(cash);
+  const y = addWork(s, p, D.id)!; y.win = true; y.st = '결정 대기'; const pay = workPay(s, y); expect(actWork(s, y.id, 'accept').ok).toBe(true); expect(actWork(s, y.id, 'accept').ok).toBe(false); expect(s.agency.cash - cash).toBe(pay);
+});
+
+test('이전 직업: 다섯 직업의 전용 방법은 자기 직업에게만 보이고, 시작 조건은 같다', () => {
+  const start = (['player', 'scout', 'front', 'marketing', 'rookie'] as const).map((origin) => {
+    const s = newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 7, origin }), p = pro(s); let own = 0;
+    for (const D of WORKS) { const w = addWork(s, D.firm ? null : p, D.id)!, l = waysFor(s, w); expect(l.every((x) => !x.job || x.job === origin)).toBe(true); expect(l.filter((x) => !x.job && !x.area && !x.rel).length, D.id).toBeGreaterThanOrEqual(1); if (l.some((x) => x.job)) own++; }
+    expect(own, origin).toBeGreaterThan(20);
+    return [s.agency.ap, s.agency.reputation, s.agency.office, s.startDate].join();
+  });
+  expect(new Set(start).size).toBe(1);
+  for (const w of WAYS) expect(JSON.stringify([w.t, w.h, w.say])).not.toMatch(/POT|잠재력/);
+});
+
+test('전문성: 일을 마치면 쌓이고, 신입은 빨리 배우며, 단계가 오르면 전문 방법이 열린다', () => {
+  const a = make(50), b = make(50); a.agent.origin = 'player'; b.agent.origin = 'rookie';
+  gain(a, 'deal', 10); gain(b, 'deal', 10); expect(b.agent.exp!.deal!).toBeGreaterThan(a.agent.exp!.deal!);
+  const p = pro(a), w = addWork(a, p, 'raise')!; expect(waysFor(a, w).some((x) => x.area)).toBe(false); gain(a, 'deal', 60); expect(levelOf(a, 'deal')).toBeGreaterThanOrEqual(2); expect(waysFor(a, w).some((x) => x.area === 'deal')).toBe(true);
+});
+
+test('직원은 의견만 내고 지출과 결정은 하지 않는다', () => {
+  const s = make(51), p = pro(s); s.agency.office = 3; for (let i = 0; i < 8; i++) pro(s); const cash = s.agency.cash;
+  let seen = 0;
+  for (const D of WORKS.filter((x) => !x.firm)) { const w = addWork(s, p, D.id)!; if (!workActs(s, w).some((x) => x.id === 'staff' && !x.block)) continue; expect(actWork(s, w.id, 'staff').ok).toBe(true); for (let i = 0; i < 30 && w.ans; i++) { s.date = addDays(s.date, 1); dailyWorks(s); } expect(w.op).toBeTruthy(); expect(w.end).toBeUndefined(); expect(w.win).toBeUndefined(); expect(w.ways ?? []).toEqual([]); if (++seen > 5) break; }
+  expect(seen).toBeGreaterThan(0); expect(s.agency.cash).toBe(cash);
+});
+
+test('다른 에이전시의 빼가기: 결정일 전에는 떠나지 않고, 떠나면 보상금을 한 번만 받는다', () => {
+  let left = 0, stay = 0;
+  for (let i = 0; i < 30; i++) {
+    const s = make(60 + i), p = pro(s); p.trust = 20; s.date = addDays(s.date, 90); const x = raider(s, p); expect(x).toBeTruthy(); p.rel!.raid = { agencyId: x!.rid, fee: x!.fee, by: x!.by }; const cash = s.agency.cash;
+    dailyRaids(s); expect(p.agencyId).toBe('me'); s.date = x!.by; const pay = raidPay(s, p); dailyRaids(s); dailyRaids(s);
+    if (p.agencyId === 'me') { stay++; expect(s.agency.cash).toBe(cash); expect(p.rel!.raid).toBeUndefined(); } else { left++; expect(p.agencyId).toBe(x!.rid); expect(s.agency.cash - cash).toBe(pay); }
+  }
+  expect(left).toBeGreaterThan(0); expect(stay).toBeGreaterThan(0);
+  const s = make(99), p = pro(s); p.trust = 90; s.date = addDays(s.date, 90); expect(raider(s, p)).toBeNull();
+});
+
+test('직업별 면담과 협상 방법은 활동력을 쓰고 한 협상에 한 번만 쓸 수 있다', () => {
+  for (const origin of ['player', 'scout', 'front', 'marketing', 'rookie'] as const) {
+    const s = make(70); s.agent.origin = origin; const p = pro(s); s.agency.ap = 5; const t = p.trust; expect(meet(s, p.id, true).ok).toBe(true); expect(s.agency.ap).toBe(4); expect(p.trust).toBeGreaterThan(t);
+    const n = { id: 'n1', playerId: p.id, kind: '연봉', status: '진행', offers: [{ teamId: p.teamId!, salary: 5000, years: 1, bonus: 0, incentive: 0 }], want: 6000, floor: 5000, log: [], deadline: addDays(s.date, 20) } as unknown as Negotiation; s.negotiations.push(n);
+    const c = JSON.stringify(p.contract); expect(useJob(s, 'n1').ok).toBe(true); expect(useJob(s, 'n1').ok).toBe(false); expect(s.agency.ap).toBe(3); expect(JSON.stringify(p.contract)).toBe(c); expect(n.status).toBe('진행');
+  }
+});
+
+test('그림 41종과 트로피 12종이 모두 있고, 상황에 맞게 연결된다', () => {
+  const has = (f: string) => existsSync(`public/${f}.webp`);
+  expect(TASK_IMGS).toHaveLength(12); expect(EVENT_IMGS).toHaveLength(24);
+  for (const k of TASK_IMGS) expect(has(`task/task_${k}`), k).toBe(true); for (const k of EVENT_IMGS) expect(has(`event/${k}`), k).toBe(true);
+  for (const k of ['retired_player', 'scout', 'front_office', 'marketing', 'rookie_agent']) expect(has(`career/career_${k}`), k).toBe(true);
+  for (const [k] of SLOTS) if (k !== 'brand_award') expect(has(`trophy/${k}`), k).toBe(true); for (const x of SKINS) expect(has(x.img)).toBe(true);
+  for (const S of Object.values(SCENES)) expect(EVENT_IMGS).toContain(S.img);
+  for (const D of WORKS) for (const x of [{ st: '신규 의뢰' }, { st: '답변 대기' }, { st: '협의 중', mid: true }, { st: '결정 대기', win: true }, { st: '해결 완료', end: 'x', ways: ['a'] }, { st: '해결 실패', end: 'x', ways: ['a'] }]) {
+    const pic = workPic({ k: D.id, ...x } as Work); expect(has(pic), pic).toBe(true); if (!('end' in x)) expect(['event/contract_success', 'event/negotiation_failed', 'event/mega_deal']).not.toContain(pic);
+  }
+});
+
+test('진열장: 우리 소속으로 받은 상만 한 번씩 세고, 떠난 선수의 기록도 남는다', () => {
+  const s = make(80); expect(winsOf(s)).toEqual([]); const p = pro(s), q = pro(s, 1);
+  q.awards.push(`${s.year - 1} 타격왕`);
+  s.reports.push({ year: s.year, awards: [{ id: p.id, name: p.name, t: 'MVP' }, { id: p.id, name: p.name, t: 'MVP' }, { id: p.id, name: p.name, t: '베스트9 투수' }] } as unknown as AnnualReport);
+  s.honors.push({ year: s.year, win: [{ k: 'nego', id: 'me', name: 'x' }, { k: 'agent', id: 'r1', name: 'y' }] } as unknown as Honor);
+  expect(countCups(winsOf(s))).toEqual({ player_of_year: 1, best_contract: 1 }); p.agencyId = null; expect(countCups(winsOf(s)).player_of_year).toBe(1);
+  expect(newCups(s).size).toBe(2); seeCups(s); expect(newCups(s).size).toBe(0);
+  expect(['신인왕', '홈런왕', '다승왕', 'AL MVP', '다이아몬드컵 MVP', '베스트9 포수', '명예의 전당', '국가대표'].map(awardCup)).toEqual(['rookie_of_year', 'best_batter', 'best_pitcher', 'player_of_year', 'mvp', 'glove', 'career_achievement', null]);
 });
 
 test('같은 선수에게 업무가 겹치거나 짧은 간격으로 반복되지 않는다', () => {
   const s = make(43); for (let i = 0; i < 6; i++) pro(s, 0);
   let max = 0; const at: Record<string, string> = {}, kind: Record<string, string> = {};
   play(s, 500, (g) => {
-    const l = openWorks(g); max = Math.max(max, l.length - workMax(g)); expect(new Set(l.map((w) => w.pid)).size).toBe(l.length);
-    for (const w of l) if (w.d === g.date) { if (at[w.pid] && at[w.pid] !== w.d) expect(diffDays(at[w.pid], w.d)).toBeGreaterThanOrEqual(WORK.gap); const k = w.pid + w.k; if (kind[k] && kind[k] !== w.d) expect(diffDays(kind[k], w.d)).toBeGreaterThanOrEqual(WORK.every); at[w.pid] = w.d; kind[k] = w.d; }
+    const l = openWorks(g); max = Math.max(max, l.length - workMax(g)); expect(new Set(l.map((w) => w.pid)).size).toBe(l.length); for (const w of l) if (w.pid) expect(g.players[w.pid].agencyId).toBe('me');
+    for (const w of l) if (w.d === g.date && w.pid && !w.from) { if (at[w.pid] && at[w.pid] !== w.d) expect(diffDays(at[w.pid], w.d)).toBeGreaterThanOrEqual(WORK.gap); const k = w.pid + w.k; if (kind[k] && kind[k] !== w.d) expect(diffDays(kind[k], w.d)).toBeGreaterThanOrEqual(WORK.every); at[w.pid] = w.d; kind[k] = w.d; }
   });
   expect(max).toBeLessThanOrEqual(2); expect(Object.keys(at).length).toBeGreaterThan(0); expect((s.works ?? []).filter((w) => w.end).length).toBeLessThanOrEqual(WORK.keep);
   expect(new Set(s.ledger.map((l) => l.key)).size).toBe(s.ledger.length);

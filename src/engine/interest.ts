@@ -112,6 +112,6 @@ export function updateWatch(s: GameState) {
     }
     for (const id of Object.keys(w.st)) if (!canMove(p, leagueOf(id)!) || !scouting(p, id)) delete w.st[id];
     if (first) { if (top.id) log(`${teamName(top.id)} 등 해외 구단 ${Object.keys(w.st).length}곳이 지켜보고 있음을 확인`); continue; }
-    if (top.id && (!w.told || diffDays(w.told, s.date) > 150)) { w.told = s.date; addNews(s, '선수', `${teamName(top.id)}, ${p.name}에게 ${STAGES[top.n]}`, `${josa(leagueOf(top.id)!.name, '이/가')} 주목하고 있다. ${look(s, p)}. 관심이 곧 계약 제안을 뜻하지는 않는다.`, { playerId: p.id }); }
+    if (top.id && (!w.told || diffDays(w.told, s.date) > 150)) { w.told = s.date; addNews(s, '선수', `${teamName(top.id)}, ${p.name}에게 ${STAGES[top.n]}`, `${josa(leagueOf(top.id)!.name, '이/가')} 주목하고 있다. ${look(s, p)}. 관심이 곧 계약 제안을 뜻하지는 않는다.`, { playerId: p.id, ev: 'international_meeting' }); }
   }
 }

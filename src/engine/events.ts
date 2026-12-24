@@ -2,6 +2,7 @@
  * 이벤트: 선수와 회사의 실제 상태에 맞는 일을 골라 처리할 일에 올린다. 고르기 전에는 아무것도 바뀌지 않는다.
  * 한 주에 선수 일 하나, 회사 일은 3주에 하나까지만 생기고 같은 일은 every일 안에 되풀이하지 않는다.
  */
+import { talkEvent } from './data/visuals';
 import type { GameState, InboxItem, Personality, Player } from './types';
 import { FIRM_EVENTS, PLAYER_EVENTS, type Ctx, type EvFx, type EvOpt, type FEvent, type Firm, type PEvent, type Tone } from './data/events';
 import { TEAMS, teamName } from './data/teams';
@@ -170,7 +171,7 @@ export function resolveEvent(s: GameState, it: InboxItem, opt: string, done: (m:
   if (x.rep) addReputation(s, x.rep);
   if (x.all) for (const q of clients(s)) addTrust(q, x.all);
   if (x.next && p) E(s).due.push({ e: x.next[0], pid: p.id, on: addDays(s.date, x.next[1]) });
-  if (good && x.news) addNews(s, p ? '선수' : '에이전시', p ? `${p.name}, ${x.news}` : `${s.agency.name}, ${x.news}`, text, { ...(p ? { playerId: p.id } : {}), mine: true });
+  if (good && x.news) addNews(s, p ? '선수' : '에이전시', p ? `${p.name}, ${x.news}` : `${s.agency.name}, ${x.news}`, text, { ...(p ? { playerId: p.id } : {}), mine: true, ev: talkEvent(kind) });
   const list = NAME.filter(([k]) => out[k] && !(k === 'rel' && !team)).map(([k, n]) => `${n} ${(out[k] as number) > 0 ? '+' : ''}${out[k] as number}`);
   return done(`${text}${list.length ? ` (${list.join(', ')})` : ''}`);
 }

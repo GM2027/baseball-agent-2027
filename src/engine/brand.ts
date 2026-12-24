@@ -78,7 +78,7 @@ export function dailyFans(s: GameState) {
     const like = x.k === '언론 인터뷰' ? (p.personality === '신중' || p.personality === '다혈질' ? -1 : p.personality === '야심' ? 1 : 0) : p.personality === '낙천' || p.personality === '의리' ? 0.5 : 0;
     p.fanAt = s.date; p.fame = Math.min(100, p.fame + Math.max(1, Math.round(F.fame * (1 - p.fame / 160))));
     addTrust(p, F.trust + like); addSat(p, 'career', 1); addReputation(s, F.rep);
-    addNews(s, '선수', `${p.name}, ${x.k} 진행`, x.k === '자선 행사' ? '행사 수익금은 모두 기부했다.' : x.k === '사회공헌 활동' ? '어린 선수들과 함께 뛰며 응원했다.' : `${josa(p.name, '이/가')} 팬들에게 감사 인사를 전했다.`, { playerId: p.id });
+    addNews(s, '선수', `${p.name}, ${x.k} 진행`, x.k === '자선 행사' ? '행사 수익금은 모두 기부했다.' : x.k === '사회공헌 활동' ? '어린 선수들과 함께 뛰며 응원했다.' : `${josa(p.name, '이/가')} 팬들에게 감사 인사를 전했다.`, { playerId: p.id, ev: 'fan_signing' });
   }
 }
 
@@ -104,7 +104,7 @@ export function openBrand(s: GameState, pid: string, k: BrandKind): Result {
   post(s, `brand0:${nextId(s, 'b')}`, '행사·후원', -B.cost, `${p.name} ${k} 제작비`, p.id);
   p.brand = { k, from: s.date, end: addYears(s.date, 1), next: addMonth(s.date), earned: 0, fee: 0 };
   addTrust(p, 1.5); addSat(p, 'career', 2);
-  addNews(s, '계약', `${p.name}, ${k} 출시`, `${josa(s.agency.name, '이/가')} 기획한 개인 브랜드 상품이다. 1년 동안 판매한다.`, { playerId: p.id });
+  addNews(s, '계약', `${p.name}, ${k} 출시`, `${josa(s.agency.name, '이/가')} 기획한 개인 브랜드 상품이다. 1년 동안 판매한다.`, { playerId: p.id, ev: 'merchandise_meeting' });
   return { ok: true, msg: `${josa(k, '을/를')} 출시했습니다. 매달 판매 수수료가 들어옵니다.` };
 }
 /** 매일: 한 달에 한 번 판매 대금을 나눈다 */

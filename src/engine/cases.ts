@@ -2,6 +2,7 @@
  * 계약 분쟁. 실제로 저장된 계약과 장부에 근거가 있을 때만 생긴다.
  * 합의안을 받아들이거나 결정을 확정하기 전에는 돈도 계약도 움직이지 않는다. 능력치와 잠재력은 건드리지 않는다.
  */
+import { gain } from './skill';
 import type { CaseKind, Dispute, GameState, Player } from './types';
 import { canPay, feeOf, installment, post } from './finance';
 import { addClubRel, clubRel, countCase, tagTalk } from './desk';
@@ -147,12 +148,12 @@ export function settleCase(s: GameState, id: string): Result {
     if (c.k === 'inc' && p.contract?.signedOn === c.ref) p.contract!.earned = (p.contract!.earned ?? 0) + v;
     text = v ? `선수가 ${won(v)}을 받고 우리 수수료 ${won(fee)}이 들어왔습니다.` : '추가로 지급하는 금액은 없습니다.';
   }
-  const good = D.us ? pct : 1 - pct;
+  const good = D.us ? pct : 1 - pct; gain(s, 'deal', 4);
   if (p.agencyId === 'me') addTrust(p, c.k === 'fee' ? 1 + pct * 4 : clamp(good * 5 - 0.5 + (c.met ? 0.5 : 0), 0, 5));
   if (c.tid && !med) addClubRel(s, c.tid, 0.5, `${p.name} 분쟁을 합의로 마무리`);
   const res: Dispute['res'] = med ? (good < 0.35 ? '기존 계약 유지' : '조정 결정') : c.k === 'read' || c.k === 'ad' ? '조건 변경' : c.ours ? '구단 측 수용' : good >= 0.6 && D.us ? '선수 측 수용' : '상호 합의';
   const msg = close(s, c, c.k === 'fee' ? '상호 합의' : c.ours && !c.tid ? '상호 합의' : res, text);
-  if (med) addNews(s, '에이전시', `${s.agency.name}, ${p.name} 계약 분쟁 종결`, `${D.name} 문제가 중재 결정으로 마무리됐다.`, { playerId: p.id, mine: true });
+  if (med) addNews(s, '에이전시', `${s.agency.name}, ${p.name} 계약 분쟁 종결`, `${D.name} 문제가 중재 결정으로 마무리됐다.`, { playerId: p.id, mine: true, ev: 'contract_mediation' });
   return { ok: true, msg };
 }
 /** 요구를 거두거나 대응을 끝낸다. 기존 계약은 그대로다 */

@@ -24,6 +24,11 @@ import { askTime, bestTags, leverage, leverBlock, rivalOffer, seekBlock, seekOff
 import { Clubs } from './Desk';
 import { Portrait } from './Portrait';
 import { RookieHead } from './DraftShow';
+import { negoPic } from '../engine/data/visuals';
+import { jobBlock, JOB_NEGO, useJob as playJob } from '../engine/jobs';
+import { originOf } from '../engine/skill';
+import { SceneBanner } from './Art';
+import { JobMark } from './Job';
 import { useMobile } from './Mobile';
 import { act, openPlayer, useGame } from './store';
 import { jobless } from '../engine/rehire';
@@ -75,7 +80,7 @@ function Deal({ n }: { n: Negotiation }) {
   return (
     <section className="panel deal">
       <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {n.kind} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
-      {n.kind === '신인' && <RookieHead n={n} />}
+      {n.kind === '신인' ? <RookieHead n={n} /> : <SceneBanner pic={negoPic(n)} cls="low"><p className="small">{n.log[0]?.text}</p></SceneBanner>}
       <ol className="dsteps">{STEPS.map((t, i) => <li key={t} aria-current={i === at ? 'step' : undefined} data-done={i < at}><b>{i + 1}</b>{t}</li>)}</ol>
       {at === 0 && n.kind !== '신인' && !!needsOf(g, p).length && <div className="body needbox"><h3>요구 조건</h3><NeedList p={p} list={needsOf(g, p)} /></div>}
       {at === 0 && (openMarket(n) ? <Bids n={n} pick={choose} /> : <Offers n={n} pick={choose} />)}
@@ -178,6 +183,12 @@ function Options({ n, o, plan, set }: { n: Negotiation; o: ClubOffer; plan: Plan
     </details>
   );
 }
+/** 이전 직업의 경험을 살리는 방법. 협상마다 한 번 */
+function JobCard({ n }: { n: Negotiation }) {
+  const g = useGame(), o = originOf(g), T = JOB_NEGO[o], b = jobBlock(g, n);
+  if (n.job !== undefined) return <p className="small"><JobMark k={o} /> {n.job ? T.ok : o === 'player' && n.log.some((l) => l.text === T.ok) ? T.ok : T.no}</p>;
+  return <button type="button" className="way" data-job="true" disabled={!!b} onClick={() => act((s) => playJob(s, n.id))}><span className="wtags"><JobMark k={o} /></span><b>{T.label}</b><span className="small">{T.hint}</span><span className="small view">{b ?? '활동력 1, 협상마다 한 번'}</span></button>;
+}
 /** 우리 회사의 성장 단계가 주는 협상 이점. 아래 확률에 이미 들어 있다 */
 function Edge() {
   const at = useGame().legacy.grade;
@@ -203,7 +214,7 @@ function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {
         <div><h3>비슷한 선수의 연봉</h3>{like.length ? <dl className="kv">{like.map((x) => <div key={x.id} style={{ display: 'contents' }}><dt><PLink p={x} /> <span className="small">{x.pos} OVR {x.ovr}</span></dt><dd>{won(x.contract!.salary)}</dd></div>)}</dl> : <p className="sub">비교할 선수가 없습니다.</p>}</div></div></details>
       {o.final ? <p className="sub">{o.agreed ? '구단이 요구한 금액을 받아들였습니다.' : '구단이 이 금액을 최종안으로 통보했습니다.'}</p> : <>
         <p>{n.talk?.hold ? `협상을 보류했습니다. ${fmtShort(n.talk.hold)}에 구단이 다시 연락합니다. 지금 제안은 그대로 받아들일 수 있습니다.` : `금액을 ${TALKS - used}번 더 제시할 수 있습니다. 거절당해도 구단이 조금 다가올 수 있지만, 희망 연봉을 고집하면 최종안을 통보하기도 합니다.`}</p>
-        <Edge />
+        <Edge /><JobCard n={n} />
         <div className="pushes"><Ask mode="ask" label={n.want > o.salary * 1.05 ? '희망 연봉 요구' : '인상 요구'} /><Ask mode="mid" label="중간 금액 타협" /><button className="push" disabled={!!hold} onClick={() => act((s) => holdTalk(s, n.id))}><b>협상 보류</b><span>12일 뒤 구단의 답을 듣습니다</span><span className="sub small">{hold ?? '한 번만 가능, 금액이 안 오를 수도 있음'}</span></button></div></>}
       {!o.agreed && <Arbitration n={n} />}
     </div>
@@ -235,7 +246,7 @@ function Bargain({ n, base, plan, setPlan, back, next }: { n: Negotiation; base:
         <Options n={n} o={base} plan={plan} set={setPlan} />
         {n.kind === '연봉' ? <Salary n={n} o={base} /> : base.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}</p> : <>
           <p>{o.farm ? '하부리그 연봉은 단계마다 정해져 있어 계약금만 더 요구할 수 있습니다.' : '더 좋은 조건을 한 번 요구할 수 있습니다.'} 거절당하면 지금 제안이 최종안이 됩니다.{openMarket(n) && ' 무리하게 요구하면 구단이 제안을 거둬들일 수 있습니다.'} {o.farm ? '하부리그 계약에서 선수가 바라는 금액은 연평균 ' : '선수 희망은 연평균 '}{won(wantOf(n, o.teamId, o.farm))}입니다.</p>
-          <Edge />
+          <Edge /><JobCard n={n} />
           {n.talk?.hold && <p>협상을 보류했습니다. {fmtShort(n.talk.hold)}에 구단이 다시 연락합니다. 지금 제안은 그대로 받아들일 수 있습니다.</p>}
           <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, base, k); return (
             <button key={k} className="push" disabled={!!n.talk?.hold} onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(clubOdds(g, base, t) * 100)}%</span>{clubWalk(g, n, base, k) > 0 && <span className="bad small">철회 위험 {Math.round((1 - clubOdds(g, base, t)) * clubWalk(g, n, base, k) * 100)}%</span>}</button>); })}{n.kind === '신인' && <button className="push" disabled={!!holdBlock(g, n) || !!n.talk?.hold} onClick={() => act((s) => holdTalk(s, n.id))}><b>협상 보류</b><span>12일 뒤 구단의 답을 듣습니다</span><span className="sub small">{holdBlock(g, n) ?? '한 번만 가능, 금액이 안 오를 수도 있음'}</span></button>}</div></>}

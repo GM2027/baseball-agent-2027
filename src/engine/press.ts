@@ -2,6 +2,7 @@
  * 언론 대응과 기자회견. 실제로 일어난 일과 저장된 수치에서만 취재가 시작된다.
  * 확인된 사실, 언론의 추측, 공식 발표를 나눠 보여 주며, 우리가 고르기 전에는 아무것도 발표하지 않는다.
  */
+import { gain } from './skill';
 import type { GameState, NewsItem, Player, Press, PressKind } from './types';
 import { LAST, PRESS, TONES, type Question, type Tone } from './data/press';
 import { teamName } from './data/teams';
@@ -15,7 +16,7 @@ import { addDays, addNews, addReputation, addTrust, clamp, clients, diffDays, ha
 export const PRESSES = { max: 2, gap: 12, each: 60, days: 9, keep: 30 };
 export const mediaOf = (s: GameState) => s.agency.media ?? 50;
 export const mediaName = (v: number) => (v >= 75 ? '매우 우호적' : v >= 58 ? '우호적' : v >= 42 ? '보통' : v >= 25 ? '비판적' : '매우 비판적');
-const addMedia = (s: GameState, v: number) => { s.agency.media = Math.round(clamp(mediaOf(s) + v, 0, 100) * 10) / 10; };
+export const addMedia = (s: GameState, v: number) => { s.agency.media = Math.round(clamp(mediaOf(s) + v, 0, 100) * 10) / 10; };
 export const openPress = (s: GameState) => (s.press ?? []).filter((x) => !x.end);
 export const pressAt = (s: GameState, id: string) => s.press?.find((x) => x.id === id);
 const clubOf = (p: Player) => p.teamId ?? p.overseas ?? undefined;
@@ -105,8 +106,9 @@ function finish(s: GameState, y: Press, f: Fx, how: string, title: string, body:
   const p = s.players[y.pid], r = (v: number) => Math.round(v * 10) / 10, k = y.big ? 1.5 : 1, x: Fx = { trust: p.agencyId === 'me' ? r(clamp(f.trust, -3, 4)) : 0, media: r(clamp(f.media * k, -6, 6)), rel: y.tid ? r(clamp(f.rel, -3, 3)) : 0, rep: r(f.rep * k), fame: Math.round(f.fame * k) };
   if (x.trust) addTrust(p, x.trust); addMedia(s, x.media); if (x.rel) addClubRel(s, y.tid, x.rel, `${p.name} ${how}`); if (x.rep) addReputation(s, x.rep); if (x.fame) p.fame = clamp(Math.round(p.fame + x.fame), 0, 100);
   const l = (Object.keys(x) as (keyof Fx)[]).filter((a) => x[a]).map((a) => `${NAME[a]} ${x[a] > 0 ? '+' : ''}${x[a]}`);
+  gain(s, 'brand', y.big ? 4 : 2);
   y.end = s.date; y.res = `${how}${l.length ? ` (${l.join(', ')})` : ''}`; y.art = { t: title, x: body };
-  addNews(s, '에이전시', title, body, { playerId: p.id, mine: true });
+  addNews(s, '에이전시', title, body, { playerId: p.id, mine: true, ev: y.conf || y.big ? 'press_conference' : 'broadcast_interview' });
   return y.res;
 }
 export function actPress(s: GameState, id: string, a: PressAct): Result {

@@ -1,4 +1,5 @@
 /** 해외 진출: 구단 평가, 포스팅, 해외 시즌, 복귀 */
+import { queueScene } from './data/visuals';
 import type { BatRatings, ClubOffer, GameState, PitRatings, Player } from './types';
 import { LEAGUES, OVERSEAS_CLUBS, leagueOf, type LeagueId } from './data/overseas';
 import { teamName } from './data/teams';
@@ -82,14 +83,14 @@ export function requestPosting(s: GameState, pid: string): Result {
   const club = teamName(p.teamId);
   if (!chance(s, postingChance(s, p))) {
     addTrust(p, 1);
-    addNews(s, '계약', `${club}, ${p.name} 포스팅 불허`, '구단은 다음 시즌 전력 구상에 꼭 필요한 선수라고 밝혔다.', { playerId: p.id });
+    addNews(s, '계약', `${club}, ${p.name} 포스팅 불허`, '구단은 다음 시즌 전력 구상에 꼭 필요한 선수라고 밝혔다.', { playerId: p.id, ev: 'negotiation_failed' });
     return no(`${josa(club, '이/가')} 포스팅을 허락하지 않았습니다. 내년에 다시 신청할 수 있습니다.`);
   }
   // 원소속구단과 진행하던 연봉 협상은 포스팅 기간 동안 멈춘다
   s.negotiations.forEach((n) => { if (n.playerId === pid && n.status === '진행') n.status = '종료'; });
   const n = createNegotiation(s, p, '해외', s.year + 1);
   addTrust(p, hasNeed(s, p, 'abroad') ? 7 : 4);
-  addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id });
+  addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id, ev: 'international_meeting' });
   return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건.` };
 }
 
@@ -168,7 +169,7 @@ export function monthlyAdapt(s: GameState) {
     if (p.status !== '해외' || !p.adapt || isNative(p) || !playing(s, p)) continue;
     const was = p.adapt.v;
     p.adapt.v = Math.round(clamp(was + range(s, 2, 6) + (p.agencyId === 'me' ? power(s) / 40 + (s.partners?.some((x) => x.league === leagueOf(p.overseas)?.id) ? 1.5 : 0) : 0) - (p.injury ? 2 : 0), 0, 100) * 10) / 10;
-    if (p.agencyId === 'me' && was < 75 && p.adapt.v >= 75) addNews(s, '선수', `${p.name}, 현지 적응 완료`, `${teamName(p.overseas)} 생활이 편해지면서 경기력도 안정을 찾고 있다.`, { playerId: p.id });
+    if (p.agencyId === 'me' && was < 75 && p.adapt.v >= 75) addNews(s, '선수', `${p.name}, 현지 적응 완료`, `${teamName(p.overseas)} 생활이 편해지면서 경기력도 안정을 찾고 있다.`, { playerId: p.id, ev: 'overseas_arrival' });
   }
 }
 
@@ -184,17 +185,18 @@ export function midseasonCut(s: GameState, toFree: (s: GameState, p: Player) => 
     const line = p.osBat || p.osPit ? `${lineText(p.osBat, p.osPit)}. ` : '';
     delete p.osBat; delete p.osPit;
     if (p.agencyId === 'me' && p.agent) { post(s, `cut:${p.id}:${s.year}`, '연봉 수수료', feeOf(rest, p.agent.fee), `${p.name} 방출 정산금 ${won(rest)}`, p.id); addTrust(p, -3); exitCase(s, p, c.teamId, rest); }
+    if (p.agencyId === 'me') queueScene(s, 'release', p.id, { team: c.teamId });
     freeAgain(s, p, toFree);
-    addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. 국내 복귀와 다른 해외 리그를 모두 찾아볼 수 있다.`, { playerId: p.id });
+    addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. 국내 복귀와 다른 해외 리그를 모두 찾아볼 수 있다.`, { playerId: p.id, ev: 'player_release' });
   }
 }
 /** 하부리그 방출. 마이너 계약은 남은 연봉을 보장하지 않는다 */
 function dropFarm(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
-  const club = teamName(clubAt(p)), line = p.minorBat || p.minorPit ? `${lineText(p.minorBat, p.minorPit)}. ` : '', mine = p.agencyId === 'me', body = `${line}하부리그 계약이라 남은 연봉은 받지 못한다. 국내 구단과 다른 해외 구단을 다시 찾아볼 수 있다.`;
+  const out = clubAt(p), club = teamName(out), line = p.minorBat || p.minorPit ? `${lineText(p.minorBat, p.minorPit)}. ` : '', mine = p.agencyId === 'me', body = `${line}하부리그 계약이라 남은 연봉은 받지 못한다. 국내 구단과 다른 해외 구단을 다시 찾아볼 수 있다.`;
   p.career.push(seasonOf(s, p, []));
   clearLines(p); freeAgain(s, p, toFree);
-  if (mine) addTrust(p, -2);
-  addNews(s, '계약', `${club}, ${p.name} 방출`, body, { playerId: p.id });
+  if (mine) { addTrust(p, -2); queueScene(s, 'release', p.id, { team: out }); }
+  addNews(s, '계약', `${club}, ${p.name} 방출`, body, { playerId: p.id, ev: 'player_release' });
 }
 const seasonOf = (s: GameState, p: Player, awards: string[]): Player['career'][number] => ({
   year: s.year, ovr: p.ovr, teamId: null, overseas: p.overseas, regDays: 0, salary: p.contract!.salary, awards, ...(p.minor?.at ? { farm: p.minor.at } : {}),

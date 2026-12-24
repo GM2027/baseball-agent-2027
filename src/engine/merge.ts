@@ -56,6 +56,7 @@ export function takeOver(s: GameState, id: string): Result {
   for (const p of Object.values(s.players)) {
     if (p.rivalBid?.agencyId === id) delete p.rivalBid;
     if (p.rel?.suitor?.agencyId === id) delete p.rel.suitor;
+    if (p.rel?.raid?.agencyId === id) delete p.rel.raid;
   }
   for (const { p, yes: ok } of v.men) {
     delete p.rivalBid; delete p.promised;

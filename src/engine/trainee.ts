@@ -72,7 +72,7 @@ export function resolveConvert(s: GameState, p: Player, it: InboxItem, opt: stri
   const dev = devOf(s, p); if (dev) p.entry = dev;
   p.contract!.salary = it.amount!; delete p.contract!.trainee; delete p.convertAt;
   addTrust(p, 7); addClubSat(p, 6); addReputation(s, 0.5);
-  addNews(s, '계약', `${p.name}, ${teamName(p.teamId)} 정식 선수로 전환`, `육성선수로 입단해 정식 선수가 됐다. 연봉은 ${won(it.amount!)}이다.`, { playerId: p.id, teamId: p.teamId!, mine: true });
+  addNews(s, '계약', `${p.name}, ${teamName(p.teamId)} 정식 선수로 전환`, `육성선수로 입단해 정식 선수가 됐다. 연봉은 ${won(it.amount!)}이다.`, { playerId: p.id, teamId: p.teamId!, mine: true, ev: 'contract_success' });
   return `${josa(p.name, '이/가')} 정식 선수가 됐습니다. 이제 1군 경기에 나설 수 있습니다.`;
 }
 

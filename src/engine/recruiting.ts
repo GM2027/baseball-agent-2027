@@ -1,4 +1,5 @@
 /** 선수 영입·갱신·해지와 스카우팅 */
+import { gain } from './skill';
 import type { AgentExtra, GameState, Player, ScoutMission } from './types';
 import { breakFee, extraBlock, extraFactors, extraOf, extraScore, toContract } from './agentTerms';
 import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, MISSION_FINDS, OFFICES, REPORT_COST } from './data/config';
@@ -143,7 +144,7 @@ function takeOn(s: GameState, p: Player, fee: number, years: number, extra?: Age
   const base = renew && p.agent!.end > s.date ? p.agent!.end : s.date;
   if (s.tally) { if (renew) s.tally.renewed++; else note(s, 'joined', p, p.agencyId ? '다른 에이전시에서 이적' : undefined); }
   if (!renew) p.joined = s.date;
-  if (renew) { addDealSat(p, (p.agent!.fee - fee) * 4); delete p.rel?.suitor; }
+  if (renew) { addDealSat(p, (p.agent!.fee - fee) * 4); delete p.rel?.suitor; delete p.rel?.raid; }
   // 조항을 따로 정하지 않은 재계약은 지금 조항을 이어 간다
   const more = toContract(s, p, fee, extra ?? extraOf(p.agent, p));
   p.agencyId = 'me';
@@ -157,7 +158,7 @@ function takeOn(s: GameState, p: Player, fee: number, years: number, extra?: Age
     addReputation(s, clamp(0.3 + agencyDemand(p) / 18, 0.3, 4));
     checkFirstGoal(s, p);
   }
-  addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${minor(p) ? '보호자의 동의를 받아 ' : ''}${years}년 계약, 수수료 ${fee}%.${more.bonusFee !== undefined ? ` 계약금 수수료 ${more.bonusFee}%.` : ''}${more.vows ? ` 선수에게 한 약속 ${more.vows.length}가지를 계약에 넣었다.` : ''}`, { playerId: p.id, mine: true });
+  addNews(s, '에이전시', renew ? `${p.name}, ${josa(s.agency.name, '과/와')} 재계약` : `${s.agency.name}, ${p.name} 영입`, `${minor(p) ? '보호자의 동의를 받아 ' : ''}${years}년 계약, 수수료 ${fee}%.${more.bonusFee !== undefined ? ` 계약금 수수료 ${more.bonusFee}%.` : ''}${more.vows ? ` 선수에게 한 약속 ${more.vows.length}가지를 계약에 넣었다.` : ''}`, { playerId: p.id, mine: true, ev: renew ? 'contract_renewal' : 'new_client' });
   recordClient(s, p);
   checkLegacy(s);
 }
@@ -309,7 +310,7 @@ export function finishMissions(s: GameState): boolean {
     const last = (p: Player) => !p.school || p.school.grade === (p.school.level === '고교' ? 3 : 4);
     const near = shuffle(s, pool.filter((p) => !top.includes(p))).sort((a, b) => Number(last(b)) - Number(last(a))).slice(0, 12 + Math.round(m.quality / 8))
       .map((p) => ({ p, v: wishOdds(s, p) * 45 + p.ovr * 0.6 + (stageForm(p) ?? 0) * 2 + range(s, -noise, noise) * 0.4 })).sort((a, b) => b.v - a.v).slice(0, MISSION_FINDS - top.length).map((x) => x.p);
-    const list = [...top, ...near];
+    const list = [...top, ...near]; gain(s, 'data', 3);
     for (const p of list) addFind(s, p, '의뢰', 60 + m.quality * 0.35);
     if (list.length) s.inbox.unshift({
       id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: addDays(s.date, 45), title: `${m.focus} 발굴 보고서 ${list.length}건 도착`,

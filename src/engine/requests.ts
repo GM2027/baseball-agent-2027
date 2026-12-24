@@ -7,7 +7,7 @@ import type { GameState, InboxItem, Personality, Player, Position, RequestKind }
 import { FEE_MIN } from './data/config';
 import { partFee } from './agentTerms';
 import { teamName } from './data/teams';
-import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, josa, nextId, pick, shuffle, teamSkill, won } from './util';
+import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, josa, nextId, pick, shuffle, teamSkill, won } from './util';
 import { calcOvr, valueOvr } from './value';
 import { era, ops } from './stats';
 import { married } from './needs';
@@ -18,6 +18,7 @@ import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playSha
 import { activeNeg, availableKind, openNegotiation, roleOf } from './negotiation';
 import { outlook, POSTING_SEASONS } from './overseas';
 import { leave, recruitChance, rivalSign, wishes, type Result } from './recruiting';
+import { raider, raidGo, raidPay, raidWord } from './raid';
 import { appeal, rivalFee } from './rivals';
 import { adPull, liveAds, offerAd } from './ads';
 
@@ -150,7 +151,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
         s.negotiations.forEach((n) => { if ((n.playerId === p.id || n.playerId === q.id) && n.status === '진행') n.status = '종료'; });
         delete p.favorUntil; delete p.rel!.exit;
         p.rel!.club = p.favTeams.includes(to) ? 66 : 56;
-        addNews(s, '계약', `${p.name}, 트레이드로 ${teamName(to)}행`, `${josa(teamName(from), '은/는')} ${josa(q.name, '을/를')} 받았다.`, { playerId: p.id, teamId: to, mine: true });
+        addNews(s, '계약', `${p.name}, 트레이드로 ${teamName(to)}행`, `${josa(teamName(from), '은/는')} ${josa(q.name, '을/를')} 받았다.`, { playerId: p.id, teamId: to, mine: true, ev: 'fa_introduction' });
         return fx(s, p, `${josa(teamName(to), '으로/로')} 이적했습니다.`, { trust: 5, rep: 0.4 });
       } },
       no: { label: '취소', hint: '지금 구단에 남습니다', run: (s, p) => fx(s, p, '트레이드를 취소했습니다.', { trust: -3, rel: -1 }) },
@@ -247,6 +248,18 @@ export const REQUESTS: Record<RequestKind, Kind> = {
       } },
       show: { label: '함께한 성과로 설득', hint: '신뢰가 두터울수록 잘 통합니다', run: (s, p, d) => { if (chance(s, clamp((p.trust - 25) / 60 + s.agency.reputation / 400, 0.1, 0.95))) { delete p.rel?.suitor; return fx(s, p, '우리와 이룬 것들을 떠올리며 제안을 물리쳤습니다.', { trust: 5 }); } suitor(s, p, d); return fx(s, p, '마음이 흔들린 채로 돌아갔습니다.', { trust: -3 }); } },
       free: { label: '선수의 선택에 맡긴다', hint: '존중받는다고 느끼는 선수도, 서운해하는 선수도 있습니다', run: (s, p, d) => { const t = by(p, { 의리: 5, 신중: 2, 야심: -5, 다혈질: -4 }, 0); if (t <= 0) suitor(s, p, d); return fx(s, p, '충분히 비교해 보라고 했습니다.', { trust: t }); } },
+    },
+  },
+  raid: {
+    every: 200, odds: 0.12, urgent: true, title: (p) => `${p.name}, 다른 에이전시의 접근`,
+    when: (s, p) => { const x = raider(s, p); return x && { rid: x.rid, fee: x.fee, by: x.by }; },
+    body: (s, p, d) => `${josa(rival(s, d)?.name ?? '경쟁 에이전시', '이/가')} 계약 기간이 남은 선수에게 수수료 ${d.fee}%로 함께하자고 제안했습니다. ${raidWord(s, p)} ${fmtShort(String(d.by))}에 마음을 정합니다. 떠나면 이적 보상금 ${won(raidPay(s, p))}을 받습니다.`,
+    options: {
+      care: { label: '직접 만나 부족했던 점을 사과한다', hint: '활동력 2. 신뢰도가 크게 회복되고 마음을 돌릴 가장 좋은 방법입니다', run: (s, p) => { if (s.agency.ap < 2) return { no: '활동력 2가 필요합니다. 월요일에 회복됩니다.' }; s.agency.ap -= 2; if (p.rel?.raid) p.rel.raid.held = 0.18; return fx(s, p, '오래 이야기를 나누며 앞으로의 계획을 약속했습니다. 결정일까지 계속 관심을 보여 주세요.', { trust: by(p, { 의리: 11, 낙천: 10, 다혈질: 6 }, 8) }); } },
+      fee: { label: '제시한 수수료에 맞춘다', hint: '지금부터 수수료가 내려갑니다. 조건을 중요하게 여기는 선수에게 통합니다', can: (_s, p) => !!p.rel?.raid && p.rel.raid.fee < (p.agent?.fee ?? 0), run: (s, p, d) => { if (!p.agent) return { no: '에이전트 계약이 없습니다.' }; p.agent.fee = Math.min(p.agent.fee, Number(d.fee)); if (p.rel?.raid) p.rel.raid.held = p.priority === '낮은 수수료' ? 0.3 : 0.14; return fx(s, p, `수수료를 ${p.agent.fee}%로 낮췄습니다. 결정일까지 기다립니다.`, { trust: p.priority === '낮은 수수료' ? 6 : 3, deal: 5 }); } },
+      support: { label: '전담 관리와 훈련 지원을 약속한다', hint: '회사 비용 300만 원. 관리에 불만이 있던 선수가 반깁니다', run: (s, p) => { const c = 300; if (!canPay(s, c)) return { no: `비용이 ${won(c - s.agency.cash)} 부족합니다.` }; post(s, `raidcare:${p.id}:${s.date}`, '선수 관리비', -c, `${p.name} 전담 관리 지원`, p.id); if (p.rel?.raid) p.rel.raid.held = p.priority === '세심한 관리' ? 0.28 : 0.16; return fx(s, p, '트레이너와 담당 직원을 붙이기로 했습니다. 결정일까지 기다립니다.', { trust: 5 }); } },
+      hold: { label: '남은 계약을 지켜 달라고 한다', hint: '비용은 없지만 선수가 답답해할 수 있습니다', run: (s, p) => { if (p.rel?.raid) p.rel.raid.held = 0.06; return fx(s, p, '계약의 의미를 설명했습니다. 결정일까지 기다립니다.', { trust: by(p, { 의리: 2, 신중: 1, 다혈질: -3, 야심: -2 }, -1) }); } },
+      go: { label: '보상금을 받고 보내 준다', hint: '바로 떠납니다. 되돌릴 수 없습니다', run: (s, p) => { if (!p.rel?.raid) return fx(s, p, '이미 마음을 정했습니다.', {}); return `${raidGo(s, p, '서로의 앞날을 응원하며 합의했습니다.')}. 업계 소식에서 정산 내용을 볼 수 있습니다.`; } },
     },
   },
   first: {
@@ -374,6 +387,7 @@ export function weeklyRequests(s: GameState) {
       const d = REQUESTS[k].when(s, p);
       if (!d || !chance(s, REQUESTS[k].odds)) continue;
       a[k] = s.date; if (k === 'rehab') a.rehabOf = String(d.from);
+      if (k === 'raid') p.rel.raid = { agencyId: String(d.rid), fee: Number(d.fee), by: String(d.by) };
       push(s, p, k, d); n++;
       break;
     }

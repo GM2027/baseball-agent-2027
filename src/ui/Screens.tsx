@@ -20,7 +20,10 @@ import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
 import { AgencyLogo, OfficePhoto } from './Brand';
 import { MailBox, Todo } from './Mail';
-import { deskCount, WorkBox, WorkCenter } from './Desk';
+import { deskCount, WorkCenter } from './Desk';
+import { AgentProfile } from './Job';
+import { Cabinet } from './Cabinet';
+import { newCups } from '../engine/cabinet';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
@@ -44,9 +47,9 @@ function FirstSteps() {
 
 const toFinds = () => openScout('finds');
 export function Agency() {
-  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), open = (t: string) => setTab('home', t);
+  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), cups = newCups(g).size, open = (t: string) => setTab('home', t);
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['ads', '스폰서'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
+    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['ads', '스폰서'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', cups ? `사무실 ${cups}` : '사무실']]} />
       {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'ads' && <Sponsors />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
@@ -62,7 +65,6 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
       <div className="stack">
         {!a.firstGoalDone && (a.firstGoal || !mine.length) && <FirstSteps />}
         <Todo open={open} scout={toFinds} />
-        <WorkBox />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length} / ${OFFICES[a.office].clients}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
           {mob ? <ul className="pcs">{mine.slice(0, 5).map((p) => <PlayerTile key={p.id} p={p} sub={<><Team id={clubAt(p)} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={nowLine(p)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
             <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <Nat n={p.nationality} short /> <span className="sub small">{p.pos}</span> <AbroadMark p={p} /></td><td><Team id={clubAt(p)} /></td><td className="r">{p.ovr}</td><td className="r"><Trust v={p.trust} /></td><td className="hm small">{nowLine(p)}</td></tr>)}</tbody></table></div>}</Panel>}
@@ -72,6 +74,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
           <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b>{a.name}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">명성 {a.reputation.toFixed(1)}</div></div></div>
           <GradeCard open={open} />
           {a.philosophy && <p className="sub small">경영 철학 {PHILOSOPHY[a.philosophy].label}: {PHILOSOPHY[a.philosophy].desc}</p>}</div></Panel>
+        <AgentProfile />
         <Panel title="재정"><dl className="kv">
           <dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd><dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
           <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd>{!!grantFor(g).length && <><dt>월 육성 지원금 (2~11월)</dt><dd className="num">{won(grantFor(g).length * GROW_GRANT)}</dd></>}<dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
@@ -89,6 +92,10 @@ const outlook = (g: GameState, fixed: number) => {
   return `지금 선수들의 예상 수수료(월평균 ${won(fee)})에서 고정비와 관리비를 빼면 한 달에 약 ${won(Math.abs(net))} ${net < 0 ? '적자입니다. 계약금 같은 목돈이 없으면 자금이 줄어듭니다.' : '흑자입니다.'}`;
 };
 function Office() {
+  const g = useGame(), cups = newCups(g).size, [t, setT] = useState<'room' | 'cup'>(cups ? 'cup' : 'room');
+  return <><Tabs label="사무실" value={t} onChange={setT} tabs={[['room', '사무실'], ['cup', cups && t !== 'cup' ? `트로피 진열장 ${cups}` : '트로피 진열장']]} />{t === 'room' ? <Rooms /> : <Cabinet />}</>;
+}
+function Rooms() {
   const g = useGame(), a = g.agency, o = OFFICES[a.office];
   const [ask, setAsk] = useState<Ask | null>(null);
   return (

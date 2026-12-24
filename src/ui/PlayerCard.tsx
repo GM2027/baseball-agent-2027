@@ -10,6 +10,10 @@ import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
+import { JOB_MEET } from '../engine/jobs';
+import { originOf } from '../engine/skill';
+import { raidRisk, riskName } from '../engine/raid';
+import { JobMark } from './Job';
 import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
@@ -28,7 +32,7 @@ import { adNext, adsOf, quitAd, quitCost } from '../engine/ads';
 import { AidDesk, Studio, Versus, WatchRow } from './Studio';
 import { CompanyLogo } from './Brand';
 import { hasCrest } from './Crest';
-import { Cup, cupOf } from './Art';
+import { Cup, cupOf, type CupKind } from './Art';
 import { agencyNeeds, needsOf, nowNeeds } from '../engine/needs';
 import { Factors, Level, NeedList } from './Needs';
 import { Market } from './Market';
@@ -147,7 +151,8 @@ function Bond({ p }: { p: Player }) {
   const g = useGame(), r = p.rel!;
   const rows: [string, number, string, string][] = [['에이전트 신뢰도', Math.round(p.trust), trustLevel(Math.round(p.trust)), '면담, 계약 결과, 요청 처리, 성적에 따라 변합니다. 낮으면 재계약을 거부할 수 있습니다.'], ['연봉·계약 만족도', Math.round(r.deal), moodLevel(Math.round(r.deal)), '연봉이 활약과 비슷한 선수에 어울리는지, 우리 수수료가 적당한지를 봅니다.'], ...(p.status === '프로' ? [['구단 만족도', Math.round(r.club), moodLevel(Math.round(r.club)), '출전 기회, 팀 성적, 희망 구단인지에 따라 변합니다.'], ['출전 만족도', Math.round(r.play ?? 50), moodLevel(Math.round(r.play ?? 50)), '1군에 있는지, 경기에 얼마나 나서는지를 봅니다. 다친 동안에는 변하지 않습니다.']] as [string, number, string, string][] : []), ['커리어 만족도', Math.round(r.career ?? 50), moodLevel(Math.round(r.career ?? 50)), '나이에 맞는 자리에 있는지, 최근 수상과 목표 달성이 있었는지를 봅니다.']];
   return <div className="bond">{rows.map(([label, v, level, hint]) => <div key={label} title={hint}><div className="hd"><span className="sub">{label}</span><span><b className="num">{v}</b> <span className={`small ${v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub'}`}>{level}</span></span></div><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>)}
-    <p className="sub small">{p.status === '프로' && `${teamName(p.teamId)}의 우리 회사에 대한 호감 ${Math.round(clubRel(g, p.teamId))}. `}{r.promise && `약속: ${r.promise.kind === 'raise' ? '다음 협상에서 연봉 10% 이상 인상' : `${fmtShort(r.promise.by)}까지 포스팅 신청`}. `}{r.exit && r.exit === p.teamId && '계약이 끝나면 새 팀을 찾고 싶어 합니다. '}{r.suitor && `${g.rivals.find((x) => x.id === r.suitor!.agencyId)?.name ?? '다른 에이전시'}의 제안을 마음에 두고 있습니다.`}</p></div>;
+    <p className="sub small">{p.status === '프로' && `${teamName(p.teamId)}의 우리 회사에 대한 호감 ${Math.round(clubRel(g, p.teamId))}. `}{r.promise && `약속: ${r.promise.kind === 'raise' ? '다음 협상에서 연봉 10% 이상 인상' : `${fmtShort(r.promise.by)}까지 포스팅 신청`}. `}{r.exit && r.exit === p.teamId && '계약이 끝나면 새 팀을 찾고 싶어 합니다. '}{r.suitor && `${g.rivals.find((x) => x.id === r.suitor!.agencyId)?.name ?? '다른 에이전시'}의 제안을 마음에 두고 있습니다.`}</p>
+    {r.raid && <p className="warn small">{g.rivals.find((x) => x.id === r.raid!.agencyId)?.name ?? '다른 에이전시'}에서 이적을 제안했습니다. {fmtShort(r.raid.by)}까지 결정합니다. 지금은 <b>{riskName(raidRisk(g, p))}</b>. 면담으로 신뢰도를 높이거나 처리할 일에서 답할 수 있습니다.</p>}</div>;
 }
 function Story({ p }: { p: Player }) {
   const g = useGame(), a = arcOf(g, p), list = timelineOf(g, p);
@@ -198,7 +203,7 @@ function Records({ p }: { p: Player }) {
       {!!p.cups?.length && <div><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
       {!!fut.length && <div><h3>{HOME.FUT} 수상</h3><p>{fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p></div>}
       <div className="half">
-        <div><h3>수상</h3>{(['mvp', 'glove'] as const).some((k) => p.awards.some((a) => cupOf(a) === k)) && <div className="shelf2">{(['mvp', 'glove'] as const).map((k) => { const list = p.awards.filter((a) => cupOf(a) === k); return !!list.length && <div key={k}><Cup kind={k} h={84} /><span><b>{k === 'mvp' ? 'MVP' : '베스트9'} {list.length}회</b><span className="sub small num">{list.map((a) => a.slice(0, 4)).join(', ')}</span></span></div>; })}</div>}<p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
+        <div><h3>수상</h3><CupRow awards={p.awards} /><p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
         <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>
       </div>
       {!!p.recent?.length && <div><h3>최근 경기</h3>{p.recent.map((r, i) => { const [d, o, t2] = r.split('|'); return <div key={i} className="small"><span className="sub num">{fmtShort(d)} {teamShort(o)}전</span> {t2}</div>; })}</div>}
@@ -206,6 +211,11 @@ function Records({ p }: { p: Player }) {
   );
 }
 
+/** 받은 상의 트로피. 같은 종류는 한 번만 그리고 횟수를 적는다 */
+function CupRow({ awards }: { awards: string[] }) {
+  const by = new Map<CupKind, string[]>(); for (const a of awards) { const k = cupOf(a); if (k) by.set(k, [...(by.get(k) ?? []), a]); }
+  return by.size ? <div className="shelf2">{[...by].map(([k, l]) => <div key={k}><Cup kind={k} h={72} /><span><b>{k === 'glove' ? '베스트9' : [...new Set(l.map((a) => a.slice(5)))].join(', ')}{l.length > 1 && ` ${l.length}회`}</b><span className="sub small num">{l.map((a) => a.slice(0, 4)).join(', ')}</span></span></div>)}</div> : null;
+}
 function Terms({ p, renew }: { p: Player; renew?: boolean }) {
   const g = useGame();
   const w = wishes(g, p);
@@ -283,6 +293,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       {graduating(p) && !g.done[`draft:${g.year}`] && !neg && <Direct p={p} />}
       {eligible(p, g.year) && !g.done[`draft:${g.year}`] && <div className="row"><div className="grow"><b>드래프트 구단 추천</b><div className="sub small">8월 1일부터 드래프트 전날까지 구단 세 곳에 선수를 소개합니다. 활동력 1</div></div><RecoButton p={p} /></div>}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
+      {!wait && <div className="row"><div className="grow"><JobMark k={originOf(g)} /> <b>{JOB_MEET[originOf(g)].label}</b><div className="sub small">{JOB_MEET[originOf(g)].hint}. 활동력 1</div></div><button className="btn sm" onClick={() => act((s) => meet(s, p.id, true))}>이 방법으로 면담</button></div>}
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>

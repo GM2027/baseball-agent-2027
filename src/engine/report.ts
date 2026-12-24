@@ -49,7 +49,7 @@ export function closeReport(s: GameState, year: number): AnnualReport | null {
     year, ...(t.partial ? { partial: true as const } : {}), grade: [t.grade, s.legacy.grade], rep: [t.rep, s.agency.reputation], cash: [t.cash, s.agency.cash], revenue: f.revenue, expense: f.expense, by: f.by,
     fees: FEES.reduce((n, k) => n + (f.by[k] ?? 0), 0), joined: t.joined, left: t.left, renewed: t.renewed, failed: t.failed, kinds, ads: [ads.length, ads.reduce((n, a) => n + a.total, 0)], ...(top ? { top } : {}),
     n: mine.length, debut, drafted: t.drafted, nat: t.nat, awards: t.awards, abroad: mine.filter((p) => p.status === '해외').map((p) => named(p, teamName(clubAt(p)))),
-    ovr: [avg((p) => p.lastOvr!), avg((p) => p.ovr)], retired: t.retired, released: t.released,
+    ovr: [avg((p) => p.lastOvr!), avg((p) => p.ovr)], retired: t.retired, released: t.released, ...(t.works ? { works: t.works } : {}),
     ...(up && up.ovr > up.lastOvr! ? { grown: named(up, `OVR ${up.lastOvr} → ${up.ovr}`) } : {}),
     ...(best ? { best: named(best, `OVR ${best.ovr}${line ? `, ${lineText(line.bat ?? line.osBat, line.pit ?? line.osPit)}` : ''}`) } : {}),
     plan: { agents: [], clubs: [], fa: [], watch: [], sure: 0, maybe: 0, cost: 0, goals: [] },

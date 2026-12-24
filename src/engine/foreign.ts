@@ -2,6 +2,7 @@
  * 해외 리그의 현지 선수. 우리와 에이전트 계약을 맺을 수 있고, 현지 구단과 계약하며 뛴다.
  * 국내 구단의 외국인 선수(해외 에이전시 전속)와는 별개다.
  */
+import { queueScene } from './data/visuals';
 import { power } from './founding';
 import type { BatRatings, GameState, PitRatings, Player, Position } from './types';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
@@ -69,7 +70,7 @@ export function nativesYear(s: GameState, retire: (p: Player) => void) {
     if (!isNative(p) || p.status !== '해외' || !p.contract) continue;
     if (p.contract.endYear > s.year && (p.agencyId === 'me' || isMajor(leagueOf(p.overseas)?.id))) continue;
     const L = leagueOf(p.overseas)!, age = ageOf(s, p), done = !isMajor(L.id) || age >= 39 || (age >= 35 && valueOvr(p) < L.level) || p.contract.endYear < s.year - 1;
-    if (p.agencyId === 'me') { if ((done && (isMajor(L.id) || age >= 39)) || p.contract.endYear < s.year) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 ${teamName(p.overseas)}에서의 선수 생활을 마무리했다.`, { playerId: p.id, mine: true }); retire(p); } continue; }
+    if (p.agencyId === 'me') { if ((done && (isMajor(L.id) || age >= 39)) || p.contract.endYear < s.year) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 ${teamName(p.overseas)}에서의 선수 생활을 마무리했다.`, { playerId: p.id, mine: true, ev: 'retirement_ceremony' }); queueScene(s, 'retire', p.id, { team: p.overseas }); retire(p); } continue; }
     if (done || valueOvr(p) < L.level - 9) { delete s.players[p.id]; continue; }
     const y = chance(s, 0.5) ? Math.min(2, L.years) : 1;
     p.contract = { ...p.contract, type: '해외', salary: Math.max(L.min, tidy(marketSalary(s, p) * L.mult * 0.9)), startYear: s.year + 1, endYear: s.year + y, signedOn: s.date };

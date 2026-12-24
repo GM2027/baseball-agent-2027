@@ -2,8 +2,10 @@
 import { useState, type ReactNode } from 'react';
 import type { NewsItem } from '../engine/types';
 import { ABROAD_BASE, OLD_NAMES, OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { isEvent, type Pic } from '../engine/data/visuals';
+import { awardCup, type CupId } from '../engine/cabinet';
 
-function Art({ src, w, h, cls, at, alt = '', instead = null, now }: { src: string; w: number; h: number; cls?: string; at?: string; alt?: string; instead?: ReactNode; now?: boolean }) {
+export function Art({ src, w, h, cls, at, alt = '', instead = null, now }: { src: string; w: number; h: number; cls?: string; at?: string; alt?: string; instead?: ReactNode; now?: boolean }) {
   const [broken, setBroken] = useState('');
   if (broken === src) return instead;
   return <img className={cls} src={`${import.meta.env.BASE_URL}${src}.webp`} width={w} height={h} style={at ? { objectPosition: at } : undefined} alt={alt} loading={now ? 'eager' : 'lazy'} decoding="async" onError={() => setBroken(src)} />;
@@ -90,8 +92,24 @@ const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', leag
 /** 16:9 사진. 주요 소식 자리에 먼저 쓴다 */
 const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave']);
 export const hasPhoto = (x: Pick<NewsItem, 'category' | 'title'>) => PHOTO.has(newsArt(x));
-export const NewsThumb = ({ x, cls, now }: { x: Pick<NewsItem, 'category' | 'title'>; cls: string; now?: boolean }) => <Art src={`news/${newsArt(x)}`} w={760} h={hasPhoto(x) ? 428 : 210} at={FOCUS[newsArt(x)]} cls={cls} now={now} />;
+/** 상황 그림을 쓸 소식인지. 같은 그림이 이어지면 두 번째는 분류와 제목으로 고른 사진을 쓴다 */
+export function mixArt(list: NewsItem[]): Set<string> { const on = new Set<string>(); let last = ''; for (const x of list) { if (isEvent(x.ev) && x.ev !== last) { on.add(x.id); last = x.ev; } else last = ''; } return on; }
+type NewsPic = Pick<NewsItem, 'category' | 'title' | 'ev'>;
+export const NewsThumb = ({ x, cls, now, ev }: { x: NewsPic; cls: string; now?: boolean; /** 상황 그림을 먼저 쓴다 */ ev?: boolean }) => {
+  const old = <Art src={`news/${newsArt(x)}`} w={760} h={hasPhoto(x) ? 428 : 210} at={FOCUS[newsArt(x)]} cls={cls} now={now} />;
+  return ev && isEvent(x.ev) ? <Art src={`event/${x.ev}`} w={352} h={352} at="50% 25%" cls={cls} now={now} instead={old} /> : old;
+};
 
-/** MVP와 베스트9(골든글러브) 트로피 */
-export const Cup = ({ kind, h, now }: { kind: 'mvp' | 'glove'; h: number; now?: boolean }) => <Art src={`trophy/${kind}`} w={Math.round(h * (kind === 'mvp' ? 340 / 710 : 470 / 720))} h={h} cls="cup" now={now} />;
-export const cupOf = (award: string): 'mvp' | 'glove' | null => (/MVP$/.test(award) ? 'mvp' : /베스트9/.test(award) ? 'glove' : null);
+/** 업무와 이벤트의 상황 그림. 못 읽으면 기본 업무 아이콘 */
+const NoPic = () => <span className="nopic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.600"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" /></svg></span>;
+export const ScenePic = ({ pic, cls = '', now }: { pic: Pic; cls?: string; now?: boolean }) => <span className={`spic ${cls}`}><Art src={pic} w={352} h={352} now={now} instead={<NoPic />} /></span>;
+/** 가로 배너. 정사각형 그림을 억지로 늘리지 않고, 흐린 배경 위 오른쪽에 원본 비율로 놓는다 */
+export const SceneBanner = ({ pic, children, now, cls = '' }: { pic: Pic; children?: ReactNode; now?: boolean; cls?: string }) => <div className={`sban ${cls}`}><Art src={pic} w={352} h={352} cls="sban-bg" now={now} /><Art src={pic} w={352} h={352} cls="sban-pic" now={now} /><div className="sban-txt">{children}</div></div>;
+
+/** 트로피. 원본의 가로세로 비율을 지킨다 */
+export type CupKind = CupId | 'mvp' | 'glove';
+const CUPS: Record<CupKind, [number, number]> = { player_of_year: [206, 351], rookie_of_year: [204, 353], most_improved: [214, 349], best_contract: [235, 349], brand_award: [198, 351], distinguished_service: [283, 340], best_batter: [281, 350], best_pitcher: [246, 352], overseas_award: [249, 344], loyalty_award: [282, 353], career_achievement: [206, 353], retirement_award: [260, 343], mvp: [340, 710], glove: [470, 720] };
+export const cupRatio = (k: CupKind) => CUPS[k][0] / CUPS[k][1];
+const CupIcon = ({ h }: { h: number }) => <svg className="trophy" viewBox="0 0 64 80" width={h * 0.8} height={h} aria-hidden="true"><path className="t2" d="M14 12H4c0 14 5 22 15 24l-1-5c-5-2-8-7-8.500-13H15zM50 12h10c0 14-5 22-15 24l1-5c5-2 8-7 8.500-13H49z" /><path d="M13 6h38c0 22-4 36-15 40v10h-8V46C17 42 13 28 13 6z" /><path className="t2" d="M24 56h16l3 8H21zM16 64h32v10H16z" /></svg>;
+export const Cup = ({ kind, h, now }: { kind: CupKind; h: number; now?: boolean }) => <Art src={`trophy/${kind}`} w={Math.round(h * cupRatio(kind))} h={h} cls="cup" now={now} instead={<CupIcon h={h} />} />;
+export const cupOf = (award: string): CupKind | null => awardCup(award);

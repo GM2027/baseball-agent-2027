@@ -7,7 +7,9 @@ import { clubLevel, clubRel } from '../engine/desk';
 import { actPress, answer, attendees, mediaName, mediaOf, pressActs, pressAt, questions, reaction } from '../engine/press';
 import { diffDays, fmtDate } from '../engine/util';
 import { AgencyLogo } from './Brand';
-import { PLink } from './parts';
+import { pressPic } from '../engine/data/visuals';
+import { SceneBanner } from './Art';
+import { Due, People } from './Desk';
 import { Portrait } from './Portrait';
 import { play } from './sound';
 import { act, useGame } from './store';
@@ -17,7 +19,8 @@ export function PressDetail({ y }: { y: Press }) {
   const g = useGame(), p = g.players[y.pid], [room, setRoom] = useState(!!y.conf && !y.end), v = mediaOf(g);
   const run = (a: Parameters<typeof actPress>[2]) => { const r = act((s) => actPress(s, y.id, a)); if (a === 'conf' && r?.ok) setRoom(true); };
   return <article className="stack">
-    <header><Portrait p={p} size={54} /><div className="grow"><h3>{y.t}</h3><div className="sub small"><PLink p={p} />, {PRESS[y.k].name}</div></div><span className={`tag ${TONE[y.b]}`}>{y.b}</span></header>
+    <SceneBanner pic={pressPic(y)}><span className="nmeta"><span className="tag">{PRESS[y.k].name}</span><span className={`tag ${TONE[y.b]}`}>{y.b}</span><Due g={g} to={y.end ? null : y.due} /></span><h3>{y.t}</h3></SceneBanner>
+    <People p={p} team={y.tid} />
     <p>{y.x}</p>
     <dl className="wk-kv">{([['취재 요청일', fmtDate(y.d)], ['답변 기한', y.end ? '종료' : `${fmtDate(y.due)} (${diffDays(g.date, y.due)}일 남음)`], ['언론 평가', `${Math.round(v)}, ${mediaName(v)}`], ...(y.tid ? [['구단 관계', `${teamName(y.tid)} ${Math.round(clubRel(g, y.tid))}, ${clubLevel(clubRel(g, y.tid))}`]] : [])] as [string, string][]).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
     {y.end ? <><p className="mdone"><b>결과</b><span>{y.res}</span></p>{y.art && <p className="mdone"><b>{y.art.t}</b><span>{y.art.x}</span></p>}</>

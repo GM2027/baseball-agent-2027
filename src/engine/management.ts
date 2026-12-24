@@ -12,6 +12,8 @@ import type { Result } from './recruiting';
 import { checkLegacy } from './legacy';
 import { addClubSat, addDealSat, clubRel, monthlyRelations } from './relations';
 import { monthlyAds } from './ads';
+import { JOB_MEET } from './jobs';
+import { gain as learn, originOf } from './skill';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const MEET_GAP = 30;
@@ -19,7 +21,8 @@ export const MEET_GAP = 30;
 /** 지금 면담할 수 없는 이유. 가능하면 null */
 export const meetBlock = (s: GameState, p: Player) => (p.lastMeeting && diffDays(p.lastMeeting, s.date) < MEET_GAP && p.favKnown ? `${fmtShort(addDays(p.lastMeeting, MEET_GAP))}부터 가능` : s.agency.ap < 1 ? '활동력 부족' : null);
 
-export function meet(s: GameState, pid: string): Result {
+/** job이면 이전 직업의 경험을 살린 대화를 한다 */
+export function meet(s: GameState, pid: string, job = false): Result {
   const p = s.players[pid];
   if (p?.agencyId !== 'me') return no('소속 선수가 아닙니다.');
   const b = meetBlock(s, p); if (b) return no(b);
@@ -29,10 +32,11 @@ export function meet(s: GameState, pid: string): Result {
   p.favKnown = true;
   // 이미 신뢰가 두터우면 면담만으로는 거의 오르지 않는다
   const room = clamp((88 - p.trust) / 40, 0, 1);
-  const gain = Math.round((range(s, 4, 8) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * room * 10) / 10;
+  const J = job ? JOB_MEET[originOf(s)] : null, k = J ? J.run(s, p) : 1;
+  const gain = Math.round(k * (range(s, 4, 8) + (p.priority === '세심한 관리' ? 2 : 0) + (p.personality === '의리' ? 1 : p.personality === '다혈질' ? -1 : 0) + effect.meet(s)) * room * 10) / 10;
   addDealSat(p, 1); addClubSat(p, 1);
-  addTrust(p, gain);
-  return { ok: true, msg: `${josa(p.name, '과/와')} 면담했습니다. 신뢰도 +${gain}.${first ? ` 희망 구단은 ${p.favTeams.map(teamShort).join(', ')}입니다.` : ''}` };
+  addTrust(p, gain); learn(s, 'care', 1.5);
+  return { ok: true, msg: `${josa(p.name, '과/와')} ${J ? `${J.label} 면담을 했습니다` : '면담했습니다'}. 신뢰도 +${gain}.${first ? ` 희망 구단은 ${p.favTeams.map(teamShort).join(', ')}입니다.` : ''}` };
 }
 
 /* ---------- 월간 선수 관리 (자동) ---------- */

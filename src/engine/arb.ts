@@ -60,7 +60,7 @@ export function fileArb(s: GameState, id: string, how: 'want' | 'fair'): Result 
   addClubRel(s, o.teamId, -0.7, `${p.name} 연봉 조정 신청`); countCase(s, o.teamId);
   const msg = `연봉 조정을 신청했습니다. 우리는 ${won(x.v)}, 구단은 ${won(o.salary)}을 냈고 ${fmtShort(n.arb.ans)}에 결정이 나옵니다.`;
   n.log.unshift({ date: s.date, text: msg });
-  addNews(s, '계약', `${p.name}, 연봉 조정 신청`, `${josa(teamName(o.teamId), '과/와')} 연봉 차이를 좁히지 못했다. ${ARB.KPB!.days}일 안에 결정이 나온다.`, { playerId: p.id, teamId: o.teamId });
+  addNews(s, '계약', `${p.name}, 연봉 조정 신청`, `${josa(teamName(o.teamId), '과/와')} 연봉 차이를 좁히지 못했다. ${ARB.KPB!.days}일 안에 결정이 나온다.`, { playerId: p.id, teamId: o.teamId, ev: 'contract_mediation' });
   return { ok: true, msg };
 }
 export function dropArb(s: GameState, id: string): Result {
@@ -79,7 +79,7 @@ export function dailyArb(s: GameState): string[] {
     addTrust(p, win ? 2 : 0);
     const text = `조정 위원회가 ${win ? '선수' : '구단'} 측 금액인 연봉 ${won(o.salary)}을 받아들였습니다. 최종 승인하면 계약됩니다.`;
     n.log.unshift({ date: s.date, text });
-    addNews(s, '계약', `${p.name}, 연봉 조정 결정`, `위원회는 ${win ? '선수' : '구단'} 측이 낸 ${won(o.salary)}을 골랐다.`, { playerId: p.id, teamId: o.teamId });
+    addNews(s, '계약', `${p.name}, 연봉 조정 결정`, `위원회는 ${win ? '선수' : '구단'} 측이 낸 ${won(o.salary)}을 골랐다.`, { playerId: p.id, teamId: o.teamId, ev: 'contract_mediation' });
     out.push(`${p.name}, 연봉 조정 결정`);
   }
   return out;

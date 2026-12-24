@@ -13,6 +13,7 @@ import { effect } from './founding';
 import type { Result } from './recruiting';
 import { addDealSat } from './relations';
 import { freeDay } from './brand';
+import { gain, levelOf, originOf } from './skill';
 
 export const AD_FEE = AD_STD;
 /** 업종별 계약 규모와 활동 */
@@ -40,6 +41,9 @@ export function adPull(s: GameState, p: Player): number {
 export const adsOf = (s: GameState, pid: string) => s.ads.filter((a) => a.playerId === pid);
 export const liveAds = (s: GameState, pid: string) => s.ads.filter((a) => a.playerId === pid && a.status === '진행');
 export const MAX_ADS = 2;
+/** 기업들이 우리 회사를 보는 눈 0~100. 없으면 50 */
+export const bizOf = (s: GameState) => s.agency.biz ?? 50;
+export const addBiz = (s: GameState, v: number) => { s.agency.biz = Math.round(clamp(bizOf(s) + v, 0, 100) * 10) / 10; };
 
 /** 인기 있는 선수일수록 큰 기업이, 함께 일해 본 기업일수록 먼저 찾아온다 */
 function pickCompany(s: GameState, list: Company[], pull: number): Company {
@@ -66,10 +70,13 @@ export function offerAd(s: GameState, p: Player): boolean {
     data: { brand: c.name, kind: pick(s, f.types), months, pays, cond, up, shoots, only: Number(only), quit: pays > 1 && h('quit') < 0.5 ? 'back' : '' },
     options: [{ id: 'accept', label: '계약 승인', primary: true }, { id: 'nego', label: '금액 올리기' }, ...(shoots > 1 || only ? [{ id: 'ease', label: '촬영·독점 줄이기' }] : []), { id: 'decline', label: '거절' }],
   };
+  // 마케팅 경험이 있으면 후원 기간을 늘리자고 제안할 수 있다
+  if (months < 24 && canLong(s)) it.options.splice(it.options.length - 1, 0, { id: 'long', label: '장기 후원 제안' });
   describe(s, it);
   s.inbox.unshift(it);
   return true;
 }
+export const canLong = (s: GameState) => originOf(s) === 'marketing' || levelOf(s, 'brand') >= 3;
 const describe = (s: GameState, it: InboxItem) => { const fee = feeOf(it.amount!, adFeeOf(s.players[it.playerId!]?.agent ?? null)); it.body = `${it.data!.kind}, ${it.data!.months}개월, 총액 ${won(it.amount!)}. 선수 몫 ${won(it.amount! - fee)}, 에이전시 수수료 ${won(fee)}.`; };
 /** 제안서의 세부 조건 */
 export function adTerms(d: Record<string, number | string>): string {
@@ -80,11 +87,12 @@ export const payPlan = (pays: number) => (pays === 1 ? '계약일에 한 번' : 
 
 /** 매달 1일: 인기에 맞춰 제안이 들어온다 */
 export function monthlyAds(s: GameState) {
-  for (const p of clients(s)) if (chance(s, clamp((adPull(s, p) - 12) / 380 + teamSkill(s) / 800 + effect.sponsor(s) / 3, 0, 0.35))) offerAd(s, p);
+  if (s.agency.biz !== undefined) addBiz(s, (50 - bizOf(s)) * 0.04);
+  for (const p of clients(s)) if (chance(s, clamp((adPull(s, p) - 12) / 380 + teamSkill(s) / 800 + effect.sponsor(s) / 3 + (bizOf(s) - 50) / 2500, 0, 0.35))) offerAd(s, p);
 }
 
 /** 기업이 요구를 들어줄 확률. 작은 기업은 유연하고 큰 기업은 까다롭다 */
-export const adOdds = (s: GameState, it: InboxItem) => clamp(0.5 + effect.sponsor(s) + teamSkill(s) / 500 + s.agency.reputation / 500 + [0, 0.08, 0.04, 0, -0.05][companyOf(String(it.data?.brand))?.scale ?? 3], 0.3, 0.85);
+export const adOdds = (s: GameState, it: InboxItem) => clamp(0.5 + (bizOf(s) - 50) / 500 + levelOf(s, 'brand') * 0.012 + effect.sponsor(s) + teamSkill(s) / 500 + s.agency.reputation / 500 + [0, 0.08, 0.04, 0, -0.05][companyOf(String(it.data?.brand))?.scale ?? 3], 0.3, 0.85);
 /** 지금 이 제안을 승인할 수 없는 까닭 */
 export function adBlock(s: GameState, it: InboxItem): string | null {
   const live = liveAds(s, it.playerId!);
@@ -94,9 +102,13 @@ export function adBlock(s: GameState, it: InboxItem): string | null {
 export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: string) => Result): Result {
   const p = s.players[it.playerId!], d = it.data!;
   if (opt === 'decline') return done('광고 제안을 거절했습니다.');
-  if (opt === 'nego' || opt === 'ease') {
-    it.options = it.options.filter((o) => o.id !== 'nego' && o.id !== 'ease');
+  if (opt === 'nego' || opt === 'ease' || opt === 'long') {
+    it.options = it.options.filter((o) => o.id !== 'nego' && o.id !== 'ease' && o.id !== 'long');
     const r = chance(s, adOdds(s, it)), scale = companyOf(String(d.brand))?.scale ?? 3;
+    if (r && opt === 'long') {
+      const was = Number(d.months), m = was * 2; it.amount = tidy(it.amount! * 1.6); d.months = m; d.pays = it.amount < 1000 ? 1 : m / 3; d.shoots = Number(d.shoots) + 1; describe(s, it); it.title = `${d.brand}, ${p.name} 광고 수정안`;
+      return { ok: true, msg: `${josa(String(d.brand), '이/가')} 기간을 ${m}개월로 늘리는 데 동의했습니다. 총액은 ${won(it.amount)}, 촬영은 ${d.shoots}회입니다. 승인하면 계약됩니다.` };
+    }
     if (r && opt === 'ease') {
       if (Number(d.only)) { d.only = 0; it.amount = tidy(it.amount! * 0.85); }
       d.shoots = Math.max(1, Number(d.shoots) - 1); describe(s, it); it.title = `${d.brand}, ${p.name} 광고 수정안`;
@@ -116,10 +128,10 @@ export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: st
   a.shoots = [];
   for (let i = 0; i < Number(d.shoots ?? 0); i++) { const day = freeDay(s, p, addDays(s.date, 10 + i * Math.floor((months * 28) / Number(d.shoots)))); if (day && !a.shoots.includes(day)) a.shoots.push(day); }
   s.ads.push(a);
-  addTrust(p, 2); addDealSat(p, 4); addReputation(s, 0.3);
+  addTrust(p, 2); addDealSat(p, 4); addReputation(s, 0.3); addBiz(s, 1.5); gain(s, 'brand', 2);
   // 유명한 브랜드의 광고는 선수를 더 널리 알린다
   p.fame = Math.min(100, p.fame + ((companyOf(a.name)?.fame ?? 0) >= 75 ? 2 : 1));
-  addNews(s, '계약', `${p.name}, ${a.name} 광고 계약`, `${a.kind}, ${months}개월. ${josa(s.agency.name, '이/가')} 계약을 주선했다.`, { playerId: p.id });
+  addNews(s, '계약', `${p.name}, ${a.name} 광고 계약`, `${a.kind}, ${months}개월. ${josa(s.agency.name, '이/가')} 계약을 주선했다.`, { playerId: p.id, ev: 'brand_photoshoot' });
   payOne(s, a, p);
   return done(`광고 계약을 승인했습니다. 첫 지급분의 수수료 ${won(a.fee)}이 입금됐습니다.`);
 }

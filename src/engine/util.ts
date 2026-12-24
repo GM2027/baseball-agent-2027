@@ -1,4 +1,4 @@
-import type { GameState, NewsCategory, Player } from './types';
+import type { GameState, NewsCategory, Player, NewsItem } from './types';
 import { OFFICES } from './data/config';
 
 type Rng = { rng: number };
@@ -98,10 +98,10 @@ export function josa(word: string, pair: string): string {
 
 export function addNews(
   s: GameState, category: NewsCategory, title: string, body: string,
-  opt: { playerId?: string; teamId?: string; mine?: boolean } = {},
+  opt: { playerId?: string; teamId?: string; mine?: boolean; ev?: NewsItem['ev'] } = {},
 ) {
   const mine = opt.mine ?? (opt.playerId ? s.players[opt.playerId]?.agencyId === 'me' : false);
-  s.news.unshift({ id: nextId(s, 'n'), date: s.date, category, title, body, playerId: opt.playerId, teamId: opt.teamId, mine, read: false });
+  s.news.unshift({ id: nextId(s, 'n'), date: s.date, category, title, body, playerId: opt.playerId, teamId: opt.teamId, mine, read: false, ...(opt.ev ? { ev: opt.ev } : {}) });
   if (s.news.length > 400) s.news.length = 400;
 }
 

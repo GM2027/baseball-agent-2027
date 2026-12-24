@@ -2,6 +2,7 @@
  * 방출되거나 지명받지 못한 소속 선수의 재취업: 구단에 직접 제안, 입단 테스트, 독립리그, 해외 리그, 은퇴 뒤의 진로.
  * 구단은 수요와 예산을 보고 스스로 판단한다. 여기서는 제안을 받아 오기만 하고 계약은 협상 화면에서 사용자가 승인한다.
  */
+import { queueScene } from './data/visuals';
 import type { ClubOffer, GameState, Negotiation, Player } from './types';
 import { MIN_SALARY } from './data/config';
 import { LEAGUES, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
@@ -137,11 +138,11 @@ export function endCareer(s: GameState, pid: string, way: CareerWay): Result {
   const p = s.players[pid], b = endBlock(s, p);
   if (b) return no(b);
   const name = p.name, age = ageOf(s, p);
-  onRetire(s, p, true); note(s, 'retired', p, `${age}세`); leave(s, p, '은퇴');
+  queueScene(s, 'retire', p.id, { team: p.formerTeam }); onRetire(s, p, true); note(s, 'retired', p, `${age}세`); leave(s, p, '은퇴');
   Object.assign(p, { status: '은퇴', teamId: null, contract: null, nextContract: null, injury: null });
   delete p.faMarket; delete p.recent; delete p.indie; delete p.retry;
   addReputation(s, 0.3);
-  addNews(s, '선수', `${name}, 은퇴하고 새 출발`, `${age}세에 유니폼을 벗고 ${CAREERS[way]}의 길을 걷는다. 에이전트 계약도 마무리된다.`, { playerId: p.id, mine: true });
+  addNews(s, '선수', `${name}, 은퇴하고 새 출발`, `${age}세에 유니폼을 벗고 ${CAREERS[way]}의 길을 걷는다. 에이전트 계약도 마무리된다.`, { playerId: p.id, mine: true, ev: 'retirement_ceremony' });
   return { ok: true, msg: `${josa(name, '이/가')} 은퇴하고 ${CAREERS[way]}의 길을 갑니다.` };
 }
 

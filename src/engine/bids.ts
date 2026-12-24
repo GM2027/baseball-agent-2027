@@ -85,7 +85,7 @@ export function seekOffers(s: GameState, id: string): Result {
     if (o && chance(s, clamp(0.1 + o.interest / 260 + (clubRel(s, t.id) - 50) / 160, 0.05, 0.75))) { n.offers.push(o); got.push(o); }
   }
   if (!got.length) return { ok: false, msg: log(s, n, `${rest.length ? `구단 ${rest.length}곳에 뜻을 물었지만` : '연락할 구단이 남아 있지 않아'} 새 제안은 없었습니다.`) };
-  for (const o of got) addNews(s, '계약', `${teamName(o.teamId)}, ${p.name} 영입 제안`, `연평균 ${won(annual(o))}, ${o.years}년. 제안은 ${fmtShort(o.expires)}까지 유효합니다.`, { playerId: p.id, teamId: o.teamId });
+  for (const o of got) addNews(s, '계약', `${teamName(o.teamId)}, ${p.name} 영입 제안`, `연평균 ${won(annual(o))}, ${o.years}년. 제안은 ${fmtShort(o.expires)}까지 유효합니다.`, { playerId: p.id, teamId: o.teamId, ev: 'phone_negotiation' });
   return { ok: true, msg: log(s, n, `${got.map((o) => teamName(o.teamId)).join(', ')}에서 새 제안을 받았습니다.`) };
 }
 export const waitBlock = (n: Negotiation, o: ClubOffer) => (o.waited ? '구단마다 한 번만 가능' : n.deadline && o.expires >= n.deadline ? '협상 마감까지 유효한 제안' : null);

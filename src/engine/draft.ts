@@ -270,7 +270,7 @@ export function closeJoin(s: GameState) {
   if (q?.type !== 'join') return;
   s.legacy.queue.shift();
   const [pid, team, bonus, round, no] = q.id.split('|'), p = s.players[pid];
-  if (p) addNews(s, '계약', `${p.name}, ${teamName(team)} 입단식`, `${p.draft?.year ?? s.year} 신인 드래프트 ${round}라운드 ${no}순위로 지명된 ${josa(p.name, '이/가')} 새 유니폼을 들고 첫인사를 했다. 계약금은 ${won(Number(bonus))}이며 ${s.agency.name} 소속이다.`, { playerId: p.id, teamId: team, mine: true });
+  if (p) addNews(s, '계약', `${p.name}, ${teamName(team)} 입단식`, `${p.draft?.year ?? s.year} 신인 드래프트 ${round}라운드 ${no}순위로 지명된 ${josa(p.name, '이/가')} 새 유니폼을 들고 첫인사를 했다. 계약금은 ${won(Number(bonus))}이며 ${s.agency.name} 소속이다.`, { playerId: p.id, teamId: team, mine: true, ev: 'rookie_signing' });
 }
 
 /** 에이전시별 드래프트 실적: 지명 수, 1라운드 수, 가장 높은 순번 */

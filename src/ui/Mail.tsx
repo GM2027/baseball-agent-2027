@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import type { AdCond, GameState, InboxItem, Mail } from '../engine/types';
 import { adTerms, COND, payPlan } from '../engine/ads';
 import { openAd } from './Ads';
+import { inboxPic } from '../engine/data/visuals';
+import { SceneBanner } from './Art';
+import { byRank, Due, openWork, RowBody, rowsOf, urgent, type Row } from './Desk';
 import { resolveInbox } from '../engine/advance';
 import { BOXES, boxOf, confirmNotices, isPlain, markSeen, unread, type Box } from '../engine/mail';
 import { diffDays, fmtDate, fmtShort } from '../engine/util';
@@ -47,18 +50,26 @@ function AllAds() {
   return <button className="btn sm" onClick={() => act((s) => { let n = 0; for (const a of ads) if (resolveInbox(s, a.id, 'accept').ok) n++; return { ok: n > 0, msg: `광고 계약 ${n}건을 승인했습니다.${n < ads.length ? ' 한 선수가 맡을 수 있는 광고 수를 넘은 제안은 남겨 두었습니다.' : ''}` }; })}>광고 {ads.length}건 모두 승인</button>;
 }
 
-const FIRST = 5;
+const FIRST = 7;
+const KIND: Partial<Record<InboxItem['type'], string>> = { request: '선수 요청', event: '상담·초청', sponsor: '광고 제안', option: '옵션', convert: '정식 전환', faDeclare: 'FA 신청', agentExpiry: '재계약', path: '진로', notice: '새 소식' };
+/** 수신함의 할 일도 업무와 같은 줄로 보여 준다 */
+const rowOf = (g: GameState, i: InboxItem): Row & { it: InboxItem } => ({ it: i, id: i.id, pic: inboxPic(i), who: i.playerId ? g.players[i.playerId] : undefined, brand: brandOf(i), team: !brandOf(i) && i.playerId ? g.players[i.playerId]?.teamId ?? g.players[i.playerId]?.overseas : null, title: i.title, st: i.blocking ? '승인 필요' : KIND[i.type] ?? '확인 필요', due: i.blocking ? g.date : i.expires ?? null, hi: i.blocking || i.data?.hi ? 3 : i.type === 'event' ? 1 : 2, note: i.body, cat: '회사 운영', mine: true });
+/** 확인만 하면 되는 알림을 뺀, 우리가 답할 일 전부 */
 export function Todo({ open, scout }: { open: Go; scout: () => void }) {
-  const g = useGame(), [ask, setAsk] = useState<Ask | null>(null);
-  const list = [...g.inbox].sort((a, b) => rank(a) - rank(b));
+  const g = useGame(), [ask, setAsk] = useState<Ask | null>(null), [n, setN] = useState(FIRST), [at, setAt] = useState<string | null | undefined>();
+  const plain = g.inbox.filter(isPlain), desk = rowsOf(g).filter((r) => !r.end && r.mine && (!r.n || urgent(g, r)));
+  const list: (Row & { it?: InboxItem })[] = [...g.inbox.filter((i) => !isPlain(i)).sort((a, b) => rank(a) - rank(b)).map((i) => rowOf(g, i)), ...desk];
+  list.sort((a, b) => Number(!!b.it?.blocking) - Number(!!a.it?.blocking) || byRank(g)(a, b));
+  // 승인하지 않으면 날짜가 멈추는 일은 처음부터 펼쳐 둔다
+  const on = at === undefined ? list.find((r) => r.it?.blocking)?.id : at;
+  const click = (r: Row & { it?: InboxItem }) => { if (!r.it) { if (r.n) go('nego'); else openWork(r.id); } else if (r.it.type === 'sponsor' && r.it.data?.pays) openAd(r.id); else setAt(on === r.id ? null : r.id); };
   return (
-    <Panel title="처리할 일" tour="inbox" extra={<div className="row"><AllAds />{list.length > 0 && <span className="count">{list.length}</span>}<button className="btn sm" onClick={() => setTab('home', 'mail')}>수신함</button></div>} flush>
-      {list.length ? <ul className="items">{list.slice(0, FIRST).map((it) => (
-        <li key={it.id} className="stack" style={{ gap: 7 }}>
-          <div className="hd"><b className="who1">{brandOf(it) && <CompanyLogo name={brandOf(it)!} size={40} />}<span>{it.title}</span></b><State g={g} it={it} /></div>
-          <p className="sub">{it.body}</p><AdNote it={it} /><Actions it={it} open={open} scout={scout} ask={setAsk} />
-        </li>
-      ))}{list.length > FIRST && <li><button className="link" onClick={() => setTab('home', 'mail')}>수신함에서 {list.length - FIRST}건 더 보기</button></li>}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 월 정산이 이곳에 도착합니다.</Empty>}
+    <Panel title="처리할 일" tour="inbox" extra={<div className="row"><AllAds />{list.length > 0 && <span className="count">{list.length}</span>}<button className="btn sm" onClick={() => openWork(null)}>업무 센터</button></div>} flush>
+      {list.length ? <ul className="wlist">{list.slice(0, n).map((r) => <li key={r.id} data-open={on === r.id}>
+        <button className="mrow wrow" aria-expanded={r.it ? on === r.id : undefined} data-new={!!r.fresh || (!!r.it && !r.it.seen)} onClick={() => click(r)}><RowBody g={g} r={r} /></button>
+        {r.it && on === r.id && <div className="wopen"><p>{r.it.body}</p><AdNote it={r.it} /><Actions it={r.it} open={open} scout={scout} ask={setAsk} /></div>}
+      </li>)}{list.length > n && <li><button className="link pad" onClick={() => setN(n + 10)}>{list.length - n}건 더 보기</button></li>}</ul> : <Empty>지금 처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 업무 의뢰가 이곳에 도착합니다.</Empty>}
+      {plain.length > 0 && <div className="wnote"><span className="grow"><b>알림 {plain.length}건</b> <span className="sub small">{plain[0].title}{plain.length > 1 && ' 외'}</span></span><button className="btn sm" onClick={() => setTab('home', 'mail')}>읽기</button><button className="btn sm" onClick={() => act((s) => ({ ok: true, msg: `알림 ${confirmNotices(s)}건을 확인했습니다.` }))}>모두 확인</button></div>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </Panel>
   );
@@ -86,6 +97,7 @@ export function MailBox({ open, scout }: { open: Go; scout: () => void }) {
         {list.length ? <ul>{list.map(row)}</ul> : <Empty>{box === 'done' ? '처리한 일이 아직 없습니다.' : '이 분류에 온 소식이 없습니다.'}</Empty>}</div>
       <div className="mread">{it ? <article className="stack">
         {mob && <button className="btn sm" style={{ justifySelf: 'start' }} onClick={() => setId(null)}>목록으로</button>}
+        {(isMail(it) ? it.type !== 'notice' && it.type !== 'bill' : !isPlain(it)) && <SceneBanner pic={inboxPic(it)}><span className="nmeta"><span className="tag">{isMail(it) ? '처리한 기록' : KIND[it.type] ?? '승인 필요'}</span>{!isMail(it) && <Due g={g} to={it.expires} />}</span></SceneBanner>}
         <header><Face g={g} it={it} size={54} /><div className="grow"><h3>{it.title}</h3><div className="sub small">{it.playerId && g.players[it.playerId] ? <PLink p={g.players[it.playerId]} /> : fromOf(g, it)}, {fmtDate(it.date)}</div></div>{!isMail(it) && <State g={g} it={it} />}</header>
         <p>{it.body}</p>
         {isMail(it) ? <p className="mdone"><b>{it.how}</b><span className="sub small">{fmtDate(it.done)} 처리</span>{it.msg && <span>{it.msg}</span>}</p> : <><AdNote it={it} />{it.expires && !it.blocking && <p className="sub small">{fmtDate(it.expires)}까지 답하지 않으면 처리한 기록으로 옮겨집니다.</p>}<Actions it={it} open={open} scout={scout} ask={setAsk} /></>}

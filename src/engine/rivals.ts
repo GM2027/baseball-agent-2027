@@ -211,6 +211,7 @@ function openAndClose(s: GameState, count: Record<string, number>) {
       if (p.agencyId === r.id) { p.agencyId = null; p.agent = null; n++; }
       if (p.rivalBid?.agencyId === r.id) delete p.rivalBid;
       if (p.rel?.suitor?.agencyId === r.id) delete p.rel.suitor;
+      if (p.rel?.raid?.agencyId === r.id) delete p.rel.raid;
     }
     addNews(s, '업계', `${r.name} 폐업`, `자금난을 넘기지 못했다. 소속 선수 ${n}명이 새 에이전시를 찾는다.`);
   }

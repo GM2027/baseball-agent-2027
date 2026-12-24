@@ -7,7 +7,10 @@ import { companyOf, needOf, SCALE, SPONSORS, type AdField, type Company } from '
 import { resolveInbox } from '../engine/advance';
 import { feeOf } from '../engine/finance';
 import { clients, fmtDate, fmtShort, josa, won } from '../engine/util';
+import { originOf } from '../engine/skill';
+import { SceneBanner } from './Art';
 import { CompanyLogo } from './Brand';
+import { JobMark } from './Job';
 import { Empty, Modal, Panel, PLink } from './parts';
 import { Portrait } from './Portrait';
 import { act, useGame } from './store';
@@ -35,7 +38,7 @@ function Terms({ it }: { it: InboxItem }) {
 function Room({ id }: { id: string }) {
   const g = useGame(), [step, setStep] = useState<'talk' | 'final'>('talk'), [signed, setSigned] = useState<AdContract | null>(null), [say, setSay] = useState('');
   const it = g.inbox.find((x) => x.id === id), close = () => openAd(null);
-  if (signed) { const p = g.players[signed.playerId]; return <Modal label="광고 계약 체결" onClose={close} narrow><div className="dbody signed">
+  if (signed) { const p = g.players[signed.playerId]; return <Modal label="광고 계약 체결" onClose={close} narrow><div className="dbody signed"><SceneBanner pic="event/brand_photoshoot" cls="wide" now />
     <div className="pair"><CompanyLogo name={signed.name} size={96} />{p && <Portrait p={p} size={96} />}</div>
     <h2>{signed.name}, {p?.name} 광고 계약 체결</h2>
     <dl className="kv"><dt>기간</dt><dd>{fmtDate(signed.start)} ~ {fmtDate(signed.end)}</dd><dt>총액</dt><dd className="b">{won(signed.total)}</dd><dt>오늘 입금된 수수료</dt><dd className="gold b">{won(signed.fee)}</dd>{!!signed.shoots?.length && <><dt>촬영</dt><dd>{signed.shoots.map(fmtShort).join(', ')}</dd></>}</dl>
@@ -52,9 +55,10 @@ function Room({ id }: { id: string }) {
       {step === 'talk' ? <>
         <div className="row"><Portrait p={p} size={44} /><div className="grow"><PLink p={p} /><div className="sub small">선수 인기 {pull}{c && `, ${josa(name, '이/가')} 바라는 인기 ${needOf(c)}`}</div></div><span className="sub small nw">{it.expires && `${fmtShort(it.expires)}까지`}</span></div>
         <Terms it={it} /><p className="sub small">{COND[it.data.cond as AdCond]}</p>
-        <div><h3>조건 협상</h3>{can('nego') || can('ease') ? <><p className="sub small">한 번만 요구할 수 있습니다. 거절되면 제안이 그대로 남거나 드물게 철회됩니다. {c && (c.scale >= 3 ? '큰 기업은 올릴 수 있는 폭이 넓지만 기준이 까다롭습니다.' : '작은 기업은 요구를 잘 들어 주지만 예산이 적습니다.')}</p>
+        <div><h3>조건 협상</h3>{can('nego') || can('ease') || can('long') ? <><p className="sub small">한 번만 요구할 수 있습니다. 거절되면 제안이 그대로 남거나 드물게 철회됩니다. {c && (c.scale >= 3 ? '큰 기업은 올릴 수 있는 폭이 넓지만 기준이 까다롭습니다.' : '작은 기업은 요구를 잘 들어 주지만 예산이 적습니다.')}</p>
           <div className="pushes">{can('nego') && <button type="button" className="push" onClick={() => run('nego')}><b>금액 올리기</b><span>같은 활동에 더 높은 총액을 요구합니다</span><span className="gold small">수락 확률 {odds}%</span></button>}
-            {can('ease') && <button type="button" className="push" onClick={() => run('ease')}><b>촬영·독점 줄이기</b><span>{Number(it.data.only) ? '독점을 빼면 총액이 15% 줄어듭니다' : '촬영을 한 번 줄입니다'}</span><span className="gold small">수락 확률 {odds}%</span></button>}</div></> : <p className="sub">조건 협상을 마쳤습니다.</p>}</div>
+            {can('ease') && <button type="button" className="push" onClick={() => run('ease')}><b>촬영·독점 줄이기</b><span>{Number(it.data.only) ? '독점을 빼면 총액이 15% 줄어듭니다' : '촬영을 한 번 줄입니다'}</span><span className="gold small">수락 확률 {odds}%</span></button>}
+            {can('long') && <button type="button" className="push" onClick={() => run('long')}><span className="wtags">{originOf(g) === 'marketing' ? <JobMark k="marketing" /> : <span className="tag gold">마케팅 전문</span>}</span><b>장기 후원 제안</b><span>기간을 {Number(it.data.months) * 2}개월로 늘립니다. 총액은 60% 늘고 촬영이 한 번 더해집니다</span><span className="gold small">수락 확률 {odds}%</span></button>}</div></> : <p className="sub">조건 협상을 마쳤습니다.</p>}</div>
         {no && <p className="bad">{no}</p>}
       </> : <><h3>최종 확인</h3><Terms it={it} /><p>승인하면 바로 계약이 체결되고 첫 지급분의 수수료가 입금됩니다.</p></>}
     </div>

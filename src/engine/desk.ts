@@ -2,6 +2,7 @@
  * 구단별 협상 창구: 관계도, 상호 신뢰도, 협상 이력, 담당자의 성향.
  * 국내 구단의 관계도는 예전처럼 s.teams의 rel에 두고, 해외 구단과 나머지 기록은 s.desk에 둔다.
  */
+import { gain, levelOf } from './skill';
 import type { ClubDesk, GameState, NegotiationKind } from './types';
 import { MAJORS, OVERSEAS_CLUBS, isMajor, leagueOf } from './data/overseas';
 import { TEAMS, teamName } from './data/teams';
@@ -84,7 +85,7 @@ export function changeGms(s: GameState) {
 }
 
 /* ---------- 정기 면담 ---------- */
-export const meetOdds = (s: GameState, id: string) => clamp(0.5 + (clubRel(s, id) - 50) / 90 + s.agency.reputation / 300 - (leagueOf(id) ? 0.1 : 0), 0.15, 0.97);
+export const meetOdds = (s: GameState, id: string) => clamp(0.5 + (clubRel(s, id) - 50) / 90 + s.agency.reputation / 300 + levelOf(s, 'club') * 0.02 - (leagueOf(id) ? 0.1 : 0), 0.15, 0.97);
 export function meetBlock(s: GameState, id: string): string | null {
   const at = s.desk?.[id]?.asked;
   return leagueOf(id) && recruitScope(s) < 2 ? '회사가 더 성장하면 가능' : at && diffDays(at, s.date) < DESK.meetGap ? `${fmtShort(addDays(at, DESK.meetGap))}부터` : s.agency.ap < 1 ? '활동력 부족' : null;
@@ -93,7 +94,7 @@ export function meetClub(s: GameState, id: string): { ok: boolean; msg: string }
   const b = meetBlock(s, id), who = staffOf(s, id); if (b) return { ok: false, msg: b };
   const D = open(s, id); s.agency.ap--; D.asked = s.date;
   if (!chance(s, meetOdds(s, id))) return { ok: true, msg: `${teamName(id)}에서 이번에는 시간을 내기 어렵다고 답했습니다. 관계는 그대로입니다.` };
-  D.last = s.date; addBond(s, id, 2); addClubRel(s, id, 2, `${who.name} ${who.role}과 면담`);
+  D.last = s.date; gain(s, 'club', 2); addBond(s, id, 2); addClubRel(s, id, 2, `${who.name} ${who.role}과 면담`);
   return { ok: true, msg: `${josa(`${who.name} ${who.role}`, '과/와')} 만나 서로의 계획을 나눴습니다. 관계 ${Math.round(clubRel(s, id))}, ${clubLevel(clubRel(s, id))}` };
 }
 export const DESK_CLUBS = [...TEAMS.map((t) => t.id), ...OVERSEAS_CLUBS.filter((c) => (MAJORS as readonly string[]).includes(c.league)).map((c) => c.id)];

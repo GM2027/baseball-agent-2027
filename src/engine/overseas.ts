@@ -21,6 +21,7 @@ import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richn
 import { isNative } from './foreign';
 import { payIncentives, playMet } from './options';
 import { addClubRel, clubRel } from './relations';
+import { tagPay } from './desk';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const POSTING_SEASONS = 7;
@@ -32,7 +33,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
   if (abroadShut(s, p) || !canMove(p, L)) return null;
   // 1군 자리가 없으면 하부리그 자리를 살핀다
   if (interest < MIN_INTEREST) return farmOffer(s, p, clubId);
-  const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power;
+  const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power * (p.agencyId === 'me' ? (1 + (clubRel(s, clubId) - 50) * 0.0007) * tagPay(s, clubId, '해외') : 1);
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
   const total = ceiling * range(s, ...FIRST_OFFER) * years;
@@ -76,7 +77,7 @@ export function requestPosting(s: GameState, pid: string): Result {
   s.agency.ap -= 2;
   s.done[`posting:${p.id}:${s.year}`] = true;
   if (p.rel?.promise?.kind === 'abroad') { delete p.rel.promise; addTrust(p, 3); }
-  addClubRel(s, p.teamId, -2);
+  addClubRel(s, p.teamId, -2, `${p.name} 포스팅 요청`);
   const club = teamName(p.teamId);
   if (!chance(s, postingChance(s, p))) {
     addTrust(p, 1);

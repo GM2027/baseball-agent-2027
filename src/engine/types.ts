@@ -301,6 +301,8 @@ export interface Player {
   /** 구단 면담 등으로 얻은 기용 가산점의 만료일 */
   favorUntil?: string;
   lastMeeting?: string;
+  /** 구단이 연봉 예산을 조금 늘려 두기로 한 약속. y는 유효한 해 */
+  pledge?: { t: string; y: number };
   /** 정식 전환과 방출을 마지막으로 요청한 날 */
   convertAt?: string;
   releaseAt?: string;
@@ -354,6 +356,11 @@ export interface FutName { pid: string; name: string; team: string; pos: string;
 export interface FutYear { y: number; win?: { id: string; w: number; l: number; t: number }[]; best?: (FutName & { k: string })[] }
 /** 퓨처스리그 올해 성적 */
 export interface FutRecord { w: number; l: number; t: number; rs: number; ra: number; streak: number }
+/** 구단 협상 창구. rel은 해외 구단의 관계도(국내는 TeamState.rel), m은 이번 달에 내려간 폭 */
+export interface ClubDesk { rel?: number; bond: number; ok: number; fail: number; cases: number; log: { d: string; t: string; v: number }[]; m?: { k: string; v: number }; /** 마지막 면담 요청일과 실제로 만난 날 */ asked?: string; last?: string }
+export type WorkState = '신규 의뢰' | '검토 중' | '협의 중' | '답변 대기' | '해결 완료' | '부분 해결' | '해결 실패';
+/** 선수가 맡긴 업무. k는 업무 종류, due는 기한, ans는 답변이 올 날 */
+export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string }
 export interface TeamState {
   id: string;
   w: number; l: number; t: number; rs: number; ra: number;
@@ -603,6 +610,10 @@ export interface SeasonSummary {
 export interface LeagueRules { games: number; foreign: number; rounds: number; faHigh: number; faCollege: number; faAgain: number }
 
 export interface GameState {
+  /** 구단별 협상 창구와 바뀐 단장, 선수 업무 (v1.34) */
+  desk?: Record<string, ClubDesk>;
+  gms?: Record<string, { name: string; style: '원칙' | '승부' | '분석' | '의리' | '실리'; since: string }>;
+  works?: Work[];
   version: number;
   id: string;
   slot: number;

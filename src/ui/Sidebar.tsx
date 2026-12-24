@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { OFFICES } from '../engine/data/config';
 import { GRADES } from '../engine/legacy';
 import { clients } from '../engine/util';
+import { openWorks } from '../engine/work';
 import { AgencyLogo } from './Brand';
 import { ICON } from './Mobile';
 import { goTab, openEditor, requestExit, useGame, useTab, type View } from './store';
@@ -19,6 +20,7 @@ const more = {
   games: <path d="M5 6h14v14H5zM5 10.500h14M9 3.500v4M15 3.500v4" />,
   draft: <path d="M9 5h9v15H6V5h3M9 3.500h6v3H9zM9 12l2 2 4-4" />,
   school: <path d="m3 9 9-4 9 4-9 4zM7 11v5c3 2.200 7 2.200 10 0v-5M21 9v5" />,
+  work: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2" />,
   globe: <path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
   exit: <path d="M13 4H6v16h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" />,
@@ -29,6 +31,7 @@ const GROUPS: [string, Row[]][] = [
   ['회사', [
     { v: 'home', tab: 'now', name: '에이전시 현황', icon: ICON.home },
     { v: 'home', tab: 'mail', name: '수신함', icon: more.mail },
+    { v: 'home', tab: 'work', name: '업무 센터', icon: more.work },
     { v: 'home', tab: 'money', name: '수입·지출', icon: more.money },
     { v: 'home', tab: 'office', name: '사무실', icon: more.office },
     { v: 'home', tab: 'report', name: '보고서·기록', icon: more.report },
@@ -58,7 +61,7 @@ export function Sidebar({ view, badge }: { view: View; badge: (v: View) => numbe
   const g = useGame(), home = useTab('home'), news = useTab('news');
   const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
   const item = (r: Row) => {
-    const n = !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
+    const n = r.tab === 'work' ? openWorks(g).filter((w) => w.st === '신규 의뢰').length : !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
     return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{clients(g).length}/{OFFICES[g.agency.office].clients}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
   };
   return (

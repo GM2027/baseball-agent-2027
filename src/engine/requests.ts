@@ -33,7 +33,7 @@ function fx(s: GameState, p: Player, text: string, f: Fx): string {
   if (f.trust) addTrust(p, f.trust);
   if (f.deal) addDealSat(p, f.deal);
   if (f.club) addClubSat(p, f.club);
-  if (f.rel) addClubRel(s, p.teamId, f.rel);
+  if (f.rel) addClubRel(s, p.teamId, f.rel, `${p.name}의 요청 협의`);
   if (f.rep) addReputation(s, f.rep);
   if (f.fame) p.fame = clamp(p.fame + f.fame, 0, 100);
   const list = (Object.keys(f) as (keyof Fx)[]).filter((k) => f[k]).map((k) => `${NAME[k]} ${f[k]! > 0 ? '+' : ''}${f[k]}`);

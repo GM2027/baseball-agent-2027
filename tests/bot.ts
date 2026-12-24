@@ -16,8 +16,15 @@ import { directBlock, openDirect, postingBlock, requestPosting } from '../src/en
 import { valueOvr } from '../src/engine/value';
 import { presets } from '../src/engine/agentTerms';
 import { askConvert } from '../src/engine/trainee';
+import { actWork, openWorks, workActs } from '../src/engine/work';
+import { DESK_CLUBS, meetBlock, meetClub } from '../src/engine/desk';
 import { earlyBlock, earlySeat, toggleEarly } from '../src/engine/draft';
 
+/** 업무도 하나씩 수락해 면담, 확인, 협의, 마무리까지 돌려 본다 */
+export function desk(s: GameState) {
+  for (const w of openWorks(s)) { const l = workActs(s, w).filter((a) => !a.block); if (l.length && hash01(w.id + s.date) < 0.6) actWork(s, w.id, l[Math.floor(hash01(s.date + w.id) * l.length)].id); }
+  const id = DESK_CLUBS[Math.floor(hash01(s.date + 'club') * DESK_CLUBS.length)]; if (s.agency.ap > 2 && !meetBlock(s, id)) meetClub(s, id);
+}
 export function decide(s: GameState) {
   for (const it of [...s.inbox]) {
     if (it.type === 'bill') { if (!resolveInbox(s, it.id, 'pay').ok) resolveInbox(s, it.id, 'defer'); }
@@ -94,7 +101,7 @@ export function play(s: GameState, days: number, check?: (s: GameState) => void)
     negotiate(s);
     if (weekday(s.date) === 1) {
       recruit(s);
-      extras(s);
+      extras(s); desk(s);
       for (const p of clients(s)) {
         if (p.agent!.end < `${s.year + (s.date.slice(5) > '09' ? 1 : 0)}-06-01` && !recruitBlock(s, p)) { const w = wishes(s, p); propose(s, p.id, w.fee, w.years); }
         if ((p.trust < 60 || p.agent!.vows?.some((v) => v.k === 'meet')) && s.agency.ap > 0) meet(s, p.id);

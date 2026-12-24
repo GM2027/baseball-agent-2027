@@ -17,7 +17,8 @@ import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, TALKS, talkTer
 import { Confirm, Empty, Panel, PLink, Tabs, Team, type Ask } from './parts';
 import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
-import { GmList, GmTalk } from './Gm';
+import { GmTalk } from './Gm';
+import { Clubs } from './Desk';
 import { Portrait } from './Portrait';
 import { RookieHead } from './DraftShow';
 import { useMobile } from './Mobile';
@@ -46,7 +47,7 @@ export function Nego() {
             <button className="btn sm pri" onClick={() => { const r = act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') setPick(r.id); }}>제안 받기</button></li>
         ))}</ul></Panel>}
         <Panel title="최근 체결" flush>{past.length ? <ul className="items">{past.map((n) => { const p = g.players[n.playerId]; return <li key={n.id}><div className="hd">{p ? <PLink p={p} /> : <span>-</span>}<span className="tag">{n.kind}</span></div><div className="sub small">{n.log[0]?.date && fmtShort(n.log[0].date)} {n.log[0]?.text}</div></li>; })}</ul> : <Empty>아직 체결한 계약이 없습니다.</Empty>}</Panel>
-        {!cur && <GmList />}
+        {!cur && <Clubs tour="nego" />}
       </div>
     </div></div>
   );

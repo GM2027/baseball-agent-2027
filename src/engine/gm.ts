@@ -57,10 +57,11 @@ export const GMS: Record<string, { name: string; style: Style }> = {
   SD: { name: '한도겸', style: '의리' }, SG: { name: '윤세라', style: '분석' }, GD: { name: '백승도', style: '실리' }, DH: { name: '노경식', style: '의리' }, IE: { name: '차유진', style: '승부' },
   DL: { name: '문정환', style: '원칙' }, CR: { name: '서이안', style: '분석' }, SW: { name: '오태경', style: '원칙' }, BT: { name: '강무열', style: '승부' }, GP: { name: '임채원', style: '실리' },
 };
-export const gmOf = (teamId: string) => { const g = GMS[teamId]; return g ? { ...g, trait: STYLES[g.style] } : null; };
+/** 구단의 단장. s를 주면 게임 안에서 바뀐 단장을 본다 */
+export const gmOf = (teamId: string, s?: GameState) => { const g = (GMS[teamId] && s?.gms?.[teamId]) || GMS[teamId]; return g ? { ...g, trait: STYLES[g.style] } : null; };
 /** 단장의 한마디. 같은 상황에서는 늘 같은 말을 한다 */
-export function gmLine(teamId: string, at: Moment, key = ''): string {
-  const l = gmOf(teamId)?.trait.say[at];
+export function gmLine(teamId: string, at: Moment, key = '', s?: GameState): string {
+  const l = gmOf(teamId, s)?.trait.say[at];
   return l ? l[Math.floor(hash01(teamId + at + key) * l.length)] : '';
 }
 
@@ -73,7 +74,7 @@ export function remember(s: GameState, teamId: string | null | undefined, t: str
 /** 3년에 걸쳐 흐려지는 기억의 합 */
 export const memoryOf = (s: GameState, teamId: string) => (s.teams[teamId]?.memo ?? []).reduce((n, m) => n + m.v * Math.max(0, 1 - diffDays(m.d, s.date) / (365 * YEARS)), 0);
 /** 기억이 수락 확률에 주는 영향. 최대 ±7%p */
-export const memoryOdds = (s: GameState, teamId: string) => { const g = gmOf(teamId); return g ? clamp(memoryOf(s, teamId) * 0.01 * g.trait.memory, -0.07, 0.07) : 0; };
+export const memoryOdds = (s: GameState, teamId: string) => { const g = gmOf(teamId, s); return g ? clamp(memoryOf(s, teamId) * 0.01 * g.trait.memory, -0.07, 0.07) : 0; };
 export const memoryText = (s: GameState, teamId: string) => { const v = memoryOf(s, teamId); return !s.teams[teamId]?.memo?.length ? '아직 거래한 적 없음' : v >= 2.5 ? '우리를 믿고 있음' : v >= 0.8 ? '좋은 기억' : v > -0.8 ? '특별한 감정 없음' : v > -2.5 ? '조금 경계함' : '우리를 껄끄러워함'; };
 /** 단장의 성향과 기억이 이번 요구의 수락 확률에 주는 영향. up은 지금 제안에서 올려 달라는 비율 */
-export const gmOdds = (s: GameState, teamId: string, up: number) => { const g = gmOf(teamId); return g ? g.trait.odds(up) + memoryOdds(s, teamId) : 0; };
+export const gmOdds = (s: GameState, teamId: string, up: number) => { const g = gmOf(teamId, s); return g ? g.trait.odds(up) + memoryOdds(s, teamId) : 0; };

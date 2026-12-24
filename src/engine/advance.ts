@@ -29,6 +29,8 @@ import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests 
 import { dailyFirsts, yearlyArcs } from './story';
 import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
 import { checkEndings, resolveCrisis } from './endings';
+import { dailyWorks, weeklyWorks } from './work';
+import { changeGms } from './desk';
 import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
@@ -196,7 +198,10 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (agentContracts(s)) stop = true;
   checkPromises(s);
   checkVows(s);
-  if (dow === 1) { weeklyRequests(s); weeklyEvents(s); }
+  const works = dailyWorks(s);
+  if (dow === 1) { weeklyRequests(s); weeklyEvents(s); const w = weeklyWorks(s); if (w) works.push(`새 업무: ${w}`); }
+  if (works.length) { stop = true; why.push(works.length > 1 ? `${works[0]} 외 업무 ${works.length - 1}건` : works[0]); }
+  if (md === '12-03') changeGms(s);
   dueEvents(s);
   if (md === '02-01') alumniYear(s);
   dailyAds(s); dailyBrands(s); dailyFans(s); dailyShow(s); dailyPartners(s); dailyAnniv(s);

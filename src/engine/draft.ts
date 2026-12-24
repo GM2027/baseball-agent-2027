@@ -134,7 +134,7 @@ export function recoClubs(s: GameState, p: Player): { id: string; order: number;
 export function recommend(s: GameState, pid: string, t: string): { ok: boolean; msg: string } {
   const p = s.players[pid], b = p ? recoBlock(s, p, t) : '선수를 찾을 수 없습니다.';
   if (b) return { ok: false, msg: b };
-  const r = level(recoClubs(s, p).find((x) => x.id === t)!.fit + gauss(s, 0, 0.1)), who = `${teamName(t)} ${gmOf(t)!.name} 단장`;
+  const r = level(recoClubs(s, p).find((x) => x.id === t)!.fit + gauss(s, 0, 0.1)), who = `${teamName(t)} ${gmOf(t, s)!.name} 단장`;
   s.agency.ap--;
   p.reco = { y: s.year, to: { ...recoTo(s, p), [t]: r } };
   return { ok: true, msg: r === 3 ? `${josa(who, '이/가')} ${p.name} 선수를 적극 검토하겠다고 했습니다.` : r === 2 ? `${josa(who, '이/가')} ${p.name} 선수를 명단에 올려 살펴보겠다고 했습니다.` : `${josa(who, '은/는')} 지금은 다른 선수를 먼저 보고 있다고 했습니다.` };

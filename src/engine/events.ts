@@ -71,7 +71,7 @@ export function alumniYear(s: GameState) {
   const list = shuffle(s, s.legacy.people.map((x) => s.players[x.id]).filter((p) => p?.after && p.after.k !== '야구계 은퇴' && s.year - p.after.y <= 15)).slice(0, 3);
   for (const p of list) {
     const k = p.after!.k; let t = '';
-    if (k === '지도자') { addClubRel(s, p.after!.t, 3); t = `${teamName(p.after!.t ?? null)}에서 후배들을 가르치며 우리 회사의 좋은 이야기를 전했다.`; }
+    if (k === '지도자') { addClubRel(s, p.after!.t, 3, `${p.name}, 지도자로 활동`); t = `${teamName(p.after!.t ?? null)}에서 후배들을 가르치며 우리 회사의 좋은 이야기를 전했다.`; }
     else if (k === '해설위원') { addReputation(s, 0.4); t = '방송에서 우리 회사와 함께한 시간을 이야기했다.'; }
     else if (k === '에이전트') { for (const q of clients(s)) addTrust(q, 0.5); t = '소속 선수들의 고민을 들어 주는 선배가 됐다.'; }
     else { const q = findOne(s); if (!q) continue; t = `눈여겨본 유망주 ${q.name} 선수를 우리 회사에 알려 주었다.`; }
@@ -166,7 +166,7 @@ export function resolveEvent(s: GameState, it: InboxItem, opt: string, done: (m:
   const good = chance(s, odds) && (!f.act || doAct(s, f.act, p)), [text, x] = good ? [o[2], f] : o[5] ?? [o[2], f];
   const out: EvFx = { ...x }; if (p) out.t = trustOf(p, o, x);
   if (p) { if (out.t) addTrust(p, out.t); if (x.deal) addDealSat(p, x.deal); if (x.club) addClubSat(p, x.club); if (x.play) addSat(p, 'play', x.play); if (x.career) addSat(p, 'career', x.career); if (x.fame) p.fame = clamp(p.fame + x.fame, 0, 100); }
-  if (x.rel) addClubRel(s, team, x.rel);
+  if (x.rel) addClubRel(s, team, x.rel, it.title);
   if (x.rep) addReputation(s, x.rep);
   if (x.all) for (const q of clients(s)) addTrust(q, x.all);
   if (x.next && p) E(s).due.push({ e: x.next[0], pid: p.id, on: addDays(s.date, x.next[1]) });

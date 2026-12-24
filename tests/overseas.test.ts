@@ -156,7 +156,8 @@ describe('프로필 이미지', () => {
     const s = start(2);
     const own = Object.values(s.players).filter((p) => p.nationality === '대한민국');
     expect(own.every((p) => p.faceId && existsSync(`public/face/${p.faceId}.webp`))).toBe(true);
-    expect(Object.values(s.players).filter((p) => p.nationality !== '대한민국' && p.nationality !== '일본').every((p) => !p.faceId)).toBe(true);
+    const am = Object.values(s.players).filter((p) => p.nationality !== '대한민국' && p.nationality !== '일본'); expect(am.some((p) => p.teamId) && am.some((p) => p.overseas)).toBe(true); expect(am.every((p) => p.faceId![0] === 'a' && existsSync(`public/face/${p.faceId}.webp`) && existsSync(`public/mask/${p.faceId}.webp`))).toBe(true); expect(new Set(am.map((p) => p.faceId)).size).toBeGreaterThan(am.length * 0.6);
+  { const old = structuredClone(s); for (const p of Object.values(old.players)) if (p.faceId![0] === 'a') delete p.faceId; const up = upgrade(old); expect(own.every((p) => up.players[p.id].faceId === p.faceId) && am.every((p) => up.players[p.id].faceId?.[0] === 'a')).toBe(true); }
     // 일본 선수는 일본 선수용 사진만 쓰고, 서로 겹치지 않는다
     const jp = Object.values(s.players).filter((p) => p.nationality === '일본'); expect(jp.length).toBeGreaterThan(10); expect(jp.every((p) => p.faceId![0] === 'j') && own.every((p) => p.faceId![0] !== 'j')).toBe(true); expect(new Set(jp.map((p) => p.faceId)).size).toBe(jp.length);
     // 사진이 없던 저장도 불러오면 배정하고, 이미 정해진 얼굴은 그대로 둔다
@@ -187,7 +188,7 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j - REMOVED_FACES.size + 1);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j + FACE_COUNT.a - REMOVED_FACES.size + 1);
     // 미국과 일본 구단은 구단마다 다른 유니폼을, 그 밖의 해외 리그는 리그 유니폼을 입는다
     const jp = OVERSEAS_CLUBS.filter((c) => c.league === 'JPL' || c.league === 'AMB'); expect(jp).toHaveLength(42);
     for (const c of jp) for (const k of ['home', 'away'] as const) expect(kitOf({ ...p, status: '해외', teamId: null, overseas: c.id }, k)).toBe(c.id);

@@ -20,6 +20,8 @@ import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
 import { AgencyLogo, OfficePhoto } from './Brand';
 import { MailBox, Todo } from './Mail';
+import { WorkBox, WorkCenter } from './Desk';
+import { openWorks } from '../engine/work';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
@@ -42,10 +44,10 @@ function FirstSteps() {
 
 const toFinds = () => openScout('finds');
 export function Agency() {
-  const tab = useTab('home'), n = useGame().inbox.length, open = (t: string) => setTab('home', t);
+  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = openWorks(g).length, open = (t: string) => setTab('home', t);
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
-      {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
+    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
+      {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
 }
@@ -60,6 +62,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
       <div className="stack">
         {!a.firstGoalDone && (a.firstGoal || !mine.length) && <FirstSteps />}
         <Todo open={open} scout={toFinds} />
+        <WorkBox />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length} / ${OFFICES[a.office].clients}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
           {mob ? <ul className="pcs">{mine.slice(0, 5).map((p) => <PlayerTile key={p.id} p={p} sub={<><Team id={clubAt(p)} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={nowLine(p)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">신뢰도</th><th className="hm">올해 성적</th></tr></thead>
             <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <Nat n={p.nationality} short /> <span className="sub small">{p.pos}</span> <AbroadMark p={p} /></td><td><Team id={clubAt(p)} /></td><td className="r">{p.ovr}</td><td className="r"><Trust v={p.trust} /></td><td className="hm small">{nowLine(p)}</td></tr>)}</tbody></table></div>}</Panel>}

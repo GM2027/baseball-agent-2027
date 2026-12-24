@@ -20,6 +20,7 @@ import { isNative } from '../engine/foreign';
 import { optionText } from '../engine/options';
 import { assess } from '../engine/scouting';
 import { clubRel, moodLevel, trustLevel } from '../engine/relations';
+import { PlayerWorks } from './Desk';
 import { arcOf, timelineOf } from '../engine/story';
 import { stintsOf } from '../engine/clubs';
 import { futHonors } from '../engine/futures';
@@ -72,7 +73,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">
-        {tab === 'info' && mine && p.rel && <Bond p={p} />}
+        {tab === 'info' && mine && p.rel && <Bond p={p} />}{tab === 'info' && mine && <PlayerWorks p={p} />}
         {tab === 'info' && (
           <div className="half">
             <div className="stack">

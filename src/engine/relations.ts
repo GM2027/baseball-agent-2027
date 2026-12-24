@@ -4,6 +4,7 @@ import { leagueOf } from './data/overseas';
 import { addTrust, ageOf, clamp, clients, isPitcher } from './util';
 import { marketSalary, targetSalary } from './value';
 import { markNeeds, monthlyNeeds } from './needs';
+import { addClubRel, clubRel, monthlyDesk } from './desk';
 
 export const TRUST_LEVELS: [number, string][] = [[80, '강한 신뢰'], [60, '신뢰'], [40, '보통'], [20, '불만'], [0, '계약 해지 위기']];
 export const trustLevel = (v: number) => TRUST_LEVELS.find(([min]) => v >= min)![1];
@@ -11,8 +12,7 @@ export const moodLevel = (v: number) => (v >= 75 ? '매우 만족' : v >= 58 ? '
 
 const r1 = (v: number) => Math.round(clamp(v, 0, 100) * 10) / 10;
 export const relOf = (p: Player): Relation => p.rel ?? { deal: 50, club: 50, asked: {} };
-export const clubRel = (s: GameState, id: string | null | undefined) => (id ? s.teams[id]?.rel : undefined) ?? 50;
-export function addClubRel(s: GameState, id: string | null | undefined, v: number) { if (id && s.teams[id]) s.teams[id].rel = r1(clubRel(s, id) + v); }
+export { addClubRel, clubRel };
 export function addDealSat(p: Player, v: number) { if (p.rel) p.rel.deal = r1(p.rel.deal + v); }
 export function addClubSat(p: Player, v: number) { if (p.rel) p.rel.club = r1(p.rel.club + v); }
 export function addSat(p: Player, k: 'play' | 'career', v: number) { if (p.rel) p.rel[k] = r1((p.rel[k] ?? 50) + v); }
@@ -87,5 +87,5 @@ export function monthlyRelations(s: GameState) {
     addTrust(p, (r.deal >= 72 ? 0.4 : r.deal < 30 ? -1 : 0) + (r.career >= 72 ? 0.2 : r.career < 25 ? -0.3 : 0));
   }
   monthlyNeeds(s);
-  for (const t of Object.values(s.teams)) if (t.rel !== undefined) t.rel = r1(t.rel + (50 - t.rel) * 0.04);
+  monthlyDesk(s);
 }

@@ -42,6 +42,7 @@ import { cupDay } from './cups';
 import { INTL, INTL_DAYS, intlDay } from './intl';
 import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
+import { answerFa, approveFa, faDay, faOffers } from './fa';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { rehireDay } from './rehire';
 import { buzz, checkLegacy, GRADES, recordSeason } from './legacy';
@@ -64,7 +65,8 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-06`, name: '은퇴·방출 발표' },
     { date: `${y}-11-07`, name: '계약 옵션 행사' },
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
-    { date: `${y}-11-10`, name: '해외 포스팅 신청 시작' },
+    { date: `${y}-11-10`, name: 'FA 승인 발표, 해외 포스팅 신청 시작' },
+    { date: `${y}-11-11`, name: 'FA 시장 개장' },
     { date: `${y}-${INTL_DAYS[0]}`, name: `${INTL} 개막` },
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
     { date: `${y + 1}-01-01`, name: '새해' },
@@ -182,8 +184,9 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '11-06') { cutTrainees(s); retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
   if (md === '07-15') midseasonCut(s, toFree);
   if (md === '11-07') optionDay(s);
-  if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); setDemand(s); stop = true; }
-  if (md === '11-10') postingNotice(s);
+  if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); stop = true; }
+  if (md === '11-10') { approveFa(s); setDemand(s); postingNotice(s); }
+  const faWhy = faDay(s); if (faWhy) { stop = true; why.push(faWhy); }
   intlDay(s);
   if (md === '03-25') springCall(s);
   if (md === '11-20') protect(s);
@@ -196,7 +199,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   // 첫 제안이거나 지금까지보다 좋은 제안일 때만 멈춘다
   const top = (n: Negotiation) => (n.status === '진행' ? Math.max(0, ...n.offers.map(annual)) : 0);
   const best = new Map(s.negotiations.map((n) => [n.id, top(n)]));
-  updateNegotiations(s);
+  updateNegotiations(s); faOffers(s);
   if (s.negotiations.some((n) => top(n) > (best.get(n.id) ?? 0))) fresh = true;
   if (fresh) { stop = true; why.push('새 계약 제안이 도착했습니다'); }
   rivalsDaily(s);
@@ -270,6 +273,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
     case 'event': return resolveEvent(s, it, opt, done);
     case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
+      if (answerFa(s, p!, opt === 'declare')) return done(opt === 'declare' ? `${p!.name}의 FA 신청서를 냈습니다. 11월 10일에 승인되고 11월 11일부터 협상합니다.` : `${josa(p!.name, '은/는')} FA를 신청하지 않고 원소속구단에 남기로 했습니다.`);
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
       return done(`${josa(p!.name, '은/는')} 원소속구단에 남기로 했습니다.`);
     case 'negDeadline': {

@@ -27,6 +27,7 @@ import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
 import { hitGoal } from './goals';
 import { waitsHome } from './trip';
+import { enroll, faEntry, listFa, markFa } from './fa';
 
 /** 144경기 기준의 값을 올해 경기 수에 맞춘다 */
 const per = (s: GameState, n: number) => Math.round((n * gamesOf(s)) / 144);
@@ -201,9 +202,11 @@ export function retireAndRelease(s: GameState) {
 export const canDeclareFa = (s: GameState, p: Player) =>
   p.status === '프로' && p.nationality === '대한민국' && !!p.contract && p.contract.endYear === s.year && !p.nextContract && faLeft(p) === 0;
 export function declareFa(s: GameState, p: Player) {
+  markFa(s, p);
   p.formerTeam = p.teamId ?? undefined;
   p.faMarket = true;
   toFree(s, p);
+  enroll(s, p);
 }
 /** 리그 평균 연봉이 오르면 이듬해 샐러리캡도 따라 오른다. 한 해에 최대 5%이고 내리지는 않는다 */
 function raiseCap(s: GameState) {
@@ -217,24 +220,13 @@ export function openFaMarket(s: GameState) {
   if (s.done[`fa:${s.year}`]) return;
   s.done[`fa:${s.year}`] = true;
   raiseCap(s);
-  const names: string[] = [];
-  for (const p of pros(s)) {
-    if (!canDeclareFa(s, p)) continue;
-    if (p.agencyId === 'me') {
-      s.inbox.unshift({
-        id: nextId(s, 'i'), type: 'faDeclare', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, FA 자격 취득`,
-        body: 'FA를 선언하면 모든 구단과 협상할 수 있습니다. 잔류하면 12월에 원소속구단과 연봉 협상을 합니다.',
-        options: [{ id: 'declare', label: 'FA 선언', primary: true }, { id: 'stay', label: '잔류' }],
-      });
-    } else if (p.ovr >= 62 || chance(s, 0.35)) { if (p.ovr >= 68) names.push(p.name); declareFa(s, p); }
-  }
-  addNews(s, '리그', 'FA 시장 개장', names.length ? `${names.slice(0, 8).join(', ')} 등이 시장에 나왔다.` : '올해는 대형 FA가 적다.');
+  listFa(s);
 }
 
 /* ---------- 겨울 시장: 매일 조금씩 ---------- */
 export function winterMarket(s: GameState) {
   const md = s.date.slice(5);
-  const fall = md >= '11-10';
+  const fall = md >= '11-11';
   // 연봉 계약이 끝난 채 우리 회사를 떠난 선수는 구단과 바로 계약을 맺는다
   if (!fall && md > '01-31') for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.status === '프로' && p.nationality === '대한민국' && p.contract && !p.nextContract && p.contract.endYear < s.year) npcSign(s, p, '연봉', s.year);
   if (!fall && md > '02-28') return;
@@ -243,7 +235,8 @@ export function winterMarket(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.agencyId === 'me' || p.nationality !== '대한민국') continue;
     if (p.status === '무소속' && p.faMarket) {
-      if (chance(s, md >= '01-10' && !fall ? 0.15 : 0.045)) npcSign(s, p, 'FA', next);
+      // 원하는 구단이 거의 없는 선수는 해를 넘기고, 끝내 계약하지 못하기도 한다
+      if (chance(s, (md >= '01-10' && !fall ? 0.15 : 0.045) * ((faEntry(s, p.id)?.eye?.length ?? 2) < 2 ? 0.4 : 1))) npcSign(s, p, 'FA', next);
       else if (md === '02-01') delete p.faMarket;
     } else if (p.status === '무소속' && (md >= '12-10' || !fall) && chance(s, 0.03)) {
       const need = TEAMS.some((t) => pros(s).filter((x) => x.teamId === t.id && x.nationality === '대한민국' && !x.contract?.trainee).length < 47);

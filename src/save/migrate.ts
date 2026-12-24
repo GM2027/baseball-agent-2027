@@ -12,6 +12,7 @@ import { OLD_NAMES, leagueOf } from '../engine/data/overseas';
 import { ensureBase } from '../engine/gala';
 import { ensureTally } from '../engine/report';
 import { ensureTrips } from '../engine/trip';
+import { ensureFa } from '../engine/fa';
 import { dropLetters, ensureLegacy } from '../engine/legacy';
 
 const SCHOOLS: Record<string, string> = {
@@ -114,5 +115,6 @@ export function upgrade(input: unknown): GameState {
   ensureBase(g);
   ensureTally(g);
   ensureTrips(g);
+  ensureFa(g);
   return g;
 }

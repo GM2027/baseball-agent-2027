@@ -11,6 +11,7 @@ import { teamName } from './data/teams';
 import { addDays, addNews, ageOf, chance, clamp, gauss, hash01, int, isPitcher, pick, range, tidy } from './util';
 import { makePlayer } from './playerGen';
 import { assignFaces } from './faces';
+import { MIN_INTEREST, overseasInterest } from './interest';
 import { japaneseName } from './world';
 import { emptyBat, emptyPit } from './stats';
 import { quickBat, quickPit } from './sim';
@@ -60,6 +61,17 @@ export function dropClosed(s: GameState) {
   for (const p of Object.values(s.players)) if (isNative(p) && p.status === '해외' && p.agencyId !== 'me' && !isMajor(leagueOf(p.overseas)?.id) && !s.negotiations.some((n) => n.playerId === p.id && n.status === '진행')) delete s.players[p.id];
 }
 export const ensureNatives = (s: GameState) => { if (!Object.values(s.players).some(isNative)) fillNatives(s); assignFaces(s); };
+
+/* ---------- 미국·일본의 FA 자격 ---------- */
+/** 1군에서 채워야 하는 시즌. 미국은 6시즌, 일본은 국내 이적 기준 8시즌. from은 기록이 남아 있지 않은 선수의 경력을 어림하는 나이 */
+export const OS_FA: Partial<Record<LeagueId, { need: number; from: number }>> = { AMB: { need: 6, from: 24 }, JPL: { need: 8, from: 20 } };
+/** FA 자격을 채우지 못한 현지 선수는 지금 구단하고만 재계약한다. 구단이 원하지 않거나 협상을 끝낸 선수는 풀려난다 */
+export function osHold(s: GameState, p: Player): { club: string; left: number } | null {
+  const L = isNative(p) && p.status === '해외' ? leagueOf(p.overseas) : null, R = L && OS_FA[L.id]; if (!R || !p.overseas) return null;
+  const left = R.need - Math.max(new Set(p.career.filter((c) => c.overseas && !c.farm).map((c) => c.year)).size, ageOf(s, p) - R.from), club = p.overseas;
+  if (left <= 0 || overseasInterest(s, p, club) < MIN_INTEREST || s.negotiations.some((n) => n.playerId === p.id && n.status === '진행' && n.no?.includes(club))) return null;
+  return { club, left };
+}
 
 /** 현지 선수 영입의 어려움. 해외에 선수를 보내 본 경험과 인맥이 쌓이면 줄어든다 */
 export const nativeBarrier = (s: GameState, p: Player) => (isNative(p) ? Math.min(0, -15 - (isMajor(leagueOf(p.overseas)?.id) ? 4 : 0) + s.legacy.ids.abroad.length * 2.5 + (power(s) - 20) * 0.12) : 0);

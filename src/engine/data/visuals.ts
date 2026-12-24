@@ -97,13 +97,13 @@ export const isEvent = (x: unknown): x is EventImg => (EVENT_IMGS as readonly un
 /* ---------- 결과 연출 ---------- */
 export type SceneKind = 'fa' | 'abroad' | 'renew' | 'best' | 'retire' | 'release' | 'fail';
 export const SCENES: Record<SceneKind, { title: string; img: EventImg; calm?: true }> = {
-  fa: { title: '대형 FA 계약 발표', img: 'mega_deal' }, abroad: { title: '해외 진출 확정', img: 'overseas_departure' }, renew: { title: '장기 계약 체결', img: 'contract_renewal' }, best: { title: '우리 회사의 역대 최고 계약', img: 'contract_success' },
+  fa: { title: 'MEGA DEAL', img: 'mega_deal' }, abroad: { title: '해외 진출 확정', img: 'overseas_departure' }, renew: { title: '장기 계약 체결', img: 'contract_renewal' }, best: { title: '우리 회사의 역대 최고 계약', img: 'contract_success' },
   retire: { title: '은퇴식', img: 'retirement_ceremony' }, release: { title: '구단에서 방출', img: 'player_release', calm: true }, fail: { title: '협상 결렬', img: 'negotiation_failed', calm: true },
 };
 /** 계약, 은퇴, 방출의 결과 화면을 하나 예약한다. total은 만원, fee는 오늘 받은 수수료 */
-export function queueScene(s: GameState, kind: SceneKind, pid: string, x: { team?: string | null; years?: number; total?: number; from?: string | null; fee?: number; trust?: number; rep?: number }) {
+export function queueScene(s: GameState, kind: SceneKind, pid: string, x: { team?: string | null; years?: number; total?: number; from?: string | null; fee?: number; trust?: number; rep?: number; bonus?: number; salary?: number }) {
   // 같은 날 여러 선수가 방출되면 한 번만 보여 주고 나머지는 소식으로 알린다
   if (kind === 'release' && s.legacy.queue.some((q) => q.type === 'deal' && q.id.split('|')[5] === 'release')) return;
   const r = (v = 0) => Math.round(v * 10) / 10;
-  s.legacy.queue.push({ type: 'deal', id: [pid, x.team ?? '', x.years ?? 0, x.total ?? 0, x.from ?? '', kind, x.fee ?? 0, r(x.trust), r(x.rep)].join('|') });
+  s.legacy.queue.push({ type: 'deal', id: [pid, x.team ?? '', x.years ?? 0, x.total ?? 0, x.from ?? '', kind, x.fee ?? 0, r(x.trust), r(x.rep), x.bonus ?? 0, x.salary ?? 0].join('|') });
 }

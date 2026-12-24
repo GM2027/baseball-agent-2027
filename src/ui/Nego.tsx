@@ -23,6 +23,7 @@ import { arbDone, arbOpen } from '../engine/arb';
 import { askTime, bestTags, leverage, leverBlock, rivalOffer, seekBlock, seekOffers, tune, tuneOdds, tuneTerms, TUNES, waitBlock, type Tune } from '../engine/bids';
 import { Clubs } from './Desk';
 import { Portrait } from './Portrait';
+import { DealTabs, Strategies } from './Fa';
 import { RookieHead } from './DraftShow';
 import { kindName, negoName } from '../engine/dealName';
 import { negoPic } from '../engine/data/visuals';
@@ -44,10 +45,10 @@ export function Nego() {
   const cur = live.find((n) => n.id === pick) ?? live[0];
   const past = g.negotiations.filter((n) => n.status === '타결').slice(0, 10);
   return (
-    <div className="page">{mob && cur && live.length > 1 && <Tabs label="진행 중인 협상" value={cur.id} onChange={setPick} tabs={live.map((n) => [n.id, g.players[n.playerId].name] as const)} />}<div className={cur && openMarket(cur) ? 'stack' : 'two'}>
+    <div className="page">{mob && <DealTabs at="nego" />}{mob && cur && live.length > 1 && <Tabs label="진행 중인 협상" value={cur.id} onChange={setPick} tabs={live.map((n) => [n.id, g.players[n.playerId].name] as const)} />}<div className={cur && openMarket(cur) ? 'stack' : 'two'}>
       {cur ? <Deal key={cur.id} n={cur} /> : (
         <Panel title="진행 중인 협상"><p>지금은 진행 중인 협상이 없습니다. 협상할 때가 되면 구단의 제안이 자동으로 도착하고 알려 드립니다.</p>
-          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 계약</dt><dd>9월 드래프트 지명 ~ 10월 31일</dd><dt>육성선수 계약</dt><dd>지명받지 못한 선수, 구단 제안이나 입단 테스트 뒤 언제든</dd><dt>FA 계약</dt><dd>11월 8일부터</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
+          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 계약</dt><dd>9월 드래프트 지명 ~ 10월 31일</dd><dt>육성선수 계약</dt><dd>지명받지 못한 선수, 구단 제안이나 입단 테스트 뒤 언제든</dd><dt>FA 계약</dt><dd>11월 8일 신청, 11월 11일부터 협상</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
       )}
       <div className="stack">
         {!mob && live.length > 1 && <Panel title={`진행 중 ${live.length}건`} flush><ul className="items">{live.map((n) => (
@@ -145,6 +146,7 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
             <Cell name="예상 수수료" v={won(feeAll(p, o))} hi={feeAll(p, o) === top.fee} />
             <td className="acts"><button className="btn sm pri" onClick={() => pick(o.teamId)}>협상·계약</button><button className="btn sm" onClick={() => setAsk({ title: `${teamName(offerClub(o))}의 제안을 거절할까요?`, body: '이번 협상에서는 다시 제안하지 않습니다. 다른 구단과의 협상은 계속됩니다.', yes: '거절', danger: true, run: () => act((s) => rejectOffer(s, n.id, o.teamId)) })}>거절</button></td></tr>); })}</tbody></table></div>
         : <Empty>아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단의 제안이 도착하고, 그때 진행이 멈춥니다.</Empty>}
+      {n.kind === 'FA' && unsignedFa(g, p) && <div className="body"><Strategies p={p} /></div>}
       {homeRule(g, p) && homeRule(g, p)!.status !== '복귀 가능' && <div className="body"><p className="warn">{homeLine(g, p)}</p></div>}
       <div className="dfoot wait"><span className="sub small grow">기다리면 새 구단이 나서거나 조건이 오를 수 있지만, 제안이 만료되거나 구단이 물러날 수도 있습니다. 예상 역할은 구단의 계획이며 출전을 보장하지 않습니다. 적합도는 금액, 기간, 구단, 선수의 요구 조건을 함께 본 값이고, 마지막 결정은 선수와 함께 합니다.</span><button className="btn" disabled={!!seekBlock(g, n)} title={seekBlock(g, n) ?? '활동력 1. 아직 제안하지 않은 구단에 뜻을 묻습니다'} onClick={() => act((s) => seekOffers(s, n.id))}>추가 제안 요청</button>{jobless(p) && <button className="btn" onClick={() => openPlayer(p.id, 'deal')}>구단에 직접 알아보기</button>}<button className="btn" onClick={() => act((s) => { const r = advance(s, 'week'); return { ok: r.days > 0, msg: r.msg }; })}>일주일 진행하며 기다리기</button></div>
       <Confirm ask={ask} onClose={() => setAsk(null)} />
@@ -172,7 +174,7 @@ function Options({ n, o, plan, set }: { n: Negotiation; o: ClubOffer; plan: Plan
   const g = useGame(), p = g.players[n.playerId], ok = allowed(n, o), L = leagueOf(o.teamId);
   if (!ok.size) return null;
   const extras = (['연장', '선수', '구단', '상호'] as Extra[]).filter((x) => ok.has(x));
-  const Check = ({ k, text }: { k: 'play' | 'perf' | 'out'; text: string }) => <label className="opt"><input type="checkbox" checked={!!plan[k]} onChange={(e) => set({ ...plan, [k]: e.target.checked })} /><span><b>{OPT_NAME[k]}</b><span className="sub small">{text}</span></span></label>;
+  const Check = ({ k, text }: { k: 'play' | 'perf' | 'out' | 'role'; text: string }) => <label className="opt"><input type="checkbox" checked={!!plan[k]} onChange={(e) => set({ ...plan, [k]: e.target.checked })} /><span><b>{OPT_NAME[k]}</b><span className="sub small">{text}</span></span></label>;
   return (
     <details className="opts"><summary>세부 옵션 정하기</summary>
       <p className="sub small">계약의 전체 가치는 비슷하게 두고 받는 방식을 바꿉니다. 고르지 않으면 구단 제안 그대로 계약합니다. 인센티브는 달성한 해에만 받습니다.</p>
@@ -180,6 +182,7 @@ function Options({ n, o, plan, set }: { n: Negotiation; o: ClubOffer; plan: Plan
         {ok.has('play') && <Check k="play" text={`보장 금액의 8%를 돌려, ${PLAY_RULE(p.pos, !!L)} 이상이면 더 크게 받습니다`} />}
         {ok.has('perf') && <Check k="perf" text={`보장 금액의 6%를 돌려, ${PERF_RULE(p.pos)}이면 더 크게 받습니다`} />}
         {ok.has('out') && <Check k="out" text={`${n.startYear + outAfter(o.years) - 1}년 시즌이 끝나면 남은 계약을 포기하고 시장에 나갈 수 있습니다. 보장 금액 5% 감소`} />}
+        {ok.has('role') && <Check k="role" text={`${n.startYear}년 6월까지 출전 기회를 먼저 주기로 약속합니다. 부진하면 자리를 잃을 수 있습니다. 보장 금액 3% 감소`} />}
         {ok.has('bonus') && <label className="field"><span>계약금 비중</span><select value={plan.bonus ?? ''} onChange={(e) => set({ ...plan, bonus: (e.target.value || undefined) as Plan['bonus'] })}><option value="">구단 제안대로</option><option value="high">계약금을 늘리고 연봉을 줄임</option><option value="none">계약금 없이 연봉으로</option></select></label>}
         {!!extras.length && <label className="field"><span>계약 뒤 1년 옵션</span><select value={plan.extra ?? ''} onChange={(e) => set({ ...plan, extra: (e.target.value || undefined) as Extra | undefined })}><option value="">없음</option>{extras.map((x) => <option key={x} value={x}>{OPT_NAME[x]}</option>)}</select>{plan.extra && <span className="sub small">{OPT_HINT[plan.extra]}</span>}</label>}
       </div>

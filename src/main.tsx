@@ -10,6 +10,7 @@ import { AdRoom } from './ui/Ads';
 import { act, cancelExit, exitGame, go, manualSave, toast, useApp, useGame, useRoute, type View } from './ui/store';
 import { Agency, Clients, News, Scout } from './ui/Screens';
 import { Nego } from './ui/Nego';
+import { Fa } from './ui/Fa';
 import { PlayerCard } from './ui/PlayerCard';
 import { Settings, Title } from './ui/Saves';
 import { Intro } from './ui/Intro';
@@ -17,6 +18,7 @@ import { Sidebar } from './ui/Sidebar';
 import { Celebrate } from './ui/Legacy';
 import { DraftDay, Undrafted } from './ui/DraftShow';
 import { SeasonAwards } from './ui/Annual';
+import { turnOf, YearGate } from './ui/YearTurn';
 import { Tour } from './ui/Tour';
 import { Over } from './ui/Ending';
 import { wireTaps } from './ui/sound';
@@ -26,7 +28,7 @@ import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
 const Editor = lazy(() => import('./ui/Editor').then((m) => ({ default: m.Editor })));
 /** 휴대폰 아래쪽 막대의 메뉴. PC는 ui/Sidebar.tsx */
 const MENU: [View, string][] = [['home', '에이전시'], ['clients', '선수'], ['scout', '발굴'], ['nego', '협상'], ['news', '뉴스']];
-const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, news: News, settings: Settings };
+const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, fa: Fa, news: News, settings: Settings };
 const STEP: [Step, string][] = [['day', '하루'], ['week', '일주일'], ['month', '한 달']];
 
 function Shell() {
@@ -35,10 +37,11 @@ function Shell() {
   const { view, player, tab } = useRoute();
   const mob = useMobile();
   const Screen = SCREEN[view] ?? Agency;
-  const wait = blockers(g).length;
+  const wait = blockers(g).length, turn = !!turnOf(g);
   const live = g.negotiations.filter((n) => n.status === '진행' && n.offers.length).length;
   const badge = (v: View) => (v === 'home' ? g.inbox.length : v === 'nego' ? live : 0);
   const move = (mode: Step) => {
+    if (turn) return;
     if (wait) { toast('먼저 승인하거나 결정할 일이 있습니다.', 'bad'); go('home'); return; }
     let stop = false;
     const r = act((s) => { const x = advance(s, mode); stop = blockers(s).length > 0; return x; }, { silent: true, day: true });
@@ -68,9 +71,10 @@ function Shell() {
           <Screen />
         </main>
       </div>
-      {mob && <MobileDock view={view} menu={MENU} badge={badge} steps={STEP} move={move} />}
+      {mob && <MobileDock view={view === 'fa' ? 'nego' : view} menu={MENU} badge={badge} steps={STEP} move={move} />}
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
-      {g.draft && !g.draft.seen && g.draft.year === g.year ? <DraftDay /> : <><Undrafted /><Celebrate /><SeasonAwards /></>}
+      <YearGate />
+      {turn ? null : g.draft && !g.draft.seen && g.draft.year === g.year ? <DraftDay /> : <><Undrafted /><Celebrate /><SeasonAwards /></>}
       {tour !== null && !g.gameOver && <Tour />}
       {leaving && <Modal label="타이틀 화면으로 나가기" narrow onClose={cancelExit}><div className="dbody"><h2>저장하고 나갈까요?</h2><p>자동 저장이 꺼져 있습니다. 저장하지 않으면 마지막 저장 이후의 진행이 사라집니다.</p></div>
         <div className="dfoot" style={{ flexWrap: 'wrap' }}><button className="btn" onClick={cancelExit}>취소</button><button className="btn danger" onClick={() => void exitGame()}>저장하지 않고 나가기</button><button className="btn pri" onClick={() => void manualSave(g.slot).then((ok) => { if (ok) void exitGame(); })}>저장하고 나가기</button></div></Modal>}

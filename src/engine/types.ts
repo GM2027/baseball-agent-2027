@@ -63,7 +63,7 @@ export interface SeasonRecord {
 }
 
 /** 세부 계약 옵션 */
-export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out';
+export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out' | 'role';
 /** 신인은 드래프트로 지명된 선수의 첫 계약, 육성은 지명받지 못한 선수의 육성선수 계약, 입단은 그 밖의 정식 계약 */
 export type ContractType = '연봉' | 'FA' | '신인' | '육성' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
@@ -86,6 +86,8 @@ export interface Contract {
   opt?: '연장' | '선수' | '구단' | '상호';
   /** 이 시즌이 끝나면 옵트아웃할 수 있다 */
   out?: number;
+  /** 첫 시즌 초반의 기용 약속 */
+  role?: true;
   /** 지금까지 달성해 받은 인센티브 합계 */
   earned?: number;
   /** 육성선수 계약. 정식 전환 전에는 1군에 등록할 수 없다 */
@@ -218,6 +220,19 @@ export type FaGrade = 'A' | 'B' | 'C';
  * 해외 진출 이력. d 떠난 날, from 국내 원소속 구단, grade와 pay는 FA 등급과 직전 연봉, end 해외 계약이 실제로 끝난 날, req 임의해지 복귀 신청일,
  * free 보류권이나 드래프트 의무가 풀림, back 국내 구단과 계약한 날, go 선수와 정한 방향, est 예전 기록으로 짐작한 유형, waive 보류권 포기를 마지막으로 요청한 날
  */
+/** FA 시장 (v1.44). st는 명단에 적힌 단계이고, 화면에는 faState로 실제 상태를 보여 준다 */
+export interface FaEntry {
+  pid: string; name: string; pos: Position; from: string | null; grade?: FaGrade; /** 직전 연봉 */ pay: number; /** 예상 총액과 기간 */ est: number; years: number;
+  /** FA 재자격, 해외에서 돌아온 FA */
+  again?: true; trip?: true; tag?: '최대어' | '가성비'; st: '공시' | '신청' | '포기' | '협상' | '계약' | '미계약' | '해외' | '은퇴';
+  /** 관심 구단과 물러난 구단 */
+  eye?: string[]; no?: string[]; by?: string; deal?: { t: string; y: number; bonus: number; salary: number; inc: number; total: number; d: string };
+  /** 한 번만 내는 소식, 단기 계약 전략, 마지막으로 전략을 바꾼 날 */
+  hot?: true; huge?: true; short?: true; cool?: string; log: { d: string; t: string }[];
+}
+/** n은 승인된 선수 수, told는 개장 여부 */
+export interface FaMarket { y: number; n?: number; told?: true; list: FaEntry[] }
+export interface FaDeal { pid: string; name: string; pos: Position; from: string | null; t: string; d: string; years: number; bonus: number; salary: number; total: number; grade?: FaGrade; by?: string }
 export interface OsTrip { k: TripKind; d: string; from?: string; grade?: FaGrade; pay?: number; end?: string; req?: string; free?: true; back?: string; go?: 'home' | 'stay'; est?: true; waive?: string }
 /** 국내 복귀 업무. st는 해외에 있는 동안의 단계이고, 돌아온 뒤의 단계는 homecoming.ts가 계산한다 */
 export interface HomeCase {
@@ -286,6 +301,10 @@ export interface Player {
   /** FA 시장에 나온 상태. 이 경우 formerTeam은 원소속구단 */
   faMarket?: boolean;
   formerTeam?: string;
+  /** FA 보상 권리: 신청한 해, 등급, 직전 연봉, 원소속 구단. 계약하거나 3년이 지나면 없어진다 (v1.44) */
+  fa?: { y: number; grade: FaGrade; pay: number; from: string };
+  /** 지금까지 맺은 FA 계약 수와 첫 FA 때의 등급, 보상 선수로 옮긴 날 */
+  faN?: number; faG?: FaGrade; compAt?: string;
   releasedYear?: number;
   /** 해외 소속 구단과 떠나기 전 국내 구단 (status가 '해외'일 때만) */
   overseas?: string;
@@ -577,6 +596,7 @@ export interface ClubOffer {
   perf?: number;
   opt?: '연장' | '선수' | '구단' | '상호';
   out?: number;
+  role?: true;
   /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
   ceiling: number;
   maxYears: number;
@@ -695,6 +715,9 @@ export interface GameState {
   /** 계약 분쟁과 언론 취재 (v1.35) */
   cases?: Dispute[];
   press?: Press[];
+  /** 올겨울 FA 시장과 역대 FA 계약 (v1.44) */
+  fa?: FaMarket;
+  faLog?: FaDeal[];
   /** 국내 복귀 업무 (v1.42) */
   homes?: HomeCase[];
   version: number;
@@ -767,6 +790,8 @@ export interface GameState {
   history: SeasonSummary[];
   honors: Honor[];
   reports: AnnualReport[];
+  /** 연도 전환 시네마틱을 확인한 해 (v1.44) */
+  yearSeen?: number;
   tally?: Tally;
   /** 연 1회 이벤트의 중복 실행 방지 */
   done: Record<string, true>;

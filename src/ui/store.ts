@@ -137,7 +137,7 @@ export async function manualSave(slot: number): Promise<boolean> {
 }
 
 /* ---------- 해시 라우팅: 뒤로 가기로 선수 창이 닫힌다 ---------- */
-export type View = 'home' | 'clients' | 'scout' | 'nego' | 'news' | 'settings';
+export type View = 'home' | 'clients' | 'scout' | 'nego' | 'fa' | 'news' | 'settings';
 export type CardTab = 'info' | 'record' | 'deal';
 /** v1.3까지의 화면 주소 */
 const MOVED: Record<string, View> = { market: 'scout', league: 'news', agency: 'home' };

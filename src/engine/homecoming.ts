@@ -92,7 +92,7 @@ export function homeClubs(s: GameState, p: Player): HomeClub[] {
   }).sort((a, b) => b.v - a.v);
 }
 export const compText = (s: GameState, p: Player, teamId: string): string | null => {
-  const g = compOf(s, p, teamId), pay = tripOf(s, p)?.pay ?? 0; if (!g) return null;
+  const g = compOf(s, p, teamId), pay = tripOf(s, p)?.pay ?? p.fa?.pay ?? 0; if (!g) return null;
   const C = COMP[g], x = (k: number) => (pay ? won(pay * k) : `직전 연봉 ${k * 100}% 금액`);
   return C.keep ? `FA ${g}등급: 영입 구단이 ${x(C.with)}과 보호 선수 ${C.keep}명 밖의 1명, 또는 ${x(C.cash)}을 원소속 구단에 보상` : `FA ${g}등급: 영입 구단이 ${x(C.cash)}을 원소속 구단에 보상`;
 };

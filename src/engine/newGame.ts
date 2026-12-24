@@ -19,6 +19,7 @@ import { ensureLegacy } from './legacy';
 import { ensureBase } from './gala';
 import { ensureTally } from './report';
 import { ensureMarket } from './market';
+import { ensureFa } from './fa';
 import { ensureNatives } from './foreign';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
@@ -43,7 +44,7 @@ function fromBase(o: NewGameOptions, fresh: GameState, seed: number): GameState 
   s.schedule = makeSchedule(s, START_YEAR);
   if (o.roster) TEAMS.forEach((t) => setSquad(s, t.id, false));
   assignFaces(s);
-  ensureLegacy(s, `${seed}`); ensureBase(s); ensureTally(s); ensureNatives(s); ensureMarket(s);
+  ensureLegacy(s, `${seed}`); ensureBase(s); ensureTally(s); ensureNatives(s); ensureMarket(s); ensureFa(s);
   for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
   s.agency.ap = maxAp(s);
   openingNews(s);
@@ -146,7 +147,7 @@ export function newGame(o: NewGameOptions): GameState {
   ensureLegacy(s, `${seed}`);
   ensureBase(s); ensureTally(s);
   ensureNatives(s);
-  ensureMarket(s);
+  ensureMarket(s); ensureFa(s);
   // 새 게임은 지난해 말 능력치에서 시작한다. 시작 전의 추정 성장을 첫 시즌 성장에 더해 보이지 않게 한다
   for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
   s.agency.ap = maxAp(s);

@@ -42,6 +42,7 @@ const GROUPS: [string, Row[]][] = [
     { v: 'clients', name: '소속 선수', icon: ICON.clients },
     { v: 'scout', name: '선수 발굴', icon: ICON.scout },
     { v: 'nego', name: '계약 협상', icon: ICON.nego },
+    { v: 'fa', name: 'FA 시장', icon: ICON.fa },
   ]],
   ['야구', [
     { v: 'news', tab: 'news', name: '소식', icon: ICON.news },

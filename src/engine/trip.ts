@@ -6,10 +6,11 @@
 import type { FaGrade, GameState, OsTrip, Player, TripKind } from './types';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
-import { addDays, addNews, addYears, ageOf, clamp, diffDays, fmtDate, josa, won } from './util';
+import { addDays, addNews, addYears, ageOf, clamp, diffDays, fmtDate, josa, onDuty, won } from './util';
 import { era, ops } from './stats';
 import { keepTeam } from './clubs';
 import { MIN_SALARY } from './data/config';
+import { quotaBlock } from './fa';
 
 export const TRIPS: Record<TripKind, { name: string; rule: string }> = {
   posting: { name: '포스팅 진출', rule: '원소속 구단이 보류권을 갖고 있어 그 구단으로만 돌아올 수 있습니다. 돌아온 뒤 4시즌을 채우면 FA가 됩니다.' },
@@ -25,12 +26,18 @@ export const COMP: Record<FaGrade, { keep: number; with: number; cash: number; c
   A: { keep: 20, with: 2, cash: 3, cool: 8, pay: 0.92 }, B: { keep: 25, with: 1, cash: 2, cool: 4, pay: 0.96 }, C: { keep: 0, with: 0, cash: 1.5, cool: 2, pay: 0.98 },
 };
 
-/** 떠나기 직전 구단 안과 리그 전체의 연봉 순위로 매긴 등급. 만 35세 이상은 C, FA가 처음이 아니면 가장 높아도 B */
+/** 등급을 매기는 기준: 최근 3년 연봉의 평균 */
+export const pay3 = (s: { year: number }, p: Player) => { const l = p.career.filter((c) => c.teamId && c.year > s.year - 3 && c.salary > 0).map((c) => c.salary); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : p.contract?.salary ?? 0; };
+/**
+ * 신규 FA는 떠나기 직전 구단 안과 리그 전체의 연봉 순위로 매기고, 만 35세 이상은 C다.
+ * 두 번째 FA는 B, 세 번째부터는 C이며, 첫 FA가 C였던 선수는 두 번째에도 C다. FA와 다년 계약 중인 선수는 순위에서 뺀다.
+ */
 export function gradeOf(s: GameState, p: Player, from: string | undefined, pay: number, again: boolean): FaGrade {
+  if (again) return (p.faN ?? 1) >= 2 || p.faG === 'C' ? 'C' : 'B';
   if (ageOf(s, p) >= 35) return 'C';
   let all = 1, own = 1;
-  for (const q of Object.values(s.players)) if (q.status === '프로' && q.nationality === '대한민국' && q.id !== p.id && q.contract && q.contract.salary > pay) { all++; if (q.teamId === from) own++; }
-  return own <= 3 && all <= 30 ? (again ? 'B' : 'A') : own <= 10 && all <= 60 ? 'B' : 'C';
+  for (const q of Object.values(s.players)) if (q.status === '프로' && q.nationality === '대한민국' && q.id !== p.id && q.contract && q.contract.type !== 'FA' && q.contract.type !== '다년' && pay3(s, q) > pay) { all++; if (q.teamId === from) own++; }
+  return own <= 3 && all <= 30 ? 'A' : own <= 10 && all <= 60 ? 'B' : 'C';
 }
 const homePay = (p: Player) => [...p.career].reverse().find((c) => c.teamId)?.salary ?? 0;
 const homeClub = (p: Player) => p.teamId ?? p.homeTeam ?? p.formerTeam ?? [...p.career].reverse().find((c) => c.teamId)?.teamId ?? undefined;
@@ -54,8 +61,8 @@ export function openTrip(s: GameState, p: Player) {
   const now = tripOf(s, p);
   if (now) { p.trip = now; for (const k of ['end', 'req', 'go', 'waive'] as const) delete now[k]; return; }
   const k: TripKind = p.status === '아마추어' ? 'direct' : p.status === '프로' ? 'posting' : p.faMarket ? 'fa' : wasPro(p) ? 'released' : p.turned ? 'direct' : 'undrafted';
-  const from = k === 'direct' || k === 'undrafted' ? undefined : homeClub(p), pay = p.contract?.salary ?? homePay(p);
-  p.trip = { k, d: s.date, ...(from ? { from } : {}), ...(k === 'fa' ? { grade: gradeOf(s, p, from, pay, p.hadFa), pay } : {}) };
+  const from = k === 'direct' || k === 'undrafted' ? undefined : homeClub(p), pay = p.fa?.pay ?? p.contract?.salary ?? homePay(p);
+  p.trip = { k, d: s.date, ...(from ? { from } : {}), ...(k === 'fa' ? { grade: p.fa?.grade ?? gradeOf(s, p, from, pay3(s, p) || pay, p.hadFa), pay } : {}) };
 }
 /** 해외 계약이 끝난 날. 유예기간은 입국일이 아니라 이날부터 센다 */
 export function endTrip(s: GameState, p: Player) { const t = tripOf(s, p); if (t) { p.trip = t; t.end = s.date; delete t.req; } }
@@ -81,7 +88,7 @@ export function homeRule(s: GameState, p: Player): HomeRule | null {
 /** 이 국내 구단이 지금 이 선수와 계약할 수 없는 까닭. 화면과 계약 처리에 함께 쓴다 */
 export function signBlock(s: GameState, p: Player, teamId: string): string | null {
   const r = homeRule(s, p);
-  if (!r) return null;
+  if (!r) return quotaBlock(s, p, teamId);
   if (r.picked) return r.picked === teamId ? null : '지명한 구단과만 계약 가능';
   if (r.status === '복귀 가능') return null;
   if (r.status === '해외 계약 진행 중') return '해외 계약 진행 중';
@@ -126,13 +133,14 @@ export const homeEdge = (s: GameState, p: Player) => (tripOf(s, p) && p.status !
 
 /* ---------- FA 보상 ---------- */
 /** 원소속이 아닌 구단이 이 선수를 데려갈 때 내야 하는 보상 등급 */
-export const compOf = (s: GameState, p: Player, teamId: string): FaGrade | null => { const t = tripOf(s, p); return t?.k === 'fa' && t.grade && t.from && t.from !== teamId && !leagueOf(teamId) ? t.grade : null; };
+export const compOf = (s: GameState, p: Player, teamId: string): FaGrade | null => { const t = tripOf(s, p); if (!t) return p.fa && p.status !== '프로' && p.status !== '해외' && p.fa.from !== teamId && !leagueOf(teamId) ? p.fa.grade : null; return t.k === 'fa' && t.grade && t.from && t.from !== teamId && !leagueOf(teamId) ? t.grade : null; };
 /** 구단이 매기는 보호 순서. 젊은 선수는 성장 여지를 함께 본다 */
 const keepValue = (s: GameState, p: Player) => { const a = ageOf(s, p); return p.ovr + Math.max(0, p.pot - p.ovr) * (a <= 23 ? 0.85 : a <= 26 ? 0.5 : 0.2) - Math.max(0, a - 30) * 0.6; };
 /** 보호 명단 밖에서 데려갈 만한 선수. 우리 선수는 사용자의 승인 없이 옮기지 않으므로 대상이 아니다 */
 export function compPick(s: GameState, p: Player, from: string, to: string, g: FaGrade): Player | null {
   if (!COMP[g].keep) return null;
-  const list = Object.values(s.players).filter((q) => q.teamId === to && q.status === '프로' && q.id !== p.id && q.nationality === '대한민국').sort((a, b) => keepValue(s, b) - keepValue(s, a)).slice(COMP[g].keep)
+  // 외국인, 군 복무 중인 선수, 올겨울 계약한 FA, 올해 보상 선수로 온 선수는 처음부터 대상이 아니다
+  const list = Object.values(s.players).filter((q) => q.teamId === to && q.status === '프로' && q.id !== p.id && q.nationality === '대한민국' && !onDuty(s, q) && !(q.contract?.type === 'FA' && q.contract.signedOn > addDays(s.date, -120)) && !(q.compAt && q.compAt > addDays(s.date, -120))).sort((a, b) => keepValue(s, b) - keepValue(s, a)).slice(COMP[g].keep)
     .filter((q) => q.agencyId !== 'me' && q.contract && !q.contract.trainee && !q.nextContract && !q.injury && q.contract.startYear <= s.year && !s.negotiations.some((n) => n.playerId === q.id && n.status === '진행'));
   const q = list[0]; if (!q) return null;
   const same = Object.values(s.players).filter((x) => x.teamId === from && x.status === '프로' && x.pos === q.pos).map((x) => x.ovr).sort((a, b) => b - a);
@@ -141,14 +149,14 @@ export function compPick(s: GameState, p: Player, from: string, to: string, g: F
 /** 다른 구단이 FA로 나갔던 선수를 데려오면 원소속 구단에 보상한다. 구단 사이의 거래라 우리 회사의 돈은 움직이지 않는다 */
 function compensate(s: GameState, p: Player, teamId: string) {
   const g = compOf(s, p, teamId); if (!g) return;
-  const t = tripOf(s, p)!, C = COMP[g], q = compPick(s, p, t.from!, teamId, g), pay = Math.max(MIN_SALARY, t.pay ?? 0) * (q ? C.with : C.cash);
-  if (q) { keepTeam(s, q); q.teamId = t.from!; q.contract!.teamId = t.from!; q.squad = '2군'; }
+  const t = (tripOf(s, p) ?? p.fa)!, C = COMP[g], q = compPick(s, p, t.from!, teamId, g), pay = Math.max(MIN_SALARY, t.pay ?? 0) * (q ? C.with : C.cash);
+  if (q) { keepTeam(s, q); q.teamId = t.from!; q.contract!.teamId = t.from!; q.squad = '2군'; q.compAt = s.date; }
   addNews(s, '계약', `${teamName(t.from)}, ${p.name}의 FA 보상 ${q ? `선수로 ${q.name} 지명` : '금액 수령'}`, `${josa(teamName(teamId), '이/가')} ${g}등급 FA였던 ${josa(p.name, '을/를')} 영입해 ${won(pay)}${q ? `과 보호 명단 밖의 ${q.pos} ${josa(q.name, '을/를')}` : '을'} 보상한다.`, { playerId: q?.id ?? p.id, teamId: t.from });
 }
 /** 국내 구단과 계약할 때 한 번 부른다: 보상, 이력 정리, 복귀 업무 마감 */
 export function landHome(s: GameState, p: Player, teamId: string): OsTrip | undefined {
-  if (!tripOf(s, p)) return undefined;
   compensate(s, p, teamId);
+  if (!tripOf(s, p)) return undefined;
   closeCase(s, p, '복귀 완료', `${josa(teamName(teamId), '과/와')} 계약해 국내로 돌아왔습니다.`);
   return closeTrip(s, p);
 }

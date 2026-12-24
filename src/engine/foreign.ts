@@ -14,7 +14,7 @@ import { assignFaces } from './faces';
 import { MIN_INTEREST, overseasInterest } from './interest';
 import { japaneseName } from './world';
 import { emptyBat, emptyPit } from './stats';
-import { quickBat, quickPit } from './sim';
+import { abroadAt, quickBat, quickPit } from './sim';
 import { leagueSalary, valueOvr } from './value';
 
 type Ctx = { rng: number; seq: number; year: number };
@@ -40,9 +40,9 @@ function makeNative(s: Ctx, league: LeagueId, date: string): Player {
     const rec: Player['career'][number] = { year: s.year - k, ovr: Math.round(p.ovr - off), teamId: null, overseas: p.overseas, regDays: 0, salary: 0, awards: [] };
     if (isPitcher(p)) {
       const sp = pos === 'SP', g = Math.max(5, Math.round((sp ? 26 : 55) * load)), l = (rec.osPit = emptyPit());
-      quickPit(s, r as unknown as PitRatings, Math.round(g * (sp ? 16 : 3)), g, sp ? g : 0, L.level - 4 - form, l);
+      quickPit(s, r as unknown as PitRatings, form, Math.round(g * (sp ? 16 : 3)), g, sp ? g : 0, abroadAt(L), l);
       const dec = Math.round(g * (sp ? 0.65 : 0.1)); l.w = Math.round(dec * clamp(0.5 + (p.ovr - L.level) * 0.014, 0.2, 0.8)); l.l = dec - l.w;
-    } else { const g = Math.max(20, Math.round(125 * load)); quickBat(s, r as unknown as BatRatings, form, Math.round(g * 3.8), g, L.level, (rec.osBat = emptyBat())); }
+    } else { const g = Math.max(20, Math.round(125 * load)); quickBat(s, r as unknown as BatRatings, form, Math.round(g * 3.8), g, abroadAt(L), (rec.osBat = emptyBat())); }
     p.career.push(rec);
   }
   const years = int(s, 1, Math.min(3, L.years));

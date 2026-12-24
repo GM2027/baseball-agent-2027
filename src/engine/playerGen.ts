@@ -7,7 +7,8 @@ import { MIN_SALARY } from './data/config';
 import { chance, clamp, gauss, int, isPitcher, nextId, pick, range, shuffle, tidy } from './util';
 import { calcOvr, estimateLast } from './value';
 import { emptyBat, emptyPit } from './stats';
-import { quickBat, quickPit } from './sim';
+import { at, quickBat, quickPit } from './sim';
+import { ENV } from './data/env';
 import { FOREIGN, foreignPay } from './worth';
 
 type Ctx = Pick<GameState, 'rng' | 'seq' | 'year'>;
@@ -149,12 +150,12 @@ export function makeHistory(s: Ctx, p: Player, startYear: number) {
       year: startYear - k, ...(k === 1 ? { ovr: p.lastOvr } : {}), teamId: p.teamId, regDays: Math.round(170 * load), awards: [],
       salary: Math.max(MIN_SALARY, tidy((p.contract?.salary ?? MIN_SALARY) * Math.pow(0.84, k))),
     };
-    const form = gauss(s, 0, 2.5);
+    const form = gauss(s, 0, 4.5);
     if (isPitcher(p)) {
       rec.pit = emptyPit();
       const sp = p.pos === 'SP';
       const g = Math.max(4, Math.round((sp ? 28 : 60) * load));
-      quickPit(s, r as PitRatings, Math.round(g * (sp ? 16.2 : 3)), g, sp ? g : 0, 63 - form, rec.pit);
+      quickPit(s, r as PitRatings, form, Math.round(g * (sp ? 15.6 : 3)), g, sp ? g : 0, at(ENV.KBO, 65), rec.pit);
       const q = clamp(0.5 + (now - 64) * 0.012, 0.2, 0.75);
       const dec = Math.round(g * (sp ? 0.62 : 0.11));
       rec.pit.w = Math.round(dec * q); rec.pit.l = dec - rec.pit.w;
@@ -162,7 +163,7 @@ export function makeHistory(s: Ctx, p: Player, startYear: number) {
     } else {
       rec.bat = emptyBat();
       const g = Math.max(10, Math.round(138 * load));
-      quickBat(s, r as BatRatings, form, Math.round(g * (1.6 + 2.3 * load)), g, 63, rec.bat);
+      quickBat(s, r as BatRatings, form, Math.round(g * (1.6 + 2.3 * load)), g, at(ENV.KBO, 65), rec.bat);
     }
     p.career.push(rec);
   }

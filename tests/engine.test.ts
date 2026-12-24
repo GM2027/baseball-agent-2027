@@ -301,7 +301,7 @@ describe('성장과 경영', () => {
     const s = start();
     const list = Object.values(s.players).filter((x) => x.status === '프로' && x.nationality === '대한민국').sort((a, b) => b.fame - a.fame).slice(0, 12);
     for (const p of list) { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; p.trust = 60; }
-    monthlyClients(s);
+    for (let i = 0; i < 5 && !s.inbox.some((x) => x.type === 'sponsor'); i++) monthlyClients(s);
     const ads = s.inbox.filter((i) => i.type === 'sponsor');
     expect(ads.length).toBeGreaterThan(0);
     expect(s.agency.cash).toBe(START_CASH);

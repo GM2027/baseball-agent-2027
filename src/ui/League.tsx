@@ -1,4 +1,5 @@
 /** 야구 뉴스 안의 리그 기록 탭 */
+import { lgOf, warOf } from '../engine/value';
 import { useMemo, useState } from 'react';
 import type { FutName, Player } from '../engine/types';
 import { hasCrest } from './Crest';
@@ -43,14 +44,15 @@ export function Leaders() {
   const [year, setYear] = useState(live ? 0 : years[0]);
   const [kind, setKind] = useState<'bat' | 'pit'>('bat');
   const [team, setTeam] = useState('');
-  const b = useSort<'avg' | 'hr' | 'rbi' | 'h' | 'sb' | 'ops' | 'pa'>('ops');
-  const t = useSort<'era' | 'w' | 'so' | 'sv' | 'hld' | 'outs' | 'whip'>('era', false);
+  const b = useSort<'avg' | 'hr' | 'rbi' | 'h' | 'sb' | 'ops' | 'pa' | 'war'>('ops');
+  const t = useSort<'era' | 'w' | 'so' | 'sv' | 'hld' | 'outs' | 'whip' | 'war'>('era', false);
   const rows = Object.values(g.players).flatMap((p) => { const r = year ? p.career.find((c) => c.year === year) : { teamId: p.teamId, bat: p.bat, pit: p.pit }; return r && (!team || r.teamId === team) ? [{ p, teamId: r.teamId, bat: r.bat, pit: r.pit }] : []; });
   const teamG = year ? Math.max(1, ...(g.history.find((h) => h.year === year)?.standings.map((x) => x.w + x.l + x.t) ?? [144])) : Math.max(1, ...Object.values(g.teams).map((x) => x.w + x.l + x.t));
   const bats = rows.filter((r) => r.bat && (b.key === 'avg' || b.key === 'ops' ? r.bat.pa >= teamG * 3.1 : r.bat.pa > 0));
   const pits = rows.filter((r) => r.pit && (t.key === 'era' || t.key === 'whip' ? r.pit.outs >= teamG * 3 : r.pit.bf > 0));
-  const bv = (r: (typeof rows)[number]) => (b.key === 'avg' ? avg(r.bat!) : b.key === 'ops' ? ops(r.bat!) : r.bat![b.key]);
-  const pv = (r: (typeof rows)[number]) => (t.key === 'era' ? era(r.pit!) : t.key === 'whip' ? whip(r.pit!) : r.pit![t.key]);
+  const lg = lgOf(g, year || g.year), war = (r: (typeof rows)[number], pit: boolean) => warOf(r.p, { y: year || g.year, ...(pit ? { pit: r.pit } : { bat: r.bat }) }, lg) ?? 0;
+  const bv = (r: (typeof rows)[number]) => (b.key === 'war' ? war(r, false) : b.key === 'avg' ? avg(r.bat!) : b.key === 'ops' ? ops(r.bat!) : r.bat![b.key]);
+  const pv = (r: (typeof rows)[number]) => (t.key === 'war' ? war(r, true) : t.key === 'era' ? era(r.pit!) : t.key === 'whip' ? whip(r.pit!) : r.pit![t.key]);
   bats.sort((x, y) => (bv(y) - bv(x)) * (b.desc ? 1 : -1)); pits.sort((x, y) => (pv(y) - pv(x)) * (t.desc ? 1 : -1));
   const cls = (p: Player) => (p.agencyId === 'me' ? 'me' : '');
   return (
@@ -58,10 +60,10 @@ export function Leaders() {
       <select aria-label="시즌" style={{ width: 'auto' }} value={year ?? ''} onChange={(e) => setYear(Number(e.target.value))}>{live && <option value={0}>{g.year} (진행 중)</option>}{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
       <select aria-label="기록 종류" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as 'bat')}><option value="bat">타자</option><option value="pit">투수</option></select>
       <select aria-label="구단" style={{ width: 'auto' }} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">전체 구단</option>{TEAMS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>} flush>
-      {(kind === 'bat' ? bats : pits).length ? <div className="scroll">{kind === 'bat' ? <table><thead><tr><th className="r">#</th><th>선수</th><th>구단</th><th className="r hm">경기</th><b.Th k="pa" cls="r hm">타석</b.Th><b.Th k="avg" cls="r">타율</b.Th><b.Th k="h" cls="r hm">안타</b.Th><b.Th k="hr" cls="r">홈런</b.Th><b.Th k="rbi" cls="r">타점</b.Th><b.Th k="sb" cls="r">도루</b.Th><b.Th k="ops" cls="r">OPS</b.Th></tr></thead>
-        <tbody>{bats.slice(0, 50).map((r, i) => <tr key={r.p.id} className={cls(r.p)}><td className="r">{i + 1}</td><td><PLink p={r.p} /></td><td><Team id={r.teamId} /></td><td className="r hm">{r.bat!.g}</td><td className="r hm">{r.bat!.pa}</td><td className="r">{rate3(avg(r.bat!))}</td><td className="r hm">{r.bat!.h}</td><td className="r">{r.bat!.hr}</td><td className="r">{r.bat!.rbi}</td><td className="r">{r.bat!.sb}</td><td className="r">{rate3(ops(r.bat!))}</td></tr>)}</tbody></table>
-        : <table><thead><tr><th className="r">#</th><th>선수</th><th>구단</th><th className="r hm">경기</th><t.Th k="outs" cls="r">이닝</t.Th><t.Th k="era" cls="r">ERA</t.Th><t.Th k="w" cls="r">승</t.Th><th className="r">패</th><t.Th k="sv" cls="r">세</t.Th><t.Th k="hld" cls="r hm">홀드</t.Th><t.Th k="so" cls="r">삼진</t.Th><t.Th k="whip" cls="r hm">WHIP</t.Th></tr></thead>
-          <tbody>{pits.slice(0, 50).map((r, i) => <tr key={r.p.id} className={cls(r.p)}><td className="r">{i + 1}</td><td><PLink p={r.p} /></td><td><Team id={r.teamId} /></td><td className="r hm">{r.pit!.g}</td><td className="r">{ip(r.pit!.outs)}</td><td className="r">{era(r.pit!).toFixed(2)}</td><td className="r">{r.pit!.w}</td><td className="r">{r.pit!.l}</td><td className="r">{r.pit!.sv}</td><td className="r hm">{r.pit!.hld}</td><td className="r">{r.pit!.so}</td><td className="r hm">{whip(r.pit!).toFixed(2)}</td></tr>)}</tbody></table>}</div> : <Empty>표시할 기록이 없습니다.</Empty>}
+      {(kind === 'bat' ? bats : pits).length ? <div className="scroll">{kind === 'bat' ? <table><thead><tr><th className="r">#</th><th>선수</th><th>구단</th><th className="r hm">경기</th><b.Th k="pa" cls="r hm">타석</b.Th><b.Th k="avg" cls="r">타율</b.Th><b.Th k="h" cls="r hm">안타</b.Th><b.Th k="hr" cls="r">홈런</b.Th><b.Th k="rbi" cls="r">타점</b.Th><b.Th k="sb" cls="r">도루</b.Th><b.Th k="ops" cls="r">OPS</b.Th><b.Th k="war" cls="r hm">WAR</b.Th></tr></thead>
+        <tbody>{bats.slice(0, 50).map((r, i) => <tr key={r.p.id} className={cls(r.p)}><td className="r">{i + 1}</td><td><PLink p={r.p} /></td><td><Team id={r.teamId} /></td><td className="r hm">{r.bat!.g}</td><td className="r hm">{r.bat!.pa}</td><td className="r">{rate3(avg(r.bat!))}</td><td className="r hm">{r.bat!.h}</td><td className="r">{r.bat!.hr}</td><td className="r">{r.bat!.rbi}</td><td className="r">{r.bat!.sb}</td><td className="r">{rate3(ops(r.bat!))}</td><td className="r hm">{war(r, false).toFixed(1)}</td></tr>)}</tbody></table>
+        : <table><thead><tr><th className="r">#</th><th>선수</th><th>구단</th><th className="r hm">경기</th><t.Th k="outs" cls="r">이닝</t.Th><t.Th k="era" cls="r">ERA</t.Th><t.Th k="w" cls="r">승</t.Th><th className="r">패</th><t.Th k="sv" cls="r">세</t.Th><t.Th k="hld" cls="r hm">홀드</t.Th><t.Th k="so" cls="r">삼진</t.Th><t.Th k="whip" cls="r hm">WHIP</t.Th><t.Th k="war" cls="r hm">WAR</t.Th></tr></thead>
+          <tbody>{pits.slice(0, 50).map((r, i) => <tr key={r.p.id} className={cls(r.p)}><td className="r">{i + 1}</td><td><PLink p={r.p} /></td><td><Team id={r.teamId} /></td><td className="r hm">{r.pit!.g}</td><td className="r">{ip(r.pit!.outs)}</td><td className="r">{era(r.pit!).toFixed(2)}</td><td className="r">{r.pit!.w}</td><td className="r">{r.pit!.l}</td><td className="r">{r.pit!.sv}</td><td className="r hm">{r.pit!.hld}</td><td className="r">{r.pit!.so}</td><td className="r hm">{whip(r.pit!).toFixed(2)}</td><td className="r hm">{war(r, true).toFixed(1)}</td></tr>)}</tbody></table>}</div> : <Empty>표시할 기록이 없습니다.</Empty>}
     </Panel>
   );
 }

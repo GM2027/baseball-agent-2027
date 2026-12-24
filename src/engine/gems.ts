@@ -5,11 +5,12 @@
  */
 import { INDIE } from './data/indie';
 import { power } from './founding';
-import type { BatLine, BatRatings, Find, FindKind, GameState, PitLine, PitRatings, Player, RivalAgency } from './types';
+import type { BatRatings, Find, FindKind, GameState, PitRatings, Player, RivalAgency } from './types';
 import { DIFF } from './data/config';
 import { addDays, addNews, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, pick, shuffle, teamSkill } from './util';
 import { emptyBat, emptyPit, era, lineText, ops } from './stats';
-import { quickBat, quickPit } from './sim';
+import { at as stage, quickBat, quickPit } from './sim';
+import { ENV, envOps } from './data/env';
 import { agencyDemand, ratingKeys } from './value';
 import { recruitBlock, rivalSign } from './recruiting';
 import { fits } from './rivals';
@@ -29,21 +30,21 @@ export function youthWeek(s: GameState) {
     if (!at || p.injury || (p.status === '아마추어' && md > '09-12') || !chance(s, 0.7)) continue;
     if (isPitcher(p)) {
       const l = (p.minorPit ??= emptyPit()), er = l.er, sp = p.pos === 'SP';
-      quickPit(s, p.ratings as PitRatings, sp ? 15 : 6, sp ? 1 : 2, sp ? 1 : 0, at.level, l);
+      quickPit(s, p.ratings as PitRatings, 0, sp ? 15 : 6, sp ? 1 : 2, sp ? 1 : 0, stage(p.indie ? ENV.IND : ENV.YTH, at.level + 2), l);
       const d = l.er - er;
       if (chance(s, d <= 1 ? 0.5 : 0.2)) l.w++; else if (chance(s, d <= 1 ? 0.12 : 0.5)) l.l++;
-    } else quickBat(s, p.ratings as BatRatings, 0, 8, 2, at.level, (p.minorBat ??= emptyBat()));
+    } else quickBat(s, p.ratings as BatRatings, 0, 8, 2, stage(p.indie ? ENV.IND : ENV.YTH, at.level + 2), (p.minorBat ??= emptyBat()));
   }
 }
-const grade = (bat?: BatLine, pit?: PitLine) => (pit && pit.outs >= 45 ? clamp((4.5 - era(pit)) / 1.3, -2.5, 2.5) : bat && bat.pa >= 40 ? clamp((ops(bat) - 0.72) / 0.11, -2.5, 2.5) : null);
+const grade = ({ minorBat: bat, minorPit: pit, indie }: Player) => (pit && pit.outs >= 45 ? clamp(((indie ? ENV.IND : ENV.YTH).era - era(pit)) / 1.3, -2.5, 2.5) : bat && bat.pa >= 40 ? clamp((ops(bat) - envOps(indie ? ENV.IND : ENV.YTH)) / 0.11, -2.5, 2.5) : null);
 /** 1군 밖에서 낸 성적의 수준. 0이 보통, 1 이상이면 돋보인다. 표본이 부족하면 null */
-export const stageForm = (p: Player) => grade(p.minorBat, p.minorPit) ?? (youthStage(p) ? p.youth?.at(-1)?.q ?? null : null);
+export const stageForm = (p: Player) => grade(p) ?? (youthStage(p) ? p.youth?.at(-1)?.q ?? null : null);
 export const stageText = (p: Player) => (p.minorBat || p.minorPit ? lineText(p.minorBat, p.minorPit) : youthStage(p) && p.youth?.length ? `${p.youth.at(-1)!.y}년 ${p.youth.at(-1)!.t}` : '');
 /** 학교를 떠나거나 새 구단에 들어가기 전에 그 시즌 기록을 남긴다 */
 export function closeYouth(s: GameState, p: Player) {
   const at = youthStage(p);
   if (!at || (!p.minorBat && !p.minorPit)) return;
-  const q = grade(p.minorBat, p.minorPit);
+  const q = grade(p);
   (p.youth ??= []).push({ y: s.year, at: at.at, ovr: p.ovr, t: lineText(p.minorBat, p.minorPit), ...(q === null ? {} : { q: Math.round(q * 10) / 10 }) });
   if (p.youth.length > 7) p.youth.shift();
   delete p.minorBat; delete p.minorPit;

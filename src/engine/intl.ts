@@ -3,9 +3,10 @@
  * 대한민국은 11월 1일에 뽑힌 국가대표가 실제 능력치로 경기하고, 점수는 선수들의 타점과 자책점에서 나온다.
  * 다른 나라는 나라별 전력으로만 계산한다. 능력치, 부상, 재정은 바꾸지 않는다.
  */
-import type { BatLine, BatRatings, GameState, Intl, IntlGame, PitRatings, Player } from './types';
+import type { BatRatings, GameState, Intl, IntlGame, PitRatings, Player } from './types';
 import { cupScore } from './cups';
-import { quickBat, quickPit } from './sim';
+import { at, quickBat, quickPit } from './sim';
+import { ENV } from './data/env';
 import { emptyBat, emptyPit, ip, lineText } from './stats';
 import { addNews, addReputation, addTrust, chance, clamp, gauss, hash01, isPitcher, josa } from './util';
 
@@ -47,19 +48,17 @@ function open(s: GameState) {
   addNews(s, '리그', `${s.year} ${INTL} 개막`, `여덟 나라가 우승을 다툰다. 대한민국은 ${josa(g.filter((x) => x !== KR).join(', '), '과/와')} 같은 조다. 조 2위까지 4강에 오른다.`);
 }
 
-/** 간이 기록은 타점을 넉넉히 준다. 점수로 쓸 때는 홈런 말고는 절반만 인정해 실제 경기 점수에 맞춘다 */
-const thin = (s: GameState, b: BatLine) => { let n = b.hr; for (let i = b.hr; i < b.rbi; i++) if (chance(s, 0.45)) n++; b.rbi = n; b.r = Math.min(b.r, Math.max(n, b.hr) + 1); };
 interface Day { p: Player; l: Line; v: number }
 /** 대한민국의 한 경기. 점수는 타자의 타점과 투수의 자책점으로 정한다 */
 function krGame(s: GameState, t: Intl, foe: string): { us: number; them: number; star?: Day } {
   const lv = power(s, t.y, foe), team = nationals(s), { nine, bench } = lineup(team), sp = best(team.filter((p) => p.pos === 'SP')), rp = best(team.filter((p) => p.pos === 'RP'));
   const days: Day[] = [];
-  nine.forEach((p, i) => { const bat = emptyBat(); quickBat(s, p.ratings as BatRatings, 0, i < 3 ? 5 : 4, 1, lv + ACE, bat); thin(s, bat); days.push({ p, l: { bat }, v: 0 }); });
-  bench.slice(0, 6).filter((_, i) => i % 3 === t.day % 3).forEach((p) => { const bat = emptyBat(); quickBat(s, p.ratings as BatRatings, 0, 1, 1, lv + ACE, bat); thin(s, bat); days.push({ p, l: { bat }, v: 0 }); });
+  nine.forEach((p, i) => { const bat = emptyBat(); quickBat(s, p.ratings as BatRatings, 0, i < 3 ? 5 : 4, 1, at(ENV.JPL, lv + ACE), bat); days.push({ p, l: { bat }, v: 0 }); });
+  bench.slice(0, 6).filter((_, i) => i % 3 === t.day % 3).forEach((p) => { const bat = emptyBat(); quickBat(s, p.ratings as BatRatings, 0, 1, 1, at(ENV.JPL, lv + ACE), bat); days.push({ p, l: { bat }, v: 0 }); });
   // 4강과 결승은 푹 쉰 첫 두 선발이 다시 나선다
   const arms = [...sp, ...rp], first = sp[t.day % 3] ?? arms[0], pen = (rp.length >= 3 ? rp : arms.filter((p) => p !== first)), relief = [0, 1, 2].map((i) => pen[(t.day * 2 + i) % Math.max(1, pen.length)]).filter((p, i, l) => p && l.indexOf(p) === i);
   const staff = [first, ...relief].filter(Boolean);
-  staff.forEach((p, i) => { const pit = emptyPit(); quickPit(s, p.ratings as PitRatings, i ? Math.ceil(9 / Math.max(1, staff.length - 1)) : 18, 1, i ? 0 : 1, lv - 4, pit); days.push({ p, l: { pit }, v: 0 }); });
+  staff.forEach((p, i) => { const pit = emptyPit(); quickPit(s, p.ratings as PitRatings, 0, i ? Math.ceil(9 / Math.max(1, staff.length - 1)) : 18, 1, i ? 0 : 1, at(ENV.JPL, lv), pit); days.push({ p, l: { pit }, v: 0 }); });
   let us = days.reduce((n, x) => n + (x.l.bat?.rbi ?? 0), 0), them = days.reduce((n, x) => n + (x.l.pit?.er ?? 0), 0);
   if (us === them) { if (chance(s, clamp(0.5 + (strengthOf(nine) - lv) * 0.02, 0.3, 0.7))) us++; else them++; }
   const pits = days.filter((x) => x.l.pit), st = pits[0], last = pits.at(-1);

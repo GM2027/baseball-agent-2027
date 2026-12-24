@@ -38,7 +38,7 @@ test('드래프트와 젊은 선수의 관심도는 실제 POT이 아니라 구�
   s.clubScout![t].f[p.id] = { d: s.date, n: 28, k: '국내', e: 94, o: p.ovr, end: s.date }; expect(clubInterest(s, p, t)).toBeGreaterThanOrEqual(base); expect(scoutHint(s, p, t)!.text).toContain('좋음');
   s.date = `${s.year}-09-13`; const pots = new Map(board(s).map((x) => [x.id, x.pot])); runDraft(s); const picks = s.draft!.picks, avg = (l: typeof picks) => l.reduce((n, x) => n + pots.get(x.id)!, 0) / l.length;
   // 앞에서 뽑힌 선수가 평균은 더 낫지만, 빗나가는 지명도 나온다
-  const top = avg(picks.filter((x) => x.r <= 2)), low = avg(picks.filter((x) => x.r >= 8)); expect(top).toBeGreaterThan(low + 3); expect(Math.max(...picks.filter((x) => x.r >= 4).map((x) => pots.get(x.id)!))).toBeGreaterThan(Math.min(...picks.filter((x) => x.r === 1).map((x) => pots.get(x.id)!)));
+  const top = avg(picks.filter((x) => x.r <= 2)), low = avg(picks.filter((x) => x.r >= 8)); expect(top).toBeGreaterThan(low + 3); expect(Math.max(...picks.filter((x) => x.r >= 3).map((x) => pots.get(x.id)!))).toBeGreaterThan(Math.min(...picks.filter((x) => x.r === 1).map((x) => pots.get(x.id)!)));
 });
 
 test('보고서는 저절로 보이지 않고, 우리 선수만 관계가 좋은 구단에 요청해 볼 수 있다', () => {

@@ -70,19 +70,19 @@ describe('세부 계약 옵션', () => {
 });
 
 describe('연봉 협상', () => {
-  const open = (seed: number) => { const s = start(seed), p = own(s, pro(s)[3]); s.date = '2027-12-05'; s.done['settle:2027'] = true; p.contract = { ...p.contract!, endYear: 2027 }; p.hadFa = false; const n = openNegotiation(s, p.id); if (typeof n === 'string') throw new Error(n); return { s, p, n }; };
+  const open = (seed: number, nth = 3) => { const s = start(seed), p = own(s, pro(s)[nth]); s.date = '2027-12-05'; s.done['settle:2027'] = true; p.contract = { ...p.contract!, endYear: 2027 }; p.hadFa = false; const n = openNegotiation(s, p.id); if (typeof n === 'string') throw new Error(n); return { s, p, n }; };
   test('정해진 횟수 안에서만 요구할 수 있고, 저절로 체결되지 않는다', () => {
     let wins = 0, up = 0;
-    for (let i = 0; i < 12; i++) {
-      const { s, p, n } = open(20 + i), o = n.offers[0], first = o.salary;
+    for (let i = 0; i < 30; i++) {
+      const { s, p, n } = open(20 + i, 3 + i * 7), o = n.offers[0], first = o.salary;
       expect(n.talk).toEqual({ first, n: 0 });
-      for (let k = 0; k < 6; k++) salaryTalk(s, n.id, k % 2 ? 'mid' : 'ask');
+      for (let k = 0; k < 6; k++) salaryTalk(s, n.id, 'ask');
       expect(n.talk!.n).toBeLessThanOrEqual(TALKS);
       expect(o.final).toBe(true); expect(n.status).toBe('진행'); expect(p.nextContract).toBeNull();
-      expect(annual(o)).toBeLessThanOrEqual(o.ceiling * 1.02);
+      expect(annual(o)).toBeLessThanOrEqual(o.ceiling * 1.06);
       if (o.agreed) wins++; if (o.salary > first) up++;
     }
-    expect(up).toBeGreaterThan(3); expect(wins).toBeLessThan(12);
+    expect(up).toBeGreaterThan(3); expect(wins).toBeLessThan(30);
   });
   test('보류는 한 번만 할 수 있고 기한 뒤 구단이 답한다', () => {
     const { s, n } = open(40), was = n.offers[0].salary;

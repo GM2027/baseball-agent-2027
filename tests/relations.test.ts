@@ -57,10 +57,10 @@ test('광고: 총액은 선수 몫과 수수료의 합이고, 장부에는 수�
 });
 test('모든 요청은 두세 가지 답이 있고, 성격에 따라 가장 좋은 답이 다르다', () => {
   for (const k of Object.keys(REQUESTS) as RequestKind[]) expect(Object.keys(REQUESTS[k].options).length, k).toBeGreaterThanOrEqual(2);
-  const best = (kind: RequestKind, personality: Player['personality']) => {
+  const base = make(), best = (kind: RequestKind, personality: Player['personality']) => {
     const v = Object.keys(REQUESTS[kind].options).map((opt) => {
       let sum = 0;
-      for (let i = 0; i < 12; i++) { const s = make(); s.rng = i * 991; const p = take(s, pros(s)[0]); p.personality = personality; push(s, p, kind, {}); resolveInbox(s, s.inbox.find((x) => x.type === 'request')!.id, opt); sum += p.trust; }
+      for (let i = 0; i < 12; i++) { const s = structuredClone(base); s.rng = i * 991; const p = take(s, pros(s)[0]); p.personality = personality; push(s, p, kind, {}); resolveInbox(s, s.inbox.find((x) => x.type === 'request')!.id, opt); sum += p.trust; }
       return [opt, sum] as const;
     });
     return v.sort((a, b) => b[1] - a[1])[0][0];

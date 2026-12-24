@@ -10,7 +10,8 @@ import {
 } from './util';
 import { leagueSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
-import { quickBat, quickPit } from './sim';
+import { abroadAt, at as stage, quickBat, quickPit, swingOf } from './sim';
+import { ENV } from './data/env';
 import { feeOf, post } from './finance';
 import { effect, power } from './founding';
 import { hasNeed } from './needs';
@@ -227,24 +228,26 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
     if (p.injury) continue;
     const at = p.minor?.at;
     if (at && (md > farmWhen(at).close || md < farmWhen(at).open)) continue;
-    const { level } = at ? FARM[at] : leagueOf(p.overseas)!, form = p.form + settled(p);
+    const L = leagueOf(p.overseas)!, { level } = at ? FARM[at] : L, env = at ? stage(ENV[at], level) : abroadAt(L), w = swingOf(p, s.year), form = p.form + settled(p);
+    // 한 주의 경기 수. 1군은 미국 162경기, 일본 143경기를 26주에 나누어 치른다
+    const week = at ? 6 : L.id === 'AMB' ? 6.2 : L.id === 'JPL' ? 5.5 : 5, days = Math.floor(week) + (chance(s, week % 1) ? 1 : 0);
     // 하부리그는 육성이 목적이라 뒤처진 선수도 꾸준히 내보낸다
     const share = clamp((at ? 0.65 : 0.5) + (p.ovr - level) * 0.07, at ? 0.4 : 0.15, 1), pit = () => (at ? (p.minorPit ??= emptyPit()) : (p.osPit ??= emptyPit())), bat = () => (at ? (p.minorBat ??= emptyBat()) : (p.osBat ??= emptyBat()));
     if (p.pos === 'SP') {
       const starts = chance(s, share) ? (chance(s, 0.2) ? 2 : 1) : 0;
       for (let i = 0; i < starts; i++) {
         const l = pit(), before = l.er;
-        quickPit(s, p.ratings as PitRatings, Math.round(range(s, 13, 20)), 1, 1, level - 4 - form, l);
+        quickPit(s, p.ratings as PitRatings, form, Math.round(range(s, 13, 20)), 1, 1, env, l, w);
         const er = l.er - before;
         if (chance(s, er <= 1 ? 0.6 : er <= 3 ? 0.35 : 0.08)) l.w++; else if (chance(s, er <= 1 ? 0.12 : er <= 3 ? 0.4 : 0.75)) l.l++;
       }
     } else if (isPitcher(p)) {
       for (let i = 0; i < 3; i++) if (chance(s, share)) {
         const l = pit(), before = l.er;
-        quickPit(s, p.ratings as PitRatings, 3, 1, 0, level - 4 - form, l);
+        quickPit(s, p.ratings as PitRatings, form, 3, 1, 0, env, l, w);
         if (l.er === before) { if (chance(s, p.ovr >= level + 5 ? 0.45 : 0.08)) l.sv++; else if (chance(s, 0.3)) l.hld++; } else if (chance(s, 0.13)) l.l++;
       }
-    } else for (let i = 0; i < 6; i++) if (chance(s, share)) quickBat(s, p.ratings as BatRatings, form, chance(s, 0.35) ? 5 : 4, 1, level, bat());
+    } else for (let i = 0; i < days; i++) if (chance(s, share)) quickBat(s, p.ratings as BatRatings, form, chance(s, 0.35) ? 5 : 4, 1, env, bat(), w);
     if (chance(s, 0.011)) hurt(p);
   }
 }

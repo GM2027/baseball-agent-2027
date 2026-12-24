@@ -3,6 +3,7 @@
  * 포스팅: 원소속 구단이 보류권을 갖고, 임의해지 1년 뒤 복귀를 신청한다. FA·방출: 모든 구단과 협상한다.
  * 해외 직행: 해외 계약이 끝난 날부터 2년 동안 국내 계약 금지, 그 뒤 신인 드래프트, 계약금 없이 최저 연봉. 미지명: 유예 없이 드래프트.
  */
+import { ENV, envOps } from './data/env';
 import type { FaGrade, GameState, OsTrip, Player, TripKind } from './types';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
@@ -123,7 +124,7 @@ export function homeLine(s: GameState, p: Player): string {
 export function homeParts(s: GameState, p: Player): { name: string; v: number; text: string }[] {
   const c = [...p.career].reverse().find((x) => x.overseas), out: { name: string; v: number; text: string }[] = [];
   const bat = c?.osBat && c.osBat.pa >= 150 ? c.osBat : undefined, pit = c?.osPit && c.osPit.outs >= 90 ? c.osPit : undefined, L = leagueOf(c?.overseas);
-  if (bat || pit) { const q = bat ? clamp((ops(bat) - 0.69) * 60, -5, 10) : clamp((4.5 - era(pit!)) * 4, -5, 10); out.push({ name: '해외 1군 성적', v: Math.round(q + 2), text: `${L?.name ?? '해외'} ${bat ? `OPS ${ops(bat).toFixed(3)}` : `ERA ${era(pit!).toFixed(2)}`}` }); }
+  if (bat || pit) { const q = bat ? clamp((ops(bat) - envOps(ENV[L?.id ?? 'KBO']) + 0.03) * 60, -5, 10) : clamp((ENV[L?.id ?? 'KBO'].era + 0.3 - era(pit!)) * 4, -5, 10); out.push({ name: '해외 1군 성적', v: Math.round(q + 2), text: `${L?.name ?? '해외'} ${bat ? `OPS ${ops(bat).toFixed(3)}` : `ERA ${era(pit!).toFixed(2)}`}` }); }
   else { const b = c?.minorBat, t = c?.minorPit, q = b && b.pa >= 100 ? clamp((ops(b) - 0.72) * 30, -4, 5) : t && t.outs >= 60 ? clamp((4.3 - era(t)) * 2, -4, 5) : -2; out.push({ name: c?.minorBat || c?.minorPit || p.minor?.at ? '해외 하부리그 성적' : '해외 성적', v: Math.round(q), text: b && b.pa >= 100 ? `OPS ${ops(b).toFixed(3)}` : t && t.outs >= 60 ? `ERA ${era(t).toFixed(2)}` : '출전 기록이 적음' }); }
   const days = p.injuries.filter((x) => x.from >= addDays(s.date, -730)).reduce((n, x) => n + x.days, 0);
   out.push({ name: '부상 이력', v: -Math.round(clamp(days / 25, 0, 10)), text: days ? `최근 2년 ${days}일 이탈` : '최근 2년 큰 부상 없음' }, { name: '시장 가치와 이름값', v: Math.round(clamp((p.fame - 30) / 10, -1, 6)), text: `인지도 ${p.fame}` });

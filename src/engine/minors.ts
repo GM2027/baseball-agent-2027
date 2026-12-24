@@ -10,6 +10,7 @@ import { abroadShut, canRegister, scouting } from './interest';
 import { isNative } from './foreign';
 import { recordCallUp } from './legacy';
 import { era, ops } from './stats';
+import { ENV, envOps } from './data/env';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, hash01, isPitcher, josa, nextId, pick, range, tidy, won } from './util';
 import { marketSalary } from './value';
 
@@ -50,7 +51,8 @@ export function farmOffer(s: GameState, p: Player, clubId: string): ClubOffer | 
 /** 올해 성적이 평가를 올리거나 내리는 폭. 표본이 적으면 0 */
 function run(p: Player): number {
   const b = p.minor?.at ? p.minorBat : p.osBat, l = p.minor?.at ? p.minorPit : p.osPit;
-  return isPitcher(p) ? (l && l.outs >= 45 ? clamp((4.4 - era(l)) * 1.4, -4, 4) : 0) : b && b.pa >= 60 ? clamp((ops(b) - 0.73) * 22, -4, 4) : 0;
+  const e = ENV[p.minor?.at ?? leagueOf(p.overseas)?.id ?? 'KBO'];
+  return isPitcher(p) ? (l && l.outs >= 45 ? clamp((e.era - era(l)) * 1.4, -4, 4) : 0) : b && b.pa >= 60 ? clamp((ops(b) - envOps(e)) * 22, -4, 4) : 0;
 }
 const log = (s: GameState, p: Player, t: string) => { const m = p.minor!; m.log = [{ d: s.date, t }, ...(m.log ?? [])].slice(0, 12); };
 function tell(s: GameState, p: Player, title: string, body: string, big = false) {
@@ -125,7 +127,7 @@ export function farmPrize(p: Player): string | null {
   const at = p.minor?.at, b = p.minorBat, l = p.minorPit;
   if (!at) return null;
   const part = at === 'RK' ? 0.4 : 1; // 루키 리그는 경기 수가 적다
-  return (isPitcher(p) ? !!l && (p.pos === 'SP' ? l.outs >= 300 * part && era(l) <= 2.7 : l.g >= 40 * part && era(l) <= 2) : !!b && b.pa >= 300 * part && ops(b) >= 0.93) ? `${farmTitle(at)} 우수선수` : null;
+  return (isPitcher(p) ? !!l && (p.pos === 'SP' ? l.outs >= 300 * part && era(l) <= ENV[at].era - 1.7 : l.g >= 40 * part && era(l) <= ENV[at].era - 2.4) : !!b && b.pa >= 300 * part && ops(b) >= envOps(ENV[at]) + 0.19) ? `${farmTitle(at)} 우수선수` : null;
 }
 /** 화면에 쓰는 지금 신분 */
 export function farmStatus(p: Player): string {

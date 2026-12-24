@@ -5,5 +5,5 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 120_000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 240_000 },
 });

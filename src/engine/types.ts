@@ -36,10 +36,13 @@ export type Ratings = BatRatings | PitRatings;
 export interface BatLine {
   g: number; pa: number; ab: number; h: number; d: number; t: number; hr: number;
   rbi: number; r: number; bb: number; so: number; sb: number; cs: number;
+  /** 몸에 맞는 공 (v1.46부터) */
+  hbp?: number;
 }
 export interface PitLine {
   g: number; gs: number; outs: number; w: number; l: number; sv: number; hld: number;
   h: number; hr: number; r: number; er: number; bb: number; so: number; bf: number;
+  hbp?: number;
 }
 
 export interface SeasonRecord {
@@ -349,6 +352,8 @@ export interface Player {
 
   injury: Injury | null;
   injuries: InjuryRecord[];
+  /** 마지막 등판일과 그때 어깨에 쌓인 피로(공 개수) */
+  arm?: { d: string; v: number };
   lastPitch?: string;
   /** 경기력 기복 -5~5 */
   form: number;

@@ -4,6 +4,7 @@ import { RULES } from './data/teams';
 import { ageOf, clamp, hash01, isPitcher, tidy } from './util';
 import { era, latestLine, ops, whip } from './stats';
 import { leagueOf } from './data/overseas';
+import { ENV, envAvg } from './data/env';
 
 const PREMIUM: Position[] = ['C', 'SS', '2B', 'CF'];
 export function calcOvr(pos: Position, r: Ratings): number {
@@ -21,15 +22,18 @@ export function calcOvr(pos: Position, r: Ratings): number {
 
 /** 성적을 OVR 척도로 환산. 표본이 부족하면 null */
 export const perfOvr = (p: Player) => lineOvr(p, latestLine(p));
-function lineOvr(p: Player, { bat, pit }: { bat?: BatLine; pit?: PitLine }): { v: number; w: number } | null {
+/** 해외 리그의 성적은 그 리그의 평균과 견준다 */
+const AVGS = new Map(Object.entries(ENV).map(([k, x]) => [k, envAvg(x)]));
+const avgAt = (at?: string): LgAvg => AVGS.get((at && leagueOf(at)?.id) || 'KBO')!;
+export function lineOvr(p: Player, { bat, pit, at }: { bat?: BatLine; pit?: PitLine; at?: string }): { v: number; w: number } | null {
   if (isPitcher(p)) {
     if (!pit || pit.outs < 45) return null;
-    const base = p.pos === 'RP' ? 4.1 : 4.4;
-    return { v: 67 + (base - clamp(era(pit), 1, 9)) * 7 + Math.min(6, pit.sv / 6), w: clamp(pit.outs / (p.pos === 'SP' ? 420 : 170), 0, 1) };
+    const base = avgAt(at).era - (p.pos === 'RP' ? 0.5 : 0.2);
+    return { v: 72 + (base - clamp(era(pit), 1, 9)) * 8 + Math.min(6, pit.sv / 6), w: clamp(pit.outs / (p.pos === 'SP' ? 420 : 170), 0, 1) };
   }
   if (!bat || bat.pa < 80) return null;
   const posAdj = PREMIUM.includes(p.pos) ? 3 : 0;
-  return { v: 67 + (ops(bat) - 0.75) * 85 + posAdj, w: clamp(bat.pa / 480, 0, 1) };
+  return { v: 67 + (ops(bat) - avgAt(at).ops) * 85 + posAdj, w: clamp(bat.pa / 480, 0, 1) };
 }
 
 /** 시장이 평가하는 실력: 능력치 + 성적 */
@@ -42,7 +46,7 @@ export function valueOvr(p: Player): number {
 
 /** 최근 세 시즌의 성적. 가까운 시즌과 많이 뛴 시즌을 크게 보므로 한 시즌 반짝 활약에 크게 흔들리지 않는다 */
 export function recentPerf(p: Player): { v: number; w: number; share: number } | null {
-  const list = [...(p.bat || p.pit || p.osBat || p.osPit ? [{ bat: p.bat ?? p.osBat, pit: p.pit ?? p.osPit }] : []), ...p.career.slice(-3).reverse().map((c) => ({ bat: c.bat ?? c.osBat, pit: c.pit ?? c.osPit }))].slice(0, 3);
+  const list = [...(p.bat || p.pit || p.osBat || p.osPit ? [{ bat: p.bat ?? p.osBat, pit: p.pit ?? p.osPit, ...(p.bat || p.pit ? {} : { at: p.overseas }) }] : []), ...p.career.slice(-3).reverse().map((c) => ({ bat: c.bat ?? c.osBat, pit: c.pit ?? c.osPit, ...(c.bat || c.pit ? {} : { at: c.overseas }) }))].slice(0, 3);
   let v = 0, w = 0, share = 0;
   list.forEach((l, i) => { const r = lineOvr(p, l); if (r) { const k = [1, 0.6, 0.35][i] * r.w; v += r.v * k; w += k; share = Math.max(share, r.w); } });
   return w ? { v: v / w, w: Math.min(1, w / 1.35), share } : null;
@@ -57,7 +61,7 @@ type Clock = { year: number; demand?: Record<string, number>; pay?: PayBook };
 
 /* ---------- 시장이 보는 성적: 리그 평균과 견주고 포지션마다 다른 항목을 본다 ---------- */
 /** 게임을 시작할 때의 리그 평균 */
-export const LG0: LgAvg = { ops: 0.74, era: 4.8, whip: 1.53, k9: 7.35 };
+export const LG0: LgAvg = { ops: 0.75, era: 4.66, whip: 1.46, k9: 7.8 };
 export const lgOf = (s: Clock, y: number): LgAvg => s.pay?.lg[y] ?? LG0;
 export interface Line { y: number; bat?: BatLine; pit?: PitLine; /** 해외 1군 기록이면 그 구단 */ at?: string }
 /** 최근 세 시즌의 1군 기록. 오래된 시즌은 보지 않는다 */
@@ -72,7 +76,8 @@ const abroadLift = (l: Line) => { const L = leagueOf(l.at); return L ? clamp((L.
 const GLOVE: Partial<Record<Position, number>> = { C: 0.16, SS: 0.13, CF: 0.12, '2B': 0.08, '3B': 0.06, RF: 0.04, LF: 0.03, '1B': 0.02 };
 export const isCloser = (l?: PitLine) => !!l && l.sv >= 10;
 /** 한 시즌을 OVR 척도로 환산한다. 표본이 부족하면 null, w는 출전 비중 */
-export function gradeLine(p: Player, l: Line, g: LgAvg): { v: number; w: number } | null {
+export function gradeLine(p: Player, l: Line, home: LgAvg): { v: number; w: number } | null {
+  const g = l.at ? avgAt(l.at) : home;
   const lift = abroadLift(l);
   if (isPitcher(p)) {
     const x = l.pit; if (!x || x.outs < 45) return null;
@@ -101,7 +106,7 @@ export function warOf(p: Player, l: Line, g: LgAvg): number | null {
   if (isPitcher(p)) { const x = l.pit; if (!x || !x.outs) return null; const rp = p.pos === 'RP'; return ((g.era * (rp ? 1.1 : 1.24) - era(x)) * x.outs) / 27 / 9.5 * (isCloser(x) ? 1.5 : rp ? 1.2 : 1); }
   const x = l.bat; if (!x || !x.pa) return null;
   const glove = ((p.ratings as BatRatings).defense - 60) * (GLOVE[p.pos] ?? 0) * 3;
-  return ((ops(x) - g.ops) * x.pa * 0.33 + ((20 + (RUN[p.pos] ?? 0) + glove) * x.pa) / 600) / 10;
+  return ((ops(x) - g.ops) * x.pa * 0.33 + ((20 + (RUN[p.pos] ?? 0) + glove) * x.pa) / 600 + x.sb * 0.2 - x.cs * 0.42) / 10;
 }
 /** 주 포지션 말고 맡을 수 있는 자리. 수비 능력치와 주력으로 정한다 */
 export function flexOf(p: Player): Position[] {

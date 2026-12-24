@@ -21,8 +21,8 @@ const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status =
 const freed = (s: GameState, ok: (p: Player) => boolean) => { const p = own(s, pros(s).find(ok)!); toFree(s, p); return p; };
 
 test('신생 단계에서는 유망주만, 성장하면 프로와 무소속까지 영입하고 해외 선수는 영입하지 않는다', () => {
-  const s = make(), by = (st: Player['status']) => Object.values(s.players).filter((p) => p.status === st && p.agencyId !== 'me' && !p.agencyId && (p.nationality === '대한민국' || st === '해외'));
-  const [kid, pro, free, abroad] = [by('아마추어')[0], by('프로').find((p) => p.squad === '1군')!, by('무소속').find((p) => !p.indie)!, by('해외')[0]];
+  const s = make(20), by = (st: Player['status']) => Object.values(s.players).filter((p) => p.status === st && p.agencyId !== 'me' && !p.agencyId && (p.nationality === '대한민국' || st === '해외'));
+  const [kid, pro, free, abroad] = [by('아마추어')[0], by('프로').find((p) => p.squad === '1군')!, by('무소속').find((p) => !p.indie) ?? { ...by('프로').at(-1)!, id: 'zfree', status: '무소속' as const, teamId: null, contract: null, nextContract: null }, by('해외')[0]];
   const open = () => [kid, pro, free, abroad].map((p) => !recruitBlock(s, p));
   expect(open()).toEqual([true, false, false, false]);
   const ap = s.agency.ap; expect(propose(s, pro.id, 5, 2).ok).toBe(false); expect(s.agency.ap).toBe(ap); expect(pro.agencyId).toBeNull();

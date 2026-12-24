@@ -8,7 +8,8 @@ import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, hash
 import { emptyBat, emptyPit } from './stats';
 import { calcOvr, perfOvr } from './value';
 import { endFutures, playFutures } from './futures';
-import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
+import { at, canPlay, groupOf, leagueMid, playGame, quickBat, quickPit, rollInjury, swingOf, usage } from './sim';
+import { ENV } from './data/env';
 
 /* ---------- 정규시즌 일정: 팀당 144경기, 상대별 16경기 ---------- */
 /** 경기 수는 27경기 단위로 바꿀 수 있다. 상대마다 같은 수로 만난다 */
@@ -104,6 +105,8 @@ export function recover(s: GameState) {
       if (p.yr) p.yr.v += p.ovr - was;
     }
     p.injury = null;
+    // 오래 쉬고 돌아오면 감각을 되찾는 데 몇 주가 걸린다
+    if ((p.injuries[0]?.days ?? 0) >= 30) p.form = Math.min(p.form, -3);
     if (care === 'rush' && chance(s, 0.25)) {
       const days = Math.round(range(s, 20, 45)), name = `${p.injuries[0].name.replace(/ 재발$/, '')} 재발`;
       p.injury = { name, until: addDays(s.date, days) }; p.injuries.unshift({ name, from: s.date, days, care: 'rest' });
@@ -122,9 +125,9 @@ export function playDay(s: GameState) {
   if (open) for (const p of Object.values(s.players)) if (p.status === '프로' && p.squad === '1군') p.regDays++;
   if (today.length) {
     const pros = Object.values(s.players).filter((p) => p.status === '프로');
-    const hurt = new Set<string>();
+    const hurt = new Set<string>(), mid = leagueMid(s, pros);
     for (const g of today) {
-      const r = playGame(s, g, pros, 'cur');
+      const r = playGame(s, g, pros, 'cur', mid);
       for (const p of r.injured) { injure(s, p); if (p.teamId) hurt.add(p.teamId); }
       const h = s.teams[g.h], a = s.teams[g.a];
       h.rs += r.hs; h.ra += r.as; a.rs += r.as; a.ra += r.hs;
@@ -145,14 +148,16 @@ function decide(s: GameState, p: Player, l: PitLine, er: number) {
   if (p.pos === 'SP') { const win = er <= 1 ? 0.5 : er <= 3 ? 0.32 : 0.08, loss = er <= 1 ? 0.12 : er <= 3 ? 0.32 : 0.65; if (x < win) l.w++; else if (x < win + loss) l.l++; }
   else if (!er) { if (x < 0.14) l.sv++; else if (x < 0.4) l.hld++; else if (x < 0.46) l.w++; } else if (x < 0.22) l.l++;
 }
+/** 퓨처스리그의 환경과 상대 수준 */
+const FUT = at(ENV.FUT, 52);
 function minorDay(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.squad !== '2군' || !canPlay(s, p)) continue;
     if (p.pos === 'SP') {
-      if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, 15, 1, 1, 50, l); decide(s, p, l, l.er - er); p.lastPitch = s.date; }
+      if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, p.form, 15, 1, 1, FUT, l, swingOf(p, s.year)); decide(s, p, l, l.er - er); p.lastPitch = s.date; }
     } else if (p.pos === 'RP') {
-      if (chance(s, 0.28)) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, 3, 1, 0, 50, l); decide(s, p, l, l.er - er); }
-    } else if (chance(s, 0.55)) quickBat(s, p.ratings as BatRatings, p.form, 4, 1, 50, (p.minorBat ??= emptyBat()));
+      if (chance(s, 0.28)) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, p.form, 3, 1, 0, FUT, l, swingOf(p, s.year)); decide(s, p, l, l.er - er); }
+    } else if (chance(s, 0.55)) quickBat(s, p.ratings as BatRatings, p.form, 4, 1, FUT, (p.minorBat ??= emptyBat()), swingOf(p, s.year));
   }
 }
 
@@ -175,7 +180,7 @@ function yearlyRange(s: GameState, p: Player, r: Record<string, number>, age: nu
     for (let i = 0; i < 6; i++) {
       const gap = to - calcOvr(p.pos, p.ratings);
       if (up ? gap <= 0.005 : gap >= -0.005) return;
-      for (const k of Object.keys(r)) r[k] = Math.round(clamp(r[k] + gap, 20, 99) * 100) / 100;
+      for (const k of Object.keys(r)) if (k !== 'speed') r[k] = Math.round(clamp(r[k] + gap, 20, 99) * 100) / 100;
     }
   };
   move(p.yr.v + GROW_MAX, false);
@@ -202,7 +207,8 @@ export function monthlyGrowth(s: GameState) {
     const r = p.ratings as unknown as Record<string, number>;
     for (const k of Object.keys(r)) {
       const phys = k === 'speed' || k === 'velocity' || k === 'stamina';
-      const d = delta * (delta < 0 ? (phys ? 1.5 : 0.85) : 1);
+      // 주력은 타고난 것이라 훈련으로 거의 늘지 않는다. 그만큼 다른 능력이 더 자라 OVR의 성장 폭은 같다
+      const d = delta * (delta < 0 ? (phys ? 1.5 : 0.85) : k === 'speed' ? 0.15 : 'speed' in r ? 1.08 : 1);
       r[k] = Math.round(clamp(r[k] + d + gauss(s, 0, 0.12), 20, 99) * 100) / 100;
     }
     yearlyRange(s, p, r, age, month);

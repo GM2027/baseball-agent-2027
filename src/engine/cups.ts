@@ -6,14 +6,15 @@
 import type { BatLine, BatRatings, Cup, CupGame, GameState, PitLine, PitRatings, Player } from './types';
 import { addDays, addNews, clamp, gauss, isPitcher, josa, nextId, chance, shuffle } from './util';
 import { emptyBat, emptyPit, era, ip, lineText, ops } from './stats';
-import { quickBat, quickPit } from './sim';
+import { at, quickBat, quickPit } from './sim';
+import { ENV } from './data/env';
 import { recruitBlock } from './recruiting';
 import { addFind } from './gems';
 
 export const CUPS: { id: string; name: string; at: string }[] = [{ id: 'spring', name: '청람기', at: '05-06' }, { id: 'summer', name: '백호기', at: '07-04' }, { id: 'last', name: '태양배', at: '08-08' }];
 export const ROUND = ['16강', '8강', '4강', '결승'];
 /** 라운드 사이의 날 수 */
-const GAP = 3, LEVEL = 41;
+const GAP = 3, LEVEL = at(ENV.YTH, 41);
 type Line = { bat?: BatLine; pit?: PitLine };
 const plus = (a: object, b: object) => { const x = a as Record<string, number>; for (const [k, v] of Object.entries(b)) x[k] = (x[k] ?? 0) + (v as number); };
 
@@ -39,7 +40,7 @@ function appear(s: GameState, school: string): Day[] {
   return list.filter((p) => p.pos !== 'SP' || sp.indexOf(p) < 2).map((p) => {
     if (isPitcher(p)) {
       const pit = emptyPit(), ace = p === sp[0];
-      quickPit(s, p.ratings as PitRatings, ace ? 18 : p.pos === 'SP' ? 9 : 5, 1, ace ? 1 : 0, LEVEL, pit);
+      quickPit(s, p.ratings as PitRatings, 0, ace ? 18 : p.pos === 'SP' ? 9 : 5, 1, ace ? 1 : 0, LEVEL, pit);
       return { p, l: { pit }, v: pit.outs / 3 - pit.er * 1.7 + pit.so * 0.45 };
     }
     const bat = emptyBat();

@@ -51,6 +51,7 @@ test('등급은 최근 3년 평균 연봉, 재자격, 나이로 매긴다', () =
 test('영입 한도와 등급 보상이 계약에 적용되고, 규정에 어긋나는 계약은 막힌다', () => {
   expect([1, 10, 11, 20, 21, 30, 31].map(faQuota)).toEqual([1, 1, 2, 2, 3, 3, 4]);
   const s = make(6); s.date = `${s.year}-11-08`; const p = mine(s, ready(s, best(s))); listFa(s); s.inbox = []; faEntry(s, p.id)!.st = '신청'; s.date = `${s.year}-11-10`; approveFa(s); s.date = `${s.year}-11-12`; s.fa!.told = true;
+  p.hadFa = false; delete p.faN;
   const from = p.fa!.from, to = TEAMS.find((t) => t.id !== from)!.id, f = s.fa!; f.n = 8; p.fa!.grade = 'A'; expect(faLimit(s)).toBe(1);
   expect(compOf(s, p, to)).toBe('A'); expect(compOf(s, p, from)).toBeNull();
   const spare: FaEntry = { ...f.list[0], pid: 'x', from, deal: { t: to, y: 1, bonus: 0, salary: 1, inc: 0, total: 1, d: s.date }, st: '계약' }; f.list.push(spare);

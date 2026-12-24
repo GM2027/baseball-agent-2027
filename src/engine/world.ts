@@ -11,7 +11,7 @@ import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from 
 import { batScore, emptyBat, emptyPit, era, avg, lineText, pitScore } from './stats';
 import { makeRatings } from './playerGen';
 import { calcOvr } from './value';
-import { quickBat, quickPit } from './sim';
+import { abroadAt, quickBat, quickPit } from './sim';
 import { addAward, emptyFeats } from './feats';
 
 export const japaneseName = (s: { rng: number }) => `${pick(s, JP_LAST)} ${pick(s, JP_FIRST)}`;
@@ -55,10 +55,10 @@ function season(w: World, extra: Row[], year: number) {
     let bat: BatLine | undefined, pit: PitLine | undefined;
     if (isPitcher(x)) {
       const sp = x.pos === 'SP', g = Math.round((sp ? 29 : 60) * load);
-      pit = emptyPit(); quickPit(w, x.ratings as PitRatings, Math.round(g * (sp ? 16.8 : 3)), g, sp ? g : 0, L.level - 4 - form, pit);
+      pit = emptyPit(); quickPit(w, x.ratings as PitRatings, form, Math.round(g * (sp ? 16.8 : 3)), g, sp ? g : 0, abroadAt(L), pit);
       const dec = Math.round(g * (sp ? 0.68 : 0.11)); pit.w = Math.round(dec * q); pit.l = dec - pit.w;
       if (!sp) { if (x.ovr >= L.level + 5) pit.sv = Math.round(g * 0.45); else pit.hld = Math.round(g * 0.25); }
-    } else { bat = emptyBat(); const g = Math.round(150 * load); quickBat(w, x.ratings as BatRatings, form, Math.round(g * 4.1), g, L.level, bat); }
+    } else { bat = emptyBat(); const g = Math.round(150 * load); quickBat(w, x.ratings as BatRatings, form, Math.round(g * 4.1), g, abroadAt(L), bat); }
     x.pts = Math.round((bat ? batScore(bat) : 0) + (pit ? pitScore(pit) : 0));
     x.last = `${year}년 ${lineText(bat, pit)}`;
     const a = w.agencies.find((v) => v.id === x.agencyId)!;

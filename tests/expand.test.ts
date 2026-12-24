@@ -104,7 +104,7 @@ test('새 업무를 모두 쓰며 두 해를 진행해도 장부와 소속이 �
 });
 
 test('육성선수 입단 기록은 정식 선수가 된 뒤에도 남고, 지명 선수에게는 붙지 않는다', () => {
-  const s = make(9), p = Object.values(s.players).find((x) => x.status === '프로' && x.draft && x.contract)!;
+  const s = make(9), p = Object.values(s.players).find((x) => x.status === '프로' && x.draft && x.contract && x.contract.endYear >= s.year)!;
   expect(devOf(s, p)).toBeNull();
   const team = p.teamId!; take(s, p); delete p.draft; p.contract!.trainee = true; p.contract!.signedOn = '2026-10-02'; expect(devOf(s, p)).toEqual({ year: 2026, teamId: team });
   resolveConvert(s, p, { amount: 3300 } as never, 'accept'); expect(p.contract!.trainee).toBeUndefined(); expect(devOf(s, p)).toEqual({ year: 2026, teamId: team });

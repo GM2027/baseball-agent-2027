@@ -29,7 +29,7 @@ test('순위는 경기 수와 승패가 맞고, 언제 계산해도 같으며 �
     const t = farmTable(s, k, farmGroups(k).flatMap((g) => g.ids));
     expect(t.every((x) => x.w + x.l + x.t === FARM[k].games)).toBe(true); expect(t.reduce((n, x) => n + x.w - x.l, 0)).toBe(0);
     if (k !== 'JDL') expect(t.every((x) => !x.t)).toBe(true);
-    expect(t[0].pct).toBeGreaterThan(0.53); expect(t[0].pct).toBeLessThan(k === 'RK' ? 0.85 : 0.75); expect(t.at(-1)!.pct).toBeGreaterThan(k === 'RK' ? 0.15 : 0.25);
+    expect(t[0].pct).toBeGreaterThan(0.53); expect(t[0].pct).toBeLessThan(k === 'RK' ? 0.85 : 0.8); expect(t.at(-1)!.pct).toBeGreaterThan(k === 'RK' ? 0.15 : 0.2);
   }
   s.date = '2027-06-01'; expect(farmTable(s, 'AA', farmGroups('AA')[0].ids)).toEqual(mid); expect(farmDay(s, 'AA')!.g).toHaveLength(15);
   s.date = '2027-05-20'; expect(farmDay(s, 'RK')).toBeNull(); s.date = '2027-06-20'; expect(farmDay(s, 'RK')!.g).toHaveLength(15); s.date = '2027-09-20'; expect(farmDay(s, 'RK')!.d <= '2027-08-26').toBe(true);

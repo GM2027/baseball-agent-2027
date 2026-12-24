@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { OFFICES } from '../engine/data/config';
 import { GRADES } from '../engine/legacy';
 import { clients } from '../engine/util';
-import { openWorks } from '../engine/work';
+import { freshCount } from './Desk';
 import { AgencyLogo } from './Brand';
 import { ICON } from './Mobile';
 import { goTab, openEditor, requestExit, useGame, useTab, type View } from './store';
@@ -61,7 +61,7 @@ export function Sidebar({ view, badge }: { view: View; badge: (v: View) => numbe
   const g = useGame(), home = useTab('home'), news = useTab('news');
   const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
   const item = (r: Row) => {
-    const n = r.tab === 'work' ? openWorks(g).filter((w) => w.st === '신규 의뢰').length : !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
+    const n = r.tab === 'work' ? freshCount(g) : !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
     return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{clients(g).length}/{OFFICES[g.agency.office].clients}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
   };
   return (

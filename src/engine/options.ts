@@ -14,6 +14,7 @@ import { marketSalary, targetSalary } from './value';
 import { feeOf, post } from './finance';
 import { declareFa } from './offseason';
 import type { Terms } from './negotiation';
+import { incCase, optCase } from './cases';
 import type { Result } from './recruiting';
 
 export type Extra = '연장' | '선수' | '구단' | '상호';
@@ -67,11 +68,14 @@ export const PLAY_RULE = (pos: string, abroad = false) => (pos === 'SP' ? '120�
 export const PERF_RULE = (pos: string) => (pos === 'SP' ? '120이닝과 평균자책점 3.50 이하' : pos === 'RP' ? '45경기와 평균자책점 3.20 이하' : '400타석과 OPS .850 이상');
 export const playMet = (p: Pick<Player, 'pos'>, bat?: BatLine, pit?: PitLine, abroad = false) => (bat ? bat.pa >= (abroad ? 400 : 446) : pit ? (p.pos === 'SP' ? pit.outs >= 360 : pit.g >= (abroad ? 45 : 50)) : false);
 export const perfMet = (p: Pick<Player, 'pos'>, bat?: BatLine, pit?: PitLine) => (bat ? bat.pa >= 400 && ops(bat) >= 0.85 : pit ? (p.pos === 'SP' ? pit.outs >= 360 && era(pit) <= 3.5 : pit.g >= 45 && era(pit) <= 3.2) : false);
+/** 출장 기준을 얼마나 채웠는지. 1 이상이면 달성 */
+export const playNear = (p: Pick<Player, 'pos'>, bat?: BatLine, pit?: PitLine, abroad = false) => (bat ? bat.pa / (abroad ? 400 : 446) : pit ? (p.pos === 'SP' ? pit.outs / 360 : pit.g / (abroad ? 45 : 50)) : 0);
 /** 시즌 결산 때 한 번. 달성한 금액만 지급하고, 장부 키가 같아 두 번 정산되지 않는다 */
 export function payIncentives(s: GameState, p: Player, bat?: BatLine, pit?: PitLine, abroad = false) {
   const c = p.contract;
   if (p.agencyId !== 'me' || !p.agent || !c || c.startYear > s.year || c.endYear < s.year) return;
   for (const [key, name, v, ok] of [['inc', '출장', c.incentive, playMet(p, bat, pit, abroad)], ['perf', '성적', c.perf ?? 0, perfMet(p, bat, pit)]] as const) {
+    if (v && !ok && key === 'inc') incCase(s, p, playNear(p, bat, pit, abroad), v, PLAY_RULE(p.pos, abroad));
     if (!v || !ok) continue;
     const id = `${key}:${p.id}:${s.year}`;
     if (s.ledger.some((l) => l.key === id)) continue;
@@ -107,7 +111,7 @@ export function optionDay(s: GameState) {
     const rec = [...p.career].reverse().find((x) => x.year === s.year), kind = c.opt;
     if (kind === '연장') {
       if (playMet(p, rec?.bat ?? rec?.osBat, rec?.pit ?? rec?.osPit, p.status === '해외')) extend(s, p, '출장 조건을 채워 계약이 1년 늘었다.');
-      else delete c.opt;
+      else { if (mine) optCase(s, p, playNear(p, rec?.bat ?? rec?.osBat, rec?.pit ?? rec?.osPit, p.status === '해외'), PLAY_RULE(p.pos, p.status === '해외')); delete c.opt; }
     } else if (kind === '구단' || kind === '상호') {
       if (!wantBack(s, p, c)) { delete c.opt; if (mine) addNews(s, '계약', `${teamName(c.teamId)}, ${p.name}의 옵션 포기`, '계약이 올해로 끝난다.', { playerId: p.id }); }
       else if (kind === '구단') extend(s, p, '구단이 옵션을 행사했다.');

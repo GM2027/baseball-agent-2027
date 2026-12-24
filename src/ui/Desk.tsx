@@ -1,11 +1,16 @@
-/** 업무 센터: 선수가 맡긴 업무와 진행 중인 협상을 한곳에서 보고, 구단과의 관계를 관리한다 */
+/** 업무 센터: 선수가 맡긴 업무, 진행 중인 협상, 언론 대응, 계약 분쟁을 한곳에서 보고, 구단과의 관계를 관리한다 */
 import { useState, type ReactNode } from 'react';
-import type { GameState, Negotiation, Player, Work } from '../engine/types';
+import type { Dispute, GameState, Negotiation, Player, Press, Work } from '../engine/types';
 import { TEAMS, teamName } from '../engine/data/teams';
 import { leagueOf } from '../engine/data/overseas';
 import { gmOf, memoryText } from '../engine/gm';
 import { clubLevel, clubRel, deskOf, DESK_CLUBS, meetBlock, meetClub, meetOdds, staffOf, TAGS, type Tag } from '../engine/desk';
 import { actWork, defOf, dueSoon, HI, openWorks, workActs, workOdds } from '../engine/work';
+import { CASES, openCases } from '../engine/cases';
+import { mediaName, mediaOf, openPress } from '../engine/press';
+import { arbOpen } from '../engine/arb';
+import { CaseDetail } from './Cases';
+import { PressDetail } from './Press';
 import { diffDays, fmtDate, fmtShort, won } from '../engine/util';
 import { Empty, Panel, PLink, Team } from './parts';
 import { Portrait } from './Portrait';
@@ -16,22 +21,24 @@ export const Tags = ({ list }: { list: Tag[] }) => <>{list.map((t) => <span key=
 const tone = (v: number) => (v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub');
 
 /* ---------- 업무 센터 ---------- */
-type Kind = 'all' | 'new' | 'wip' | 'wait' | 'nego' | 'due' | 'done';
+type Kind = 'all' | 'new' | 'wip' | 'wait' | 'nego' | 'press' | 'case' | 'due' | 'done';
 type Sort = 'hi' | 'due' | 'who' | 'st';
-const KINDS: [Kind, string][] = [['all', '전체'], ['new', '신규 의뢰'], ['wip', '진행 중'], ['wait', '답변 대기'], ['nego', '계약 협상'], ['due', '기한 임박'], ['done', '완료']];
-interface Row { id: string; who: Player; title: string; st: string; due: string | null; hi: number; note: string; w?: Work; n?: Negotiation }
+const KINDS: [Kind, string][] = [['all', '전체'], ['new', '신규 의뢰'], ['wip', '진행 중'], ['wait', '답변 대기'], ['nego', '계약 협상'], ['press', '언론 대응'], ['case', '계약 분쟁'], ['due', '기한 임박'], ['done', '완료']];
+interface Row { id: string; who: Player; title: string; st: string; due: string | null; hi: number; note: string; end?: string; w?: Work; n?: Negotiation; c?: Dispute; y?: Press }
 function rowsOf(g: GameState): Row[] {
-  const w = (g.works ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, who: g.players[x.pid], title: defOf(x).title, st: x.st, due: x.end ? null : x.due, hi: x.hi, note: x.end ? x.res ?? '' : defOf(x).want, w: x }));
-  const n = g.negotiations.filter((x) => x.status === '진행' && g.players[x.playerId]).map((x): Row => ({ id: x.id, who: g.players[x.playerId], title: `${x.kind} 계약 협상`, st: x.talk?.hold ? '답변 대기' : '협의 중', due: x.deadline, hi: 3, note: x.offers.length ? `제안 ${x.offers.length}건` : '제안을 기다리는 중', n: x }));
-  return [...w, ...n];
+  const w = (g.works ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, who: g.players[x.pid], title: defOf(x).title, st: x.st, due: x.end ? null : x.due, hi: x.hi, note: x.end ? x.res ?? '' : defOf(x).want, end: x.end, w: x }));
+  const n = g.negotiations.filter((x) => x.status === '진행' && g.players[x.playerId]).map((x): Row => ({ id: x.id, who: g.players[x.playerId], title: `${x.kind} 계약 협상`, st: x.talk?.hold || arbOpen(x) ? '답변 대기' : '협의 중', due: x.deadline, hi: 3, note: arbOpen(x) ? '연봉 조정 진행 중' : x.offers.length ? `제안 ${x.offers.length}건` : '제안을 기다리는 중', n: x }));
+  const c = (g.cases ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, who: g.players[x.pid], title: CASES[x.k].name, st: x.end ? x.res! : x.st, due: x.end || x.st === '결정 도착' ? null : x.due, hi: 3, note: x.end ? x.out ?? '' : `상대 ${x.who}`, end: x.end, c: x }));
+  const y = (g.press ?? []).filter((x) => g.players[x.pid]).map((x): Row => ({ id: x.id, who: g.players[x.pid], title: x.t, st: x.end ? '완료' : x.b, due: x.end ? null : x.due, hi: x.big ? 3 : 2, note: x.end ? x.res ?? '' : '답변을 기다리는 취재', end: x.end, y: x }));
+  return [...w, ...n, ...c, ...y];
 }
 const soon = (g: GameState, r: Row) => (r.w ? dueSoon(g, r.w) : !!r.due && diffDays(g.date, r.due) <= 7);
 const inKind = (g: GameState, r: Row, k: Kind) => {
-  if (k === 'done') return !!r.w?.end;
-  if (r.w?.end) return false;
-  return k === 'all' || (k === 'new' ? r.st === '신규 의뢰' : k === 'wip' ? !!r.w && (r.st === '검토 중' || r.st === '협의 중') : k === 'wait' ? r.st === '답변 대기' : k === 'nego' ? !!r.n : soon(g, r));
+  if (k === 'done') return !!r.end;
+  if (r.end) return false;
+  return k === 'all' || (k === 'new' ? r.st === '신규 의뢰' : k === 'wip' ? !!r.w && (r.st === '검토 중' || r.st === '협의 중') : k === 'wait' ? r.st === '답변 대기' || r.st === '중재 중' : k === 'nego' ? !!r.n : k === 'press' ? !!r.y : k === 'case' ? !!r.c || (!!r.n && arbOpen(r.n)) : soon(g, r));
 };
-const ORDER = ['협의 중', '신규 의뢰', '검토 중', '답변 대기'];
+const ORDER = ['결정 도착', '합의안 도착', '확인 중', '협의 중', '신규 의뢰', '공식 발표', '확인된 사실', '언론의 추측', '검토 중', '답변 대기', '중재 중'];
 const by: Record<Sort, (a: Row, b: Row) => number> = {
   hi: (a, b) => b.hi - a.hi || (a.due ?? '9').localeCompare(b.due ?? '9'), due: (a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'), who: (a, b) => a.who.name.localeCompare(b.who.name, 'ko'), st: (a, b) => ORDER.indexOf(a.st) - ORDER.indexOf(b.st),
 };
@@ -43,19 +50,19 @@ const Hi = ({ v }: { v: number }) => <span className={`tag ${v === 3 ? 'gold' : 
 export function WorkCenter() {
   const g = useGame(), mob = useMobile(), [kind, setKind] = useState<Kind>('all'), [sort, setSort] = useState<Sort>('hi'), [who, setWho] = useState(''), [id, setId] = useState<string | null>(aim);
   const all = rowsOf(g), men = [...new Map(all.map((r) => [r.who.id, r.who.name]))];
-  let list = all.filter((r) => inKind(g, r, kind) && (!who || r.who.id === who)); if (kind !== 'done') list = [...list].sort(by[sort]);
+  let list = all.filter((r) => inKind(g, r, kind) && (!who || r.who.id === who)); list = [...list].sort(kind === 'done' ? (a, b) => (b.end ?? '').localeCompare(a.end ?? '') : by[sort]);
   // 방금 끝낸 업무도 결과를 읽을 수 있게 계속 펼쳐 둔다
   const cur = all.find((r) => r.id === id) ?? (mob ? undefined : list[0]);
   const show = (k: Kind) => { setKind(k); setId(null); };
   return <div className="stack">
-    <Panel title="업무 센터" extra={<span className="sub small">선수의 뜻을 전하고 협의합니다. 출전과 기용은 구단이 정합니다</span>} flush>
+    <Panel title="업무 센터" extra={<span className="sub small">언론 평가 <b>{Math.round(mediaOf(g))}</b> {mediaName(mediaOf(g))}. 출전과 기용은 구단이 정합니다</span>} flush>
       <div className="wk-sum" role="group" aria-label="업무 분류">{KINDS.map(([k, t]) => <button key={k} aria-pressed={kind === k} onClick={() => show(k)}><b className="num">{all.filter((r) => inKind(g, r, k)).length}</b>{t}</button>)}</div>
       <div className="mail" data-open={mob && !!cur}>
         <div className="mlist"><div className="wk-sort"><select aria-label="정렬" value={sort} disabled={kind === 'done'} onChange={(e) => setSort(e.target.value as Sort)}><option value="hi">중요도순</option><option value="due">마감일순</option><option value="who">선수순</option><option value="st">상태순</option></select>
           <select aria-label="선수" value={who} onChange={(e) => { setWho(e.target.value); setId(null); }}><option value="">모든 선수</option>{men.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
-          {list.length ? <ul>{list.map((r) => <li key={r.id}><button className="mrow" aria-current={cur?.id === r.id} data-new={r.st === '신규 의뢰'} onClick={() => setId(r.id)}><Portrait p={r.who} size={38} /><span className="mtxt"><small><b>{r.who.name}</b><i className={!r.w?.end && soon(g, r) ? 'bad' : ''}>{r.w?.end ? fmtShort(r.w.end) : r.due ? `${fmtShort(r.due)}까지` : ''}</i></small><span>{r.title}</span><em>{r.st}, {r.note}</em></span><Hi v={r.hi} /></button></li>)}</ul>
+          {list.length ? <ul>{list.map((r) => <li key={r.id}><button className="mrow" aria-current={cur?.id === r.id} data-new={r.st === '신규 의뢰'} onClick={() => setId(r.id)}><Portrait p={r.who} size={38} /><span className="mtxt"><small><b>{r.who.name}</b><i className={!r.end && soon(g, r) ? 'bad' : ''}>{r.end ? fmtShort(r.end) : r.due ? `${fmtShort(r.due)}까지` : ''}</i></small><span>{r.title}</span><em>{r.st}, {r.note}</em></span><Hi v={r.hi} /></button></li>)}</ul>
             : <Empty>{kind === 'done' ? '마친 업무가 아직 없습니다.' : '이 분류에 해당하는 업무가 없습니다. 선수의 상황에 따라 새 의뢰가 들어옵니다.'}</Empty>}</div>
-        <div className="mread">{cur ? <>{mob && <button className="btn sm" style={{ marginBottom: 10 }} onClick={() => setId(null)}>목록으로</button>}{cur.w ? <Detail key={cur.id} w={cur.w} p={cur.who} /> : <article className="stack"><header><Portrait p={cur.who} size={54} /><div className="grow"><h3>{cur.title}</h3><div className="sub small"><PLink p={cur.who} />{cur.due && `, ${fmtDate(cur.due)}까지`}</div></div></header><p>{cur.n!.log[0]?.text ?? cur.note}</p><div className="row"><button className="btn pri" onClick={() => go('nego')}>협상 화면 열기</button></div></article>}</> : <Empty>읽을 업무를 골라 주세요.</Empty>}</div>
+        <div className="mread" onClickCapture={() => { if (cur) setId(cur.id); }}>{cur ? <>{mob && <button className="btn sm" style={{ marginBottom: 10 }} onClick={() => setId(null)}>목록으로</button>}{cur.w ? <Detail key={cur.id} w={cur.w} p={cur.who} /> : cur.c ? <CaseDetail key={cur.id} c={cur.c} /> : cur.y ? <PressDetail key={cur.id} y={cur.y} /> : <article className="stack"><header><Portrait p={cur.who} size={54} /><div className="grow"><h3>{cur.title}</h3><div className="sub small"><PLink p={cur.who} />{cur.due && `, ${fmtDate(cur.due)}까지`}</div></div></header><p>{cur.n!.log[0]?.text ?? cur.note}</p><div className="row"><button className="btn pri" onClick={() => go('nego')}>협상 화면 열기</button></div></article>}</> : <Empty>읽을 업무를 골라 주세요.</Empty>}</div>
       </div>
     </Panel>
     <Clubs />
@@ -75,11 +82,15 @@ function Detail({ w, p }: { w: Work; p: Player }) {
     <details><summary>진행 기록</summary><ul className="items">{w.log.map((l, i) => <li key={i} className="small" style={{ paddingInline: 0 }}><span className="sub num">{fmtShort(l.d)}</span> {l.t}</li>)}</ul></details>
   </article>;
 }
+/** 아직 답하거나 정하지 않은 일의 수: 새 의뢰, 취재, 답이 온 분쟁 */
+export const freshCount = (g: GameState) => openWorks(g).filter((w) => w.st === '신규 의뢰').length + openPress(g).length + openCases(g).filter((c) => c.st !== '답변 대기' && c.st !== '중재 중').length;
+export const deskCount = (g: GameState) => openWorks(g).length + openPress(g).length + openCases(g).length;
 /** 첫 화면의 요약. 급한 업무 세 건까지 보인다 */
 export function WorkBox() {
   const g = useGame(), l = [...openWorks(g)].filter((w) => g.players[w.pid]).sort((a, b) => Number(a.st === '답변 대기') - Number(b.st === '답변 대기') || b.hi - a.hi || a.due.localeCompare(b.due));
-  if (!l.length) return null;
-  return <Panel title="선수 업무" extra={<div className="row"><span className="count">{l.length}</span><button className="btn sm" onClick={() => openWork(null)}>업무 센터</button></div>} flush><ul className="items">{l.slice(0, 3).map((w) => <Line key={w.id} w={w} name={g.players[w.pid].name} />)}</ul></Panel>;
+  const more = [...openCases(g).map((c) => ({ id: c.id, t: `${g.players[c.pid]?.name}, ${CASES[c.k].name}`, d: `계약 분쟁, ${c.st}` })), ...openPress(g).map((y) => ({ id: y.id, t: y.t, d: `언론 대응, ${fmtShort(y.due)}까지` }))];
+  if (!l.length && !more.length) return null;
+  return <Panel title="업무 센터" extra={<div className="row"><span className="count">{l.length + more.length}</span><button className="btn sm" onClick={() => openWork(null)}>업무 센터</button></div>} flush><ul className="items">{more.slice(0, 2).map((x) => <li key={x.id} className="row" style={{ flexWrap: 'nowrap' }}><div className="grow"><b>{x.t}</b><div className="sub small">{x.d}</div></div><button className="btn sm" onClick={() => openWork(x.id)}>보기</button></li>)}{l.slice(0, 3).map((w) => <Line key={w.id} w={w} name={g.players[w.pid].name} />)}</ul></Panel>;
 }
 function Line({ w, name }: { w: Work; name?: string }) {
   const g = useGame();

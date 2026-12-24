@@ -18,11 +18,18 @@ import { presets } from '../src/engine/agentTerms';
 import { askConvert } from '../src/engine/trainee';
 import { actWork, openWorks, workActs } from '../src/engine/work';
 import { DESK_CLUBS, meetBlock, meetClub } from '../src/engine/desk';
+import { actCase, caseActs, openCases, settleCase } from '../src/engine/cases';
+import { actPress, answer, openPress, pressActs, questions } from '../src/engine/press';
+import { arbBlock, arbOpen, fileArb } from '../src/engine/arb';
+import { askTime, leverage, leverBlock, seekBlock, seekOffers, tune } from '../src/engine/bids';
+import { openMarket } from '../src/engine/negotiation';
 import { earlyBlock, earlySeat, toggleEarly } from '../src/engine/draft';
 
 /** 업무도 하나씩 수락해 면담, 확인, 협의, 마무리까지 돌려 본다 */
 export function desk(s: GameState) {
   for (const w of openWorks(s)) { const l = workActs(s, w).filter((a) => !a.block); if (l.length && hash01(w.id + s.date) < 0.6) actWork(s, w.id, l[Math.floor(hash01(s.date + w.id) * l.length)].id); }
+  for (const c of openCases(s)) { if (settleCase(s, c.id).ok) continue; const l = caseActs(s, c).filter((a) => !a.block); if (l.length) actCase(s, c.id, l[Math.floor(hash01(s.date + c.id) * l.length)].id); }
+  for (const y of openPress(s)) { const l = pressActs(s, y).filter((a) => !a.block), a = l[Math.floor(hash01(s.date + y.id) * l.length)]; if (a) actPress(s, y.id, a.id); if (y.conf && !y.end) questions(y).forEach((q, i) => answer(s, y.id, Math.floor(hash01(y.id + i) * (q.a.length + 1)) - 1)); }
   const id = DESK_CLUBS[Math.floor(hash01(s.date + 'club') * DESK_CLUBS.length)]; if (s.agency.ap > 2 && !meetBlock(s, id)) meetClub(s, id);
 }
 export function decide(s: GameState) {
@@ -50,6 +57,9 @@ export function negotiate(s: GameState) {
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0];
     if (!o) continue;
     if (n.kind === '연봉') { while (!o.final && !n.talk?.hold) salaryTalk(s, n.id, 'mid'); }
+    if (n.kind === '연봉') { if (!arbBlock(s, n) && hash01(n.id) < 0.5) fileArb(s, n.id, 'want'); if (arbOpen(n)) continue; }
+    if (openMarket(n) && hash01(n.id + 'b') < 0.6) { if (!seekBlock(s, n)) seekOffers(s, n.id); for (const x of [...n.offers]) { if (!leverBlock(s, n, x)) leverage(s, n.id, x.teamId); tune(s, n.id, x.teamId, hash01(x.teamId + n.id) < 0.5 ? 'sure' : 'long'); askTime(s, n.id, x.teamId); } }
+    if (!n.offers.includes(o)) continue;
     if (!o.final) bargain(s, n.id, o.teamId, consent(s, n, o).ok ? 'safe' : 'firm');
     // 계약마다 다른 세부 옵션을 골라 정산과 옵션 행사까지 함께 돌려 본다
     const h = hash01(n.id + p.id), plan = h < 0.5 ? {} : { play: h < 0.8, perf: h > 0.65, out: h > 0.9, extra: (['연장', '선수', '구단', '상호'] as const)[Math.floor(h * 40) % 4] };

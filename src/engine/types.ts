@@ -359,6 +359,16 @@ export interface FutRecord { w: number; l: number; t: number; rs: number; ra: nu
 /** 구단 협상 창구. rel은 해외 구단의 관계도(국내는 TeamState.rel), m은 이번 달에 내려간 폭 */
 export interface ClubDesk { rel?: number; bond: number; ok: number; fail: number; cases: number; log: { d: string; t: string; v: number }[]; m?: { k: string; v: number }; /** 마지막 면담 요청일과 실제로 만난 날 */ asked?: string; last?: string }
 export type WorkState = '신규 의뢰' | '검토 중' | '협의 중' | '답변 대기' | '해결 완료' | '부분 해결' | '해결 실패';
+/** 계약 분쟁. us가 요구하는 금액 amt, 합의안 off와 중재 결정 dec는 그 비율. key는 장부 키, fee와 cut은 미뤄진 급여의 수수료와 제휴 몫 */
+export type CaseKind = 'late' | 'inc' | 'opt' | 'exit' | 'read' | 'fee' | 'ad';
+export interface Dispute {
+  id: string; k: CaseKind; pid: string; who: string; tid?: string; d: string; due: string; amt: number; txt: string; merit: number; pct: number; key?: string; fee?: number; cut?: number; ref?: string;
+  st: '확인 중' | '답변 대기' | '합의안 도착' | '중재 중' | '결정 도착' | '종결'; chk?: true; met?: true; more?: true; count?: true; ours?: true; ans?: string; off?: number; dec?: number; log: { d: string; t: string }[];
+  end?: string; res?: '선수 측 수용' | '구단 측 수용' | '상호 합의' | '신청 철회' | '기존 계약 유지' | '조건 변경' | '조정 결정'; out?: string;
+}
+export type PressKind = 'fa' | 'extend' | 'abroad' | 'trade' | 'rumor' | 'conflict' | 'deal' | 'rookie' | 'comeback' | 'retire';
+/** 언론 취재 요청. b는 보도의 성격, x는 근거, conf는 기자회견에서 고른 답 번호(-1은 보류), art는 최종 기사 */
+export interface Press { id: string; k: PressKind; pid: string; tid?: string; d: string; due: string; b: '확인된 사실' | '언론의 추측' | '공식 발표'; t: string; x: string; big?: true; met?: true; chk?: true; conf?: number[]; end?: string; res?: string; art?: { t: string; x: string } }
 /** 선수가 맡긴 업무. k는 업무 종류, due는 기한, ans는 답변이 올 날 */
 export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string }
 export interface TeamState {
@@ -490,12 +500,14 @@ export interface Agency {
   scopeNew?: true;
   /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
   autoPay?: boolean;
+  /** 언론 평가 0~100. 없으면 50(보통) */
+  media?: number;
 }
 
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '제휴 비용' | '인수·합병' | '에디터 조정';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '제휴 비용' | '인수·합병' | '분쟁 정산' | '에디터 조정';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -532,6 +544,8 @@ export interface ClubOffer {
   farm?: FarmId; up?: number; prep?: true; invite?: true;
   /** 단장이 마지막으로 한 말 */
   say?: string;
+  /** 구단마다 한 번씩 쓴 협상 방법: 조건 조정, 경쟁 제안 알리기, 답변 보류 */
+  tuned?: true; lever?: true; waited?: true;
   expires: string;
 }
 export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';
@@ -552,6 +566,10 @@ export interface Negotiation {
   offers: ClubOffer[];
   /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
   talk?: { first: number; n: number; hold?: string; held?: true };
+  /** 마지막으로 추가 제안을 요청한 날 */
+  seek?: string;
+  /** 연봉 조정: 신청일, 결정일, 우리와 구단이 낸 금액, 받아들여질 가능성, 결과 */
+  arb?: { d: string; ans: string; ask: number; club: number; odds: number; win?: boolean; res?: '조정 결정' | '신청 철회' | '상호 합의' };
   /** 우리가 거절했거나 철회한 구단. 이 협상에는 다시 나타나지 않는다 */
   no?: string[];
   /** 알림함에 마지막으로 알린 제안 수 */
@@ -614,6 +632,9 @@ export interface GameState {
   desk?: Record<string, ClubDesk>;
   gms?: Record<string, { name: string; style: '원칙' | '승부' | '분석' | '의리' | '실리'; since: string }>;
   works?: Work[];
+  /** 계약 분쟁과 언론 취재 (v1.35) */
+  cases?: Dispute[];
+  press?: Press[];
   version: number;
   id: string;
   slot: number;

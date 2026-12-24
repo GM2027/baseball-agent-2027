@@ -20,8 +20,7 @@ import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
 import { AgencyLogo, OfficePhoto } from './Brand';
 import { MailBox, Todo } from './Mail';
-import { WorkBox, WorkCenter } from './Desk';
-import { openWorks } from '../engine/work';
+import { deskCount, WorkBox, WorkCenter } from './Desk';
 import { Feats, GradeCard, Ranks } from './Legacy';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
@@ -44,7 +43,7 @@ function FirstSteps() {
 
 const toFinds = () => openScout('finds');
 export function Agency() {
-  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = openWorks(g).length, open = (t: string) => setTab('home', t);
+  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), open = (t: string) => setTab('home', t);
   return (
     <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
       {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}

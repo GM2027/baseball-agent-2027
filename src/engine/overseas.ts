@@ -20,6 +20,7 @@ import { settleWorld } from './world';
 import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness, scouting } from './interest';
 import { isNative } from './foreign';
 import { payIncentives, playMet } from './options';
+import { exitCase } from './cases';
 import { addClubRel, clubRel } from './relations';
 import { tagPay } from './desk';
 
@@ -182,7 +183,7 @@ export function midseasonCut(s: GameState, toFree: (s: GameState, p: Player) => 
     if (p.osBat || p.osPit) p.career.push({ year: s.year, ovr: p.ovr, teamId: null, overseas: p.overseas, regDays: 0, salary: c.salary, awards: [], ...(p.osBat ? { osBat: p.osBat } : {}), ...(p.osPit ? { osPit: p.osPit } : {}) });
     const line = p.osBat || p.osPit ? `${lineText(p.osBat, p.osPit)}. ` : '';
     delete p.osBat; delete p.osPit;
-    if (p.agencyId === 'me' && p.agent) { post(s, `cut:${p.id}:${s.year}`, '연봉 수수료', feeOf(rest, p.agent.fee), `${p.name} 방출 정산금 ${won(rest)}`, p.id); addTrust(p, -3); }
+    if (p.agencyId === 'me' && p.agent) { post(s, `cut:${p.id}:${s.year}`, '연봉 수수료', feeOf(rest, p.agent.fee), `${p.name} 방출 정산금 ${won(rest)}`, p.id); addTrust(p, -3); exitCase(s, p, c.teamId, rest); }
     freeAgain(s, p, toFree);
     addNews(s, '계약', `${club}, ${p.name} 방출`, `${line}남은 보장 연봉의 절반을 받고 팀을 떠난다. 국내 복귀와 다른 해외 리그를 모두 찾아볼 수 있다.`, { playerId: p.id });
   }

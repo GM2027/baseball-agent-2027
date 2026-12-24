@@ -1,6 +1,7 @@
 /** 야구 뉴스 안의 리그 기록 탭 */
 import { useMemo, useState } from 'react';
 import type { FutName, Player } from '../engine/types';
+import { hasCrest } from './Crest';
 import { clubLogo, HOME, TEAM, TEAMS, teamName, teamShort, FUT_CLUBS } from '../engine/data/teams';
 import { fmtDate, fmtShort, josa, WEEK, weekday } from '../engine/util';
 import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
@@ -23,7 +24,7 @@ export function Futures() {
     <tbody>{futStandings(g, side).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><FutTeam id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>)}</div>
     <p className="sub small">각 구단 2군과 퓨처스 전용 팀인 {josa(FUT_CLUBS.map((c) => c.name).join(', '), '이/가')} 화요일부터 토요일까지 경기합니다. 2군 선수들의 능력치와 컨디션이 결과를 정합니다.</p><FutPast /></>;
 }
-const FutTeam = ({ id }: { id: string }) => (TEAMS.some((x) => x.id === id) || clubLogo(id) ? <Team id={id} /> : <span className="team"><i style={{ background: futColor(id), margin: '0 7px' }} />{futName(id)}</span>);
+const FutTeam = ({ id }: { id: string }) => (TEAMS.some((x) => x.id === id) || clubLogo(id) || hasCrest(id) ? <Team id={id} /> : <span className="team"><i style={{ background: futColor(id), margin: '0 7px' }} />{futName(id)}</span>);
 const Who = ({ x }: { x: FutName }) => { const p = useGame().players[x.pid]; return p ? <PLink p={p} /> : <span>{x.name}</span>; };
 function FutPast() {
   const g = useGame(), list = (g.futLog ?? []).filter((x) => x.win);

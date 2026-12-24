@@ -31,6 +31,9 @@ import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
 import { checkEndings, resolveCrisis } from './endings';
 import { dailyWorks, weeklyWorks } from './work';
 import { changeGms } from './desk';
+import { dailyArb } from './arb';
+import { dailyCases, lateCase, weeklyCases } from './cases';
+import { dailyPress, monthlyPress, weeklyPress } from './press';
 import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
@@ -141,13 +144,14 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     addReputation(s, -s.agency.reputation * 0.009 * (0.6 + s.agency.reputation / 60));
     addReputation(s, buzz(s));
     monthlyClients(s);
+    monthlyPress(s);
     monthlyTrainees(s);
     nagRequests(s);
     if (m >= 5 && m <= 9) farmMoves(s);
     monthlyAdapt(s);
     if (m >= 4 && m <= 11) updateWatch(s);
   }
-  if (isPayday(s.date)) { payCommissions(s); payGrant(s); }
+  if (isPayday(s.date)) { lateCase(s); payCommissions(s); payGrant(s); }
 
   const openNeg = (pid: string) => openNegotiation(s, pid);
   if (md === '02-01') { TEAMS.forEach((t) => setSquad(s, t.id, false)); addNews(s, '리그', '스프링캠프 시작', '10개 구단이 새 시즌 준비에 들어갔다.'); }
@@ -198,8 +202,10 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (agentContracts(s)) stop = true;
   checkPromises(s);
   checkVows(s);
-  const works = dailyWorks(s);
-  if (dow === 1) { weeklyRequests(s); weeklyEvents(s); const w = weeklyWorks(s); if (w) works.push(`새 업무: ${w}`); }
+  const works = [...dailyArb(s), ...dailyWorks(s), ...dailyCases(s)];
+  if (dow === 1) { weeklyRequests(s); weeklyEvents(s); const w = weeklyWorks(s); if (w) works.push(`새 업무: ${w}`); const c = weeklyCases(s); if (c) works.push(`새 분쟁: ${c}`); weeklyPress(s); }
+  if (isPayday(s.date) || md === '07-15' || md === '11-01' || md === '11-07') for (const c of s.cases ?? []) if (c.d === s.date) works.push(`새 분쟁: ${s.players[c.pid].name}, ${c.who}`);
+  works.push(...dailyPress(s));
   if (works.length) { stop = true; why.push(works.length > 1 ? `${works[0]} 외 업무 ${works.length - 1}건` : works[0]); }
   if (md === '12-03') changeGms(s);
   dueEvents(s);

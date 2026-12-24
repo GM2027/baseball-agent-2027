@@ -34,7 +34,8 @@ export const isPaid = (s: GameState, p: Player) =>
 export function payCommissions(s: GameState) {
   const idx = Number(s.date.slice(5, 7)) - 1;
   for (const p of clients(s)) {
-    if (!isPaid(s, p) || !p.agent) continue;
+    // 구단이 지급을 미룬 달의 수수료는 분쟁이 끝날 때 같은 장부 키로 들어온다
+    if (!isPaid(s, p) || !p.agent || s.cases?.some((c) => !c.end && c.key === `sal:${p.id}:${s.date.slice(0, 7)}`)) continue;
     post(s, `sal:${p.id}:${s.date.slice(0, 7)}`, '연봉 수수료', installment(p.contract!.salary, p.agent.fee, idx), `${p.name} 연봉 수수료 ${p.agent.fee}% (${idx}/10회)`, p.id);
     // 제휴를 맺은 나라에서 뛰는 선수의 수수료는 약속한 비율만큼 현지 회사와 나눈다
     const x = p.status === '해외' ? s.partners?.find((y) => y.league === leagueOf(p.overseas)?.id) : undefined;

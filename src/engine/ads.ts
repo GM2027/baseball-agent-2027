@@ -2,6 +2,7 @@
  * 광고·스폰서 계약. 제안은 알림함으로 오고, 승인해야만 계약이 생긴다.
  * 선수 수입은 계약서에만 기록하고, 회사 장부에는 수수료만 회차마다 한 번 들어간다.
  */
+import { adCase } from './cases';
 import type { AdContract, AdCond, GameState, InboxItem, Player } from './types';
 import { addDays, addNews, addReputation, addTrust, chance, clamp, clients, fmtShort, hash01, josa, nextId, pick, range, teamSkill, tidy, won } from './util';
 import { feeOf, post } from './finance';
@@ -137,7 +138,7 @@ export function dailyAds(s: GameState) {
     if (a.paid < a.pays && a.next <= s.date) payOne(s, a, p);
     if (a.shoots?.includes(s.date)) {
       // 다친 선수의 촬영은 뒤로 미룬다. 시즌 중 촬영은 조금 피곤하다
-      if (p.injury) { const day = freeDay(s, p, addDays(p.injury.until, 7)); a.shoots = a.shoots.map((x) => (x === s.date && day && !a.shoots!.includes(day) ? day : x)); }
+      if (p.injury) { adCase(s, p, a); const day = freeDay(s, p, addDays(p.injury.until, 7)); a.shoots = a.shoots.map((x) => (x === s.date && day && !a.shoots!.includes(day) ? day : x)); }
       else if (s.date.slice(5) > '03-25' && s.date.slice(5) < '10-05') p.form = Math.round(clamp(p.form - 0.4, -5, 5) * 10) / 10;
     }
     if (a.cond === 'award' && !a.bonus && s.date.endsWith('-11-02') && p.awards.some((x) => x.startsWith(`${s.year} `) && !x.endsWith('국가대표'))) {

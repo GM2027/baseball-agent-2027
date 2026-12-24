@@ -1,5 +1,7 @@
 /** 해외 구단과 독립리그 구단의 엠블럼. 구단마다 정한 상징과 색, 리그마다 다른 방패 모양으로 직접 그린다 */
 import { abroadClub, MARKS, type Mark } from '../engine/data/farm';
+import { INDIE, INDIE_BASE, INDIE_IDS } from '../engine/data/indie';
+import { ABROAD_BASE, isMajor, OVERSEAS_CLUBS } from '../engine/data/overseas';
 
 /** 24×24 안에 그린 상징 */
 const ICON: Record<Mark, string> = {
@@ -40,7 +42,10 @@ const SHAPE: Record<string, string> = {
 /** 독립리그 구단의 상징과 색 */
 const INDIE_LOOK: Record<string, { mark: Mark; color: string }> = { 'IND-PJ': { mark: 'wing', color: '#c8641e' }, 'IND-YC': { mark: 'flame', color: '#b3261e' }, 'IND-GP': { mark: 'wave', color: '#1f7fc4' }, 'IND-SN': { mark: 'feather', color: '#2f7d4f' } };
 const lookOf = (id: string) => INDIE_LOOK[id] ?? (MARKS[id] && abroadClub(id) ? { mark: MARKS[id], color: abroadClub(id)!.color } : null);
-export const hasCrest = (id: string | null | undefined) => !!id && !!lookOf(id);
+export const hasCrest = (id: string | null | undefined) => !!id && (hasLogoArt(id) || !!lookOf(id));
+/** 상무(SM)와 울산(UL), 미국·일본 1군과 독립리그 구단의 로고 그림(public/logo/<구단 ID>.webp). 그림에 구단 이름이 있어, 이름을 바꾼 구단은 직접 그린 엠블럼을 쓴다 */
+const ART = new Map(OVERSEAS_CLUBS.flatMap((c, i) => (isMajor(c.league) ? [[c.id, ABROAD_BASE[i].name] as const] : [])));
+export const hasLogoArt = (id: string) => { const i = INDIE_IDS.indexOf(id); return id === 'SM' || id === 'UL' || (i >= 0 ? INDIE[i] === INDIE_BASE[i] : ART.has(id) && abroadClub(id)?.name === ART.get(id)); };
 export function Crest({ id, size }: { id: string; size: number }) {
   const [k] = id.split('-'), c = lookOf(id)!, shape = SHAPE[k] ?? SHAPE.AMB;
   return <svg className="logo" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true"><path d={shape} fill="#f3ead2" /><g transform="translate(24 24) scale(.88) translate(-24 -24)"><path d={shape} fill={c.color} /><path d={shape} fill="#0a1526" opacity=".34" /></g><g transform="translate(11.500 10) scale(1.040)"><path d={ICON[c.mark]} fill="#fffaf0" fillRule="evenodd" /></g></svg>;

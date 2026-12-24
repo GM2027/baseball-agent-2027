@@ -1,9 +1,9 @@
 /** 일정, 1·2군 운영, 성장, 포스트시즌 */
-import type { BatRatings, GameResult, GameState, PitRatings, Player, PostSeries, Position } from './types';
+import type { BatRatings, GameResult, GameState, PitLine, PitRatings, Player, PostSeries, Position } from './types';
 import { FIRST_SQUAD } from './data/config';
 import { RULES, TEAMS, teamName, teamShort } from './data/teams';
 import { clubAt } from './data/farm';
-import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
+import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, hash01, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
 import { calcOvr, perfOvr } from './value';
 import { endFutures, playFutures } from './futures';
@@ -137,13 +137,19 @@ export function playDay(s: GameState) {
   if (open) playFutures(s, openingDay(s));
 }
 
+/** 2군 투수의 승패와 세이브. 정해진 값으로 계산해 다른 결과(부상, 성장)의 난수에는 영향을 주지 않는다 */
+function decide(s: GameState, p: Player, l: PitLine, er: number) {
+  const x = hash01(`${s.id}2군${p.id}${s.date}`);
+  if (p.pos === 'SP') { const win = er <= 1 ? 0.5 : er <= 3 ? 0.32 : 0.08, loss = er <= 1 ? 0.12 : er <= 3 ? 0.32 : 0.65; if (x < win) l.w++; else if (x < win + loss) l.l++; }
+  else if (!er) { if (x < 0.14) l.sv++; else if (x < 0.4) l.hld++; else if (x < 0.46) l.w++; } else if (x < 0.22) l.l++;
+}
 function minorDay(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.squad !== '2군' || !canPlay(s, p)) continue;
     if (p.pos === 'SP') {
-      if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { quickPit(s, p.ratings as PitRatings, 15, 1, 1, 50, (p.minorPit ??= emptyPit())); p.lastPitch = s.date; }
+      if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, 15, 1, 1, 50, l); decide(s, p, l, l.er - er); p.lastPitch = s.date; }
     } else if (p.pos === 'RP') {
-      if (chance(s, 0.28)) quickPit(s, p.ratings as PitRatings, 3, 1, 0, 50, (p.minorPit ??= emptyPit()));
+      if (chance(s, 0.28)) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, 3, 1, 0, 50, l); decide(s, p, l, l.er - er); }
     } else if (chance(s, 0.55)) quickBat(s, p.ratings as BatRatings, p.form, 4, 1, 50, (p.minorBat ??= emptyBat()));
   }
 }

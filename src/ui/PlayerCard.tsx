@@ -8,6 +8,7 @@ import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
 import { onDuty, ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, potOf, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
+import { recentLine } from '../engine/recent';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
 import { JOB_MEET } from '../engine/jobs';
@@ -168,38 +169,48 @@ function Ads({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   return <div><h3 style={{ marginBottom: 6 }}>광고 계약</h3><ul className="items">{list.map((a) => <li key={a.id} className="row" style={{ padding: '8px 0', flexWrap: 'nowrap' }}><CompanyLogo name={a.name} size={42} /><div className="grow"><b>{a.name}</b> <span className="sub small">{a.kind}, {fmtDate(a.end)}까지</span><div className="small">총액 {won(a.total)}. 지금까지 선수 {won(a.earned)}, 수수료 {won(a.fee)}</div>{!!a.shoots?.length && <div className="sub small">촬영 {a.shoots.map(fmtShort).join(', ')}{a.only && ', 독점'}</div>}</div>{a.status === '진행' && <button className="btn sm" onClick={() => ask({ title: `${a.name} 광고를 해지할까요?`, body: `남은 지급은 받지 못합니다. ${quitCost(a) ? `위약금 ${won(quitCost(a))}은 선수가 부담합니다. ` : ''}선수의 계약 만족도와 신뢰도가 조금 내려갑니다.`, yes: '광고 해지', danger: true, run: () => act((s) => quitAd(s, a.id)) })}>해지</button>}<span className={`tag ${a.status === '진행' ? 'gold' : ''}`}>{adNext(a)}</span></li>)}</ul></div>;
 }
 
-const pitCells = (l: PitLine) => [l.g, l.w, l.l, l.sv, l.hld, ip(l.outs), l.so, l.bb, era(l).toFixed(2), whip(l).toFixed(2)];
+/** 1.41.1까지 2군 투수의 승패와 세이브는 기록하지 않았다. 없는 기록을 0으로 보이지 않게 한다 */
+const unkept = (l: PitLine, lo?: boolean) => !!lo && l.g >= 5 && !(l.w + l.l + l.sv + l.hld);
+const pitCells = (l: PitLine, lo?: boolean) => [l.g, ...(unkept(l, lo) ? ['-', '-', '-', '-'] : [l.w, l.l, l.sv, l.hld]), ip(l.outs), l.so, l.bb, era(l).toFixed(2), whip(l).toFixed(2)];
 const batCells = (l: BatLine) => [l.g, l.pa, l.h, l.hr, l.rbi, l.r, l.sb, l.bb, l.so, rate3(avg(l)), rate3(ops(l))];
+/** 가장 최근 시즌의 핵심 성적을 크게 보여 준다 */
+function Latest({ p }: { p: Player }) {
+  const g = useGame(), r = recentLine(g, p);
+  if (!r) return null;
+  const l = r.pit, b = r.bat, facts: [string, string | number][] = l ? [['평균자책점', era(l).toFixed(2)], ...(unkept(l, r.at !== '1군') ? [] : [['승패', `${l.w}승 ${l.l}패`] as [string, string]]), ...(l.sv ? [['세이브', l.sv] as [string, number]] : []), ...(l.hld ? [['홀드', l.hld] as [string, number]] : []), ['이닝', ip(l.outs)], ['탈삼진', l.so], ['WHIP', whip(l).toFixed(2)]]
+    : [['타율', rate3(avg(b!))], ['홈런', b!.hr], ['타점', b!.rbi], ['안타', b!.h], ['도루', b!.sb], ['OPS', rate3(ops(b!))]];
+  return <section className="recs"><div className="hd"><h3>{r.y === g.year ? '올해 성적' : `${r.y}년 성적`}</h3><span className="tag gold">{r.at}</span><span className="sub small">{(l ?? b)!.g}경기 출전</span></div><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+}
 function Records({ p }: { p: Player }) {
   const pit = isPitcher(p);
   const cols = pit ? ['경기', '승', '패', '세', '홀드', '이닝', '삼진', '볼넷', 'ERA', 'WHIP'] : ['경기', '타석', '안타', '홈런', '타점', '득점', '도루', '볼넷', '삼진', '타율', 'OPS'];
   const total = careerTotal(p);
   const rows: { key: string; label: string; team: string | null; line?: BatLine | PitLine; sub?: boolean; ovr?: number }[] = [];
   const add = (key: string, label: string, team: string | null, line?: BatLine | PitLine, sub?: boolean, ovr?: number) => { if (line) rows.push({ key, label, team, line, sub, ovr }); };
-  add('c', '올해', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
-  if (p.status === '프로') add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
+  add('c', '올해 1군', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
+  if (p.status === '프로') add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true, p.bat || p.pit ? undefined : p.ovr);
   add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
   if (p.status === '해외' && p.overseas) add('of', '올해 하부리그', clubAt(p), pit ? p.minorPit : p.minorBat, true, p.osBat || p.osPit ? undefined : p.ovr);
   add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true, p.ovr);
   [...p.career].reverse().forEach((c) => {
     add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true, c.ovr);
-    add(`${c.year}`, `${c.year}`, c.teamId, pit ? c.pit : c.bat, false, c.ovr);
-    add(`${c.year}m`, c.overseas ? `${c.year} 하부리그` : `${c.year} 2군`, c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, true, c.overseas && !c.osBat && !c.osPit ? c.ovr : undefined);
+    add(`${c.year}`, `${c.year} 1군`, c.teamId, pit ? c.pit : c.bat, false, c.ovr);
+    add(`${c.year}m`, c.overseas ? `${c.year} 하부리그` : `${c.year} 2군`, c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, true, !c.osBat && !c.osPit && !c.bat && !c.pit ? c.ovr : undefined);
   });
   const t = pit ? total.pit : total.bat;
   const g = useGame(), fut = futHonors(g, p.id), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];
-  const cells = (l: BatLine | PitLine) => (pit ? pitCells(l as PitLine) : batCells(l as BatLine));
+  const cells = (l: BatLine | PitLine, lo?: boolean) => (pit ? pitCells(l as PitLine, lo) : batCells(l as BatLine)), key = pit ? 8 : 9;
   return (
     <>
-      <Story p={p} />
+      <Latest p={p} />
       {rows.length ? (
-        <div className="scroll"><table>
+        <div className="recwrap"><h3>시즌별 성적</h3><div className="scroll"><table className="rectab">
           <thead><tr><th>시즌</th><th>소속</th><th className="r">OVR</th>{cols.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.key} className={r.sub ? 'sub' : ''}><td className="nw">{r.label}</td><td><Team id={r.team} /></td><td className="r">{r.ovr ?? '-'}</td>{cells(r.line!).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>)}
-            {t && <tr className="b"><td className="nw gold">1군 통산</td><td /><td />{cells(t).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>}
+            {rows.map((r) => <tr key={r.key} className={r.sub ? 'lo' : ''}><td className="nw">{r.label}</td><td><Team id={r.team} /></td><td className="r">{r.ovr ?? '-'}</td>{cells(r.line!, r.sub).map((c, i) => <td key={i} className={i === key ? 'r key' : 'r'}>{c}</td>)}</tr>)}
+            {t && <tr className="b sum"><td className="nw gold">1군 통산</td><td /><td />{cells(t).map((c, i) => <td key={i} className="r">{c}</td>)}</tr>}
           </tbody>
-        </table></div>
+        </table></div></div>
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
       {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
       {!!p.intl?.length && <div><h3>월드 다이아몬드컵</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={c.y} style={{ display: 'contents' }}><dt>{c.y}년 <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
@@ -209,6 +220,7 @@ function Records({ p }: { p: Player }) {
         <div><h3>수상</h3><CupRow awards={p.awards} /><p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
         <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>
       </div>
+      <Story p={p} />
       {!!p.recent?.length && <div><h3>최근 경기</h3>{p.recent.map((r, i) => { const [d, o, t2] = r.split('|'); return <div key={i} className="small"><span className="sub num">{fmtShort(d)} {teamShort(o)}전</span> {t2}</div>; })}</div>}
     </>
   );

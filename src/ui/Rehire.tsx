@@ -4,8 +4,7 @@ import type { Player } from '../engine/types';
 import { LEAGUES } from '../engine/data/overseas';
 import { teamShort } from '../engine/data/teams';
 import { fmtShort, won } from '../engine/util';
-import { latestLine, lineText } from '../engine/stats';
-import { stageText } from '../engine/gems';
+import { recentText } from '../engine/recent';
 import { marketSalary } from '../engine/value';
 import { activeNeg } from '../engine/negotiation';
 import { needsOf } from '../engine/needs';
@@ -15,12 +14,12 @@ import { Indie, Team, type Ask } from './parts';
 import { act, closePlayer, go, useGame } from './store';
 
 export function Rehire({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
-  const g = useGame(), [all, setAll] = useState(false), list = clubJobs(g, p), n = activeNeg(g, p.id), l = latestLine(p), end = endBlock(g, p), indie = indieBlock(g, p), needs = needsOf(g, p);
+  const g = useGame(), [all, setAll] = useState(false), list = clubJobs(g, p), n = activeNeg(g, p.id), end = endBlock(g, p), indie = indieBlock(g, p), needs = needsOf(g, p);
   return (
     <section className="stack rehire"><h3>재취업 계획</h3>
       <dl className="kv" style={{ maxWidth: 480 }}>
         <dt>계약 상태</dt><dd>{p.faMarket ? 'FA, 소속팀 없음' : p.indie ? <>독립리그 <Indie name={p.indie} />, 프로 계약 없음</> : '소속팀 없음'}</dd>
-        <dt>최근 성적</dt><dd>{stageText(p) || lineText(l.bat, l.pit)}</dd>
+        <dt>최근 성적</dt><dd>{recentText(g, p)}</dd>
         <dt>건강</dt><dd>{p.injury ? <span className="bad">{p.injury.name}, {fmtShort(p.injury.until)} 복귀 예정</span> : '이상 없음'}</dd>
         <dt>희망 연봉</dt><dd className="num">{won(n?.want ?? Math.max(3000, Math.round(marketSalary(g, p) * 0.55 / 100) * 100))} 안팎</dd>
       </dl>

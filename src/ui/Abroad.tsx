@@ -6,7 +6,8 @@ import { farmDay, farmPast, farmTable } from '../engine/farm';
 import { clubAt, FARM, FARM_FULL, farmGroups, FARMS, farmTitle, type FarmId } from '../engine/data/farm';
 import { FULL_NAME, GROUPS, LEAGUES, MAJORS, type MajorId } from '../engine/data/overseas';
 import { fmtDate } from '../engine/util';
-import { lineText, rate3 } from '../engine/stats';
+import { rate3 } from '../engine/stats';
+import { recentText } from '../engine/recent';
 import { clubLogo } from '../engine/data/teams';
 import { Logo, Empty, Panel, PLink, Team } from './parts';
 import { BridgeDesk } from './Bridge';
@@ -31,7 +32,7 @@ function Farm({ k }: { k: FarmId }) {
     <p className="sub small"><b>{farmTitle(k)}</b> {jp ? `${FARM_FULL.JDL}. 산하 2군 12개와 독립 참가 구단 2개` : `${FARM_FULL.APDL}. ${LEAGUES.AMB.name} 30개 구단의 산하 팀`}, 팀당 {F.games}경기. 영입 기준 기량 OVR {F.bar}</p>
     <div className="futs os">{G.map((x) => <Panel key={x.name} title={`${g.year} ${x.name}${jp || k === 'RK' ? '' : ' 산하'}`} flush><Rows rows={farmTable(g, k, x.ids)} jp={jp} /></Panel>)}</div>
     <Panel title={day ? `최근 경기, ${fmtDate(day.d)}` : '최근 경기'}>{day ? <Scores g={day.g} /> : <p className="sub">{k === 'RK' ? '6월 3일에 개막해 8월 26일까지 짧은 시즌을 치릅니다. 우승 팀은 9월 25일에 발표합니다.' : '4월 3일에 개막하고, 9월 25일에 우승 팀이 정해집니다.'}</p>}</Panel>
-    <div className="two"><Panel title={`${farmTitle(k)}의 한국 선수`} flush>{men.length ? <div className="scroll"><table><thead><tr><th>선수</th><th>구단</th><th className="r">OVR</th><th className="hm">올해 성적</th></tr></thead><tbody>{men.map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubAt(p)} /></td><td className="r b">{p.ovr}</td><td className="hm small">{p.minorBat || p.minorPit ? lineText(p.minorBat, p.minorPit) : '출전 기록 없음'}</td></tr>)}</tbody></table></div> : <Empty>지금 이 단계에서 뛰는 한국 선수가 없습니다.</Empty>}</Panel>
+    <div className="two"><Panel title={`${farmTitle(k)}의 한국 선수`} flush>{men.length ? <div className="scroll"><table><thead><tr><th>선수</th><th>구단</th><th className="r">OVR</th><th className="hm">최근 성적</th></tr></thead><tbody>{men.map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubAt(p)} /></td><td className="r b">{p.ovr}</td><td className="hm recl">{recentText(g, p)}</td></tr>)}</tbody></table></div> : <Empty>지금 이 단계에서 뛰는 한국 선수가 없습니다.</Empty>}</Panel>
     <Panel title="역대 우승" flush>{past.length ? <table><tbody>{past.map((x) => <tr key={x.y}><td className="num">{x.y}</td><td className="b"><Team id={x.id} /></td><td className="sub small"><span className="nw">{x.w}승 {x.l}패</span>, 결승 상대 <Team id={x.lose} /></td></tr>)}</tbody></table> : <Empty>첫 시즌이 끝나면 우승 팀이 나옵니다.</Empty>}</Panel></div>
   </>;
 }
@@ -47,7 +48,7 @@ function Top({ k }: { k: MajorId }) {
     <div className="futs os">{GROUPS[k].map((G) => <Panel key={G.name} title={`${g.year} ${G.name}`} flush><Rows rows={abroadStandings(g, G.ids)} jp={jp} /></Panel>)}</div>
     <Panel title={day ? `최근 경기, ${fmtDate(day.d)}` : '최근 경기'} extra={days.length > 1 && <div className="row"><button type="button" className="btn sm" disabled={back >= days.length - 1} onClick={() => setBack(back + 1)}>이전 날</button><button type="button" className="btn sm" disabled={!back} onClick={() => setBack(back - 1)}>다음 날</button></div>}>
       {day ? <Scores g={day.g} /> : <p className="sub">3월 27일에 개막하고, 10월 28일에 우승 팀이 정해집니다.</p>}</Panel>
-    <div className="two"><Panel title={`${AREA[k]}에서 뛰는 선수`} flush>{men.length ? <div className="scroll"><table><thead><tr><th>선수</th><th>구단</th><th className="r">OVR</th><th className="hm">올해 성적</th></tr></thead><tbody>{men.slice(0, 15).map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={p.overseas} /></td><td className="r b">{p.ovr}</td><td className="hm small">{lineText(p.osBat, p.osPit)}</td></tr>)}</tbody></table></div> : <Empty>표시할 선수가 없습니다.</Empty>}</Panel>
+    <div className="two"><Panel title={`${AREA[k]}에서 뛰는 선수`} flush>{men.length ? <div className="scroll"><table><thead><tr><th>선수</th><th>구단</th><th className="r">OVR</th><th className="hm">최근 성적</th></tr></thead><tbody>{men.slice(0, 15).map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={p.overseas} /></td><td className="r b">{p.ovr}</td><td className="hm recl">{recentText(g, p)}</td></tr>)}</tbody></table></div> : <Empty>표시할 선수가 없습니다.</Empty>}</Panel>
       <Panel title="역대 우승" flush>{past.length ? <table><tbody>{past.map((x) => { const w = x.win[k]; return <tr key={x.y}><td className="num">{x.y}</td><td className="b"><Team id={w.id} /></td><td className="sub small"><span className="nw">{w.g[0]}승 {w.g[1]}패</span>, 상대 <Team id={w.lose} /></td></tr>; })}</tbody></table> : <Empty>첫 시즌이 끝나면 우승 팀이 기록됩니다.</Empty>}</Panel></div>
   </>;
 }

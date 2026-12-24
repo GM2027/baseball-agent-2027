@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type { Find, GameState, Player } from '../engine/types';
 import { ageOf, fmtDate, won } from '../engine/util';
 import { teamName } from '../engine/data/teams';
-import { latestLine, lineText } from '../engine/stats';
-import { opinion, stageForm, stageText, strengths, watchers, youthStage } from '../engine/gems';
+import { recentText } from '../engine/recent';
+import { opinion, stageForm, strengths, watchers, youthStage } from '../engine/gems';
 import { recruitBlock, signCost, wishOdds } from '../engine/recruiting';
 import { Empty, Panel } from './parts';
 import { Portrait } from './Portrait';
@@ -37,9 +37,8 @@ export function Finds() {
 
 function Card({ f, p }: { f: Find; p: Player }) {
   const g = useGame(), { good, bad } = strengths(p), rivals = watchers(g, p), block = recruitBlock(g, p);
-  const odds = wishOdds(g, p), l = latestLine(p), form = stageForm(p), years = growth(g, p);
-  const last = p.career.at(-1), now = l.bat || l.pit ? lineText(l.bat, l.pit) : '';
-  const line = stageText(p) || (now && now !== '1군 기록 없음' ? now : last?.minorBat || last?.minorPit ? `${last.year}년 2군 ${lineText(last.minorBat, last.minorPit)}` : '이번 시즌 출전 기록이 없습니다.');
+  const odds = wishOdds(g, p), form = stageForm(p), years = growth(g, p);
+  const line = recentText(g, p);
   const mine = p.agencyId === 'me', owner = p.agencyId && !mine ? g.rivals.find((r) => r.id === p.agencyId)?.name ?? '다른 에이전시' : null;
   return (
     <li>

@@ -98,8 +98,8 @@ export interface Moment { date: string; text: string }
 export function timelineOf(s: GameState, p: Player): Moment[] {
   const out: Moment[] = (p.story ?? []).map((x) => ({ date: x.d, text: x.t }));
   if (p.draft) out.push({ date: `${p.draft.year}-09-13`, text: `신인 드래프트 ${p.draft.round}라운드 ${p.draft.pick}순위, ${teamName(p.draft.teamId)} 지명` });
-  const first = p.career[0], full = p.career.find((c) => c.regDays >= FULL);
-  if (first && !hasStory(p, 'debut') && (p.service <= 6 || p.career.length >= p.service)) out.push({ date: `${first.year}-04-01`, text: `첫 1군 시즌, ${teamName(first.overseas ?? first.teamId)}` });
+  const top = p.career.find((c) => c.bat || c.pit || c.osBat || c.osPit), first = top ?? p.career[0], full = p.career.find((c) => c.regDays >= FULL);
+  if (first && !hasStory(p, 'debut') && (p.service <= 6 || p.career.length >= p.service)) out.push({ date: `${first.year}-04-01`, text: `${top ? '첫 1군 시즌' : '첫 프로 시즌'}, ${teamName(first.overseas ?? first.teamId)}${top || first.overseas ? '' : ' 2군'}` });
   if (full && !hasStory(p, 'regular') && p.service <= 6) out.push({ date: `${full.year}-10-01`, text: '첫 1군 풀타임 시즌' });
   const by = new Map<string, string[]>();
   for (const a of p.awards) by.set(a.slice(0, 4), [...(by.get(a.slice(0, 4)) ?? []), a.slice(5)]);

@@ -478,7 +478,14 @@ dialog.room { position: fixed; inset: 0; margin: auto; width: min(920px, calc(10
 .blogo { flex: none; box-sizing: border-box; object-fit: contain; background: #fff; border: 1px solid var(--line2); border-radius: 8px; vertical-align: middle; }
 .firm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; } .two.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .firms { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; } .firms > li { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; } .firms > li > div { min-width: 0; } .firms p { margin: 5px 0 0; }
-.adsay { margin: 0; padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--raise); border-radius: 0 8px 8px 0; } .signed { justify-items: center; text-align: center; } .signed .pair { display: flex; align-items: center; justify-content: center; gap: 14px; } .signed .kv { width: 100%; }
+.adsay { margin: 0; padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--raise); border-radius: 0 8px 8px 0; } .signed { justify-items: center; text-align: center; } .signed .pair { display: flex; align-items: center; justify-content: center; gap: 14px; } .signed .kv { width: 100%; } .signed .kv dt { text-align: left; }
+/* 가운데 정렬한 창에서도 그림이 줄어들지 않게 한다 */
+.sban { width: 100%; box-sizing: border-box; } .signed .sban .sban-pic { inset: 0; width: 100%; height: 100%; max-width: none; mask-image: none; object-position: 50% 0; } .signed .sban::after { display: none; }
+/* 선수 성적: 최근 시즌 요약과 시즌별 표 */
+.recs { display: grid; gap: 10px; } .recs > .hd { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .recs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 0; }
+.recs dl > div { display: grid; gap: 2px; padding: 9px 8px; text-align: center; border: 1px solid var(--line2); border-radius: 8px; background: var(--raise); } .recs dt { font-size: 12.5px; color: var(--sub); } .recs dd { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recwrap { min-width: 0; display: grid; gap: 6px; } .rectab { font-size: 14px; } .rectab :is(th, td) { padding-left: 6px; padding-right: 6px; } .rectab td { color: var(--text); padding-top: 8px; padding-bottom: 8px; } .rectab td.r { font-weight: 600; } .rectab td.key { font-weight: 800; color: var(--gold); } .rectab tr.lo td:not(.key) { font-weight: 400; } .rectab tr.sum td { border-top: 2px solid var(--line2); }
+.recl { font-size: 13.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .two.even, .firms { grid-template-columns: minmax(0, 1fr); } .dhead.ad-head { flex-wrap: nowrap; } }
 
 /* ---------- v1.38: 업무 줄, 상황 그림, 직업, 결과 화면 ---------- */

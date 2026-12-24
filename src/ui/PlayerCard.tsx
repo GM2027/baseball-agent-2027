@@ -6,7 +6,7 @@ import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
 import { onDuty, ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
-import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
+import { faLeft, marketValue, known, potOf, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
 import { meet, meetBlock } from '../engine/management';
@@ -85,8 +85,10 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               <Wardrobe key={p.id} p={p} />
               <div className="row" style={{ gap: 26 }}>
                 <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{p.ovr}</b></div>
+                {potOf(p) !== null && <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{potOf(p)}</b></div>}
                 <div><div className="sub small">지난해 말 대비</div><b style={{ fontSize: 22 }}><Delta p={p} /></b></div>
               </div>
+              {!mine && p.status !== '은퇴' && <p className="sub small">잠재력(POT)은 우리와 계약하면 볼 수 있습니다.</p>}
               {open ? ratingKeys(p).map(([k, label]) => {
                 const raw = Math.round((p.ratings as unknown as Record<string, number>)[k]);
                 return <div key={k} className="rate"><span className="sub">{label}</span><span className="bar"><i style={{ width: `${raw}%` }} /></span><span className="num r">{raw}</span></div>;

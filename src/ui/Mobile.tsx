@@ -1,4 +1,5 @@
 /** 휴대폰 전용 화면 틀과 카드 목록. 폭 760px 이하에서만 쓰며 모양은 mobile.css에 있다. PC 화면은 여기와 무관하다 */
+import { potOf } from '../engine/value';
 import { AbroadMark, Nat } from './Flag';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import type { Player } from '../engine/types';
@@ -56,7 +57,7 @@ export function PlayerTile({ p, tags, sub, line, children }: { p: Player; tags?:
       <button type="button" className="pc-main" onClick={() => openPlayer(p.id)}>
         <Portrait p={p} size={58} />
         <span className="pc-txt"><span className="pc-name"><b>{p.name}</b><Nat n={p.nationality} short /><span className="tag">{p.pos}</span><AbroadMark p={p} />{tags}</span><span className="sub small pc-sub">{sub}</span>{line && <span className="sub small pc-sub">{line}</span>}</span>
-        <span className="pc-ovr"><small className="sub">OVR</small><b className="num">{p.ovr}</b><small><Delta p={p} /></small></span>
+        <span className="pc-ovr"><small className="sub">OVR</small><b className="num">{p.ovr}</b><small><Delta p={p} /></small>{potOf(p) !== null && <small className="gold num">POT {potOf(p)}</small>}</span>
       </button>
       {children && <div className="pc-foot">{children}</div>}
     </li>

@@ -7,7 +7,7 @@ import { assess } from '../src/engine/scouting';
 import { applyRosterPatch, dropHidden, exportRoster } from '../src/engine/rosterPatch';
 import { recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { rookieSlot } from '../src/engine/negotiation';
-import { marketValue } from '../src/engine/value';
+import { marketValue, potOf } from '../src/engine/value';
 import { nextDay } from '../src/engine/advance';
 import { ageOf } from '../src/engine/util';
 import { play } from './bot';
@@ -24,8 +24,13 @@ test('화면에 쓰는 값은 숨은 성장 데이터가 달라도 같다', () =
   }
   for (const p of Object.values(s.players).slice(0, 60)) expect(assess(s, { ...p, pot: 99, dev: 1.6, growth: '대기만성' })).toEqual(assess(s, p));
 });
-test('잠재력 문구와 값은 편집 창 밖의 화면에 없다', () => {
-  for (const f of readdirSync('src/ui')) if (/\.tsx?$/.test(f) && f !== 'Editor.tsx') expect(readFileSync(`src/ui/${f}`, 'utf8'), f).not.toMatch(/\.pot\b|\bPOT\b|잠재력|\.growth\b|\.dev\b/);
+test('잠재력은 우리와 계약한 선수만 보인다', () => {
+  const t = make(6), p = Object.values(t.players).find((x) => x.status === '프로')!;
+  for (const x of Object.values(t.players)) expect(potOf(x)).toBeNull();
+  expect(potOf({ ...p, agencyId: 'me' })).toBe(Math.round(Math.max(p.pot, p.ovr))); expect(potOf({ ...p, agencyId: t.rivals[0].id })).toBeNull();
+});
+test('편집 창 밖의 화면은 잠재력을 potOf로만 읽는다', () => {
+  for (const f of readdirSync('src/ui')) if (/\.tsx?$/.test(f) && f !== 'Editor.tsx') expect(readFileSync(`src/ui/${f}`, 'utf8'), f).not.toMatch(/\.pot\b|\.growth\b|\.dev\b/);
   const s = make(6);
   expect(JSON.stringify(s.news) + JSON.stringify(s.inbox)).not.toMatch(/잠재력|POT/);
   expect(exportRoster(s).players.some((p) => 'pot' in p)).toBe(false);

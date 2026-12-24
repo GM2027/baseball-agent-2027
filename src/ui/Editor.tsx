@@ -1,6 +1,6 @@
 /**
  * 에디터. 시작 화면에서는 새 게임이 쓰는 초기 데이터베이스를, 게임 안에서는 현재 커리어를 같은 화면으로 고친다.
- * 수정은 사본에만 쌓이고, 저장을 승인해야 실제 데이터가 바뀐다. 잠재력이 보이는 유일한 화면이다.
+ * 수정은 사본에만 쌓이고, 저장을 승인해야 실제 데이터가 바뀐다. 모든 선수의 잠재력이 보이는 유일한 화면이다.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameState, LeagueRules, Player, Position } from '../engine/types';

@@ -24,7 +24,7 @@ const keys = (s: GameState) => new Set(s.ledger.map((l) => l.key)).size === s.le
 test('광고: 세부 조건이 지급에 그대로 반영되고, 독점은 다른 광고를 막고, 해지는 한 번뿐이다', () => {
   let only = 0, up = 0, eased = 0;
   for (let seed = 1; seed <= 24; seed++) {
-    const s = make(seed), [p] = stars(s, 1); p.fame = 75;
+    const s = make(seed); s.id = `ad${seed}`; const [p] = stars(s, 1); p.fame = 75;
     if (!offerAd(s, p)) continue;
     const it = s.inbox.find((i) => i.type === 'sponsor')!, cash = s.agency.cash;
     if (it.options.some((o) => o.id === 'ease') && seed % 2) { const n = Number(it.data!.shoots); if (resolveInbox(s, it.id, 'ease').msg.includes('줄이고')) { eased++; expect(Number(it.data!.shoots)).toBeLessThanOrEqual(n); expect(it.data!.only).toBe(0); } }

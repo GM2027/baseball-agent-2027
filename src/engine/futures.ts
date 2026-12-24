@@ -2,9 +2,10 @@
  * 퓨처스리그: 10개 구단의 2군과 퓨처스 전용 팀인 상무, 울산이 북부와 남부로 나뉘어 겨룬다.
  * 결과는 그날 2군에서 뛸 수 있는 선수들의 공개 능력치와 컨디션으로 정한다. 선수 개인 성적과 1군 경기, 난수 상태는 바꾸지 않는다.
  */
-import type { FutRecord, GameState } from './types';
+import type { FutName, FutRecord, FutYear, GameState, Player } from './types';
 import { TEAM, TEAMS, teamShort } from './data/teams';
 import { canPlay } from './sim';
+import { avg, era, rate3 } from './stats';
 import { addNews, clamp, diffDays, hash01, isPitcher, weekday } from './util';
 
 export type Side = '북부' | '남부';
@@ -66,5 +67,28 @@ export function endFutures(s: GameState) {
   if (!s.fut) return;
   const [n, m] = (['북부', '남부'] as const).map((x) => futStandings(s, x)[0]);
   const text = (t: typeof n) => `${futName(t.id)} ${t.w}승 ${t.l}패 ${t.t}무`;
+  const y = yearLog(s);
+  y.win = [n, m].map(({ id, w, l, t }) => ({ id, w, l, t })); y.best = titles(s);
+  for (const b of y.best) if (s.players[b.pid]?.agencyId === 'me') addNews(s, '선수', `${b.name}, 퓨처스리그 ${b.k}`, `${futName(b.team)} 2군에서 ${b.t}.`, { playerId: b.pid, mine: true });
   addNews(s, '리그', `퓨처스리그 ${futName(n.id)}, ${futName(m.id)} 우승`, `북부리그 ${text(n)}, 남부리그 ${text(m)}로 정상에 올랐다.`);
 }
+
+/* ---------- 역대 기록과 개인 타이틀 ---------- */
+function yearLog(s: GameState): FutYear {
+  const l = (s.futLog ??= []);
+  if (l[0]?.y !== s.year) { l.unshift({ y: s.year }); if (l.length > 40) l.length = 40; }
+  return l[0];
+}
+const nameOf = (p: Player, t?: string): FutName => ({ pid: p.id, name: p.name, team: p.teamId!, pos: p.pos, ...(t ? { t } : {}) });
+function titles(s: GameState): NonNullable<FutYear['best']> {
+  const pros = Object.values(s.players).filter((p) => p.status === '프로' && p.teamId), bat = pros.filter((p) => (p.minorBat?.pa ?? 0) >= 200), pit = pros.filter((p) => (p.minorPit?.outs ?? 0) >= 210);
+  const top = (l: Player[], v: (p: Player) => number) => [...l].sort((a, b) => v(b) - v(a) || (a.id < b.id ? -1 : 1))[0], out: NonNullable<FutYear['best']> = [];
+  const add = (k: string, p: Player | undefined, t: (p: Player) => string) => { if (p) out.push({ k, ...nameOf(p, t(p)) }); };
+  add('타격왕', top(bat, (p) => avg(p.minorBat!)), (p) => `타율 ${rate3(avg(p.minorBat!))}`);
+  add('홈런왕', top(bat, (p) => p.minorBat!.hr + avg(p.minorBat!)), (p) => `${p.minorBat!.hr}홈런`);
+  add('평균자책점왕', top(pit, (p) => -era(p.minorPit!)), (p) => `ERA ${era(p.minorPit!).toFixed(2)}`);
+  add('탈삼진왕', top(pit, (p) => p.minorPit!.so - era(p.minorPit!) / 100), (p) => `${p.minorPit!.so}탈삼진`);
+  return out;
+}
+/** 선수가 퓨처스리그에서 받은 개인 타이틀 */
+export const futHonors = (s: GameState, pid: string) => (s.futLog ?? []).flatMap((x) => (x.best ?? []).filter((b) => b.pid === pid).map((b) => ({ y: x.y, k: b.k, t: b.t! })));

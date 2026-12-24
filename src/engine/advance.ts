@@ -3,7 +3,7 @@ import type { GameState, InboxItem, Negotiation } from './types';
 import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
 import { addDays, addMonth, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
-import { isPayday, issueBill, payCommissions, post, feeOf, resolveBill } from './finance';
+import { isPayday, issueBill, payCommissions, payGrant, post, feeOf, resolveBill } from './finance';
 import { midseasonCut, monthlyAdapt, npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
 import { updateWatch } from './interest';
 import { nativesYear } from './foreign';
@@ -130,7 +130,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     monthlyAdapt(s);
     if (m >= 4 && m <= 11) updateWatch(s);
   }
-  if (isPayday(s.date)) payCommissions(s);
+  if (isPayday(s.date)) { payCommissions(s); payGrant(s); }
 
   const openNeg = (pid: string) => openNegotiation(s, pid);
   if (md === '02-01') { TEAMS.forEach((t) => setSquad(s, t.id, false)); addNews(s, '리그', '스프링캠프 시작', '10개 구단이 새 시즌 준비에 들어갔다.'); }

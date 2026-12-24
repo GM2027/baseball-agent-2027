@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, validateNewGame, type NewGameOptions } from '../src/engine/newGame';
 import { checkFirstGoal, effect, setFirstGoal } from '../src/engine/founding';
-import { monthlyCosts, rentOf } from '../src/engine/finance';
+import { grantFor, monthlyCosts, payGrant, rentOf } from '../src/engine/finance';
+import { GROW_GRANT } from '../src/engine/data/config';
 import { recruitChance } from '../src/engine/recruiting';
 import { advance } from '../src/engine/advance';
 import { exportRoster } from '../src/engine/rosterPatch';
@@ -76,4 +77,14 @@ describe('창립 설정', () => {
     old.version = 1; delete old.agent.skills; expect(upgrade(old).version).toBe(SAVE_VERSION);
     expect(s.agency.cash).toBe(old.agency.cash);
   });
+});
+
+it('육성 지원금: 소형 사무실에서 연봉이 낮은 프로 선수 수만큼 한 달에 한 번만 받는다', () => {
+  const s = newGame({ agentName: '가', agentAge: 30, agencyName: '나', difficulty: 'normal', slot: 1, seed: 5 }), cash = s.agency.cash;
+  payGrant(s); expect(s.agency.cash).toBe(cash);
+  const pros = Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국' && p.contract!.startYear <= s.year && p.contract!.endYear >= s.year);
+  const low = pros.filter((p) => p.contract!.salary <= 5000).slice(0, 2), high = pros.find((p) => p.contract!.salary > 5000)!;
+  for (const p of [...low, high]) p.agencyId = 'me';
+  expect(grantFor(s)).toHaveLength(2); payGrant(s); payGrant(s); expect(s.agency.cash).toBe(cash + 2 * GROW_GRANT);
+  s.date = '2027-03-05'; s.agency.office = 1; payGrant(s); expect(s.agency.cash).toBe(cash + 2 * GROW_GRANT);
 });

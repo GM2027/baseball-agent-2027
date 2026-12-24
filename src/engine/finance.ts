@@ -1,5 +1,5 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
-import { CARE_COST, DIFF, OFFICES } from './data/config';
+import { CARE_COST, DIFF, GROW_GRANT, OFFICES } from './data/config';
 import { careFactor, rentFactor } from './founding';
 import { addNews, addReputation, addTrust, clients, nextId, won } from './util';
 
@@ -35,6 +35,14 @@ export function payCommissions(s: GameState) {
     if (!isPaid(s, p) || !p.agent) continue;
     post(s, `sal:${p.id}:${s.date.slice(0, 7)}`, '연봉 수수료', installment(p.contract!.salary, p.agent.fee, idx), `${p.name} 연봉 수수료 ${p.agent.fee}% (${idx}/10회)`, p.id);
   }
+}
+
+/** 육성 지원금을 받는 선수. 선수협회가 작은 에이전시의 신인 육성을 돕는 돈이라 중형 사무실로 옮기면 끝난다 */
+export const grantFor = (s: GameState) => (s.agency.office ? [] : clients(s).filter((p) => p.status === '프로' && p.nationality === '대한민국' && isPaid(s, p) && p.contract!.salary <= 5000));
+/** 연봉 수수료와 같은 날, 달마다 한 번만 들어온다 */
+export function payGrant(s: GameState) {
+  const n = grantFor(s).length;
+  if (n) post(s, `grant:${s.date.slice(0, 7)}`, '육성 지원금', n * GROW_GRANT, `선수협회 육성 지원금, 선수 ${n}명`);
 }
 
 /** 본사 지역과 난이도를 반영한 월 임대료 */

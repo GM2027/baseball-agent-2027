@@ -1,13 +1,13 @@
 /** 에이전시(첫 화면), 소속 선수, 선수 발굴, 야구 뉴스 */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { FirstGoal, GameState, InboxItem, Player, AdCond, ScoutMission } from '../engine/types';
-import { MISSION_COST, MISSION_FINDS, OFFICES } from '../engine/data/config';
+import { GROW_GRANT, MISSION_COST, MISSION_FINDS, OFFICES } from '../engine/data/config';
 import { TEAMS } from '../engine/data/teams';
 import { ageOf, clients, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { latestLine, lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
 import { resolveInbox, upcoming } from '../engine/advance';
-import { expectedMonthlyFee, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
+import { expectedMonthlyFee, grantFor, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
 import { GOALS, GOAL_SCOPE, PHILOSOPHY, setFirstGoal } from '../engine/founding';
 import { found, indie, missionLimit, missionLock, recruitBlock, recruitScope, scopeText, startMission, wishOdds } from '../engine/recruiting';
 import { moveOffice } from '../engine/management';
@@ -99,7 +99,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
           {a.philosophy && <p className="sub small">경영 철학 {PHILOSOPHY[a.philosophy].label}: {PHILOSOPHY[a.philosophy].desc}</p>}</div></Panel>
         <Panel title="재정"><dl className="kv">
           <dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd><dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
-          <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd><dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
+          <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd>{!!grantFor(g).length && <><dt>월 육성 지원금 (2~11월)</dt><dd className="num">{won(grantFor(g).length * GROW_GRANT)}</dd></>}<dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
           {a.overdue > 0 && <><dt className="bad">미납금</dt><dd className="num bad">{won(a.overdue)}</dd></>}</dl></Panel>
         <Panel title="주요 일정"><dl className="kv">{upcoming(g, 5).map((e) => <div key={e.date + e.name} style={{ display: 'contents' }}><dt className="num">{fmtShort(e.date)}</dt><dd>{e.name} <span className="sub small">{diffDays(g.date, e.date)}일 뒤</span></dd></div>)}</dl></Panel>
         <Panel title="최근 소식" extra={<button className="btn sm" onClick={() => go('news')}>야구 뉴스</button>} flush>{news.length ? <ul className="items">{news.map((n) => <li key={n.id}><span className={n.mine ? 'gold b' : ''}>{n.title}</span> <span className="sub small num nw">{fmtShort(n.date)}</span></li>)}</ul> : <Empty>최근 한 달 동안 소식이 없습니다.</Empty>}</Panel>
@@ -118,6 +118,7 @@ function Office() {
   const [ask, setAsk] = useState<Ask | null>(null);
   return (
     <Panel title="사무실" extra={<span className="sub small">등급이 오르면 관리할 수 있는 선수가 늘고, 전담팀이 영입·협상·스카우팅을 돕습니다.</span>} flush>
+      {a.office === 0 && <p className="sub small" style={{ padding: '10px 14px 0', margin: 0 }}>소형 사무실을 쓰는 동안에는 연봉 5,000만 원 이하 프로 선수 한 명마다 매달 {won(GROW_GRANT)}의 육성 지원금을 받습니다(2~11월). 더 큰 사무실로 옮기면 지원이 끝납니다.</p>}
       <div className="onow"><OfficePhoto level={a.office} /><div><span className="sub small">현재 사무실{a.region && `, ${a.region}`}</span><b>{o.name}</b></div></div>
       <div className="scroll fit"><table><thead><tr><th>등급</th><th className="r">선수 정원</th><th className="r">전담팀</th><th className="r">월 임대료·인건비</th><th className="r">이전 비용</th><th /></tr></thead><tbody>{OFFICES.map((x, i) => { const up = i > a.office, cost = rentOf(g, i) + wageOf(g, i); return (
         <tr key={x.name} className={i === a.office ? 'me' : ''}><td className="b nw"><span className="oname"><OfficePhoto level={i} /><span>{x.name}<small className="ocap">선수 {x.clients}명<br />{x.crew ? `전담팀 ${x.crew}명` : '대표 혼자'}</small></span></span></td>

@@ -18,6 +18,8 @@ export const OFFICES = [
   { name: '대형 오피스', rent: 880, crew: 8, wage: 880, team: 65, clients: 20, price: 35000, rep: 6 },
   { name: '프리미엄 사옥', rent: 2350, crew: 16, wage: 2150, team: 85, clients: 30, price: 130000, rep: 10 },
 ] as const;
+/** 육성 지원금: 소형 사무실을 쓰는 동안 연봉 5,000만 원 이하 프로 선수 한 명마다 받는 월 금액(2~11월) */
+export const GROW_GRANT = 10;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */
 export const CARE_COST = 5;
 

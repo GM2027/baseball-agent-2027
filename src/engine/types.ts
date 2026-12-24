@@ -304,6 +304,9 @@ export interface Player {
   alumni?: boolean;
 }
 
+export interface FutName { pid: string; name: string; team: string; pos: string; t?: string }
+/** 퓨처스리그 한 시즌의 기록: 북부와 남부 우승, 개인 타이틀 */
+export interface FutYear { y: number; win?: { id: string; w: number; l: number; t: number }[]; best?: (FutName & { k: string })[] }
 /** 퓨처스리그 올해 성적 */
 export interface FutRecord { w: number; l: number; t: number; rs: number; ra: number; streak: number }
 export interface TeamState {
@@ -421,7 +424,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -542,6 +545,8 @@ export interface GameState {
   clubNames?: Record<string, { name: string; short: string }>;
   /** 퓨처스리그 순위. 상무(SM)와 울산(UL)을 더한 12팀 */
   fut?: Record<string, FutRecord>;
+  /** 퓨처스리그 역대 기록. 최근 시즌이 앞 */
+  futLog?: FutYear[];
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;

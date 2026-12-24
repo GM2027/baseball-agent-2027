@@ -18,6 +18,7 @@ import { assess } from '../engine/scouting';
 import { clubRel, moodLevel, trustLevel } from '../engine/relations';
 import { arcOf, timelineOf } from '../engine/story';
 import { stintsOf } from '../engine/clubs';
+import { futHonors } from '../engine/futures';
 import { adNext, adsOf } from '../engine/ads';
 import { CompanyLogo } from './Brand';
 import { Cup, cupOf } from './Art';
@@ -165,7 +166,7 @@ function Records({ p }: { p: Player }) {
     add(`${c.year}m`, `${c.year} 2군`, c.teamId, pit ? c.minorPit : c.minorBat, true);
   });
   const t = pit ? total.pit : total.bat;
-  const g = useGame(), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];
+  const g = useGame(), fut = futHonors(g, p.id), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];
   const cells = (l: BatLine | PitLine) => (pit ? pitCells(l as PitLine) : batCells(l as BatLine));
   return (
     <>
@@ -181,6 +182,7 @@ function Records({ p }: { p: Player }) {
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
       {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
       {!!p.cups?.length && <div><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
+      {!!fut.length && <div><h3>퓨처스리그 수상</h3><p>{fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p></div>}
       <div className="half">
         <div><h3>수상</h3>{(['mvp', 'glove'] as const).some((k) => p.awards.some((a) => cupOf(a) === k)) && <div className="shelf2">{(['mvp', 'glove'] as const).map((k) => { const list = p.awards.filter((a) => cupOf(a) === k); return !!list.length && <div key={k}><Cup kind={k} h={84} /><span><b>{k === 'mvp' ? 'MVP' : '베스트9'} {list.length}회</b><span className="sub small num">{list.map((a) => a.slice(0, 4)).join(', ')}</span></span></div>; })}</div>}<p className={p.awards.length ? '' : 'sub'}>{p.awards.length ? p.awards.join(', ') : '수상 경력 없음'}</p></div>
         <div><h3>부상 이력</h3>{p.injuries.length ? p.injuries.map((x, i) => <div key={i} className="small">{fmtDate(x.from)} {x.name}, {x.days}일</div>) : <p className="sub">없음</p>}</div>

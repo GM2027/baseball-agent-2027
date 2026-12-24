@@ -16,7 +16,7 @@ const Medal = () => <svg className="lg-medal on" viewBox="0 0 40 40" width="40" 
 /** 업적 아이콘. 파일 이름은 업적 id와 같다 */
 export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; size?: number; now?: boolean }) => <span className="feat" data-on={on} style={{ width: size, height: size }}><Art src={`feat/${id}`} w={size} h={size} now={now} instead={<Medal />} /></span>;
 
-export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening'] as const;
+export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall'] as const;
 type ArtName = (typeof NEWS_ART)[number];
 const CLUBS = new RegExp(OVERSEAS_CLUBS.map((c) => c.name).join('|')), ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
@@ -24,8 +24,11 @@ const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   [/시상식|올해의 에이전트| 수상$/, 'gala'],
   // 선수의 거취가 갑자기 바뀐 소식
   [/ 방출$|트레이드로|옵트아웃|옵션 포기|폐업$|계약 (해지|만료|종료)$/, 'live'],
-  [/은퇴/, 'press'],
-  [/결렬$|재개$|제안( 상향)?$/, 'talk', ['계약']],
+  [/은퇴|영구결번|명예의 전당/, 'farewell'],
+  [/결렬$/, 'stall'],
+  [/선수 발굴 완료$|고교야구대회|(청람기|백호기|태양배) (우승|준우승|MVP)$/, 'scout'],
+  [/스프링캠프|독립리그/, 'bullpen', ['리그', '선수', '계약']],
+  [/재개$|제안( 상향)?$/, 'talk', ['계약']],
   [/광고/, 'sign', ['계약']],
   [/행$/, 'jersey', ['계약']],
   [/FA\].*계약$/, 'jersey', ['계약']],
@@ -44,12 +47,14 @@ const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   [/./, 'nego', ['에이전시', '업계']],
   [/시장 개장$|샐러리캡/, 'live', ['리그']],
   [/ 발표$/, 'press', ['리그']],
-  [/새해$|협상 막바지$|정규시즌 (개막|종료)|스프링캠프/, 'studio', ['리그']],
+  [/새해$|협상 막바지$|정규시즌 (개막|종료)/, 'studio', ['리그']],
 ];
 /** 소식의 분류와 제목으로 고른 사진 */
 export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
-  if (x.category === '부상') return 'injury';
-  if (x.category === '드래프트') return / 지명$/.test(x.title) ? 'rookie' : 'draft';
+  if (x.category === '부상') return / 회복$/.test(x.title) ? 'bullpen' : 'injury';
+  if (x.category === '드래프트') return /결렬$/.test(x.title) ? 'stall' : / 지명$/.test(x.title) ? 'rookie' : 'draft';
+  if (/해외 진출 무산$|포스팅 불허$/.test(x.title)) return 'stall';
+  if (/포스팅 공시$/.test(x.title)) return 'depart';
   const club = CLUBS.test(x.title);
   if (!/ 수상$/.test(x.title) && (club || ABROAD.test(x.title))) {
     // 해외 구단과 계약을 마치면 입단식, 떠나거나 오가는 소식이면 공항
@@ -59,9 +64,9 @@ export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
   return RULES.find(([re, , cats]) => (!cats || cats.includes(x.category)) && re.test(x.title))?.[1] ?? 'league';
 }
 /** 좁은 화면에서 좌우를 잘라 보여 줄 때 가운데에 둘 곳 */
-const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%' };
+const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%', depart: '52% 20%', scout: '26% 30%', bullpen: '52% 20%', farewell: '60% 15%', stall: '38% 30%' };
 /** 16:9 사진. 주요 소식 자리에 먼저 쓴다 */
-const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening']);
+const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall']);
 export const hasPhoto = (x: Pick<NewsItem, 'category' | 'title'>) => PHOTO.has(newsArt(x));
 export const NewsThumb = ({ x, cls, now }: { x: Pick<NewsItem, 'category' | 'title'>; cls: string; now?: boolean }) => <Art src={`news/${newsArt(x)}`} w={760} h={hasPhoto(x) ? 428 : 210} at={FOCUS[newsArt(x)]} cls={cls} now={now} />;
 

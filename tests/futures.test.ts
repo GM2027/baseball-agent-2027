@@ -1,7 +1,8 @@
 /** 퓨처스리그: 대진, 순위 집계, 시즌이 바뀔 때의 초기화 */
 import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
-import { DIVISIONS, endFutures, futPairs, futStandings, playFutures } from '../src/engine/futures';
+import { emptyBat, emptyPit } from '../src/engine/stats';
+import { DIVISIONS, endFutures, futHonors, futPairs, futStandings, playFutures } from '../src/engine/futures';
 import { openingDay } from '../src/engine/season';
 import { rollover } from '../src/engine/offseason';
 import { fromJson, toJson } from '../src/save/db';
@@ -26,7 +27,13 @@ test('한 시즌: 승패와 득실이 맞고, 선수 기록과 난수 상태는 
     for (const t of l) { const n = t.w + t.l + t.t; expect(n).toBeGreaterThan(105); expect(n).toBeLessThan(133); expect(t.pct).toBeGreaterThan(0.2); expect(t.pct).toBeLessThan(0.8); expect(t.rs / n).toBeGreaterThan(3); expect(t.rs / n).toBeLessThan(8); }
     for (const x of ['북부', '남부'] as const) { const r = futStandings(s, x); expect(r.map((t) => t.rank)).toEqual([1, 2, 3, 4, 5, 6]); expect(r.every((t, i) => !i || t.pct <= r[i - 1].pct)).toBe(true); }
     expect(fromJson(toJson(s), 1).fut).toEqual(s.fut);
-    endFutures(s); expect(s.news[0].title).toContain('퓨처스리그');
+    const pros = Object.values(s.players).filter((p) => p.status === '프로' && p.teamId), hit = pros.find((p) => p.pos === 'SS')!, sp = pros.find((p) => p.pos === 'SP')!;
+    hit.minorBat = { ...emptyBat(), pa: 300, ab: 270, h: 100, hr: 21 }; sp.minorPit = { ...emptyPit(), outs: 300, er: 20, so: 111 };
+    const awards = hit.awards.length, first = futStandings(s, '남부')[0].id;
+    endFutures(s); expect(s.news[0].title).toContain('퓨처스리그'); endFutures(s);
+    expect(s.futLog).toHaveLength(1); expect(s.futLog![0].win![1].id).toBe(first);
+    expect(futHonors(s, hit.id).map((x) => x.k)).toEqual(['타격왕', '홈런왕']); expect(futHonors(s, sp.id).map((x) => x.k)).toEqual(['평균자책점왕', '탈삼진왕']);
+    expect(hit.awards.length).toBe(awards); expect(fromJson(toJson(s), 1).futLog).toEqual(s.futLog);
   }
 });
 

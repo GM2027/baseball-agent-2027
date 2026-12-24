@@ -12,7 +12,7 @@ import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, start
 import { setVolume, volumeOf } from './sound';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
-export const VERSION = '1.17.0';
+export const VERSION = '1.18.0';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSaves() {

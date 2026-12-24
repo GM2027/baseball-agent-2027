@@ -3,6 +3,7 @@ import type { OptKey } from '../types';
 
 /** 해외 에이전시와 시상식까지 갖춘 큰 리그 */
 export type MajorId = 'AMB' | 'JPL';
+/** 대만, 호주, 멕시코는 지금 열지 않는다. 예전 저장에서 그곳에 있는 선수의 계약을 위해 정보만 남겨 둔다 */
 export type LeagueId = MajorId | 'TWL' | 'AUL' | 'MXL';
 export const MAJORS: readonly MajorId[] = ['AMB', 'JPL'];
 export const isMajor = (id: string | undefined): id is MajorId => id === 'AMB' || id === 'JPL';
@@ -27,20 +28,24 @@ export interface OverseasLeague {
 }
 const ALL: readonly OptKey[] = ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
 export const LEAGUES: Record<LeagueId, OverseasLeague> = {
-  AMB: { id: 'AMB', name: '아메리칸 메이저 베이스볼', country: '미국', need: 79, level: 74, mult: 3, min: 100000, years: 5, postingFee: 0.2, posting: true, cur: '달러', rate: 1350, rule: '38세 이하', maxAge: 38, needPro: false, opts: ALL },
-  JPL: { id: 'JPL', name: '재팬 프로 리그', country: '일본', need: 74, level: 69, mult: 1.7, min: 20000, years: 3, postingFee: 0.15, posting: true, cur: '엔', rate: 9, rule: '38세 이하', maxAge: 38, needPro: false, opts: ['play', 'perf', 'bonus', '선수', '구단', '상호'] },
+  AMB: { id: 'AMB', name: 'APB', country: '미국', need: 79, level: 74, mult: 3, min: 100000, years: 5, postingFee: 0.2, posting: true, cur: '달러', rate: 1350, rule: '38세 이하', maxAge: 38, needPro: false, opts: ALL },
+  JPL: { id: 'JPL', name: 'JPB', country: '일본', need: 74, level: 69, mult: 1.7, min: 20000, years: 3, postingFee: 0.15, posting: true, cur: '엔', rate: 9, rule: '38세 이하', maxAge: 38, needPro: false, opts: ['play', 'perf', 'bonus', '선수', '구단', '상호'] },
   TWL: { id: 'TWL', name: '타이완 다이아몬드 리그', country: '대만', need: 63, level: 60, mult: 0.75, min: 5000, years: 2, postingFee: 0, posting: false, cur: '대만 달러', rate: 42, rule: '프로 1군이나 해외 경력이 있는 선수', maxAge: 40, needPro: true, opts: ['play', 'perf', 'bonus', '구단'] },
   AUL: { id: 'AUL', name: '오스트레일리안 베이스볼 서킷', country: '호주', need: 53, level: 51, mult: 0.4, min: 3000, years: 1, postingFee: 0, posting: false, cur: '호주 달러', rate: 880, rule: '34세 이하, 1년 계약만', maxAge: 34, needPro: false, opts: ['play'] },
   MXL: { id: 'MXL', name: '리가 솔 데 메히코', country: '멕시코', need: 59, level: 56, mult: 0.55, min: 3500, years: 1, postingFee: 0, posting: false, cur: '페소', rate: 72, rule: '나이 제한 없음, 1년 계약만', maxAge: 99, needPro: false, opts: ['play', 'perf'] },
 };
 export interface OverseasClub { id: string; name: string; short: string; color: string; league: LeagueId }
-const club = (league: LeagueId, color: string) => (n: string): OverseasClub => {
-  const [id, name] = n.split(':');
+const club = (league: LeagueId, one?: string) => (n: string): OverseasClub => {
+  const [id, name, own] = n.split(':'), color = one ?? own;
   return { id: `${league}-${id}`, name, short: name.split(' ').at(-1)!, color, league };
 };
 export const OVERSEAS_CLUBS: OverseasClub[] = [
-  ...['NY:뉴욕 엠파이어스', 'BO:보스턴 하버스', 'LA:로스앤젤레스 코메츠', 'SE:시애틀 오르카스', 'CH:시카고 윈즈', 'DA:댈러스 머스탱스', 'MI:마이애미 웨이브스', 'SD:샌디에이고 세일러스'].map(club('AMB', '#4f8fd9')),
-  ...['TK:도쿄 라이징스', 'OS:오사카 스톰스', 'FK:후쿠오카 피닉스', 'NG:나고야 캐슬스', 'SP:삿포로 울브스', 'YK:요코하마 앵커스'].map(club('JPL', '#e8707f')),
+  ...['NY:뉴욕 엠파이어스:#3f5f9e', 'BO:보스턴 레드폭스:#c0394b', 'LA:LA 퍼시픽스:#2f7fe0', 'SE:시애틀 트라이던츠:#1f8a8c', 'CH:시카고 브라운베어스:#3f6fd0', 'DA:텍사스 스탬피드:#b5563a', 'MI:마이애미 타이달스:#17a2c4', 'SD:샌디에이고 세일러스:#a07a45',
+    'TO:토론토 블루호크스:#d04848', 'BA:볼티모어 레이븐윙스:#e07b2f', 'TB:탬파베이 웨이브스:#6fa8dc', 'CW:시카고 아이언스:#7b8794', 'CL:클리블랜드 센티널스:#8a3f5c', 'DE:디트로이트 모터스:#d9722e', 'KC:캔자스시티 크라운스:#5a86e0', 'MN:미네소타 프로스트:#8f6a4a',
+    'HO:휴스턴 코스모스:#e58a3a', 'AN:LA 썬버스트:#e0556a', 'SC:새크라멘토 골드러시:#c9a227', 'AT:애틀랜타 파이어버즈:#c8472f', 'NM:뉴욕 메트로스:#f08a4b', 'PH:필라델피아 벨가드:#b8405e', 'WA:워싱턴 캐피털가드:#a8485a',
+    'CI:신시내티 크림슨스:#cf3f3f', 'MW:밀워키 배럴스:#c79a3b', 'PI:피츠버그 스틸호크스:#d6b13a', 'ST:세인트루이스 레드윙스:#b93a4f', 'SF:샌프란시스코 골든게이트:#e8823c', 'AZ:애리조나 바이퍼스:#4f9a5f', 'CO:콜로라도 서미츠:#7a62b8'].map(club('AMB')),
+  ...['TK:도쿄 엠퍼러스:#e8803a', 'OS:오사카 블랙혼스:#4a6fb5', 'FK:후쿠오카 팔콘스:#e0b23a', 'NG:나고야 블루와이번스:#3f74d0', 'SP:홋카이도 노스울브스:#5f8fb8', 'YK:요코하마 하버스타즈:#2f8fd6',
+    'TS:도쿄 스카이윙스:#4fae8a', 'HS:오사카 썬더캣츠:#d9b52f', 'HI:히로시마 레드드래곤즈:#d0404f', 'SN:센다이 골든레이븐스:#a33f55', 'SI:사이타마 레오스:#3a5fa8', 'CB:지바 오션블루스:#7d8894'].map(club('JPL')),
   ...['TP:타이베이 랜턴스', 'TC:타이중 마린스', 'KH:가오슝 드래곤보츠', 'TN:타이난 망고스'].map(club('TWL', '#4fae7c')),
   ...['SY:시드니 서퍼스', 'ME:멜버른 트램스', 'BR:브리즈번 리프스', 'PE:퍼스 듄스'].map(club('AUL', '#d9a441')),
   ...['MX:멕시코시티 아길라스', 'MO:몬테레이 푸마스', 'TJ:티후아나 솔레스', 'GD:과달라하라 토레스'].map(club('MXL', '#b9774f')),
@@ -50,6 +55,21 @@ export const ABROAD_BASE = OVERSEAS_CLUBS.map(({ name, short, color }) => ({ nam
 export const LEAGUE_BASE = Object.fromEntries(Object.values(LEAGUES).map((L) => [L.id, L.name])) as Record<LeagueId, string>;
 export const OVERSEAS: Record<string, OverseasClub> = Object.fromEntries(OVERSEAS_CLUBS.map((c) => [c.id, c]));
 export const leagueOf = (clubId: string | null | undefined) => (clubId && OVERSEAS[clubId] ? LEAGUES[OVERSEAS[clubId].league] : null);
+/** 순위를 함께 매기는 지구와 리그. 가을 야구는 큰 묶음(union)끼리 먼저 치른다 */
+export const FULL_NAME: Record<MajorId, string> = { AMB: 'American Pro Baseball', JPL: 'Japan Pro Baseball' };
+/** v1.20까지 쓰던 이름. 패치로 직접 정한 이름과 구분해 저장에서 지운다 */
+export const OLD_NAMES = new Set(['아메리칸 메이저 베이스볼', '재팬 프로 리그', '보스턴 하버스', '로스앤젤레스 코메츠', '시애틀 오르카스', '시카고 윈즈', '댈러스 머스탱스', '마이애미 웨이브스', '도쿄 라이징스', '오사카 스톰스', '후쿠오카 피닉스', '나고야 캐슬스', '삿포로 울브스', '요코하마 앵커스']);
+export interface Group { name: string; union: string; ids: string[] }
+const group = (league: MajorId, union: string, name: string, ids: string): Group => ({ name, union, ids: ids.split(' ').map((x) => `${league}-${x}`) });
+export const GROUPS: Record<MajorId, Group[]> = {
+  AMB: [
+    group('AMB', '유니언', '유니언 동부', 'NY BO TO BA TB'), group('AMB', '유니언', '유니언 중부', 'CW CL DE KC MN'), group('AMB', '유니언', '유니언 서부', 'HO SE DA AN SC'),
+    group('AMB', '리버티', '리버티 동부', 'AT MI NM PH WA'), group('AMB', '리버티', '리버티 중부', 'CH CI MW PI ST'), group('AMB', '리버티', '리버티 서부', 'LA SD SF AZ CO'),
+  ],
+  JPL: [group('JPL', '센트럴', '센트럴 리그', 'TK HS YK HI NG TS'), group('JPL', '퍼시픽', '퍼시픽 리그', 'FK OS SP CB SN SI')],
+};
+/** 한 선수를 꾸준히 지켜보는 구단 수. 구단이 많은 리그라고 제안이 몰리지 않게 한다 */
+export const SCOUTS: Record<MajorId, number> = { AMB: 8, JPL: 6 };
 /** 원화(만원)를 계약 통화로 바꿔 적는다. 환율은 게임 안에서 고정이다 */
 export function inCurrency(L: OverseasLeague, v: number): string {
   const n = (v * 10000) / L.rate, man = Math.round(n / 10000), eok = Math.floor(man / 10000), rest = man % 10000;

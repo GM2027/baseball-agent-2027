@@ -72,8 +72,8 @@ test('입단 테스트: 일주일 뒤 결과가 나오고, 실력이 좋을수�
 test('독립리그, 해외 소개, 은퇴 뒤의 진로와 저장', () => {
   const s = make(), p = freed(s, (x) => ageOf(s, x) <= 26); s.agency.ap = 40;
   expect(playIndie(s, p.id).ok).toBe(true); expect(p.indie).toBeTruthy(); expect(playIndie(s, p.id).ok).toBe(false);
-  expect(pitchAbroad(s, p.id, 'AUL').ok).toBe(false); s.agency.scope = 2;
-  expect(pitchAbroad(s, p.id, 'AUL').ok).toBe(true); expect(pitchAbroad(s, p.id, 'AUL').ok).toBe(false); expect(p.status).toBe('무소속');
+  expect(pitchAbroad(s, p.id, 'JPL').ok).toBe(false); s.agency.scope = 2;
+  expect(pitchAbroad(s, p.id, 'JPL').ok).toBe(true); expect(pitchAbroad(s, p.id, 'JPL').ok).toBe(false); expect(p.status).toBe('무소속');
   expect(fromJson(toJson(s), 1).players[p.id].job).toEqual(p.job);
   // 젊은 선수는 올해 방출됐다면 은퇴를 받아들이지 않는다
   p.releasedYear = s.year; expect(endBlock(s, p)).toBeTruthy(); expect(endCareer(s, p.id, 'coach').ok).toBe(false); expect(p.status).toBe('무소속');

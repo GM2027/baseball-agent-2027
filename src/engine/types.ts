@@ -551,6 +551,10 @@ export interface GameState {
   fut?: Record<string, FutRecord>;
   /** 퓨처스리그 역대 기록. 최근 시즌이 앞 */
   futLog?: FutYear[];
+  /** 미국과 일본 리그의 올해 순위(n은 치른 날 수)와 최근 경기 결과 */
+  os?: { y: number; n: number; rec: Record<string, FutRecord>; days: { d: string; g: [home: string, away: string, hs: number, as: number][] }[] };
+  /** 해외 리그 역대 우승. 최근 시즌이 앞 */
+  osLog?: { y: number; win: Record<string, { id: string; lose: string; g: [number, number] }> }[];
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;

@@ -3,7 +3,7 @@
  * 숨은 성장 데이터는 쓰지 않는다. 관심이 높아도 제안을 보장하지 않으며, 제안은 협상 시장에서만 나온다.
  */
 import type { GameState, Player } from './types';
-import { LEAGUES, leagueOf, OVERSEAS_CLUBS, type OverseasLeague } from './data/overseas';
+import { isMajor, LEAGUES, leagueOf, OVERSEAS, OVERSEAS_CLUBS, SCOUTS, type OverseasLeague } from './data/overseas';
 import { teamName } from './data/teams';
 import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } from './util';
 import { latestLine, lineText } from './stats';
@@ -18,8 +18,22 @@ export const stageOf = (v: number) => STEP.filter((x) => v >= x).length;
 
 /** 리그 등록 조건 */
 export const canRegister = (s: GameState, p: Player, L: OverseasLeague) => ageOf(s, p) <= L.maxAge && (!L.needPro || p.service >= 1 || p.career.some((c) => c.overseas) || isNative(p));
-/** 지금 신분으로 옮겨 갈 수 있는 리그인지. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다 */
-export const canMove = (p: Player, L: OverseasLeague) => L.posting || p.status === '무소속' || isNative(p);
+/** 이 선수를 지켜보는 구단인지. 선수마다 리그별로 정해진 수의 구단만 관심을 가지며, 게임 내내 바뀌지 않는다 */
+const near = new Map<string, Set<string>>();
+export function scouting(p: Pick<Player, 'id' | 'overseas'>, clubId: string): boolean {
+  const L = OVERSEAS[clubId].league;
+  if (p.overseas === clubId || !isMajor(L)) return true;
+  const key = p.id + L;
+  let set = near.get(key);
+  if (!set) {
+    if (near.size > 3000) near.clear();
+    set = new Set(OVERSEAS_CLUBS.filter((c) => c.league === L).map((c) => [hash01(`${p.id}${c.id}eye`), c.id] as const).sort((a, b) => a[0] - b[0]).slice(0, SCOUTS[L]).map((x) => x[1]));
+    near.set(key, set);
+  }
+  return set.has(clubId);
+}
+/** 지금 신분으로 옮겨 갈 수 있는 리그인지. 지금 열려 있는 리그만 해당한다. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다 */
+export const canMove = (p: Player, L: OverseasLeague) => isMajor(L.id) && (L.posting || p.status === '무소속' || isNative(p));
 
 /** 초반에는 소속 선수가 국내 구단의 제안만 받는다. 유망 에이전시 단계에 오르면 해외 구단과의 길이 열리고, 이미 해외에서 뛰는 선수에게는 해당하지 않는다 */
 export const abroadShut = (s: GameState, p: Player) => p.agencyId === 'me' && p.status !== '해외' && !isNative(p) && recruitScope(s) < 2;
@@ -50,12 +64,12 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
 }
 export function overseasInterest(s: GameState, p: Player, clubId: string): number {
   const L = leagueOf(clubId)!;
-  if (!canRegister(s, p, L)) return 0;
+  if (!canRegister(s, p, L) || !scouting(p, clubId)) return 0;
   return Math.round(clamp(50 + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
 }
 
 /* ---------- 소속 선수의 관심 단계 기록 ---------- */
-const reach = (s: GameState, p: Player) => (abroadShut(s, p) ? [] : OVERSEAS_CLUBS).filter((c) => canMove(p, LEAGUES[c.league])).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
+const reach = (s: GameState, p: Player) => (abroadShut(s, p) ? [] : OVERSEAS_CLUBS).filter((c) => canMove(p, LEAGUES[c.league]) && scouting(p, c.id)).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
 const watchable = (p: Player) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속');
 export interface Watcher { id: string; stage: number; v: number }
 /** 관심을 보이는 구단. 소속 선수는 매달 갱신한 단계를, 다른 선수는 지금 평가를 보여 준다 */
@@ -84,7 +98,7 @@ export function updateWatch(s: GameState) {
       } else if (now < old && old >= 2) log(`${teamName(id)}의 관심이 ${STAGES[now]} 단계로 낮아짐`);
       else if (now >= 2 && hash01(id + p.id + s.date) < 0.2) log(`${teamName(id)} 스카우트가 경기를 관찰. ${look(s, p)}`);
     }
-    for (const id of Object.keys(w.st)) if (!canMove(p, leagueOf(id)!)) delete w.st[id];
+    for (const id of Object.keys(w.st)) if (!canMove(p, leagueOf(id)!) || !scouting(p, id)) delete w.st[id];
     if (first) { if (top.id) log(`${teamName(top.id)} 등 해외 구단 ${Object.keys(w.st).length}곳이 지켜보고 있음을 확인`); continue; }
     if (top.id && (!w.told || diffDays(w.told, s.date) > 150)) { w.told = s.date; addNews(s, '선수', `${teamName(top.id)}, ${p.name}에게 ${STAGES[top.n]}`, `${josa(leagueOf(top.id)!.name, '이/가')} 주목하고 있다. ${look(s, p)}. 관심이 곧 계약 제안을 뜻하지는 않는다.`, { playerId: p.id }); }
   }

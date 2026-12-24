@@ -1,7 +1,7 @@
 /** 성장 단계 엠블럼, 업적 아이콘, 뉴스 썸네일, 시상식 트로피. 화면에 보일 때만 불러오고, 파일을 못 읽으면 대신할 그림을 쓴다 */
 import { useState, type ReactNode } from 'react';
 import type { NewsItem } from '../engine/types';
-import { ABROAD_BASE, OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { ABROAD_BASE, OLD_NAMES, OVERSEAS_CLUBS } from '../engine/data/overseas';
 
 function Art({ src, w, h, cls, at, alt = '', instead = null, now }: { src: string; w: number; h: number; cls?: string; at?: string; alt?: string; instead?: ReactNode; now?: boolean }) {
   const [broken, setBroken] = useState('');
@@ -19,7 +19,7 @@ export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; 
 export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall'] as const;
 type ArtName = (typeof NEWS_ART)[number];
 /** 제목에 해외 구단이 있는지. 패치로 이름을 바꾸기 전의 소식도 찾는다 */
-const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.name) || t.includes(ABROAD_BASE[i].name));
+const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.name) || t.includes(ABROAD_BASE[i].name)) || [...OLD_NAMES].some((n) => t.includes(n));
 const ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
 const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [

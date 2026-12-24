@@ -15,7 +15,7 @@ import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
-import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness } from './interest';
+import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness, scouting } from './interest';
 import { isNative } from './foreign';
 import { payIncentives, playMet } from './options';
 import { addClubRel, clubRel } from './relations';
@@ -43,7 +43,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
 export function outlook(s: GameState, p: Player): { league: LeagueId; name: string; label: string; clubs: number }[] {
   if (abroadShut(s, p)) return [];
   return (Object.keys(LEAGUES) as LeagueId[]).filter((league) => canMove(p, LEAGUES[league])).map((league) => {
-    const list = OVERSEAS_CLUBS.filter((c) => c.league === league).map((c) => overseasInterest(s, p, c.id));
+    const list = OVERSEAS_CLUBS.filter((c) => c.league === league && scouting(p, c.id)).map((c) => overseasInterest(s, p, c.id));
     const clubs = list.filter((v) => v >= MIN_INTEREST).length;
     return { league, name: LEAGUES[league].name, clubs, label: clubs >= list.length * 0.7 ? '높음' : clubs ? '보통' : '없음' };
   });
@@ -108,7 +108,7 @@ export function npcExodus(s: GameState) {
     const v = valueOvr(p);
     const fa = p.status === '무소속' && p.faMarket && v >= 77 && chance(s, 0.22);
     const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= 81 && chance(s, 0.12);
-    // 자리를 잃은 선수는 대만, 호주, 멕시코에서도 새 기회를 찾는다
+    // 자리를 잃은 선수도 해외에서 새 기회를 찾는다
     const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= 50 && chance(s, 0.16);
     if (fa || posted || again) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
   }

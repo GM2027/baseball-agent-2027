@@ -7,6 +7,7 @@ import { isPayday, issueBill, payCommissions, payGrant, post, feeOf, resolveBill
 import { midseasonCut, monthlyAdapt, npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
 import { updateWatch } from './interest';
 import { nativesYear } from './foreign';
+import { playAbroad } from './abroad';
 import { optionDay, resolveOption } from './options';
 import { note } from './report';
 import { closingDay, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
@@ -138,6 +139,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   playDay(s);
   dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));
+  playAbroad(s);
   cupDay(s);
   if (md === '06-01') earlyNotice(s);
   if (md === '09-01') earlyOthers(s);

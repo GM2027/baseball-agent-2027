@@ -15,7 +15,7 @@ import { bonusFeeOf, dealVow } from './agentTerms';
 import { EDGE, effect } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS, startAdapt } from './overseas';
-import { canMove } from './interest';
+import { canMove, scouting } from './interest';
 import { isNative } from './foreign';
 import { optionMood, optionText, withPlan, type Extra, type Plan } from './options';
 import { addDeal } from './feats';
@@ -206,7 +206,7 @@ const DOMESTIC_MAX = 5;
 /** FA는 국내 제안이 밀려나지 않도록 해외 제안 수를 따로 제한한다 */
 const overseasMax = (kind: NegotiationKind) => (kind === '해외' ? 5 : kind === 'FA' ? 3 : kind === '입단' ? 2 : 0);
 /** 신분과 리그 규정에 맞는 해외 구단 */
-const clubsFor = (p: Player) => OVERSEAS_CLUBS.filter((c) => canMove(p, leagueOf(c.id)!));
+const clubsFor = (p: Player) => OVERSEAS_CLUBS.filter((c) => canMove(p, leagueOf(c.id)!) && scouting(p, c.id));
 
 /** 협상을 만들고 첫 제안을 받는다 */
 export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind, startYear: number): Negotiation {

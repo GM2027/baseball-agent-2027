@@ -4,7 +4,7 @@
  * 난수는 world.rng만 쓰므로 국내 리그의 결과에는 영향을 주지 않는다.
  */
 import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
-import { isMajor, LEAGUES, leagueOf, MAJORS, OVERSEAS_CLUBS, type MajorId } from './data/overseas';
+import { isMajor, LEAGUES, leagueOf, MAJORS, OVERSEAS_CLUBS, SCOUTS, type MajorId } from './data/overseas';
 import { MAX_SALARY } from './data/config';
 import { foreignName, WORLD_AGENCIES as AGENCIES } from './data/names';
 import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
@@ -104,6 +104,13 @@ const START: Record<MajorId, (i: number) => { n: number; rep: number }> = {
   AMB: (i) => (i < 10 ? { n: 10 - Math.round(i * 0.5), rep: 74 - i * 4 } : { n: Math.max(1, 5 - Math.round((i - 10) * 0.2)), rep: Math.max(12, 36 - (i - 10) * 0.9) }),
   JPL: (i) => (i < 6 ? { n: 7 - Math.round(i * 0.5), rep: 60 - i * 4 } : { n: Math.max(1, 4 - Math.round((i - 6) * 0.28)), rep: Math.max(12, 34 - (i - 6) * 1.5) }),
 };
+/** 구단이 14곳이던 저장의 해외 선수를 새 구단까지 고르게 나눈다. 능력치, 계약, 소속 에이전시는 그대로 둔다 */
+export function spreadStars(w: World, id: string) {
+  for (const league of MAJORS) {
+    const list = OVERSEAS_CLUBS.filter((c) => c.league === league), late = new Set(list.slice(SCOUTS[league]).map((c) => c.id)), mine = w.stars.filter((x) => x.league === league);
+    if (!mine.some((x) => late.has(x.club))) for (const x of mine) x.club = list[Math.floor(hash01(`${id}${x.id}club`) * list.length)].id;
+  }
+}
 /** 아직 없는 회사를 만들고 첫 소속 선수를 채운다 */
 function found(w: World, from: number, has: (id: string) => boolean) {
   for (const league of Object.keys(AGENCIES) as MajorId[]) AGENCIES[league].forEach((name, i) => {

@@ -63,12 +63,14 @@ test('구장, 리그, 해외 구단, 독립리그 구단을 바꾸고 다른 게
   // 저장했다 열어도, 양식을 다시 넣어도 그대로다
   expect(fromJson(toJson(r.state), 1).labels).toEqual(r.state.labels);
   const again = applyRosterPatch(r.state, await readRosterZip(buf(makeRosterZip(r.state)), photo)); expect([again.clubs, again.parks, again.leagues, again.logos]).toEqual([0, 0, 0, 0]);
-  setClubs(); expect([TEAM.SD.stadium, HOME.KPB, LEAGUES.AMB.name, teamName('AMB-NY'), INDIE[0]]).toEqual(['서울 한강 볼파크', 'KPB 리그', '아메리칸 메이저 베이스볼', '뉴욕 엠파이어스', club]);
+  setClubs(); expect([TEAM.SD.stadium, HOME.KPB, LEAGUES.AMB.name, teamName('AMB-NY'), INDIE[0]]).toEqual(['서울 한강 볼파크', 'KPB 리그', 'APB', '뉴욕 엠파이어스', club]);
+  // v1.20 저장에 함께 적힌 원래 이름은 지우고, 직접 바꾼 이름만 남긴다
+  const v20 = structuredClone(r.state); v20.labels!.abroad!['AMB-BO'] = { name: '보스턴 하버스', short: '하버스', color: '#4f8fd9' }; v20.labels!.leagues!.JPL = '재팬 프로 리그'; expect(fromJson(toJson(v20), 1).labels).toEqual(r.state.labels); expect(Object.keys(r.state.labels!.abroad!)).toEqual(['AMB-NY']);
   // 예전 독립리그 이름을 일부러 골라도 불러올 때 되돌리지 않는다
   const old = applyRosterPatch(s, p({ indie: [{ id: 'IND-YC', name: '한강 챌린저스' }] })).state, back = fromJson(toJson(old), 1); expect(Object.values(back.players).filter((x) => x.indie === '한강 챌린저스').length).toBe(Object.values(s.players).filter((x) => x.indie === '연천 피닉스').length);
   // 해외와 독립리그 로고는 파일 이름만으로도 바뀐다
   const z = await readRosterZip(buf(writeZip([{ name: 'logos/amb-ny.png', data: enc('A') }, { name: 'logos/IND-PJ.webp', data: enc('B') }])), photo), l = applyRosterPatch(s, z); expect([l.logos, Object.keys(l.state.clubLogos!)]).toEqual([2, ['AMB-NY', 'IND-PJ']]);
-  for (const bad of [{ teams: [{ id: 'SD', stadium: '' }] }, { overseas: [{ id: 'SD', name: '가' }] }, { overseas: [{ id: 'AMB-NY', color: 'red' }] }, { overseas: [{ id: 'AMB-NY', name: '보스턴 하버스' }] }, { indie: [{ id: 'IND-PJ', name: '성남 팔콘스' }] }, { leagues: [{ id: 'XX', name: '가' }] }, { leagues: [{ id: 'KPB', name: '' }] }, { leagues: {} }, { overseas: [{ id: 'constructor', name: '가' }] }]) expect(() => applyRosterPatch(s, p(bad)), JSON.stringify(bad)).toThrow();
+  for (const bad of [{ teams: [{ id: 'SD', stadium: '' }] }, { overseas: [{ id: 'SD', name: '가' }] }, { overseas: [{ id: 'AMB-NY', color: 'red' }] }, { overseas: [{ id: 'AMB-NY', name: '보스턴 레드폭스' }] }, { indie: [{ id: 'IND-PJ', name: '성남 팔콘스' }] }, { leagues: [{ id: 'XX', name: '가' }] }, { leagues: [{ id: 'KPB', name: '' }] }, { leagues: {} }, { overseas: [{ id: 'constructor', name: '가' }] }]) expect(() => applyRosterPatch(s, p(bad)), JSON.stringify(bad)).toThrow();
   const g = newGame({ agentName: 'Z', agentAge: 30, agencyName: 'Z', difficulty: 'normal', slot: 1, seed: 1, roster: { type: 'baseball-agent-roster', indie: [{ id: 'IND-PJ', name: '파주 이글스' }], players: [] } }); expect(JSON.stringify(g)).not.toContain(club); setClubs();
   // 구장이 같으면 같은 날 두 팀이 한 곳에서 홈경기를 하게 된다
   expect(new Set(TEAMS.map((t) => t.stadium)).size).toBe(10);

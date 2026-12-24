@@ -5,9 +5,10 @@ import { assignFaces } from '../engine/faces';
 import { fillRivals, renameAgencies } from '../engine/rivals';
 import { ensureRelations } from '../engine/relations';
 import { ensureMarket } from '../engine/market';
-import { ensureNatives } from '../engine/foreign';
+import { dropClosed, ensureNatives } from '../engine/foreign';
+import { spreadStars } from '../engine/world';
 import { startAdapt } from '../engine/overseas';
-import { leagueOf } from '../engine/data/overseas';
+import { OLD_NAMES, leagueOf } from '../engine/data/overseas';
 import { ensureBase } from '../engine/gala';
 import { ensureTally } from '../engine/report';
 import { dropLetters, ensureLegacy } from '../engine/legacy';
@@ -102,7 +103,11 @@ export function upgrade(input: unknown): GameState {
   fillRivals(g);
   ensureRelations(g);
   // 8 → 9: 해외 현지 선수와 적응도. 기존 선수, 계약, 장부는 바꾸지 않는다
+  // v1.20은 바꾸지 않은 해외 구단과 리그 이름까지 저장했다
+  for (const [k, l] of [['abroad', g.labels?.abroad], ['leagues', g.labels?.leagues]] as const) if (l) for (const [id, x] of Object.entries(l)) if (OLD_NAMES.has(typeof x === 'string' ? x : x.name)) delete g.labels![k]![id];
+  dropClosed(g);
   ensureNatives(g);
+  if (g.world) spreadStars(g.world, g.id);
   for (const p of Object.values(g.players)) { const L = leagueOf(p.overseas); if (p.status === '해외' && L && !p.adapt) startAdapt(p, L.id); }
   ensureMarket(g);
   ensureBase(g);

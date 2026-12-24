@@ -35,7 +35,7 @@ export function futPairs(k: number): [string, string][] {
   return set.map(([a, b]) => (flip ? [b, a] : [a, b]));
 }
 /** 평균이 λ인 득점 */
-function runs(mu: number, u: number): number {
+export function runs(mu: number, u: number): number {
   let k = 0, p = Math.exp(-mu), c = p;
   while (u > c && k < 25) { k++; p *= mu / k; c += p; }
   return k;

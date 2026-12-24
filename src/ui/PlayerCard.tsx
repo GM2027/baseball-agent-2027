@@ -10,7 +10,7 @@ import { meet, meetBlock } from '../engine/management';
 import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
-import { inCurrency, leagueOf, LEAGUES } from '../engine/data/overseas';
+import { inCurrency, isMajor, leagueOf, LEAGUES } from '../engine/data/overseas';
 import { indieId } from '../engine/data/indie';
 import { abroadShut, demandText, STAGES, watchersOf } from '../engine/interest';
 import { isNative } from '../engine/foreign';
@@ -126,7 +126,7 @@ function Abroad({ p }: { p: Player }) {
     <div><h3>해외 구단의 관심</h3>
       <ul className="items watch">{list.slice(0, 5).map((x) => <li key={x.id} className="row"><span className="grow"><Team id={x.id} /> <span className="sub small">{leagueOf(x.id)!.country}, {p.pos} {demandText(x.id, p.pos, g.year)}</span></span><span className={`tag ${x.stage >= 3 ? 'gold' : ''}`}>{STAGES[x.stage]}</span></li>)}</ul>
       {!!p.watch?.log.length && <details><summary>최근 관찰 기록</summary>{p.watch.log.map((x, i) => <p key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</p>)}</details>}
-      <details><summary>리그별 이동 조건</summary>{Object.values(LEAGUES).map((L) => <p key={L.id} className="small"><b>{L.country}</b> {L.rule}. 최장 {L.years}년, 최저 연봉 {won(L.min)}. {L.posting ? '포스팅과 FA 모두 가능' : '소속팀이 없는 선수만 영입'}</p>)}</details>
+      <details><summary>리그별 이동 조건</summary>{Object.values(LEAGUES).filter((L) => isMajor(L.id)).map((L) => <p key={L.id} className="small"><b>{L.country}</b> {L.rule}. 최장 {L.years}년, 최저 연봉 {won(L.min)}. {L.posting ? '포스팅과 FA 모두 가능' : '소속팀이 없는 선수만 영입'}</p>)}</details>
       <p className="sub small">관심이 높아도 계약 제안이 온다는 보장은 없습니다. 성적, 나이, 부상, 국가대표 경력과 구단의 포지션 수요에 따라 매달 달라집니다.</p>
     </div>
   );

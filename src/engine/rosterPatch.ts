@@ -6,7 +6,7 @@
  */
 import type { GameState, Position, Ratings } from './types';
 import { clubBase, LEAGUE_NAMES, TEAM, TEAMS, type ClubNames } from './data/teams';
-import { ABROAD_BASE, OVERSEAS_CLUBS } from './data/overseas';
+import { ABROAD_BASE, isMajor, LEAGUES, OVERSEAS, OVERSEAS_CLUBS } from './data/overseas';
 import { INDIE_BASE, INDIE_IDS } from './data/indie';
 import { MIN_SALARY } from './data/config';
 import { contract, makePlayer } from './playerGen';
@@ -75,7 +75,8 @@ function patchClubs(s: GameState, patch: RosterPatch): ClubCounts {
     abroad[x.id] = now;
   });
   once(Object.values(abroad).map((t) => t.name), '해외 구단');
-  if (n.clubs > was) s.labels = { ...s.labels, abroad };
+  // 바꾼 구단만 저장해, 게임의 원래 이름이 바뀌어도 따라가게 한다
+  if (n.clubs > was) s.labels = { ...s.labels, abroad: Object.fromEntries(OVERSEAS_CLUBS.flatMap((c, i) => { const x = abroad[c.id], y = ABROAD_BASE[i]; return x.name === y.name && x.short === y.short && x.color === y.color ? [] : [[c.id, x]]; })) };
 
   const indie = indieOf(s), renamed = new Map<string, string>();
   each(patch.indie, indie, '독립리그 구단', (x, at) => {
@@ -97,7 +98,7 @@ function patchClubs(s: GameState, patch: RosterPatch): ClubCounts {
   const leagues = leaguesOf(s);
   each(patch.leagues, leagues, '리그', (x, at) => { const name = text(x.name, 20, at, '이름은'); if (name !== leagues[x.id]) { leagues[x.id] = name; n.leagues++; } });
   once(Object.values(leagues), '리그');
-  if (n.leagues) s.labels = { ...s.labels, leagues };
+  if (n.leagues) s.labels = { ...s.labels, leagues: Object.fromEntries(Object.entries(leagues).filter(([id, name]) => name !== LEAGUE_NAMES[id])) };
 
   if (n.logos) { if (Object.keys(logos).length) s.clubLogos = logos; else delete s.clubLogos; }
   return n;
@@ -196,9 +197,9 @@ export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boole
 export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
-    leagues: Object.entries(leaguesOf(s)).map(([id, name]) => ({ id, name })),
+    leagues: Object.entries(leaguesOf(s)).filter(([id]) => !(id in LEAGUES) || isMajor(id)).map(([id, name]) => ({ id, name })),
     teams: TEAMS.map((t) => ({ id: t.id, ...clubBase(t.id), ...s.clubNames?.[t.id] })),
-    overseas: Object.entries(abroadOf(s)).map(([id, x]) => ({ id, ...x })),
+    overseas: Object.entries(abroadOf(s)).filter(([id]) => isMajor(OVERSEAS[id].league)).map(([id, x]) => ({ id, ...x })),
     indie: Object.entries(indieOf(s)).map(([id, name]) => ({ id, name })),
     players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({
       id: p.id, name: p.name, age: s.year - p.birthYear, nationality: p.nationality, pos: p.pos, teamId: p.teamId!, hand: p.hand,

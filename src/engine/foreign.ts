@@ -15,7 +15,7 @@ import { quickBat, quickPit } from './sim';
 import { marketSalary, valueOvr } from './value';
 
 type Ctx = { rng: number; seq: number; year: number };
-const COUNT: Record<LeagueId, number> = { AMB: 8, JPL: 8, TWL: 8, AUL: 6, MXL: 7 };
+const COUNT: Record<LeagueId, number> = { AMB: 18, JPL: 14, TWL: 0, AUL: 0, MXL: 0 };
 const NAMES: Record<'TWL' | 'AUL' | 'MXL', [string[], string[]]> = {
   TWL: [['천', '린', '황', '장', '우', '차이', '쉬', '궈'], ['쯔하오', '보위', '관팅', '이정', '즈룽', '청언', '유린', '자웨이', '쥔페이', '하오란']],
   AUL: [['라클런', '쿠퍼', '브로디', '제밀', '노아', '킷', '앵거스', '플린'], ['하트웰', '던모어', '피츠로이', '맥킨리', '워릭', '번사이드', '리들리', '쿼리']],
@@ -53,6 +53,10 @@ export function fillNatives(s: GameState) {
   for (const league of Object.keys(LEAGUES) as LeagueId[]) for (let n = list.filter((p) => leagueOf(p.overseas)?.id === league).length; n < COUNT[league]; n++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; }
   s.seq = c.seq;
 }
+/** 지금 열지 않는 리그의 현지 선수를 저장에서 뺀다. 우리가 맡은 선수와 협상 중인 선수는 남긴다 */
+export function dropClosed(s: GameState) {
+  for (const p of Object.values(s.players)) if (isNative(p) && p.status === '해외' && p.agencyId !== 'me' && !isMajor(leagueOf(p.overseas)?.id) && !s.negotiations.some((n) => n.playerId === p.id && n.status === '진행')) delete s.players[p.id];
+}
 export const ensureNatives = (s: GameState) => { if (!Object.values(s.players).some(isNative)) fillNatives(s); };
 
 /** 현지 선수 영입의 어려움. 해외에 선수를 보내 본 경험과 인맥이 쌓이면 줄어든다 */
@@ -61,9 +65,10 @@ export const nativeBarrier = (s: GameState, p: Player) => (isNative(p) ? Math.mi
 /** 11월 8일: 다른 회사나 무소속 현지 선수의 재계약과 은퇴. 우리 선수의 계약은 사용자가 협상한다 */
 export function nativesYear(s: GameState, retire: (p: Player) => void) {
   for (const p of Object.values(s.players)) {
-    if (!isNative(p) || p.status !== '해외' || !p.contract || p.contract.endYear > s.year) continue;
-    const L = leagueOf(p.overseas)!, age = ageOf(s, p), done = age >= 39 || (age >= 35 && valueOvr(p) < L.level) || p.contract.endYear < s.year - 1;
-    if (p.agencyId === 'me') { if (done || p.contract.endYear < s.year) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 ${teamName(p.overseas)}에서의 선수 생활을 마무리했다.`, { playerId: p.id, mine: true }); retire(p); } continue; }
+    if (!isNative(p) || p.status !== '해외' || !p.contract) continue;
+    if (p.contract.endYear > s.year && (p.agencyId === 'me' || isMajor(leagueOf(p.overseas)?.id))) continue;
+    const L = leagueOf(p.overseas)!, age = ageOf(s, p), done = !isMajor(L.id) || age >= 39 || (age >= 35 && valueOvr(p) < L.level) || p.contract.endYear < s.year - 1;
+    if (p.agencyId === 'me') { if ((done && (isMajor(L.id) || age >= 39)) || p.contract.endYear < s.year) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 ${teamName(p.overseas)}에서의 선수 생활을 마무리했다.`, { playerId: p.id, mine: true }); retire(p); } continue; }
     if (done || valueOvr(p) < L.level - 9) { delete s.players[p.id]; continue; }
     const y = chance(s, 0.5) ? Math.min(2, L.years) : 1;
     p.contract = { ...p.contract, type: '해외', salary: Math.max(L.min, tidy(marketSalary(s, p) * L.mult * 0.9)), startYear: s.year + 1, endYear: s.year + y, signedOn: s.date };

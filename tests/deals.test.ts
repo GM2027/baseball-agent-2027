@@ -7,7 +7,7 @@ import { activeNeg, annual, availableKind, createNegotiation, holdBlock, holdTal
 import { allowed, optionDay, payIncentives, withPlan } from '../src/engine/options';
 import { LEAGUES, leagueOf, OVERSEAS_CLUBS, type LeagueId } from '../src/engine/data/overseas';
 import { fillNatives, isNative, nativesYear } from '../src/engine/foreign';
-import { canMove, canRegister, overseasInterest, stageOf, updateWatch, watchersOf } from '../src/engine/interest';
+import { scouting, canMove, canRegister, overseasInterest, stageOf, updateWatch, watchersOf } from '../src/engine/interest';
 import { midseasonCut, monthlyAdapt, startAdapt } from '../src/engine/overseas';
 import { declareFa } from '../src/engine/offseason';
 import { recruitBlock } from '../src/engine/recruiting';
@@ -107,37 +107,38 @@ describe('해외 구단의 관심', () => {
     expect(p.watch!.log.length).toBeGreaterThan(0);
   });
   test('부상 이력과 나이는 관심을 낮추고, 숨은 성장 데이터는 쓰지 않는다', () => {
-    const s = start(), p = pro(s)[0], c = OVERSEAS_CLUBS[0].id, v = () => overseasInterest(s, p, c), base = v();
+    const s = start(), p = pro(s)[0], c = OVERSEAS_CLUBS.find((x) => scouting(p, x.id))!.id, v = () => overseasInterest(s, p, c), base = v();
     p.pot = 99; expect(v()).toBe(base);
     p.injuries = [{ from: '2026-05-01', name: '어깨', days: 200 } as never]; expect(v()).toBeLessThanOrEqual(base);
     p.birthYear -= 12; expect(stageOf(v())).toBe(0);
     expect([stageOf(0), stageOf(38), stageOf(98)]).toEqual([0, 2, 4]);
   });
-  test('구단과 계약 중이면 포스팅 리그만, 무소속이면 다섯 리그 모두 갈 수 있다', () => {
+  test('구단과 계약 중이면 포스팅 리그만, 무소속이어도 지금 열린 미국과 일본만 갈 수 있다', () => {
     const s = start(), p = pro(s)[0], can = () => (Object.keys(LEAGUES) as LeagueId[]).filter((l) => canMove(p, LEAGUES[l]));
     expect(can()).toEqual(['AMB', 'JPL']);
-    p.status = '무소속'; expect(can()).toHaveLength(5);
+    p.status = '무소속'; expect(can()).toEqual(['AMB', 'JPL']);
     p.birthYear = s.year - 36; expect(canRegister(s, p, LEAGUES.AUL)).toBe(false); expect(canRegister(s, p, LEAGUES.MXL)).toBe(true);
   });
-  test('방출된 평범한 선수도 대만이나 멕시코 구단의 제안을 받을 수 있다', () => {
+  test('닫은 리그는 제안하지 않고, 다른 해외 제안은 리그 규정을 지킨다', () => {
     let got = 0;
     for (let i = 0; i < 10; i++) {
-      const s = start(60 + i), p = own(s, pro(s, (x) => x.ovr >= 61 && x.ovr <= 66 && x.service >= 1)[0]);
+      const s = start(60 + i), p = own(s, pro(s, (x) => x.ovr >= 74 && x.service >= 1)[0]);
       s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true;
       const n = createNegotiation(s, p, 'FA', 2028);
       if (n.offers.some((o) => ['TWL', 'MXL', 'AUL'].includes(leagueOf(o.teamId)?.id ?? ''))) got++;
       for (const o of n.offers) { const L = leagueOf(o.teamId); if (L) { expect(o.years).toBeLessThanOrEqual(L.years); expect(o.salary).toBeGreaterThanOrEqual(L.min); } }
     }
-    expect(got).toBeGreaterThan(2);
+    expect(got).toBe(0);
   });
 });
 
 describe('해외 현지 선수', () => {
   test('리그마다 있고, 새로 영입할 수는 없지만 맡고 있던 선수는 계약이 끝나면 현지 구단과 협상한다', () => {
     const s = start(), list = Object.values(s.players).filter(isNative);
-    for (const l of Object.keys(LEAGUES)) expect(list.filter((p) => leagueOf(p.overseas)?.id === l).length).toBeGreaterThanOrEqual(6);
+    for (const l of ['AMB', 'JPL']) expect(list.filter((p) => leagueOf(p.overseas)?.id === l).length).toBeGreaterThanOrEqual(12);
+    expect(list.every((p) => ['AMB', 'JPL'].includes(leagueOf(p.overseas)!.id))).toBe(true);
     expect(list.every((p) => recruitBlock(s, p))).toBe(true);
-    const p = own(s, list.filter((x) => leagueOf(x.overseas)?.id === 'TWL').sort((a, b) => b.ovr - a.ovr)[0]);
+    const p = own(s, list.filter((x) => leagueOf(x.overseas)?.id === 'JPL').sort((a, b) => b.ovr - a.ovr)[0]);
     p.birthYear = s.year - 27; p.contract!.endYear = 2027; s.date = '2027-11-09';
     expect(availableKind(s, p)).toEqual({ kind: '해외', startYear: 2028 });
     let n = createNegotiation(s, p, '해외', 2028);
@@ -151,7 +152,7 @@ describe('해외 현지 선수', () => {
     const s = start(), mine = own(s, Object.values(s.players).filter(isNative)[0]);
     for (let y = 0; y < 5; y++) { s.date = `${s.year}-11-08`; if (mine.contract!.endYear === s.year) mine.contract!.endYear++; nativesYear(s, () => {}); s.year++; fillNatives(s); }
     const n = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외');
-    expect(n.length).toBeGreaterThanOrEqual(37); expect(n.length).toBeLessThan(45);
+    expect(n.length).toBeGreaterThanOrEqual(32); expect(n.length).toBeLessThan(45);
     expect(s.players[mine.id]).toBe(mine);
   });
 });

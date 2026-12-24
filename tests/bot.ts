@@ -2,7 +2,7 @@
 import type { GameState } from '../src/engine/types';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { eligible, recoClubs, recommend } from '../src/engine/draft';
-import { found, missionLimit, missionLock, startMission, recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
+import { found, missionLimit, missionLock, scoutAgain, startMission, recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, salaryTalk, signDeal } from '../src/engine/negotiation';
 import { clients, hash01, weekday } from '../src/engine/util';
 import { withPlan } from '../src/engine/options';
@@ -50,7 +50,7 @@ export function recruit(s: GameState, reserve = 1500) {
   const cap = OFFICES[s.agency.office].clients;
   const known = Object.values(s.players).filter((p) => found(p) && p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p));
   // 제안할 선수가 모자라면 사용자처럼 발굴부터 한다
-  if (known.length < 6 && clients(s).length < cap && s.missions.length < missionLimit(s) && s.agency.cash > reserve + 500) {
+  if (known.length < 6 && clients(s).length < cap && s.missions.length < missionLimit(s) && !scoutAgain(s) && s.agency.cash > reserve + 500) {
     const kinds = (recruitScope(s) ? (['1군', '1군', '2군', '대학', '무소속'] as const) : (['고교', '대학', '고교', '대학', '독립리그'] as const)).filter((k) => !missionLock(s, k));
     startMission(s, kinds[Math.floor(hash01(s.date) * kinds.length)]);
   }

@@ -270,12 +270,20 @@ export function scoutReport(s: GameState, pid: string): Result {
 
 export const missionLimit = (s: GameState) => 1 + s.agency.office;
 export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : (focus === '2군' || focus === '무소속') && recruitScope(s) < 1 ? scopeText(1) : focus === '1군' && recruitScope(s) < 2 ? scopeText(2) : null);
+/** 스카우팅을 다시 할 수 있는 날. 지금 할 수 있으면 null */
+export function scoutAgain(s: GameState): string | null {
+  if (!s.scouted) return null;
+  const [y, m, d] = s.scouted.split('-').map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1, last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const at = `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+  return at > s.date ? at : null;
+}
 export function startMission(s: GameState, focus: ScoutMission['focus']): Result {
   const lock = missionLock(s, focus); if (lock) return no(lock);
+  const again = scoutAgain(s); if (again) return no(`스카우팅은 한 달에 한 번 할 수 있습니다. ${fmtShort(again)}부터 가능합니다.`);
   if (s.missions.length >= missionLimit(s)) return no('동시에 진행할 수 있는 발굴 수를 넘었습니다.');
   if (s.agency.ap < 2) return no('활동력 2가 필요합니다.');
   if (!canPay(s, MISSION_COST)) return no('자금이 부족합니다.');
-  s.agency.ap -= 2;
+  s.agency.ap -= 2; s.scouted = s.date;
   const q = Math.min(100, teamSkill(s) + effect.mission(s));
   const id = nextId(s, 'm');
   post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 선수 발굴`);

@@ -19,6 +19,7 @@ import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
 import { GmList, GmTalk } from './Gm';
 import { Portrait } from './Portrait';
+import { RookieHead } from './DraftShow';
 import { useMobile } from './Mobile';
 import { act, openPlayer, useGame } from './store';
 import { jobless } from '../engine/rehire';
@@ -59,8 +60,10 @@ const STEPS = ['조건 확인', '제안 또는 협상', '최종 승인'];
 function Deal({ n }: { n: Negotiation }) {
   const g = useGame();
   const p = g.players[n.playerId];
-  const [open, setOpen] = useState<string | null>(null);
-  const [step, setStep] = useState(0), [plan, setPlan] = useState<Plan>({});
+  const rookie = n.kind === '신인' && n.offers.length === 1;
+  const [open, setOpen] = useState<string | null>(rookie ? n.offers[0].teamId : null);
+  // 신인은 지명한 구단 하나뿐이라 바로 협상 단계에서 시작한다
+  const [step, setStep] = useState(rookie ? 1 : 0), [plan, setPlan] = useState<Plan>({});
   const choose = (id: string) => { setOpen(id); setPlan({}); setStep(1); };
   const o = n.offers.find((x) => x.teamId === open);
   // 보던 제안이 만료되거나 구단이 철회하면 처음 단계로 돌아간다
@@ -68,6 +71,7 @@ function Deal({ n }: { n: Negotiation }) {
   return (
     <section className="panel deal">
       <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {n.kind} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
+      {n.kind === '신인' && <RookieHead n={n} />}
       <ol className="dsteps">{STEPS.map((t, i) => <li key={t} aria-current={i === at ? 'step' : undefined} data-done={i < at}><b>{i + 1}</b>{t}</li>)}</ol>
       {at === 0 && n.kind !== '신인' && !!needsOf(g, p).length && <div className="body needbox"><h3>요구 조건</h3><NeedList p={p} list={needsOf(g, p)} /></div>}
       {at === 0 && (openMarket(n) ? <Bids n={n} pick={choose} /> : <Offers n={n} pick={choose} />)}
@@ -209,11 +213,12 @@ function Bargain({ n, base, plan, setPlan, back, next }: { n: Negotiation; base:
         {n.kind === '연봉' ? <Salary n={n} o={base} /> : base.final ? <p className="sub">{o.agreed ? '구단이 우리 조건을 받아들였습니다.' : '구단이 이 조건을 최종안으로 확정했습니다.'}</p> : <>
           <p>{o.farm ? '하부리그 연봉은 단계마다 정해져 있어 계약금만 더 요구할 수 있습니다.' : '더 좋은 조건을 한 번 요구할 수 있습니다.'} 거절당하면 지금 제안이 최종안이 됩니다.{openMarket(n) && ' 무리하게 요구하면 구단이 제안을 거둬들일 수 있습니다.'} {o.farm ? '하부리그 계약에서 선수가 바라는 금액은 연평균 ' : '선수 희망은 연평균 '}{won(wantOf(n, o.teamId, o.farm))}입니다.</p>
           <Edge />
+          {n.talk?.hold && <p>협상을 보류했습니다. {fmtShort(n.talk.hold)}에 구단이 다시 연락합니다. 지금 제안은 그대로 받아들일 수 있습니다.</p>}
           <div className="pushes">{(Object.keys(PUSH) as Push[]).map((k) => { const t = pushTerms(n, base, k); return (
-            <button key={k} className="push" onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(clubOdds(g, base, t) * 100)}%</span>{clubWalk(g, n, base, k) > 0 && <span className="bad small">철회 위험 {Math.round((1 - clubOdds(g, base, t)) * clubWalk(g, n, base, k) * 100)}%</span>}</button>); })}</div></>}
+            <button key={k} className="push" disabled={!!n.talk?.hold} onClick={() => act((s) => bargain(s, n.id, o.teamId, k))}><b>{PUSH[k].label}</b><span>{desc(n, t)}</span><span className="gold small">수락 확률 {Math.round(clubOdds(g, base, t) * 100)}%</span>{clubWalk(g, n, base, k) > 0 && <span className="bad small">철회 위험 {Math.round((1 - clubOdds(g, base, t)) * clubWalk(g, n, base, k) * 100)}%</span>}</button>); })}{n.kind === '신인' && <button className="push" disabled={!!holdBlock(g, n) || !!n.talk?.hold} onClick={() => act((s) => holdTalk(s, n.id))}><b>협상 보류</b><span>12일 뒤 구단의 답을 듣습니다</span><span className="sub small">{holdBlock(g, n) ?? '한 번만 가능, 금액이 안 오를 수도 있음'}</span></button>}</div></>}
         <Stuck n={n} o={base} ok={c.ok} back={back} />
       </div>
-      <div className="dfoot"><button className="btn" onClick={back}>다른 제안 보기</button><button className="btn pri" disabled={!c.ok} onClick={next}>{c.ok ? '이 조건으로 진행' : '선수가 동의하지 않음'}</button></div>
+      <div className="dfoot">{n.kind !== '신인' && <button className="btn" onClick={back}>다른 제안 보기</button>}<button className="btn pri" disabled={!c.ok} onClick={next}>{c.ok ? '이 조건으로 진행' : '선수가 동의하지 않음'}</button></div>
     </>
   );
 }

@@ -178,9 +178,9 @@ export interface IntlGame { r: number; a: string; b: string; as: number; bs: num
 /** 국제대회 한 해. next와 lines는 대회가 열리는 동안만 쓰고, team은 대한민국 선수를 활약 순서로 적는다 */
 export interface Intl { y: number; groups: [string[], string[]]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
 /** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
-export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true }
-/** 최근 드래프트. out은 지명받지 못한 소속 선수 */
-export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string; name: string; /** 얼리 드래프트로 나왔다가 학교에 남음 */ back?: true }[]; seen?: true }
+export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true; /** 이 지명으로 오른 우리 회사 명성 */ up?: number }
+/** 최근 드래프트. out은 지명받지 못한 소속 선수, left는 지명받지 못한 모든 선수, at은 발표를 본 곳, rep은 오른 명성 */
+export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string; name: string; /** 얼리 드래프트로 나왔다가 학교에 남음 */ back?: true }[]; left?: { id: string; name: string; pos: string; from: string; ovr: number; by?: string }[]; rep?: number; at?: number; seen?: true }
 
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
@@ -408,7 +408,7 @@ export interface Legacy {
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -608,6 +608,8 @@ export interface GameState {
   news: NewsItem[];
   ledger: LedgerEntry[];
   missions: ScoutMission[];
+  /** 마지막으로 스카우팅을 시작한 날. 한 달 뒤에 다시 할 수 있다 */
+  scouted?: string;
   finds: Find[];
   cups: Cup[];
   /** 국제대회. 최근 대회가 앞 */

@@ -7,7 +7,7 @@ import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import { RULES, TEAMS, teamName } from './data/teams';
 import type { DraftPick, GameState, InboxItem, Negotiation, Player, Position } from './types';
-import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick, rookieFade } from './util';
+import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick, rookieFade, won } from './util';
 import { closeAll, closeYouth, INDIE, stageForm } from './gems';
 import { standings } from './season';
 import { recordFirstPick } from './legacy';
@@ -167,7 +167,7 @@ export function runDraft(s: GameState) {
   // 학교를 떠나기 전에 올해 아마추어 성적을 기록으로 남긴다
   closeAll(s, '아마추어');
   const pool = new Set(Object.values(s.players).filter((p) => eligible(p, s.year))), d = depths(s), picks: DraftPick[] = [];
-  let mine = 0;
+  let mine = 0; const rep0 = s.agency.reputation, r2 = (v: number) => Math.round(v * 100) / 100;
   const form = new Map([...pool].map((p) => [p.id, clamp(stageForm(p) ?? 0, -2, 2)]));
   for (let r = 1; r <= RULES.rounds; r++) {
     order.forEach((tid, i) => {
@@ -191,7 +191,9 @@ export function runDraft(s: GameState) {
         const up = r < ex[0], down = r > ex[1], told = recoTo(s, p)[tid] ?? 0;
         if (told > 1) remember(s, tid, `추천받은 ${p.name} 지명`, 0.6);
         note(s, 'drafted', p, `${teamName(tid)} ${r}라운드 ${i + 1}순위`);
+        const was = s.agency.reputation;
         addReputation(s, (r === 1 ? 2.5 : r <= 3 ? 1.2 : 0.5) * rookieFade(mine++));
+        if (s.agency.reputation > was) picks.at(-1)!.up = r2(s.agency.reputation - was);
         if (up) { addTrust(p, 3); p.fame = Math.min(50, p.fame + 2); } else if (down) addTrust(p, -1);
         addNews(s, '드래프트', `${p.name}, ${r}라운드 ${i + 1}순위로 ${teamName(tid)} 지명`, `${up ? `예상(${expectText(ex)})보다 일찍 이름이 불렸습니다. ` : down ? `예상(${expectText(ex)})보다 늦게 이름이 불렸습니다. ` : ''}${told > 1 ? '우리가 추천했던 구단입니다. ' : ''}구단의 제안이 도착했습니다. 10월 31일까지 계약 협상에서 신인 계약을 맺을 수 있습니다.`, { playerId: p.id, teamId: tid });
       }
@@ -199,7 +201,7 @@ export function runDraft(s: GameState) {
   }
   const one = picks.filter((x) => x.r === 1), jump = picks.filter((x) => x.r <= 3).sort((a, b) => b.ex[0] - b.r - (a.ex[0] - a.r))[0];
   addNews(s, '드래프트', `${s.year} 신인 드래프트, 전체 1순위 ${one[0] ? `${one[0].name}(${teamName(one[0].t)})` : '-'}`, `1라운드: ${one.map((x) => `${x.n}. ${x.name}(${teamName(x.t)})`).join(', ')}.${jump && jump.ex[0] > jump.r ? ` ${teamName(jump.t)}의 ${jump.name} ${jump.r}라운드 지명은 예상을 앞지른 선택으로 꼽힌다.` : ''}`, { teamId: one[0]?.t });
-  s.draft = { year: s.year, picks, out: [] };
+  s.draft = { year: s.year, picks, out: [], rep: r2(s.agency.reputation - rep0), left: [...pool].map((p) => ({ id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ...(p.agencyId ? { by: p.agencyId } : {}) })) };
   for (const p of pool) {
     const back = p.early === s.year;
     if (p.agencyId === 'me') s.draft.out.push({ id: p.id, name: p.name, ...(back ? { back: true as const } : {}) });
@@ -231,14 +233,15 @@ export function toFree(s: GameState, p: Player) {
 }
 
 /* ---------- 미지명 선수의 진로 ---------- */
-type Path = 'college' | 'indie' | 'test';
+type Path = 'college' | 'indie' | 'test' | 'stay';
 const PATH: Record<Path, { label: string; hint: string }> = {
   college: { label: '대학 진학', hint: '4년 뒤 다시 드래프트에 나갑니다' },
-  indie: { label: '독립리그에서 재도전', hint: '경기에 뛰며 내년 드래프트를 노립니다' },
-  test: { label: '프로 입단 테스트', hint: '육성 계약을 줄 구단을 찾습니다' },
+  test: { label: '육성선수 입단 도전', hint: '육성 계약을 줄 구단을 찾습니다' },
+  stay: { label: '독립리그 진출', hint: '경기에 뛰며 구단의 입단 제안을 기다립니다' },
+  indie: { label: '다음 드래프트 재도전', hint: '독립리그에서 준비해 내년 드래프트에 다시 나갑니다' },
 };
 function askPath(s: GameState, p: Player) {
-  const hs = p.school?.level === '고교', ways: Path[] = hs ? ['college', 'indie', 'test'] : ['indie', 'test'];
+  const hs = p.school?.level === '고교', ways: Path[] = [...(hs ? ['college' as const] : []), 'test', 'stay', 'indie'];
   const wish: Path = p.personality === '야심' || p.personality === '다혈질' ? 'test' : hs && (p.personality === '신중' || p.personality === '성실' || p.ovr < 42) ? 'college' : 'indie';
   s.inbox.unshift({
     id: nextId(s, 'i'), type: 'path', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, 드래프트 미지명`, data: { wish },
@@ -252,12 +255,22 @@ export function resolvePath(s: GameState, it: InboxItem, opt: string): string {
   const own = opt !== wish && chance(s, clamp((62 - p.trust) / 60, 0.05, 0.7)), go = own ? wish : (opt as Path);
   if (go === 'college') { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else {
     toFree(s, p);
-    if (go === 'indie') { p.indie = pick(s, INDIE); p.retry = s.year + 1; }
+    if (go === 'indie' || go === 'stay') p.indie = pick(s, INDIE);
+    if (go === 'indie') p.retry = s.year + 1;
   }
   addTrust(p, go === wish && !own ? 3 : own ? -2 : 0);
-  const text = go === 'college' ? `${josa(p.school!.name, '으로/로')} 진학해 다음 기회를 준비합니다.` : go === 'indie' ? `독립리그 ${p.indie}에서 뛰며 내년 드래프트에 다시 도전합니다.` : '계약 협상에서 입단 테스트를 볼 구단을 찾습니다.';
+  const text = go === 'college' ? `${josa(p.school!.name, '으로/로')} 진학해 다음 기회를 준비합니다.` : go === 'indie' ? `독립리그 ${p.indie}에서 뛰며 내년 드래프트에 다시 도전합니다.` : go === 'stay' ? `독립리그 ${p.indie}에서 뛰며 구단의 입단 제안을 기다립니다.` : '계약 협상에서 입단 테스트를 볼 구단을 찾습니다.';
   addNews(s, '드래프트', `${p.name}, 미지명 뒤 새 출발`, text, { playerId: p.id });
   return `${own ? `${josa(p.name, '은/는')} 조언 대신 자기 뜻을 따랐습니다. ` : ''}${text}`;
+}
+
+/** 입단식을 마치면 언론 기사가 나간다 */
+export function closeJoin(s: GameState) {
+  const q = s.legacy.queue[0];
+  if (q?.type !== 'join') return;
+  s.legacy.queue.shift();
+  const [pid, team, bonus, round, no] = q.id.split('|'), p = s.players[pid];
+  if (p) addNews(s, '계약', `${p.name}, ${teamName(team)} 입단식`, `${p.draft?.year ?? s.year} 신인 드래프트 ${round}라운드 ${no}순위로 지명된 ${josa(p.name, '이/가')} 새 유니폼을 들고 첫인사를 했다. 계약금은 ${won(Number(bonus))}이며 ${s.agency.name} 소속이다.`, { playerId: p.id, teamId: team, mine: true });
 }
 
 /** 에이전시별 드래프트 실적: 지명 수, 1라운드 수, 가장 높은 순번 */

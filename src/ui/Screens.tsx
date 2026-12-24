@@ -11,7 +11,7 @@ import { marketValue } from '../engine/value';
 import { upcoming } from '../engine/advance';
 import { expectedMonthlyFee, grantFor, monthlyCosts, rentOf, summarize, wageOf } from '../engine/finance';
 import { GOALS, GOAL_SCOPE, PHILOSOPHY, setFirstGoal } from '../engine/founding';
-import { found, indie, missionLimit, missionLock, recruitBlock, recruitScope, scopeText, startMission, wishOdds } from '../engine/recruiting';
+import { found, indie, missionLimit, missionLock, recruitBlock, recruitScope, scopeText, scoutAgain, startMission, wishOdds } from '../engine/recruiting';
 import { moveOffice } from '../engine/management';
 import { activeNeg } from '../engine/negotiation';
 import { Indie, Confirm, Empty, Panel, Delta, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
@@ -163,11 +163,11 @@ function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
   const g = useGame();
   const lock = kinds.every((k) => missionLock(g, k)) ? missionLock(g, kinds.at(-1)!) : null, later = !lock && kinds.includes('1군') ? missionLock(g, '1군') : null;
   if (lock) return <section className="panel mission"><div className="grow"><b>아직 영입할 수 없습니다</b><p className="sub small">{lock} 유망주를 영입해 드래프트와 신인 계약을 도우면 회사가 성장합니다.</p></div></section>;
-  const why = g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < MISSION_COST ? '자금이 부족합니다.' : '';
+  const again = scoutAgain(g), why = again ? `${fmtShort(again)}부터 다시 할 수 있습니다.` : g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < MISSION_COST ? '자금이 부족합니다.' : '';
   const full = g.missions.length >= missionLimit(g);
   return (
-    <section className="panel mission" data-tour="mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 선수 ${MISSION_FINDS}명의 발굴 보고서가 도착합니다. 비용 ${won(MISSION_COST)}, 활동력 2`}{why && <span className="gold"> {why}</span>}</p>{later && <p className="sub small">{later}</p>}</div>
-      {kinds.filter((k) => kinds.length === 1 || !missionLock(g, k)).map((k) => <button key={k} className="btn" disabled={full || !!why} onClick={() => act((s) => startMission(s, k))}>{k} 발굴 시작</button>)}</section>
+    <section className="panel mission" data-tour="mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 선수 ${MISSION_FINDS}명의 발굴 보고서가 도착합니다. 비용 ${won(MISSION_COST)}, 활동력 2, 한 달에 한 번`}{why && <span className="gold"> {why}</span>}</p>{later && <p className="sub small">{later}</p>}</div>
+      {kinds.filter((k) => kinds.length === 1 || !missionLock(g, k)).map((k) => <button key={k} className="btn" disabled={full || !!why} onClick={() => act((s) => startMission(s, k))}>{again ? `${k} 발굴, ${fmtShort(again)}부터` : `${k} 발굴 시작`}</button>)}</section>
   );
 }
 function PlayerList({ pool }: { pool: Pool }) {

@@ -3,15 +3,16 @@ import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
 import type { GameState, Player } from '../src/engine/types';
 import { nextDay, resolveInbox } from '../src/engine/advance';
-import { board, clubPlans, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
+import { board, closeJoin, clubPlans, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
 import { RULES_BASE } from '../src/engine/data/teams';
 import { recruitFactors, wishes } from '../src/engine/recruiting';
-import { activeNeg, openNegotiation } from '../src/engine/negotiation';
+import { activeNeg, holdBlock, holdTalk, openNegotiation, signDeal } from '../src/engine/negotiation';
 import { bodyOf, pitchOf } from '../src/engine/profile';
 import { startRelation } from '../src/engine/relations';
 import { addYears } from '../src/engine/util';
 import { upgrade } from '../src/save/migrate';
 import { decide, play } from './bot';
+import { scoutAgain, startMission } from '../src/engine/recruiting';
 
 const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed });
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
@@ -63,7 +64,7 @@ test('미지명: 선수가 진로를 정하고, 독립리그에서 뛰다 다음
   // 지명받기 어려운 고교 3학년을 소속 선수로 둔다
   const low = Object.values(s.players).filter((p) => eligible(p) && p.school!.level === '고교').sort((a, b) => a.pot + a.ovr - b.pot - b.ovr).slice(0, 3).map((p) => sign(s, p));
   decide(s); nextDay(s);
-  const asks = s.inbox.filter((i) => i.type === 'path'); expect(asks.length).toBe(3); expect(asks.every((i) => i.blocking && i.options.length === 3)).toBe(true);
+  const asks = s.inbox.filter((i) => i.type === 'path'); expect(asks.length).toBe(3); expect(asks.every((i) => i.blocking && i.options.length === 4)).toBe(true);
   expect(nextDay(s).moved).toBe(false); expect(s.draft!.out).toHaveLength(3);
   const [a, b, c] = low.map((p) => asks.find((i) => i.playerId === p.id)!);
   for (const p of low) p.trust = 100;
@@ -91,3 +92,26 @@ test('보호자 동의, 신체와 구종, 이전 저장', () => {
   play(u, 280); expect(u.cups).toHaveLength(3); expect(u.draft!.picks.length).toBe(80);
   const lost = Object.values(u.players).find((p) => p.status === '무소속')!; toFree(u, lost); expect(lost.contract).toBeNull();
 }, 60000);
+
+test('드래프트 기록, 계약금 협상 보류, 입단식 기사가 이어진다', () => {
+  const s = make(15); s.agency.cash = 1e6; until(s, '2027-09-12');
+  const list = board(s), pool = list.length, star = sign(s, list[0]); sign(s, list.at(-1)!);
+  decide(s); nextDay(s);
+  const D = s.draft!, x = D.picks.find((y) => y.id === star.id)!;
+  expect(D.picks.length + D.left!.length).toBe(pool); expect(new Set([...D.picks, ...D.left!].map((y) => y.id)).size).toBe(pool);
+  expect(x.up).toBeGreaterThan(0); expect(D.rep).toBeCloseTo(D.picks.reduce((n, y) => n + (y.up ?? 0), 0), 1);
+  expect(JSON.stringify(D)).not.toContain('"pot"');
+  const n = (activeNeg(s, star.id) ?? openNegotiation(s, star.id)) as Exclude<ReturnType<typeof openNegotiation>, string>, o = n.offers[0]; expect(n.kind).toBe('신인');
+  const was = o.bonus, cash = s.agency.cash; expect(holdTalk(s, n.id).ok).toBe(true); expect(holdBlock(s, n)).toBe('보류는 한 번만 가능'); expect([star.contract, s.agency.cash]).toEqual([null, cash]);
+  for (let i = 0; i < 13; i++) { for (const it of s.inbox.filter((i2) => i2.blocking)) resolveInbox(s, it.id, it.options.find((q) => q.primary)?.id ?? it.options[0].id); nextDay(s); }
+  if (n.status === '진행') { expect(n.talk!.hold).toBeUndefined(); expect(o.bonus).toBeGreaterThanOrEqual(was); n.want = n.floor = 1; s.legacy.queue = []; expect(signDeal(s, n.id, o.teamId).ok).toBe(true); }
+  expect(s.legacy.queue[0]).toEqual({ type: 'join', id: [star.id, x.t, star.contract!.bonus, x.r, x.n].join('|') });
+  const c = s.agency.cash; closeJoin(s); closeJoin(s); expect(s.legacy.queue.some((q) => q.type === 'join')).toBe(false); expect(s.news.filter((y) => y.title.endsWith('입단식'))).toHaveLength(1); expect(s.agency.cash).toBe(c);
+}, 30000);
+
+test('스카우팅은 한 달에 한 번 할 수 있다', () => {
+  const s = make(16); s.agency.cash = 1e6; s.agency.ap = 10; s.date = '2027-01-31';
+  expect(startMission(s, '고교').ok).toBe(true); expect(scoutAgain(s)).toBe('2027-02-28'); s.missions = [];
+  expect(startMission(s, '대학').ok).toBe(false); s.date = '2027-02-27'; expect(startMission(s, '고교').ok).toBe(false);
+  s.date = '2027-02-28'; expect(scoutAgain(s)).toBeNull(); expect(startMission(s, '대학').ok).toBe(true);
+});

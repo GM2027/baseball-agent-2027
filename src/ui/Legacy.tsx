@@ -15,6 +15,7 @@ import { Emblem, FeatIcon } from './Art';
 import { Country } from './Flag';
 import { act, closePlayer, useApp, useGame } from './store';
 import { play } from './sound';
+import { JoinDay } from './DraftShow';
 
 /** 단계 기준 사이의 진행률 */
 function step(g: GameState) {
@@ -99,6 +100,7 @@ export function Celebrate() {
   if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
   if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
   if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
+  if (q.type === 'join') return <JoinDay key={key} id={q.id} />;
   if (q.type === 'gala') return <Ceremony key={key} year={Number(q.id)} done={next} />;
   return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
 }

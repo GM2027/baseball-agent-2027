@@ -10,7 +10,7 @@ import { LEAGUES, OVERSEAS_CLUBS } from '../src/engine/data/overseas';
 import { emptyBat } from '../src/engine/stats';
 import { stintsOf } from '../src/engine/clubs';
 import { fromJson, toJson } from '../src/save/db';
-import { addYears } from '../src/engine/util';
+import { addDays, addYears } from '../src/engine/util';
 import type { ClubOffer, GameState, Player } from '../src/engine/types';
 
 const make = () => { const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed: 5 }); s.agency.scope = 2; return s; };
@@ -86,9 +86,19 @@ test('육성선수는 정식 전환 뒤에만 1군에 오르고, 초청 선수�
   for (let i = 0; i < 30; i++) springCall(t); expect(q.minor!.at).toBe('AAA');
   q.contract!.endYear = t.year + 1; protect(t); expect(q.minor!.man).toBeUndefined(); q.ovr = 84; protect(t); expect(q.minor!.man).toBe(true);
   expect(until(() => springCall(t), () => !q.minor!.at)).toBe(true);
-  const [u, r] = sign('SA', 40); expect(until(() => {}, () => farmCut(u, r))).toBe(true);
+  const [u, r] = sign('RK', 30); expect(until(() => {}, () => farmCut(u, r))).toBe(true);
 });
 test('하부리그 단계마다 모구단과 짝이 맞고, 이전 저장의 해외 선수는 1군으로 남는다', () => {
   for (const k of FARMS) for (const id of parents(FARM[k].of)) expect(farmClub(id, k).parent).toBe(id);
   expect(clubAt({ teamId: null, overseas: 'AMB-NY' } as Player)).toBe('AMB-NY');
+});
+
+test('루키 리그는 성장 가능성을 보고 뽑고, 6월부터 8월까지만 뛰며 Single-A로 올라간다', () => {
+  const s = make(), p = free(s, 19, 47, true); p.pot = 80; const k = () => OVERSEAS_CLUBS.filter((c) => c.league === 'AMB').flatMap((c) => farmOffer(s, p, c.id)?.farm ?? []);
+  expect(k().length + 1).toBeGreaterThan(0); p.ovr = 44; for (const x of k()) expect(x).toBe('RK'); p.pot = 60; expect(k()).toEqual([]); p.pot = 80; s.year += 6; expect(k()).toEqual([]);
+  const [t, q] = sign('RK', 44); q.pot = 80; expect(q.minor!.at).toBe('RK');
+  t.date = `${t.year}-05-10`; for (let i = 0; i < 5; i++) overseasWeek(t, () => {}); while (new Date(t.date).getDay() !== 1) t.date = addDays(t.date, 1); overseasWeek(t, () => {}); expect(q.minorBat ?? q.minorPit).toBeUndefined();
+  for (let d = `${t.year}-06-03`; d < `${t.year}-09-20`; d = addDays(d, 1)) { t.date = d; q.injury = null; overseasWeek(t, () => {}); }
+  const pa = q.minorBat?.pa ?? q.minorPit!.bf; expect(pa).toBeGreaterThan(40); expect(pa).toBeLessThan(420);
+  t.date = `${t.year}-06-01`; q.ovr = 62; for (let i = 0; i < 20 && q.minor!.at === 'RK'; i++) farmMoves(t); expect(q.minor!.at).toBe('SA');
 });

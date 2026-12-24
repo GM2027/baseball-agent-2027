@@ -3,17 +3,17 @@
  * 결과는 그날 2군에서 뛸 수 있는 선수들의 공개 능력치와 컨디션으로 정한다. 선수 개인 성적과 1군 경기, 난수 상태는 바꾸지 않는다.
  */
 import type { FutName, FutRecord, FutYear, GameState, Player } from './types';
-import { HOME, TEAM, TEAMS, teamShort } from './data/teams';
+import { FUT_CLUB, HOME, TEAM, TEAMS, teamShort } from './data/teams';
 import { canPlay } from './sim';
 import { avg, era, rate3 } from './stats';
 import { addNews, clamp, diffDays, hash01, isPitcher, weekday } from './util';
 
 export type Side = '북부' | '남부';
 export const DIVISIONS: Record<Side, string[]> = { 북부: ['SD', 'SG', 'GD', 'IE', 'DH', 'SM'], 남부: ['SW', 'DL', 'CR', 'BT', 'GP', 'UL'] };
-/** 1군이 없는 퓨처스 전용 팀. base는 리그 평균 2군과의 전력 차이 */
-const ONLY: Record<string, { name: string; color: string; base: number }> = { SM: { name: '상무', color: '#5f7a4b', base: 1.5 }, UL: { name: '울산', color: '#2f86a6', base: -1 } };
-export const futName = (id: string) => ONLY[id]?.name ?? teamShort(id);
-export const futColor = (id: string) => ONLY[id]?.color ?? TEAM[id].color;
+/** 1군이 없는 퓨처스 전용 팀이 리그 평균 2군과 견줘 갖는 전력 차이 */
+const ONLY: Record<string, number> = { SM: 1.5, UL: -1 };
+export const futName = (id: string) => teamShort(id);
+export const futColor = (id: string) => (FUT_CLUB[id] ?? TEAM[id]).color;
 
 const empty = (): FutRecord => ({ w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0 });
 const mean = (l: number[], n: number) => { const a = l.sort((x, y) => y - x).slice(0, n); while (a.length < n) a.push(40); return a.reduce((x, y) => x + y, 0) / n; };
@@ -24,7 +24,7 @@ function powers(s: GameState): Record<string, { bat: number; pit: number }> {
   const out: Record<string, { bat: number; pit: number }> = {};
   for (const id in by) out[id] = { bat: mean(by[id].bat, 9), pit: mean(by[id].pit, 8) };
   const all = Object.values(out), bat = all.reduce((n, x) => n + x.bat, 0) / all.length, pit = all.reduce((n, x) => n + x.pit, 0) / all.length;
-  for (const id in ONLY) { const v = ONLY[id].base + (hash01(`${s.id}${id}${s.year}`) - 0.5) * 3; out[id] = { bat: bat + v, pit: pit + v }; }
+  for (const id in ONLY) { const v = ONLY[id] + (hash01(`${s.id}${id}${s.year}`) - 0.5) * 3; out[id] = { bat: bat + v, pit: pit + v }; }
   return out;
 }
 /** k번째 경기일의 대진. 같은 리그 안에서 다섯 번 돌고 나면 하루는 두 리그가 만난다 */

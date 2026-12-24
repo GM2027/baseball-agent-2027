@@ -16,20 +16,26 @@ const Medal = () => <svg className="lg-medal on" viewBox="0 0 40 40" width="40" 
 /** 업적 아이콘. 파일 이름은 업적 id와 같다 */
 export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; size?: number; now?: boolean }) => <span className="feat" data-on={on} style={{ width: size, height: size }}><Art src={`feat/${id}`} w={size} h={size} now={now} instead={<Medal />} /></span>;
 
-export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall'] as const;
+export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave'] as const;
 type ArtName = (typeof NEWS_ART)[number];
 /** 제목에 해외 구단이 있는지. 패치로 이름을 바꾸기 전의 소식도 찾는다 */
 const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.name) || t.includes(ABROAD_BASE[i].name)) || [...OLD_NAMES].some((n) => t.includes(n));
 const ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
 const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
+  // 선수 개인의 수상은 트로피를 든 선수, 에이전트의 수상은 시상식장
+  [/정규시즌 .*시상식|시즌 시상식| 수상$/, 'award', ['리그', '선수']],
   [/시상식|올해의 에이전트| 수상$/, 'gala'],
+  // 구단을 떠나거나 1군에서 내려간 소식
+  [/ 방출$|옵션 포기$|2군행$/, 'leave'],
   // 선수의 거취가 갑자기 바뀐 소식
-  [/ 방출$|트레이드로|옵트아웃|옵션 포기|폐업$|계약 (해지|만료|종료)$/, 'live'],
+  [/트레이드로|옵트아웃|폐업$|계약 (해지|만료|종료)$/, 'live'],
   [/은퇴|영구결번|명예의 전당/, 'farewell'],
   [/결렬$/, 'stall'],
   [/선수 발굴 완료$|고교야구대회|(청람기|백호기|태양배) (우승|준우승|MVP)$/, 'scout'],
-  [/스프링캠프|독립리그/, 'bullpen', ['리그', '선수', '계약']],
+  [/독립리그/, 'tryout', ['선수']],
+  [/1군 (승격|데뷔)$|프로 첫 홈런$|풀타임 시즌$/, 'hero', ['선수']],
+  [/스프링캠프/, 'bullpen', ['리그', '선수', '계약']],
   [/재개$|제안( 상향)?$/, 'talk', ['계약']],
   [/광고/, 'sign', ['계약']],
   [/행$/, 'jersey', ['계약']],
@@ -41,11 +47,12 @@ const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   [/기용 검토|커리어 목표|약속/, 'chat', ['선수']],
   [/./, 'interview', ['선수']],
   [/영입$|재계약$|계약$|선택$/, 'join', ['에이전시', '업계']],
-  [/보고서|업적|목표 달성|이전$|인정$/, 'chat', ['에이전시']],
+  [/보고서|업적|목표 달성|인정$/, 'chat', ['에이전시']],
+  [/이전$/, 'move', ['에이전시']],
   [/ 개업$/, 'opening', ['에이전시']],
   [/로 성장$|하락$|영입 시작$/, 'brief', ['에이전시']],
   [/순위 확정$|하락세$/, 'studio', ['업계']],
-  [/설립$/, 'brief', ['업계']],
+  [/설립$/, 'move', ['업계']],
   [/./, 'nego', ['에이전시', '업계']],
   [/시장 개장$|샐러리캡/, 'live', ['리그']],
   [/ 발표$/, 'press', ['리그']],
@@ -54,9 +61,10 @@ const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
 /** 소식의 분류와 제목으로 고른 사진 */
 export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
   if (x.category === '부상') return / 회복$/.test(x.title) ? 'bullpen' : 'injury';
-  if (x.category === '드래프트') return /결렬$/.test(x.title) ? 'stall' : / 지명$/.test(x.title) ? 'rookie' : 'draft';
+  if (x.category === '드래프트') return /결렬$/.test(x.title) ? 'stall' : / 지명$/.test(x.title) ? 'rookie' : /재도전 실패$|새 출발$/.test(x.title) ? 'tryout' : 'draft';
   if (/해외 진출 무산$|포스팅 불허$/.test(x.title)) return 'stall';
   if (/포스팅 공시$/.test(x.title)) return 'depart';
+  if (x.category === '선수' && / 승격$/.test(x.title)) return 'hero';
   const club = abroadClub(x.title);
   if (!/ 수상$/.test(x.title) && (club || ABROAD.test(x.title))) {
     // 해외 구단과 계약을 마치면 입단식, 떠나거나 오가는 소식이면 공항
@@ -66,9 +74,9 @@ export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
   return RULES.find(([re, , cats]) => (!cats || cats.includes(x.category)) && re.test(x.title))?.[1] ?? 'league';
 }
 /** 좁은 화면에서 좌우를 잘라 보여 줄 때 가운데에 둘 곳 */
-const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%', depart: '52% 20%', scout: '26% 30%', bullpen: '52% 20%', farewell: '60% 15%', stall: '38% 30%' };
+const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%', depart: '52% 20%', scout: '26% 30%', bullpen: '52% 20%', farewell: '60% 15%', stall: '38% 30%', move: '46% 20%', tryout: '66% 20%', hero: '46% 15%', award: '50% 8%', leave: '45% 10%' };
 /** 16:9 사진. 주요 소식 자리에 먼저 쓴다 */
-const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall']);
+const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave']);
 export const hasPhoto = (x: Pick<NewsItem, 'category' | 'title'>) => PHOTO.has(newsArt(x));
 export const NewsThumb = ({ x, cls, now }: { x: Pick<NewsItem, 'category' | 'title'>; cls: string; now?: boolean }) => <Art src={`news/${newsArt(x)}`} w={760} h={hasPhoto(x) ? 428 : 210} at={FOCUS[newsArt(x)]} cls={cls} now={now} />;
 

@@ -14,7 +14,9 @@ import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, hash01
 import { marketSalary } from './value';
 
 /** 단계마다 받아 주는 나이 */
-const OLDEST: Record<FarmId, number> = { AAA: 34, AA: 27, HA: 24, SA: 22, JDL: 29 };
+const OLDEST: Record<FarmId, number> = { AAA: 34, AA: 27, HA: 24, SA: 22, RK: 21, JDL: 29 };
+/** 루키 리그는 지금 기량보다 앞으로의 성장을 보고 뽑는다. 구단만 아는 기준이라 화면에 나오지 않는다 */
+const RK_POT = 70;
 /** 하부리그로 내려보낼 수 있는 시즌 수 */
 export const OPTIONS = 3;
 /** 승격에 필요한 기량은 영입 기준보다 조금 낮고, 한참 못 미치면 내려간다 */
@@ -22,18 +24,23 @@ const UP = 4, DOWN = 9;
 const levels = (k: MajorId) => FARMS.filter((x) => FARM[x].of === k);
 const playing = (s: GameState, p: Player) => p.status === '해외' && !!p.minor && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
+/** 고교·대학을 졸업하는 해의 선수. 드래프트 전이라야 해외로 바로 갈 수 있다 */
+export const graduating = (p: Player) => p.status === '아마추어' && !p.draft && !p.contract && p.school?.grade === (p.school?.level === '고교' ? 3 : 4);
+/** 졸업반 선수를 육성선수로 데려갈 때 일본 구단이 보는 기준. 정식 2군 기준보다 낮다 */
+const JDL_SCHOOL = 58;
 /** 하부리그 구단이 보는 기량. 24세까지는 앞으로의 성장까지 보고 뽑는다 */
 const worth = (s: GameState, p: Player) => p.ovr + (ageOf(s, p) <= 24 ? clamp((p.pot - p.ovr - 8) * 0.3, 0, 7) : 0);
-/** 1군 제안을 받지 못한 무소속 선수에게 하부리그 자리를 제안한다. 기준에 닿는 가장 높은 단계로 부른다 */
+/** 1군 제안을 받지 못한 무소속 선수와 졸업을 앞둔 학생 선수에게 하부리그 자리를 제안한다. 기준에 닿는 가장 높은 단계로 부른다 */
 export function farmOffer(s: GameState, p: Player, clubId: string): ClubOffer | null {
   const L = leagueOf(clubId);
-  if (!L || !isMajor(L.id) || p.status !== '무소속' || isNative(p) || abroadShut(s, p) || !canRegister(s, p, L) || !scouting(p, clubId)) return null;
-  const age = ageOf(s, p), v = worth(s, p) + (hash01(`${clubId}${p.id}${s.year}farm`) - 0.5) * 5, k = levels(L.id).find((x) => v >= FARM[x].bar && age <= OLDEST[x]);
+  if (!L || !isMajor(L.id) || (p.status !== '무소속' && !graduating(p)) || isNative(p) || abroadShut(s, p) || !canRegister(s, p, L) || !scouting(p, clubId)) return null;
+  const student = p.status === '아마추어', bar = (x: FarmId) => (student && x === 'JDL' ? JDL_SCHOOL : FARM[x].bar);
+  const age = ageOf(s, p), v = worth(s, p) + (hash01(`${clubId}${p.id}${s.year}farm`) - 0.5) * 5, k = levels(L.id).find((x) => v >= bar(x) && age <= OLDEST[x] && (x !== 'RK' || p.pot >= RK_POT));
   if (!k) return null;
-  const dev = k === 'JDL' && v < FARM.JDL.bar + 5, salary = k === 'JDL' && !dev ? JDL_PAY : FARM_PAY[k], over = v - FARM[k].bar;
+  const dev = k === 'JDL' && v < FARM.JDL.bar + 5, salary = k === 'JDL' && !dev ? JDL_PAY : FARM_PAY[k], over = v - bar(k);
   // 다른 에이전시 선수는 국내에서 훨씬 많이 받을 수 있으면 가지 않는다. 소속 선수는 제안을 보고 정한다
   if (p.agencyId !== 'me' && marketSalary(s, p) * 0.33 > salary * 2) return null;
-  const years = age <= 22 ? 3 : age <= 25 ? 2 : 1, bonus = tidy((age <= 22 ? 2500 : 500) + over * 350);
+  const years = age <= 22 ? 3 : age <= 25 ? 2 : 1, bonus = student ? tidy((k === 'RK' ? 2500 : 5000) + clamp(over, 0, 9) * (k === 'RK' ? 500 : 2200)) : tidy((age <= 22 ? 2500 : 500) + over * 350); // 졸업반은 국내 드래프트 계약금과 경쟁한다
   return {
     teamId: clubId, interest: Math.round(clamp((age <= 26 ? 42 : 26) + over * 3 + hash01(clubId + p.pos + s.year) * 12, 0, 90)), salary, years, bonus, incentive: 0, ceiling: Math.round((salary + bonus / years) * range(s, 1.06, 1.2)), maxYears: years,
     final: false, agreed: false, expires: addDays(s.date, Math.round(range(s, 20, 40))), farm: k, up: L.min, ...(dev ? { prep: true as const } : {}), ...(k === 'AAA' || (k === 'AA' && over >= 3) ? { invite: true as const } : {}),
@@ -82,7 +89,7 @@ export function farmMoves(s: GameState) {
       if (!next) { raise(s, p, `${farmTitle(m.at)} 성적과 기량을 인정받았다.`); continue; }
       m.at = next; if (p.agencyId === 'me') addTrust(p, 2);
       tell(s, p, `${p.name}, ${farmTitle(next)} 승격`, `이제 ${teamName(clubAt(p))}에서 뛴다. 더 강한 상대를 만난다.`);
-    } else if (under && v < at.bar - DOWN && chance(s, 0.3)) {
+    } else if (under && (under !== 'RK' || ageOf(s, p) <= 22) && v < at.bar - DOWN && chance(s, 0.3)) {
       m.at = under; if (p.agencyId === 'me') addTrust(p, -1);
       tell(s, p, `${p.name}, ${farmTitle(under)}로 강등`, `${teamName(clubAt(p))}에서 다시 기회를 노린다.`);
     }
@@ -108,7 +115,8 @@ export function protect(s: GameState) {
 /** 7월 15일 중도 방출 대상인지. 가장 낮은 단계에서도 밀리거나 단계에 견줘 나이가 많은 선수 */
 export function farmCut(s: GameState, p: Player): boolean {
   const at = p.minor?.at;
-  if (!at) return false;
+  // 갓 입단한 어린 선수는 첫 시즌에 내보내지 않고, 육성선수는 23세까지 기다린다
+  if (!at || (ageOf(s, p) <= 23 && (p.contract!.prep || p.contract!.startYear === s.year))) return false;
   const last = levels(FARM[at].of).at(-1) === at, v = p.ovr + run(p);
   return (last && v < FARM[at].bar - DOWN - 2 && chance(s, 0.35)) || (ageOf(s, p) > OLDEST[at] + 1 && v < FARM[at].bar && chance(s, 0.4));
 }
@@ -116,7 +124,8 @@ export function farmCut(s: GameState, p: Player): boolean {
 export function farmPrize(p: Player): string | null {
   const at = p.minor?.at, b = p.minorBat, l = p.minorPit;
   if (!at) return null;
-  return (isPitcher(p) ? !!l && (p.pos === 'SP' ? l.outs >= 300 && era(l) <= 2.7 : l.g >= 40 && era(l) <= 2) : !!b && b.pa >= 300 && ops(b) >= 0.93) ? `${farmTitle(at)} 우수선수` : null;
+  const part = at === 'RK' ? 0.4 : 1; // 루키 리그는 경기 수가 적다
+  return (isPitcher(p) ? !!l && (p.pos === 'SP' ? l.outs >= 300 * part && era(l) <= 2.7 : l.g >= 40 * part && era(l) <= 2) : !!b && b.pa >= 300 * part && ops(b) >= 0.93) ? `${farmTitle(at)} 우수선수` : null;
 }
 /** 화면에 쓰는 지금 신분 */
 export function farmStatus(p: Player): string {

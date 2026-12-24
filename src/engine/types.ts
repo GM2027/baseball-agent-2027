@@ -578,7 +578,7 @@ export interface GameState {
   /** 에디터로 저장한 수정 내역. 최근 것이 앞 */
   edits?: { at: string; d: string; list: string[] }[];
   /** 로스터 패치로 바꾼 리그, 해외 구단, 독립리그 구단. 바꾸지 않은 것은 없다 */
-  labels?: { leagues?: Record<string, string>; abroad?: Record<string, { name: string; short: string; color: string }>; indie?: Record<string, string> };
+  labels?: { leagues?: Record<string, string>; abroad?: Record<string, { name: string; short: string; color: string }>; indie?: Record<string, string>; /** 상무와 울산 */ fut?: Record<string, { name: string; short: string; color: string }> };
   /** 로스터 패치로 바꾼 구단 로고. 이미지 데이터이며 바꾸지 않은 구단은 없다 */
   clubLogos?: Record<string, string>;
   /** 퓨처스리그 순위. 상무(SM)와 울산(UL)을 더한 12팀 */

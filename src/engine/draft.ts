@@ -6,7 +6,7 @@
 import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import { RULES, TEAMS, teamName } from './data/teams';
-import type { DraftPick, GameState, InboxItem, Player, Position } from './types';
+import type { DraftPick, GameState, InboxItem, Negotiation, Player, Position } from './types';
 import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, hash01, josa, nextId, pick, rookieFade } from './util';
 import { closeAll, closeYouth, INDIE, stageForm } from './gems';
 import { standings } from './season';
@@ -51,6 +51,13 @@ const roundOf = (i: number) => Math.floor(i / TEAMS.length) + 1;
 /** 예상 라운드 범위. 지명을 장담하기 어려우면 hi가 9 */
 export const expectAt = (i: number): [number, number] => [roundOf(Math.max(0, i - 6 - i * 0.1)), Math.min(RULES.rounds + 1, roundOf(i + 8 + i * 0.12))];
 export const expectText = ([lo, hi]: [number, number]) => (lo > RULES.rounds ? '지명 불투명' : hi > RULES.rounds ? `${lo}라운드 이후 또는 미지명` : lo === hi ? `${lo}라운드` : `${lo}~${hi}라운드`);
+/** 라운드별 계약금 기준(만원). 1라운드는 순번마다 다르다 */
+export const slotBonus = (round: number, pick: number) => (round === 1 ? 42000 - pick * 2400 : ([0, 25000, 13000, 9000, 7000, 5500, 4500, 3500, 3000][Math.min(8, round)] ?? 3000) * (1.12 - pick * 0.024));
+/** 국내 드래프트에 나가면 받을 것으로 보이는 계약금. 지명이 불투명하면 0 */
+export function draftHope(s: GameState, p: Player): number {
+  const i = board(s).indexOf(p), n = TEAMS.length;
+  return i < 0 || roundOf(i) > RULES.rounds ? 0 : slotBonus(roundOf(i), (i % n) + 1);
+}
 export interface ClubPlan { id: string; needs: string[]; likes: Player[] }
 /** 구단별 포지션 수요와 관심 선수 */
 export function clubPlans(s: GameState, list = board(s)): ClubPlan[] {
@@ -156,6 +163,7 @@ export function runDraft(s: GameState) {
   const order = standings(s).map((t) => t.id).reverse();
   const rank = new Map(board(s).map((p, i) => [p.id, i]));
   s.done[`draft:${s.year}`] = true;
+  for (const n of s.negotiations) if (n.status === '진행' && n.kind === '해외' && s.players[n.playerId]?.status === '아마추어') endDirect(s, n);
   // 학교를 떠나기 전에 올해 아마추어 성적을 기록으로 남긴다
   closeAll(s, '아마추어');
   const pool = new Set(Object.values(s.players).filter((p) => eligible(p, s.year))), d = depths(s), picks: DraftPick[] = [];
@@ -208,6 +216,13 @@ export function runDraft(s: GameState) {
     else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);
     else delete s.players[p.id];
   }
+}
+/** 드래프트 전까지 해외 구단과 계약하지 않으면 국내 드래프트에 나간다 */
+export function endDirect(s: GameState, n: Negotiation) {
+  const p = s.players[n.playerId];
+  n.status = '종료'; n.log.unshift({ date: s.date, text: '해외 직행 협상 기한이 끝나 신인 드래프트에 나갑니다.' });
+  s.inbox = s.inbox.filter((i) => i.negId !== n.id);
+  addNews(s, '드래프트', `${p.name}, 해외 직행 대신 신인 드래프트로`, '해외 구단과 계약하지 않고 국내 구단의 지명을 기다린다.', { playerId: p.id });
 }
 export function toFree(s: GameState, p: Player) {
   keepTeam(s, p);

@@ -1,7 +1,7 @@
 /** 로스터 패치 ZIP: roster.json + photos/ 폴더의 선수 사진(선택) + logos/ 폴더의 구단 로고(선택). 로고만 있으면 roster.json은 없어도 된다 */
 import type { GameState } from '../engine/types';
 import { exportRoster, KINDS, type PatchAgency, type PatchPlayer, type PatchTeam, type RosterPatch } from '../engine/rosterPatch';
-import { LEAGUE_NAMES, TEAM, TEAMS } from '../engine/data/teams';
+import { FUT_CLUB, FUT_CLUBS, LEAGUE_NAMES, TEAM, TEAMS } from '../engine/data/teams';
 import { isMajor, LEAGUES, OVERSEAS_CLUBS } from '../engine/data/overseas';
 import { abroadClub, FARM_CLUBS } from '../engine/data/farm';
 import { INDIE, INDIE_IDS } from '../engine/data/indie';
@@ -11,7 +11,7 @@ const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg
 
 const GROUPS = ['teams', 'overseas', 'indie', 'leagues'] as const;
 type Group = (typeof GROUPS)[number];
-const groupOf = (id: string): Group | null => (TEAM[id] ? 'teams' : abroadClub(id) ? 'overseas' : INDIE_IDS.includes(id) ? 'indie' : id in LEAGUE_NAMES ? 'leagues' : null);
+const groupOf = (id: string): Group | null => (TEAM[id] || FUT_CLUB[id] ? 'teams' : abroadClub(id) ? 'overseas' : INDIE_IDS.includes(id) ? 'indie' : id in LEAGUE_NAMES ? 'leagues' : null);
 
 export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Promise<string>, toLogo = toPhoto): Promise<RosterPatch> {
   const files = await readZip(buf);
@@ -51,7 +51,7 @@ export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Prom
   for (const { f, id } of marks) {
     if (used.has(f.name)) continue;
     const k = groupOf(id);
-    if (!k) throw new Error(`${f.name}: 로고 파일 이름은 구단 코드여야 합니다. 국내 구단은 ${TEAMS.map((t) => t.id).join(', ')}이고, 해외와 독립리그 구단 코드는 양식 ZIP의 읽어보세요.txt에 있습니다.`);
+    if (!k) throw new Error(`${f.name}: 로고 파일 이름은 구단 코드여야 합니다. 국내 구단은 ${[...TEAMS, ...FUT_CLUBS].map((t) => t.id).join(', ')}이고, 해외와 독립리그 구단 코드는 양식 ZIP의 읽어보세요.txt에 있습니다.`);
     const own = clubs[k].find((t) => t?.id === id), logo = await toLogo(blob(f, mimeOf(f.name)));
     if (own?.logo === undefined) { if (own) own.logo = logo; else clubs[k].push({ id, logo }); }
   }
@@ -78,6 +78,7 @@ export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
     '정사각형에 배경이 투명한 png를 권합니다. 로고만 바꾸려면 roster.json 없이 logos 폴더만 ZIP으로 묶어도 됩니다.',
     '원래 로고로 되돌리려면 roster.json에서 그 구단에 "logo": ""를 적습니다.', '',
     '구단 코드: ' + TEAMS.map((t) => `${t.id}=${t.name}`).join(', '),
+    '퓨처스 전용 구단 코드(teams에 적습니다. 이름, 짧은 이름, 색, 로고만 바꿀 수 있습니다): ' + FUT_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
     '해외 구단 코드: ' + OVERSEAS_CLUBS.filter((c) => isMajor(c.league)).map((c) => `${c.id}=${c.name}`).join(', '),
     '미국 하부리그와 일본 2군 구단 코드(overseas에 적습니다): ' + FARM_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
     '독립리그 구단 코드: ' + INDIE_IDS.map((id, i) => `${id}=${INDIE[i]}`).join(', '),

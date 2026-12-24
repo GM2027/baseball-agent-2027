@@ -9,7 +9,7 @@ import { withPlan } from '../src/engine/options';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
 import { expectedMonthlyFee, monthlyCosts, rentOf, wageOf } from '../src/engine/finance';
-import { postingBlock, requestPosting } from '../src/engine/overseas';
+import { directBlock, openDirect, postingBlock, requestPosting } from '../src/engine/overseas';
 import { valueOvr } from '../src/engine/value';
 import { presets } from '../src/engine/agentTerms';
 import { askConvert } from '../src/engine/trainee';
@@ -32,6 +32,7 @@ export function decide(s: GameState) {
 export function negotiate(s: GameState) {
   for (const p of clients(s)) {
     if (!postingBlock(s, p) && p.ovr >= 73) requestPosting(s, p.id);
+    if (!directBlock(s, p) && hash01(p.id) < 0.5) openDirect(s, p.id);
     if (!availableKind(s, p) && !activeNeg(s, p.id)) continue;
     const n = openNegotiation(s, p.id);
     if (typeof n === 'string') continue;

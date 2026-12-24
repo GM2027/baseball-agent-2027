@@ -7,7 +7,7 @@ import type { AgencySpecialty, AgencyStyle, GameState, LeagueRules, Player, Posi
 import { FEE_MAX, FEE_MIN, MIN_SALARY, OFFICES } from './data/config';
 import { INDIE, INDIE_IDS, indieId } from './data/indie';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS } from './data/overseas';
-import { HOME, RULES, RULES_BASE, setClubs, TEAM, TEAMS, teamName } from './data/teams';
+import { FUT_CLUB, FUT_CLUBS, HOME, RULES, RULES_BASE, setClubs, TEAM, TEAMS, teamName } from './data/teams';
 import { keepTeam } from './clubs';
 import { toFree } from './draft';
 import { assignFaces } from './faces';
@@ -264,7 +264,7 @@ export function applyEdit(s: GameState, e: Edit) {
     case 'club': {
       const { cap, fame, grow, ...x } = e.set, t = s.teams[e.id];
       num(cap, 100000, 99999999, '구단 예산'); num(fame, 0, 100, '명성'); num(grow, 0, 100, '육성 능력');
-      if (Object.keys(x).length) patchInto(s, { type: 'baseball-agent-roster', players: [], [TEAM[e.id] ? 'teams' : abroadClub(e.id) ? 'overseas' : 'indie']: [{ id: e.id, ...x }] });
+      if (Object.keys(x).length) patchInto(s, { type: 'baseball-agent-roster', players: [], [TEAM[e.id] || FUT_CLUB[e.id] ? 'teams' : abroadClub(e.id) ? 'overseas' : 'indie']: [{ id: e.id, ...x }] });
       if (t) { if (cap !== undefined) t.cap = Math.round(cap); if (fame !== undefined) t.fame = fame; if (grow !== undefined) t.grow = grow; }
       break;
     }
@@ -322,7 +322,7 @@ export function compare(a: GameState, b: GameState): Change[] {
   const clubs = (s: GameState) => {
     setClubs(s);
     return Object.fromEntries([...TEAMS.map((t) => [t.id, { 이름: t.name, '짧은 이름': t.short, 연고지: t.city, 구장: t.stadium, 색상: t.color, 로고: mark(s.clubLogos?.[t.id]), '구단 예산': won(s.teams[t.id].cap), 명성: s.teams[t.id].fame ?? 50, '육성 능력': s.teams[t.id].grow ?? 50 }]),
-      ...[...Object.values(OVERSEAS).filter((c) => isMajor(c.league)), ...FARM_CLUBS].map((c) => [c.id, { 이름: c.name, '짧은 이름': c.short, 색상: c.color, 로고: mark(s.clubLogos?.[c.id]) }]), ...INDIE_IDS.map((id, i) => [id, { 이름: INDIE[i], 로고: mark(s.clubLogos?.[id]) }])]) as Record<string, Facts>;
+      ...[...FUT_CLUBS, ...Object.values(OVERSEAS).filter((c) => isMajor(c.league)), ...FARM_CLUBS].map((c) => [c.id, { 이름: c.name, '짧은 이름': c.short, 색상: c.color, 로고: mark(s.clubLogos?.[c.id]) }]), ...INDIE_IDS.map((id, i) => [id, { 이름: INDIE[i], 로고: mark(s.clubLogos?.[id]) }])]) as Record<string, Facts>;
   };
   const leagues = (s: GameState): Record<string, Facts> => { setClubs(s); return Object.fromEntries(leagueList().map(([id, name]) => [id, { 이름: name, 로고: mark(s.clubLogos?.[id]), ...(id === 'KPB' ? { '경기 수': RULES.games, '외국인 선수': RULES.foreign, '드래프트 라운드': RULES.rounds, '고졸 FA': RULES.faHigh, '대졸 FA': RULES.faCollege, 'FA 재자격': RULES.faAgain } : {}) }])); };
   const cx = clubs(a), lx = leagues(a), cy = clubs(b), ly = leagues(b);

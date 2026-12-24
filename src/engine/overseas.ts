@@ -2,10 +2,10 @@
 import type { BatRatings, ClubOffer, GameState, PitRatings, Player } from './types';
 import { LEAGUES, OVERSEAS_CLUBS, leagueOf, type LeagueId } from './data/overseas';
 import { teamName } from './data/teams';
-import { clubAt, FARM } from './data/farm';
-import { farmCut, farmOffer, farmPrize } from './minors';
+import { farmWhen, clubAt, FARM } from './data/farm';
+import { farmCut, farmOffer, farmPrize, graduating } from './minors';
 import {
-  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, gauss, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
+  addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
 } from './util';
 import { marketSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
@@ -89,6 +89,35 @@ export function requestPosting(s: GameState, pid: string): Result {
   addTrust(p, hasNeed(s, p, 'abroad') ? 7 : 4);
   addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id });
   return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건.` };
+}
+
+/* ---------- 고교·대학 선수의 해외 직행: 6월 1일부터 드래프트 전날까지 ---------- */
+export const DIRECT_OPEN = '06-01', DIRECT_END = '09-12';
+export function directBlock(s: GameState, p: Player): string | null {
+  const md = s.date.slice(5);
+  if (p.agencyId !== 'me' || !graduating(p)) return '고교 3학년과 대학 4학년만 가능';
+  if (abroadShut(s, p)) return ABROAD_FROM;
+  return md < DIRECT_OPEN ? '6월 1일부터' : md > DIRECT_END ? '드래프트 전날까지만 가능' : s.done[`direct:${p.id}:${s.year}`] ? '올해 이미 알아봄' : s.agency.ap < 2 ? '활동력 부족' : null;
+}
+/** 해외 구단에 졸업반 선수를 소개하고 협상을 연다. 활동력 2. 계약은 사용자가 승인해야 체결된다 */
+export function openDirect(s: GameState, pid: string): Result {
+  const p = s.players[pid], b = p ? directBlock(s, p) : '선수를 찾을 수 없습니다.';
+  if (b) return no(b);
+  s.agency.ap -= 2; s.done[`direct:${p.id}:${s.year}`] = true;
+  const n = createNegotiation(s, p, '해외', s.year + 1);
+  return { ok: true, msg: n.offers.length ? `해외 구단 ${n.offers.length}곳이 제안했습니다. 9월 12일까지 협상할 수 있고, 계약하지 않으면 드래프트에 나갑니다.` : '아직 제안한 해외 구단이 없습니다. 9월 12일까지 제안을 기다리며, 계약하지 않으면 드래프트에 나갑니다.' };
+}
+/** 6월 1일: 졸업을 앞둔 소속 선수에게 해외 직행 길을 안내한다 */
+export function directNotice(s: GameState) {
+  for (const p of clients(s).filter((x) => graduating(x) && !abroadShut(s, x))) s.inbox.unshift({
+    id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: `${s.year}-${DIRECT_END}`, playerId: p.id, title: `${p.name}, 해외 직행 협상 가능`,
+    body: '국내 드래프트 대신 미국과 일본의 하부리그 구단과 바로 계약할 수 있습니다. 9월 12일까지 선수 화면의 계약 관리에서 알아보세요. 계약하지 않으면 드래프트에 그대로 나갑니다.',
+    options: [{ id: 'open', label: '선수 화면 열기', primary: true }, { id: 'ok', label: '확인' }],
+  });
+}
+/** 8월 20일: 다른 졸업반 선수 가운데 드물게 해외로 바로 가는 선수가 나온다 */
+export function directOthers(s: GameState) {
+  for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.nationality === '대한민국' && graduating(p) && chance(s, 0.12)) npcOverseas(s, p, '해외');
 }
 
 /** 11월 10일: 포스팅이 가능한 소속 선수 안내 */
@@ -190,7 +219,7 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
     p.form = Math.round(clamp(p.form * 0.7 + gauss(s, 0, 1.3), -5, 5) * 10) / 10;
     if (p.injury) continue;
     const at = p.minor?.at;
-    if (at && md > '09-25') continue;
+    if (at && (md > farmWhen(at).close || md < farmWhen(at).open)) continue;
     const { level } = at ? FARM[at] : leagueOf(p.overseas)!, form = p.form + settled(p);
     // 하부리그는 육성이 목적이라 뒤처진 선수도 꾸준히 내보낸다
     const share = clamp((at ? 0.65 : 0.5) + (p.ovr - level) * 0.07, at ? 0.4 : 0.15, 1), pit = () => (at ? (p.minorPit ??= emptyPit()) : (p.osPit ??= emptyPit())), bat = () => (at ? (p.minorBat ??= emptyBat()) : (p.osBat ??= emptyBat()));

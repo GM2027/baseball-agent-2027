@@ -127,7 +127,7 @@ test('로스터 패치로 구단 이름을 바꾸고, 다른 게임에는 영향
   const r = applyRosterPatch(s, { type: 'baseball-agent-roster', teams: [{ id: 'SD', name: '서울 스타즈' }] });
   expect([r.clubs, r.updated, r.state.clubNames!.SD]).toEqual([1, 0, { name: '서울 스타즈', short: '스타즈' }]); expect(teamName('SD')).toBe(old);
   setClubs(r.state); expect([teamName('SD'), TEAM.SD.short, teamName('SG')]).toEqual(['서울 스타즈', '스타즈', TEAMS[1].name]);
-  const zip = makeRosterZip(r.state), back = await readRosterZip(zip.slice().buffer as ArrayBuffer, async () => ''); expect(back.teams!.find((t) => t.id === 'SD')!.name).toBe('서울 스타즈'); expect(back.teams).toHaveLength(10);
+  const zip = makeRosterZip(r.state), back = await readRosterZip(zip.slice().buffer as ArrayBuffer, async () => ''); expect(back.teams!.find((t) => t.id === 'SD')!.name).toBe('서울 스타즈'); expect(back.teams).toHaveLength(12);
   setClubs(s); expect(teamName('SD')).toBe(old);
   for (const teams of [[{ id: 'XX', name: '가' }], [{ id: 'SD', name: '' }], [{ id: 'SD', name: '가'.repeat(21) }], [{ id: 'SD', name: '서울 그리즐리스' }]]) expect(() => applyRosterPatch(s, { type: 'baseball-agent-roster', teams })).toThrow();
   // 이름이 없는 이전 양식도 그대로 쓴다

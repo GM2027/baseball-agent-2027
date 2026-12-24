@@ -35,7 +35,7 @@ const ICON: Record<Mark, string> = {
 /** 리그와 단계마다 다른 바탕 모양 (48×48) */
 const SHAPE: Record<string, string> = {
   AMB: 'M24 2l18 5v18c0 10-7 17-18 21C13 42 6 35 6 25V7z', JPL: 'M24 2a22 22 0 1 1 0 44 22 22 0 0 1 0-44z',
-  AAA: 'M24 2l19 11v22L24 46 5 35V13z', AA: 'M14 3h20l11 11v20L34 45H14L3 34V14z', HA: 'M5 5h38v22L24 46 5 27z', SA: 'M9 4h30a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z', IND: 'M10 4h28l6 10-4 22-16 10L8 36 4 14z', JDL: 'M24 2l6 5h9v9l6 8-6 8v9h-9l-6 5-6-5H9v-9l-6-8 6-8V7h9z',
+  RK: 'M24 2l20 15v14L24 46 4 31V17z', AAA: 'M24 2l19 11v22L24 46 5 35V13z', AA: 'M14 3h20l11 11v20L34 45H14L3 34V14z', HA: 'M5 5h38v22L24 46 5 27z', SA: 'M9 4h30a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z', IND: 'M10 4h28l6 10-4 22-16 10L8 36 4 14z', JDL: 'M24 2l6 5h9v9l6 8-6 8v9h-9l-6 5-6-5H9v-9l-6-8 6-8V7h9z',
 };
 /** 독립리그 구단의 상징과 색 */
 const INDIE_LOOK: Record<string, { mark: Mark; color: string }> = { 'IND-PJ': { mark: 'wing', color: '#c8641e' }, 'IND-YC': { mark: 'flame', color: '#b3261e' }, 'IND-GP': { mark: 'wave', color: '#1f7fc4' }, 'IND-SN': { mark: 'feather', color: '#2f7d4f' } };

@@ -1,12 +1,12 @@
 /**
- * 미국 APDL(AAA, AA, High-A, Single-A 각 30개)과 일본 JDL(산하 2군 12개, 독립 참가 2개)의 구단.
+ * 미국 APDL(AAA, AA, High-A, Single-A, 루키 리그 각 30개)과 일본 JDL(산하 2군 12개, 독립 참가 2개)의 구단.
  * 지역은 실제 지명이고 애칭과 엠블럼은 게임에서 만든 것이다. 코드는 '단계-모구단'이라 모구단을 바로 알 수 있다.
  */
 import type { Player } from '../types';
 import { ABROAD_BASE, GROUPS, OVERSEAS, OVERSEAS_CLUBS, type Group, type MajorId } from './overseas';
 
-export type FarmId = 'AAA' | 'AA' | 'HA' | 'SA' | 'JDL';
-export const FARMS: readonly FarmId[] = ['AAA', 'AA', 'HA', 'SA', 'JDL'];
+export type FarmId = 'AAA' | 'AA' | 'HA' | 'SA' | 'RK' | 'JDL';
+export const FARMS: readonly FarmId[] = ['AAA', 'AA', 'HA', 'SA', 'RK', 'JDL'];
 export interface FarmLevel {
   id: FarmId; name: string; of: MajorId;
   /** 다른 나라 선수를 영입할 때 요구하는 기준 기량 */
@@ -14,11 +14,14 @@ export interface FarmLevel {
   /** 상대 전력 수준 */
   level: number; games: number;
 }
+/** 개막일과 우승이 정해지기 전까지의 일수. 루키 리그는 6월부터 8월까지만 열린다 */
+export const farmWhen = (k: FarmId) => (k === 'RK' ? { open: '06-03', days: 84, close: '08-26' } : { open: '04-03', days: 164, close: '09-25' });
 export const FARM: Record<FarmId, FarmLevel> = {
   AAA: { id: 'AAA', name: 'AAA', of: 'AMB', bar: 79, level: 70, games: 150 },
   AA: { id: 'AA', name: 'AA', of: 'AMB', bar: 71, level: 64, games: 138 },
   HA: { id: 'HA', name: 'High-A', of: 'AMB', bar: 63, level: 57, games: 132 },
   SA: { id: 'SA', name: 'Single-A', of: 'AMB', bar: 55, level: 50, games: 132 },
+  RK: { id: 'RK', name: '루키 리그', of: 'AMB', bar: 48, level: 44, games: 60 },
   JDL: { id: 'JDL', name: '2군', of: 'JPL', bar: 70, level: 62, games: 130 },
 };
 /** 하부리그의 이름. 로스터 패치로 바꿀 수 있다 */
@@ -72,6 +75,15 @@ export const FARM_CLUBS: FarmClub[] = [
     'NM:세인트루시 망그로브스:tree', 'PH:클리어워터 걸프스타즈:star', 'WA:프레더릭스버그 콜로니얼스:crown', 'CI:데이토나 스피드웨이즈:arrow', 'MW:캐롤라이나 파인즈:tree',
     'PI:브레이든턴 버커니어즈:ship', 'ST:팜비치 코럴스:fish', 'SF:산호세 오차즈:leaf', 'AZ:바이세일리아 세쿼이아스:tree', 'CO:포트콜린스 문라이츠:moon',
   ]),
+  // 루키 리그는 구단의 훈련장이 모인 애리조나와 플로리다의 도시에서 열린다
+  ...make('RK', [
+    'NY:키시미 리틀크라운스:crown', 'BO:케이프코럴 나이트아울즈:moon', 'LA:글렌데일 데저트웨이브즈:wave', 'SE:피오리아 선트레일스:sun', 'CH:메사 레드메사스:peak',
+    'DA:퀸크리크 카우벨스:bell', 'MI:네이플스 그린글레이즈:leaf', 'SD:선시티 사와로스:tree', 'TO:타폰스프링스 스펀지다이버스:fish', 'BA:새러소타 서커스텐츠:star',
+    'TB:포트샬럿 하버라이츠:tower', 'CW:굿이어 스위프트윙스:wing', 'CL:애번데일 코퍼마인즈:gear', 'DE:윈터헤이븐 체인레이크스:wave', 'KC:서프라이즈 골든레인즈:drop',
+    'MN:리하이에이커스 파인콘즈:tree', 'HO:웨스트팜 시브리즈:wing', 'AN:템피 뷰트클라이머스:peak', 'SC:챈들러 샌드스톰스:bolt', 'AT:노스포트 웜스프링스:drop',
+    'NM:스튜어트 블루인렛츠:anchor', 'PH:세이프티하버 벨부이스:bell', 'WA:웰링턴 페어웨이즈:arrow', 'CI:벅아이 스파크스:flame', 'MW:메리베일 배럴메이커스:gear',
+    'PI:팔메토 파인애플스:fruit', 'ST:보인턴비치 샌드달러스:gem', 'SF:스코츠데일 캑터스블룸스:leaf', 'AZ:길버트 스콜피온테일스:hammer', 'CO:파운틴힐스 페블스:gem',
+  ]),
   ...make('JDL', [
     'TK:이나기 리틀엠퍼러스:crown', 'OS:마이시마 블랙카프스:horn', 'FK:지쿠고 팔코네츠:wing', 'NG:나고야 와이번킷츠:flame', 'SP:가마가야 노스커브스:paw',
     'YK:요코스카 독사이드스타즈:anchor', 'TS:도다 스카이레츠:feather', 'HS:아마가사키 선더키튼즈:bolt', 'HI:이와쿠니 레드드레이크스:gem', 'SN:이즈미 골든페더스:feather',
@@ -82,7 +94,7 @@ export const FARM_CLUB: Record<string, FarmClub> = Object.fromEntries(FARM_CLUBS
 /** 모구단의 그 단계 산하 구단 */
 export const farmClub = (parent: string, k: FarmId) => FARM_CLUB[`${k}-${parent.split('-')[1]}`];
 /** 하부리그 연봉(만원). 단계마다 정해져 있고, JDL은 육성선수 금액이다 */
-export const FARM_PAY: Record<FarmId, number> = { AAA: 4500, AA: 3200, HA: 2600, SA: 2200, JDL: 3000 };
+export const FARM_PAY: Record<FarmId, number> = { AAA: 4500, AA: 3200, HA: 2600, SA: 2200, RK: 1900, JDL: 3000 };
 /** JDL 지배하 선수의 연봉 */
 export const JDL_PAY = 6000;
 /** 지금 실제로 뛰는 구단. 해외 하부리그 선수는 모구단이 아니라 산하 구단이다 */
@@ -96,4 +108,5 @@ export const abroadClub = (id: string | null | undefined) => (id ? OVERSEAS[id] 
 /** 순위를 함께 매기는 조. 미국은 모구단의 지구를 따르고, 일본은 지역으로 나눈다 */
 export const farmGroups = (k: FarmId): Group[] => (k === 'JDL'
   ? ([['동부', 'SP SN NI TS SI'], ['중부', 'TK CB YK SZ NG'], ['서부', 'HS OS HI FK']] as const).map(([name, ids]) => ({ name, union: name, ids: ids.split(' ').map((x) => `JDL-${x}`) }))
+  : k === 'RK' ? ([['애리조나 조', 'LA SE CH SD CW CL KC AN SC MW SF AZ CO DA CI'], ['플로리다 조', 'NY BO MI TO BA TB DE MN HO AT NM PH WA PI ST']] as const).map(([name, ids]) => ({ name, union: name, ids: ids.split(' ').map((x) => `RK-${x}`) }))
   : GROUPS.AMB.map((g) => ({ ...g, ids: g.ids.map((x) => `${k}-${x.split('-')[1]}`) })));

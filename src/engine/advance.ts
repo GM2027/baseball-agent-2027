@@ -5,7 +5,7 @@ import { BASE_AP } from './data/config';
 import { TEAMS } from './data/teams';
 import { addDays, addMonth, addNews, addReputation, addTrust, clients, diffDays, fmtDate, josa, nextId, weekday } from './util';
 import { isPayday, issueBill, payCommissions, payGrant, post, feeOf, resolveBill } from './finance';
-import { midseasonCut, monthlyAdapt, npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
+import { directNotice, directOthers, midseasonCut, monthlyAdapt, npcExodus, overseasWeek, postingNotice, returnHome, settleOverseas } from './overseas';
 import { updateWatch } from './interest';
 import { nativesYear } from './foreign';
 import { playAbroad } from './abroad';
@@ -148,7 +148,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   playAbroad(s);
   farmNews(s);
   cupDay(s);
-  if (md === '06-01') earlyNotice(s);
+  if (md === '06-01') { earlyNotice(s); directNotice(s); }
+  if (md === '08-20') directOthers(s);
   if (md === '09-01') earlyOthers(s);
   if (md === '08-01') recoNotice(s);
   if (md === '09-06') draftPreview(s);

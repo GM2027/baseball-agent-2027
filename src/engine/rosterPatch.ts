@@ -7,7 +7,7 @@
 import type { GameState, Player, Position, Ratings } from './types';
 import { leave } from './recruiting';
 import { fillRivals } from './rivals';
-import { clubBase, LEAGUE_NAMES, TEAM, TEAMS, type ClubNames } from './data/teams';
+import { FUT_BASE, clubBase, LEAGUE_NAMES, TEAM, TEAMS, type ClubNames } from './data/teams';
 import { isMajor, LEAGUES, OVERSEAS } from './data/overseas';
 import { ABROAD_ALL, ALL_BASE } from './data/farm';
 import { INDIE_BASE, INDIE_IDS } from './data/indie';
@@ -36,6 +36,7 @@ export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; lea
 export interface ClubCounts { clubs: number; logos: number; parks: number; leagues: number; agencies: number }
 
 const abroadOf = (s: GameState) => Object.fromEntries(ABROAD_ALL.map((c, i) => [c.id, s.labels?.abroad?.[c.id] ?? { ...ALL_BASE[i] }]));
+const futOf = (s: GameState) => Object.fromEntries(FUT_BASE.map(({ id, ...x }) => [id, { ...x, ...s.labels?.fut?.[id] }]));
 const indieOf = (s: GameState) => Object.fromEntries(INDIE_IDS.map((id, i) => [id, s.labels?.indie?.[id] ?? INDIE_BASE[i]]));
 const leaguesOf = (s: GameState) => ({ ...LEAGUE_NAMES, ...s.labels?.leagues });
 
@@ -65,16 +66,28 @@ function patchClubs(s: GameState, patch: RosterPatch): ClubCounts {
   });
 
   const home: ClubNames = Object.fromEntries(TEAMS.map((t) => [t.id, { ...clubBase(t.id), ...s.clubNames?.[t.id] }]));
-  each(patch.teams, home, '구단', (x, at) => {
+  const fut = futOf(s); let futNew = false;
+  each(patch.teams, { ...home, ...fut }, '구단', (x, at) => {
     logo(x, at);
+    // 상무와 울산은 1군이 없어 이름, 짧은 이름, 색, 로고만 있다
+    if (fut[x.id]) {
+      if (x.stadium !== undefined || x.city !== undefined) throw new Error(`${at}: 퓨처스 전용 구단은 이름, 색, 로고만 바꿀 수 있습니다.`);
+      const old = fut[x.id], now = { ...names(x, old, at), color: x.color ?? old.color };
+      if (!/^#[0-9a-f]{6}$/i.test(now.color)) throw new Error(`${at}: 색(color)은 #4f8fd9 형식이어야 합니다.`);
+      if (now.name !== old.name || now.short !== old.short || now.color !== old.color) { n.clubs++; futNew = true; }
+      fut[x.id] = now;
+      return;
+    }
     const old = home[x.id], now = { ...names(x, old, at), stadium: x.stadium === undefined ? old.stadium! : text(x.stadium, 20, at, '구장 이름(stadium)은'), city: x.city === undefined ? old.city! : text(x.city, 10, at, '연고지(city)는'), color: x.color ?? old.color! };
     if (!/^#[0-9a-f]{6}$/i.test(now.color)) throw new Error(`${at}: 색(color)은 #4f8fd9 형식이어야 합니다.`);
     if (now.name !== old.name || now.short !== old.short || now.city !== old.city || now.color !== old.color) n.clubs++;
     if (now.stadium !== old.stadium) n.parks++;
     home[x.id] = now;
   });
+  if (futNew) s.labels = { ...s.labels, fut: Object.fromEntries(FUT_BASE.flatMap(({ id, ...y }) => { const x = fut[id]; return x.name === y.name && x.short === y.short && x.color === y.color ? [] : [[id, x]]; })) };
   if (n.clubs || n.parks) s.clubNames = Object.fromEntries(Object.entries(home).map(([id, x]) => { const o = clubBase(id); return [id, { name: x.name, short: x.short, ...(x.stadium !== o.stadium && { stadium: x.stadium }), ...(x.city !== o.city && { city: x.city }), ...(x.color !== o.color && { color: x.color }) }]; }));
-  once(Object.values(home).map((t) => t.name), '구단'); once(Object.values(home).map((t) => t.short), '구단');
+  const all = [...Object.values(home), ...Object.values(fut)];
+  once(all.map((t) => t.name), '구단'); once(all.map((t) => t.short), '구단');
 
   const abroad = abroadOf(s), was = n.clubs;
   each(patch.overseas, abroad, '해외 구단', (x, at) => {
@@ -249,7 +262,7 @@ export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
     leagues: Object.entries(leaguesOf(s)).filter(([id]) => !(id in LEAGUES) || isMajor(id)).map(([id, name]) => ({ id, name })),
-    teams: TEAMS.map((t) => ({ id: t.id, ...clubBase(t.id), ...s.clubNames?.[t.id] })),
+    teams: [...TEAMS.map((t) => ({ id: t.id, ...clubBase(t.id), ...s.clubNames?.[t.id] })), ...Object.entries(futOf(s)).map(([id, x]) => ({ id, ...x }))],
     overseas: Object.entries(abroadOf(s)).filter(([id]) => !OVERSEAS[id] || isMajor(OVERSEAS[id].league)).map(([id, x]) => ({ id, ...x })),
     agencies: s.rivals.map((r) => ({ id: r.id, name: r.name })),
     indie: Object.entries(indieOf(s)).map(([id, name]) => ({ id, name })),

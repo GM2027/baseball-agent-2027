@@ -19,6 +19,11 @@ export const TEAMS: TeamInfo[] = [
   { id: 'GP', name: '광주 팬서스', short: '팬서스', city: '광주', stadium: '광주 팬서스 필드', color: '#e0344a' },
 ];
 export const TEAM: Record<string, TeamInfo> = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
+/** 1군이 없는 퓨처스 전용 구단 */
+export interface FutClub { id: string; name: string; short: string; color: string }
+export const FUT_CLUBS: FutClub[] = [{ id: 'SM', name: '상무', short: '상무', color: '#5f7a4b' }, { id: 'UL', name: '울산', short: '울산', color: '#2f86a6' }];
+export const FUT_BASE = FUT_CLUBS.map((c) => ({ ...c }));
+export const FUT_CLUB: Record<string, FutClub> = Object.fromEntries(FUT_CLUBS.map((c) => [c.id, c]));
 const BASE = TEAMS.map(({ name, short, stadium, city, color }) => ({ name, short, stadium, city, color }));
 /** 게임의 원래 구단 이름과 구장 */
 export const clubBase = (id: string) => ({ ...BASE[TEAMS.findIndex((t) => t.id === id)] });
@@ -36,6 +41,7 @@ let logos: Record<string, string> = {};
 export function setClubs(s?: Pick<GameState, 'clubNames' | 'clubLogos' | 'labels' | 'rules'>) {
   const l = s?.labels;
   TEAMS.forEach((t, i) => Object.assign(t, BASE[i], s?.clubNames?.[t.id]));
+  FUT_CLUBS.forEach((c, i) => Object.assign(c, FUT_BASE[i], l?.fut?.[c.id]));
   ABROAD_ALL.forEach((c, i) => Object.assign(c, ALL_BASE[i], l?.abroad?.[c.id]));
   Object.assign(FARM_NAME, FARM_BASE, { ...(l?.leagues?.APDL && { APDL: l.leagues.APDL }), ...(l?.leagues?.JDL && { JDL: l.leagues.JDL }) });
   INDIE_IDS.forEach((id, i) => { INDIE[i] = l?.indie?.[id] ?? INDIE_BASE[i]; });
@@ -46,5 +52,5 @@ export function setClubs(s?: Pick<GameState, 'clubNames' | 'clubLogos' | 'labels
 }
 /** 로스터 패치로 바꾼 로고 이미지. 없으면 게임의 원래 로고를 쓴다 */
 export const clubLogo = (id: string): string | undefined => logos[id];
-export const teamName = (id: string | null | undefined) => (id && (TEAM[id] ?? abroadClub(id))?.name) || '무소속';
-export const teamShort = (id: string | null | undefined) => (id && (TEAM[id] ?? abroadClub(id))?.short) || '무소속';
+export const teamName = (id: string | null | undefined) => (id && (TEAM[id] ?? FUT_CLUB[id] ?? abroadClub(id))?.name) || '무소속';
+export const teamShort = (id: string | null | undefined) => (id && (TEAM[id] ?? FUT_CLUB[id] ?? abroadClub(id))?.short) || '무소속';

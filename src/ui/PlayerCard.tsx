@@ -1,5 +1,6 @@
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
-import { farmStatus } from '../engine/minors';
+import { farmStatus, graduating } from '../engine/minors';
+import { directBlock, openDirect } from '../engine/overseas';
 import { useState } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
@@ -246,6 +247,12 @@ function Early({ p }: { p: Player }) {
   return <div className="row"><div className="grow"><b>얼리 드래프트{on && <span className="tag gold" style={{ marginLeft: 6 }}>신청함</span>}</b><div className="sub small">6월 1일부터 8월 31일까지 신청합니다. 활동력 1. {on ? '' : '지금 신청하면 '}예상 {expectText(expectAt(earlySeat(g, p)))}. 지명받지 못하면 학교에 남습니다.</div></div><button className={`btn sm ${on ? '' : 'pri'}`} disabled={!!stop} onClick={() => act((s) => toggleEarly(s, p.id))}>{stop ?? (on ? '신청 취소' : '신청하기')}</button></div>;
 }
 
+/** 졸업반 선수의 해외 직행. 누르면 협상만 열리고 계약은 따로 승인한다 */
+function Direct({ p }: { p: Player }) {
+  const g = useGame(), stop = directBlock(g, p);
+  return <div className="row"><div className="grow"><b>해외 직행</b><div className="sub small">국내 드래프트 대신 미국·일본 하부리그 구단과 바로 계약합니다. 6월 1일부터 9월 12일까지 한 번 알아볼 수 있습니다. 활동력 2. 계약하지 않으면 드래프트에 그대로 나갑니다.</div></div><button className="btn sm" disabled={!!stop} onClick={() => { if (act((s) => openDirect(s, p.id))?.ok) go('nego'); }}>{stop ?? '제안 알아보기'}</button></div>;
+}
+
 function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame();
   const kind = availableKind(g, p);
@@ -264,6 +271,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       <TermSheet p={p} />
       <ClubDesk p={p} ask={ask} />
       {sophomore(p) && !g.done[`draft:${g.year}`] && <Early p={p} />}
+      {graduating(p) && !g.done[`draft:${g.year}`] && !neg && <Direct p={p} />}
       {eligible(p, g.year) && !g.done[`draft:${g.year}`] && <div className="row"><div className="grow"><b>드래프트 구단 추천</b><div className="sub small">8월 1일부터 드래프트 전날까지 구단 세 곳에 선수를 소개합니다. 활동력 1</div></div><RecoButton p={p} /></div>}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>

@@ -1,4 +1,5 @@
 /** 시상, 결산, 은퇴·방출, FA, 연도 전환 */
+import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
 import { teamName, TEAMS } from './data/teams';
@@ -125,7 +126,7 @@ export function refuseRookie(s: GameState, p: Player) {
   const hs = p.school?.level === '고교', early = !!p.early && p.school?.level === '대학';
   delete p.draft; delete p.early;
   // 얼리 드래프트로 나온 선수는 다니던 학교로 돌아간다
-  if (early) void 0; else if (hs) { p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
+  if (early) void 0; else if (hs) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   addTrust(p, -8);
   addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id });
@@ -316,7 +317,7 @@ export function rollover(s: GameState) {
   }
   rolloverWorld(s);
   fillNatives(s);
-  s.post = null;
+  s.post = null; delete s.fut;
   for (const t of Object.values(s.teams)) Object.assign(t, { w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0 });
   s.schedule = makeSchedule(s, s.year);
   addForeigners(s);

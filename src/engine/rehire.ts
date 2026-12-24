@@ -9,7 +9,7 @@ import { teamName, TEAMS } from './data/teams';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, gauss, josa, nextId, pick, tidy } from './util';
 import { marketOvr, marketSalary } from './value';
 import { activeNeg, annual, availableKind, clubInterest, clubRoom, createNegotiation, depthOf, makeOffer, negoPower, roleOf } from './negotiation';
-import { canMove } from './interest';
+import { ABROAD_FROM, abroadShut, canMove } from './interest';
 import { clubRel } from './relations';
 import { INDIE, stageForm } from './gems';
 import { leave, type Result } from './recruiting';
@@ -111,7 +111,7 @@ export function playIndie(s: GameState, pid: string): Result {
 export const leaguesFor = (p: Player) => (Object.keys(LEAGUES) as LeagueId[]).filter((k) => canMove(p, LEAGUES[k]));
 export function abroadBlock(s: GameState, p: Player, k: LeagueId): string | null {
   const last = p.job?.pitch[k];
-  return !jobless(p) ? '소속팀이 없는 선수만 가능' : last && diffDays(last, s.date) < PITCH_GAP ? `${fmtShort(addDays(last, PITCH_GAP))}부터` : s.agency.ap < 2 ? '활동력 부족' : null;
+  return !jobless(p) ? '소속팀이 없는 선수만 가능' : abroadShut(s, p) ? ABROAD_FROM : last && diffDays(last, s.date) < PITCH_GAP ? `${fmtShort(addDays(last, PITCH_GAP))}부터` : s.agency.ap < 2 ? '활동력 부족' : null;
 }
 /** 해외 리그 구단에 선수를 소개한다. 활동력 2 */
 export function pitchAbroad(s: GameState, pid: string, k: LeagueId): Result {

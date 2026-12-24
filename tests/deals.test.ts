@@ -16,7 +16,7 @@ import { emptyBat } from '../src/engine/stats';
 import { addDays, addYears, dealTotal } from '../src/engine/util';
 import { upgrade } from '../src/save/migrate';
 
-const start = (seed = 11) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty: 'normal', slot: 1, seed });
+const start = (seed = 11) => { const s = newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty: 'normal', slot: 1, seed }); s.agency.scope = 2; return s; };
 const own = (s: GameState, p: Player, fee = 5) => Object.assign(p, { agencyId: 'me', agent: { since: s.date, end: addYears(s.date, 9), fee }, trust: 90, injury: null, nextContract: null });
 const pro = (s: GameState, f: (p: Player) => boolean = () => true) => Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국' && p.squad === '1군' && f(p)).sort((a, b) => b.ovr - a.ovr);
 const offer = (o: Partial<ClubOffer>): ClubOffer => ({ teamId: 'SD', interest: 70, salary: 100000, years: 4, bonus: 200000, incentive: 0, ceiling: 160000, maxYears: 5, final: false, agreed: false, expires: '2099-01-01', ...o });

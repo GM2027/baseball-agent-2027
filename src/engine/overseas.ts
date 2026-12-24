@@ -15,7 +15,7 @@ import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
-import { canMove, MIN_INTEREST, overseasInterest, richness } from './interest';
+import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness } from './interest';
 import { isNative } from './foreign';
 import { payIncentives, playMet } from './options';
 import { addClubRel, clubRel } from './relations';
@@ -27,7 +27,7 @@ export const POSTING_DAYS = 30;
 export function overseasOffer(s: GameState, p: Player, clubId: string, power: number): ClubOffer | null {
   const interest = overseasInterest(s, p, clubId);
   const L = leagueOf(clubId)!;
-  if (interest < MIN_INTEREST || !canMove(p, L)) return null;
+  if (abroadShut(s, p) || interest < MIN_INTEREST || !canMove(p, L)) return null;
   const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power;
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
@@ -41,6 +41,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
 
 /** 리그별 현지 평가 */
 export function outlook(s: GameState, p: Player): { league: LeagueId; name: string; label: string; clubs: number }[] {
+  if (abroadShut(s, p)) return [];
   return (Object.keys(LEAGUES) as LeagueId[]).filter((league) => canMove(p, LEAGUES[league])).map((league) => {
     const list = OVERSEAS_CLUBS.filter((c) => c.league === league).map((c) => overseasInterest(s, p, c.id));
     const clubs = list.filter((v) => v >= MIN_INTEREST).length;
@@ -52,6 +53,7 @@ export function outlook(s: GameState, p: Player): { league: LeagueId; name: stri
 export function postingBlock(s: GameState, p: Player): string | null {
   const md = s.date.slice(5);
   if (p.status !== '프로' || p.nationality !== '대한민국') return '국내 구단 소속 선수만 가능';
+  if (abroadShut(s, p)) return ABROAD_FROM;
   if (p.service < POSTING_SEASONS) return `1군 ${POSTING_SEASONS - p.service}시즌 더 필요`;
   if (md < '11-10' || md > '12-15') return '11월 10일~12월 15일에 가능';
   if (!p.contract || p.contract.startYear > s.year || p.nextContract) return '다음 시즌 계약을 이미 체결함';

@@ -5,6 +5,7 @@ import { TEAMS, teamName, teamShort } from './data/teams';
 import { addDays, addNews, addTrust, ageOf, chance, clamp, clubOf, fmtShort, gauss, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
 import { calcOvr, perfOvr } from './value';
+import { endFutures, playFutures } from './futures';
 import { canPlay, groupOf, playGame, quickBat, quickPit, rollInjury, usage } from './sim';
 
 /* ---------- 정규시즌 일정: 팀당 144경기, 상대별 16경기 ---------- */
@@ -127,6 +128,7 @@ export function playDay(s: GameState) {
     hurt.forEach((t) => setSquad(s, t, true));
   }
   if (open && weekday(s.date) !== 1) minorDay(s);
+  if (open) playFutures(s, openingDay(s));
 }
 
 function minorDay(s: GameState) {
@@ -228,6 +230,7 @@ const ROUND = [
   { name: '챔피언십 시리즈', needHi: 4, needLo: 4 },
 ];
 export function startPostseason(s: GameState) {
+  endFutures(s);
   const seeds = standings(s).slice(0, 5).map((t) => t.id);
   s.post = { seeds, series: [], next: addDays(s.date, 3) };
   addSeries(s, 0, seeds[3], seeds[4]);

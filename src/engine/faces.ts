@@ -1,4 +1,7 @@
-/** 선수 얼굴 배정. 이적하거나 나이가 들어도 바뀌지 않는다. 프로 선수가 신인 시즌을 마칠 때와 32세가 될 때만 그 나이대 사진으로 바꾼다. */
+/**
+ * 선수 얼굴 배정. 계약하거나 이적해도 바뀌지 않는다. 32세가 되면 베테랑 사진으로 바꾼다.
+ * 아직 만난 적 없는 선수는 해가 바뀔 때 신인 사진에서 20대 사진으로도 바뀐다. 소속 선수와 발굴한 선수는 32세까지 같은 얼굴이다.
+ */
 import type { GameState, Look, Player } from './types';
 import { ageOf, hash01 } from './util';
 
@@ -17,13 +20,21 @@ export function ownPool(s: GameState, p: Player): 't' | 'o' | undefined {
   return age >= 32 ? 'o' : age >= 20 && age <= 29 && !isRookie(s, p) ? 't' : undefined;
 }
 
+/** 사용자가 얼굴을 아는 선수 */
+const known = (p: Player) => p.agencyId === 'me' || p.scout > 0 || !!p.shortlist;
+/** 지금 얼굴을 나이대 사진으로 바꿔야 하는지 */
+function outgrown(s: GameState, p: Player) {
+  const pool = ownPool(s, p);
+  return !!pool && p.faceId![0] !== pool && (pool === 'o' || !known(p));
+}
+
 /** 얼굴이 없는 국내 선수에게 가장 적게 쓰인 얼굴을 준다. 같은 구단 안에서는 되도록 겹치지 않는다. 난수를 소비하지 않는다. */
 export function assignFaces(s: GameState) {
   const used = new Map<string, number>(), team = new Set<string>();
   const mark = (p: Player) => { used.set(p.faceId!, (used.get(p.faceId!) ?? 0) + 1); if (p.teamId) team.add(p.teamId + p.faceId); };
   const all = Object.values(s.players);
-  // 지금은 뺀 얼굴을 쓰던 선수와, 아직 나이대 전용 사진이 없는 프로선수는 새로 배정받는다
-  for (const p of all) if (p.faceId && (REMOVED_FACES.has(p.faceId) || p.faceId[0] !== (ownPool(s, p) ?? p.faceId[0]))) delete p.faceId;
+  // 지금은 뺀 얼굴을 쓰던 선수와, 나이대 사진으로 바꿀 선수는 새로 배정받는다
+  for (const p of all) if (p.faceId && (REMOVED_FACES.has(p.faceId) || outgrown(s, p))) delete p.faceId;
   for (const p of all) if (p.faceId && p.status !== '은퇴') mark(p);
   for (const p of all) {
     // 외국인 선수용 얼굴은 아직 없어 기본 실루엣을 쓴다

@@ -2,6 +2,7 @@
  * 선수 요청. 실제 출장, 연봉, 관계 수치, 부상, 계약 기간을 보고 일어나며 사용자가 고를 때까지 알림함에 남는다.
  * 같은 선택도 성격과 상황에 따라 결과가 다르다. 계약, 지출, 이적은 여기서 저절로 확정되지 않는다.
  */
+import { keepTeam } from './clubs';
 import type { GameState, InboxItem, Personality, Player, Position, RequestKind } from './types';
 import { FEE_MIN } from './data/config';
 import { partFee } from './agentTerms';
@@ -144,7 +145,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
         const q = s.players[d.qid], from = p.teamId;
         if (!q || q.teamId !== d.to || !active(s, q) || !active(s, p) || q.nextContract || p.nextContract) return fx(s, p, '그사이 상황이 바뀌어 트레이드가 무산됐습니다.', {});
         const to = q.teamId!;
-        for (const [x, t] of [[p, to], [q, from!]] as const) { x.teamId = t; x.contract!.teamId = t; }
+        for (const [x, t] of [[p, to], [q, from!]] as const) { keepTeam(s, x); x.teamId = t; x.contract!.teamId = t; }
         s.negotiations.forEach((n) => { if ((n.playerId === p.id || n.playerId === q.id) && n.status === '진행') n.status = '종료'; });
         delete p.favorUntil; delete p.rel!.exit;
         p.rel!.club = p.favTeams.includes(to) ? 66 : 56;

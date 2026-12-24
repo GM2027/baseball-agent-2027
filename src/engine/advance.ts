@@ -185,7 +185,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   checkLegacy(s);
   if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
   const scope = recruitScope(s);
-  if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; s.agency.scopeNew = true; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '2군·무소속 선수 영입 시작' : '1군·FA 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 프로 2군 선수와 팀을 찾는 무소속 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 1군 선수와 FA 선수까지 모든 국내 선수에게 계약을 제안할 수 있습니다.', { mine: true }); }
+  if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; s.agency.scopeNew = true; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '2군·무소속 선수 영입 시작' : '1군·FA 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 프로 2군 선수와 팀을 찾는 무소속 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 1군 선수와 FA 선수까지 모든 국내 선수에게 계약을 제안할 수 있고, 소속 선수에게 해외 구단의 제안도 올 수 있습니다.', { mine: true }); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
   // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다

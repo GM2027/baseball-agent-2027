@@ -6,6 +6,7 @@ import { fmtDate, fmtShort, WEEK, weekday } from '../engine/util';
 import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
 import { phase } from '../engine/advance';
 import { standings } from '../engine/season';
+import { DIVISIONS, futColor, futName, futStandings, type Side } from '../engine/futures';
 import { Empty, Panel, PLink, Team, useSort } from './parts';
 import { Cup, cupOf } from './Art';
 import { useGame } from './store';
@@ -14,6 +15,13 @@ export function Standings() {
   const g = useGame();
   return <Panel title={`${g.year} 정규시즌 순위`} extra={<span className="sub small">{phase(g)}</span>} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
         <tbody>{standings(g).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><Team id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>;
+}
+/** 퓨처스리그 북부와 남부 순위 */
+export function Futures() {
+  const g = useGame();
+  return <><div className="futs">{(Object.keys(DIVISIONS) as Side[]).map((side) => <Panel key={side} title={`${g.year} 퓨처스 ${side}리그`} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>팀</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
+    <tbody>{futStandings(g, side).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td>{TEAMS.some((x) => x.id === t.id) ? <Team id={t.id} /> : <span className="team"><i style={{ background: futColor(t.id), margin: '0 7px' }} />{futName(t.id)}</span>}</td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>)}</div>
+    <p className="sub small">각 구단 2군과 퓨처스 전용 팀인 상무, 울산이 화요일부터 토요일까지 경기합니다. 2군 선수들의 능력치와 컨디션이 결과를 정합니다.</p></>;
 }
 export function Past() {
   const g = useGame();

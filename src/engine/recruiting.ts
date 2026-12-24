@@ -74,21 +74,25 @@ const guardian = (s: GameState, p: Player, over: number) => (minor(p) ? clamp((p
 
 export const signCost = (p: Player) => (p.agencyId === 'me' ? 0 : Math.round((20 + agencyDemand(p) * 7) / 10) * 10);
 
+/** 유망한 선수일수록 회사를 신중하게 고른다. 같은 처지의 선수보다 능력치가 높은 만큼 어려워지고, 화면에 보이는 OVR만 쓴다 */
+const picky = (p: Player) => -clamp((p.ovr - (p.status === '아마추어' ? 38 : p.status === '무소속' && !p.faMarket ? 42 : p.squad === '2군' ? 48 : 60)) * 0.5, 0, 9);
+
 /** 영입 가능성을 만드는 요인. 더한 값이 클수록 쉽다. 화면에도 같은 목록을 보여 준다 */
 export function recruitFactors(s: GameState, p: Player, fee: number, years: number, extra?: AgentExtra): { name: string; v: number }[] {
   const w = wishes(s, p), demand = agencyDemand(p), rep = s.agency.reputation, out: { name: string; v: number }[] = [];
   const add = (name: string, v: number) => { if (v) out.push({ name, v }); };
   const needs = agencyNeeds(s, p, fee, w.fee).reduce((n, x) => n + (x.ok ? 2.5 : x.must ? -8 : -2.5), 0);
   if (p.agencyId === 'me') {
-    add('', 12);
+    add('', 8);
     add('신뢰도', (p.trust - 45) * 0.55 - (p.trust < 30 ? 8 : 0)); add('회사 명성', clamp((rep - demand) * 0.2, -10, 8));
     add('계약 만족도', clamp(((p.rel?.deal ?? 50) - 50) * 0.07, -3, 3)); add('다른 에이전시의 제안', p.rel?.suitor ? -4 : 0); add('요구 조건', needs * 0.6);
   } else {
     const mine = clients(s), n = mine.length;
-    add('', 7 + DIFF[s.difficulty].recruit);
+    add('', 1 + DIFF[s.difficulty].recruit);
+    add('선수의 실력', picky(p));
     add('회사 명성과 선수의 인지도', rep - demand + (p.priority === '에이전시 명성' ? clamp((rep - demand) * 0.2, -6, 6) : 0));
     // 무명 선수와 새 회사를 찾는 선수는 이름값을 덜 따진다
-    add('선수의 처지', p.status === '무소속' && !p.faMarket ? 5 : p.status === '아마추어' ? 3 : 0);
+    add('선수의 처지', p.status === '무소속' && !p.faMarket ? 3 : p.status === '아마추어' ? 1 : 0);
     add('에이전시 성장 단계와 전담팀', teamSkill(s) * 0.07 + effect.recruit(s, p) + (power(s) - 30) * 0.05);
     add('해외 활동 경험과 인맥', nativeBarrier(s, p));
     // 가까운 사이일수록 옮기기 어렵고, 틈이 벌어졌으면 쉽다

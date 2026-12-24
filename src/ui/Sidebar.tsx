@@ -36,7 +36,7 @@ const GROUPS: [string, Row[]][] = [
   ]],
   ['야구', [
     { v: 'news', tab: 'news', name: '소식', icon: ICON.news },
-    { v: 'news', tab: 'table', also: ['leaders', 'past'], name: '순위·기록', icon: more.table },
+    { v: 'news', tab: 'table', also: ['futures', 'leaders', 'past'], name: '순위·기록', icon: more.table },
     { v: 'news', tab: 'games', also: ['post'], name: '일정·결과', icon: more.games },
     { v: 'news', tab: 'draft', name: '드래프트', icon: more.draft },
     { v: 'news', tab: 'school', name: '고교야구', icon: more.school },

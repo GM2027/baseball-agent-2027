@@ -254,6 +254,8 @@ export interface Player {
   psBat?: BatLine;
   psPit?: PitLine;
   career: SeasonRecord[];
+  /** 시즌 기록에 남지 않는 이전 소속: 학교, 독립리그, 시즌 중에 떠난 구단 */
+  past?: { id?: string; name?: string; from: number; to: number }[];
   awards: string[];
   seasonAwards: string[];
   recent?: string[];
@@ -302,6 +304,8 @@ export interface Player {
   alumni?: boolean;
 }
 
+/** 퓨처스리그 올해 성적 */
+export interface FutRecord { w: number; l: number; t: number; rs: number; ra: number; streak: number }
 export interface TeamState {
   id: string;
   w: number; l: number; t: number; rs: number; ra: number;
@@ -536,6 +540,8 @@ export interface GameState {
   teams: Record<string, TeamState>;
   /** 로스터 패치로 바꾼 구단 이름 */
   clubNames?: Record<string, { name: string; short: string }>;
+  /** 퓨처스리그 순위. 상무(SM)와 울산(UL)을 더한 12팀 */
+  fut?: Record<string, FutRecord>;
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;

@@ -11,11 +11,13 @@ import { newGame } from '../src/engine/newGame';
 import { nextDay } from '../src/engine/advance';
 import { annual, availableKind, activeNeg, createNegotiation, openNegotiation, pushTerms, signDeal } from '../src/engine/negotiation';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
+import { updateWatch, watchersOf } from '../src/engine/interest';
 import { leagueOf, OVERSEAS_CLUBS } from '../src/engine/data/overseas';
 import { TEAMS } from '../src/engine/data/teams';
 import { feeOf } from '../src/engine/finance';
 import { declareFa, rollover } from '../src/engine/offseason';
 import { addYears } from '../src/engine/util';
+import { startRelation } from '../src/engine/relations';
 import { assignFaces, FACE_COUNT, ownPool, REMOVED_FACES } from '../src/engine/faces';
 import { upgrade } from '../src/save/migrate';
 import { START_CASH } from '../src/engine/data/config';
@@ -28,7 +30,7 @@ function star(s: GameState, pos = 'SP'): Player {
   for (const k of Object.keys(p.ratings)) (p.ratings as unknown as Record<string, number>)[k] = 88;
   p.ovr = 88; p.pot = 90; p.career = []; delete p.rivalBid;
   p.contract = { ...p.contract!, startYear: s.year, endYear: s.year };
-  s.agency.cash += 500000;
+  s.agency.cash += 500000; s.agency.scope = 2;
   s.ledger.push({ key: 'test', date: s.date, category: '광고 수수료', memo: '', amount: 500000, balance: s.agency.cash });
   return p;
 }
@@ -46,6 +48,24 @@ function approve(s: GameState, p: Player): GameState {
 }
 
 describe('해외 구단 계약', () => {
+  test('구단과 계약하거나 저장을 불러와도 얼굴은 그대로이고, 32세가 되면 한 번 바뀐다', () => {
+    for (const mine of [true, false]) {
+      const s = start(), p = Object.values(s.players).find((x) => x.status === '무소속' && x.indie && !x.formerTeam && x.faceId![0] === 'y' && s.year - x.birthYear >= 21 && s.year - x.birthYear <= 25)!, face = p.faceId;
+      if (mine) Object.assign(p, { agencyId: 'me', agent: { since: s.date, end: addYears(s.date, 9), fee: 5 }, trust: 90 }); else p.scout = 60;
+      startRelation(s, p); const n = createNegotiation(s, p, '입단', s.year); n.want = n.floor = 3000;
+      n.offers = [{ teamId: 'SD', interest: 60, salary: 5000, years: 1, bonus: 0, incentive: 0, ceiling: 5000, maxYears: 1, final: false, agreed: false, expires: '2099-01-01' }];
+      if (mine) expect(signDeal(s, n.id, 'SD').ok).toBe(true); else Object.assign(p, { status: '프로', teamId: 'SD', squad: '2군' });
+      expect([p.status, p.teamId, p.faceId]).toEqual(['프로', 'SD', face]);
+      expect(upgrade(structuredClone(s)).players[p.id].faceId).toBe(face);
+      s.year++; assignFaces(s); expect(p.faceId).toBe(face);
+      s.year = p.birthYear + 32; assignFaces(s); const old = p.faceId; expect(old![0]).toBe('o'); s.year++; assignFaces(s); expect(p.faceId).toBe(old);
+    }
+  });
+  test('초반에는 국내 구단의 제안만 받고, 유망 에이전시부터 해외 제안이 열린다', () => {
+    const abroad = (scope: 0 | 2) => { const s = start(), p = star(s); s.agency.scope = scope; s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true; const n = createNegotiation(s, p, 'FA', 2028); updateWatch(s); return [n.offers.length > 0, n.offers.some((o) => !!leagueOf(o.teamId)), watchersOf(s, p).length > 0]; };
+    expect(abroad(0)).toEqual([true, false, false]); expect(abroad(2)).toEqual([true, true, true]);
+    const s = start(), p = star(s); s.date = '2027-11-10'; expect(postingBlock(s, p)).toBeNull(); s.agency.scope = 0; expect(postingBlock(s, p)).toMatch(/유망/);
+  });
   test('포스팅부터 해외 시즌, 수수료, 만료 후 복귀까지', () => {
     let s = start();
     let p = star(s);

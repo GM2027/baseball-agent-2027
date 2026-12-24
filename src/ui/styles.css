@@ -359,3 +359,8 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
 .vows legend{padding:0 6px;font-weight:600}
 .vows .row{flex-wrap:nowrap;align-items:flex-start}
 .checks .row{flex-wrap:nowrap;gap:10px}
+
+/* 선수 카드의 이전 소속 */
+.was { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 퓨처스리그 북부·남부 */
+.futs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 14px; align-items: start; }

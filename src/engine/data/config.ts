@@ -13,10 +13,10 @@ export const FIRST_SQUAD = { SP: 5, RP: 8, C: 2, IF: 7, OF: 6 } as const;
 
 /** 사무실 등급. crew는 전담팀 인원, wage는 전담팀 월 인건비, team은 전담팀 실력(영입·협상·스카우팅·관리에 자동 반영), rep은 처음 입주할 때 오르는 명성 */
 export const OFFICES = [
-  { name: '소형 사무실', rent: 110, crew: 0, wage: 0, team: 0, clients: 7, price: 0, rep: 0 },
-  { name: '중형 사무실', rent: 145, crew: 3, wage: 85, team: 45, clients: 12, price: 2800, rep: 3 },
-  { name: '대형 오피스', rent: 880, crew: 8, wage: 880, team: 65, clients: 20, price: 27000, rep: 6 },
-  { name: '프리미엄 사옥', rent: 2350, crew: 16, wage: 2150, team: 85, clients: 30, price: 100000, rep: 10 },
+  { name: '소형 사무실', rent: 40, crew: 0, wage: 0, team: 0, clients: 5, price: 0, rep: 0 },
+  { name: '중형 사무실', rent: 75, crew: 3, wage: 45, team: 45, clients: 12, price: 3500, rep: 3 },
+  { name: '대형 오피스', rent: 880, crew: 8, wage: 880, team: 65, clients: 20, price: 35000, rep: 6 },
+  { name: '프리미엄 사옥', rent: 2350, crew: 16, wage: 2150, team: 85, clients: 30, price: 130000, rep: 10 },
 ] as const;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */
 export const CARE_COST = 5;

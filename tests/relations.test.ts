@@ -8,6 +8,7 @@ import { meet } from '../src/engine/management';
 import { dailyAds, offerAd } from '../src/engine/ads';
 import { push, REQUESTS, tradePartner } from '../src/engine/requests';
 import { startRelation } from '../src/engine/relations';
+import { stintsOf } from '../src/engine/clubs';
 import { arcOf, timelineOf } from '../src/engine/story';
 import { recruitChance } from '../src/engine/recruiting';
 import { addDays, addYears } from '../src/engine/util';
@@ -68,6 +69,7 @@ test('트레이드는 승인해야 이뤄지고 두 구단의 선수 수와 계�
   expect(p.teamId).toBe(from);
   expect(resolveInbox(s, s.inbox.find((x) => x.type === 'request')!.id, 'ok').ok).toBe(true);
   expect([p.teamId, q.teamId, p.contract!.teamId, count(), p.contract!.salary]).toEqual([to, from, to, n, salary]);
+  for (const [x, was, now] of [[p, from, to], [q, to, from]] as const) expect(stintsOf(s, x).slice(-2)).toMatchObject([{ id: was, to: s.year }, { id: now, from: s.year, now: true }]);
 });
 test('성장 스토리는 숨은 성장 데이터가 달라도 같고, 문구에 드러나지 않는다', () => {
   const s = make();

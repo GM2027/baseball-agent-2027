@@ -3,6 +3,7 @@
  * 에이전트는 8월부터 구단에 선수를 추천해 평가를 조금 올릴 수 있지만 결과를 정하지는 못한다.
  * 예상 라운드와 관심 구단, 추천 반응은 공개된 사실(OVR, 성적, 수요, 관계)로만 계산한다.
  */
+import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import { TEAMS, teamName } from './data/teams';
 import type { DraftPick, GameState, InboxItem, Player, Position } from './types';
@@ -174,7 +175,7 @@ export function runDraft(s: GameState) {
       pool.delete(p);
       d[tid][p.pos].n++; d[tid][p.pos].gap = 0;
       picks.push({ r, n: i + 1, t: tid, id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ex, ...(p.agencyId ? { by: p.agencyId } : {}), ...(p.early === s.year ? { early: true as const } : {}) });
-      if (p.status === '무소속') { closeYouth(s, p); p.status = '아마추어'; delete p.indie; delete p.releasedYear; for (const n of s.negotiations) if (n.playerId === p.id && n.status === '진행') n.status = '종료'; s.inbox = s.inbox.filter((x) => !(x.playerId === p.id && x.negId)); }
+      if (p.status === '무소속') { closeYouth(s, p); keepTeam(s, p); p.status = '아마추어'; delete p.indie; delete p.releasedYear; for (const n of s.negotiations) if (n.playerId === p.id && n.status === '진행') n.status = '종료'; s.inbox = s.inbox.filter((x) => !(x.playerId === p.id && x.negId)); }
       delete p.retry;
       p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid, ...(p.agencyId ? { by: p.agencyId } : {}) };
       p.fame = Math.round(clamp(p.fame + (r === 1 ? 16 - i : r <= 3 ? 4 : 1), 0, 50));
@@ -204,12 +205,13 @@ export function runDraft(s: GameState) {
       delete p.retry;
       if (p.agencyId === 'me') addNews(s, '드래프트', `${p.name}, 드래프트 재도전 실패`, `독립리그 ${p.indie ?? ''}에 남아 구단의 입단 제안을 기다린다.`, { playerId: p.id });
     } else if (p.agencyId === 'me') askPath(s, p);
-    else if (p.school?.level === '고교' && chance(s, 0.5)) p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 };
+    else if (p.school?.level === '고교' && chance(s, 0.5)) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; }
     else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);
     else delete s.players[p.id];
   }
 }
 export function toFree(s: GameState, p: Player) {
+  keepTeam(s, p);
   p.status = '무소속'; p.teamId = null; p.contract = null; p.nextContract = null; p.releasedYear = s.year;
   delete p.school;
 }
@@ -234,7 +236,7 @@ export function resolvePath(s: GameState, it: InboxItem, opt: string): string {
   const p = s.players[it.playerId!], wish = it.data!.wish as Path;
   // 신뢰가 얕으면 권유를 따르지 않는다
   const own = opt !== wish && chance(s, clamp((62 - p.trust) / 60, 0.05, 0.7)), go = own ? wish : (opt as Path);
-  if (go === 'college') { p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else {
+  if (go === 'college') { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else {
     toFree(s, p);
     if (go === 'indie') { p.indie = pick(s, INDIE); p.retry = s.year + 1; }
   }

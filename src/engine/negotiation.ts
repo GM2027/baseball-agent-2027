@@ -1,7 +1,7 @@
 /**
  * 구단과의 계약 협상. 세 단계로 끝난다: 조건 확인 → 협상 한 번(선택) → 최종 승인(signDeal).
  * 최종 승인은 사용자의 클릭으로만 호출된다. NPC 선수도 같은 구단 평가식을 사용한다. */
-import { assignFaces } from './faces';
+import { keepTeam } from './clubs';
 import type { ClubOffer, Contract, GameState, Negotiation, NegotiationKind, Player } from './types';
 import { DIFF, MIN_SALARY } from './data/config';
 import { TEAMS, teamName } from './data/teams';
@@ -432,6 +432,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   p.contract = c;
   storyDeal(s, p, kind, teamId, totalOf(t));
+  if (p.status === '아마추어' || p.status === '무소속') keepTeam(s, p);
   closeYouth(s, p); delete p.indie; delete p.retry; delete p.job; delete p.reco;
   if (kind === 'FA') { p.hadFa = true; p.faService = 0; }
   if (leagueOf(teamId)) {
@@ -442,7 +443,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
     return;
   }
   p.teamId = teamId;
-  if (p.status !== '프로') { p.status = '프로'; p.squad = '2군'; assignFaces(s); }
+  if (p.status !== '프로') { p.status = '프로'; p.squad = '2군'; }
   delete p.faMarket; delete p.formerTeam; delete p.releasedYear; delete p.school; delete p.early;
 }
 

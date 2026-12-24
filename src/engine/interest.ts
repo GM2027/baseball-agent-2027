@@ -9,6 +9,7 @@ import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } fro
 import { latestLine, lineText } from './stats';
 import { marketOvr, ratingKeys } from './value';
 import { isNative } from './foreign';
+import { recruitScope } from './recruiting';
 
 export const STAGES = ['관심 없음', '선수 관찰', '스카우트 파견', '영입 검토', '적극적인 관심', '공식 계약 제안'] as const;
 export const MIN_INTEREST = 38;
@@ -19,6 +20,10 @@ export const stageOf = (v: number) => STEP.filter((x) => v >= x).length;
 export const canRegister = (s: GameState, p: Player, L: OverseasLeague) => ageOf(s, p) <= L.maxAge && (!L.needPro || p.service >= 1 || p.career.some((c) => c.overseas) || isNative(p));
 /** 지금 신분으로 옮겨 갈 수 있는 리그인지. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다 */
 export const canMove = (p: Player, L: OverseasLeague) => L.posting || p.status === '무소속' || isNative(p);
+
+/** 초반에는 소속 선수가 국내 구단의 제안만 받는다. 유망 에이전시 단계에 오르면 해외 구단과의 길이 열리고, 이미 해외에서 뛰는 선수에게는 해당하지 않는다 */
+export const abroadShut = (s: GameState, p: Player) => p.agencyId === 'me' && p.status !== '해외' && !isNative(p) && recruitScope(s) < 2;
+export const ABROAD_FROM = '유망 에이전시부터';
 
 const demand = (clubId: string, pos: string, year: number) => hash01(clubId + pos + year);
 export const demandText = (clubId: string, pos: string, year: number) => { const v = demand(clubId, pos, year); return v >= 0.66 ? '보강이 급함' : v >= 0.33 ? '보통' : '여유 있음'; };
@@ -50,7 +55,7 @@ export function overseasInterest(s: GameState, p: Player, clubId: string): numbe
 }
 
 /* ---------- 소속 선수의 관심 단계 기록 ---------- */
-const reach = (s: GameState, p: Player) => OVERSEAS_CLUBS.filter((c) => canMove(p, LEAGUES[c.league])).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
+const reach = (s: GameState, p: Player) => (abroadShut(s, p) ? [] : OVERSEAS_CLUBS).filter((c) => canMove(p, LEAGUES[c.league])).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
 const watchable = (p: Player) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속');
 export interface Watcher { id: string; stage: number; v: number }
 /** 관심을 보이는 구단. 소속 선수는 매달 갱신한 단계를, 다른 선수는 지금 평가를 보여 준다 */

@@ -188,6 +188,10 @@ describe('프로필 이미지', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
     expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j - REMOVED_FACES.size + 1);
+    // 일본 구단은 구단마다 다른 유니폼을, 미국 구단은 리그 유니폼을 입는다
+    const jp = OVERSEAS_CLUBS.filter((c) => c.league === 'JPL'); expect(jp).toHaveLength(12);
+    for (const c of jp) for (const k of ['home', 'away'] as const) expect(kitOf({ ...p, status: '해외', teamId: null, overseas: c.id }, k)).toBe(c.id);
+    expect(kitOf({ ...p, status: '해외', teamId: null, overseas: OVERSEAS_CLUBS.find((c) => c.league === 'AMB')!.id }, 'home')).toBe('AMB-home');
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();

@@ -1,4 +1,4 @@
-/** 해외 구단의 엠블럼. 구단마다 정한 상징과 색, 리그마다 다른 방패 모양으로 직접 그린다 */
+/** 해외 구단과 독립리그 구단의 엠블럼. 구단마다 정한 상징과 색, 리그마다 다른 방패 모양으로 직접 그린다 */
 import { abroadClub, MARKS, type Mark } from '../engine/data/farm';
 
 /** 24×24 안에 그린 상징 */
@@ -35,10 +35,13 @@ const ICON: Record<Mark, string> = {
 /** 리그와 단계마다 다른 바탕 모양 (48×48) */
 const SHAPE: Record<string, string> = {
   AMB: 'M24 2l18 5v18c0 10-7 17-18 21C13 42 6 35 6 25V7z', JPL: 'M24 2a22 22 0 1 1 0 44 22 22 0 0 1 0-44z',
-  AAA: 'M24 2l19 11v22L24 46 5 35V13z', AA: 'M14 3h20l11 11v20L34 45H14L3 34V14z', HA: 'M5 5h38v22L24 46 5 27z', SA: 'M9 4h30a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z', JDL: 'M24 2l6 5h9v9l6 8-6 8v9h-9l-6 5-6-5H9v-9l-6-8 6-8V7h9z',
+  AAA: 'M24 2l19 11v22L24 46 5 35V13z', AA: 'M14 3h20l11 11v20L34 45H14L3 34V14z', HA: 'M5 5h38v22L24 46 5 27z', SA: 'M9 4h30a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z', IND: 'M10 4h28l6 10-4 22-16 10L8 36 4 14z', JDL: 'M24 2l6 5h9v9l6 8-6 8v9h-9l-6 5-6-5H9v-9l-6-8 6-8V7h9z',
 };
-export const hasCrest = (id: string | null | undefined) => !!id && !!MARKS[id] && !!abroadClub(id);
+/** 독립리그 구단의 상징과 색 */
+const INDIE_LOOK: Record<string, { mark: Mark; color: string }> = { 'IND-PJ': { mark: 'wing', color: '#c8641e' }, 'IND-YC': { mark: 'flame', color: '#b3261e' }, 'IND-GP': { mark: 'wave', color: '#1f7fc4' }, 'IND-SN': { mark: 'feather', color: '#2f7d4f' } };
+const lookOf = (id: string) => INDIE_LOOK[id] ?? (MARKS[id] && abroadClub(id) ? { mark: MARKS[id], color: abroadClub(id)!.color } : null);
+export const hasCrest = (id: string | null | undefined) => !!id && !!lookOf(id);
 export function Crest({ id, size }: { id: string; size: number }) {
-  const [k] = id.split('-'), c = abroadClub(id)!, shape = SHAPE[k] ?? SHAPE.AMB;
-  return <svg className="logo" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true"><path d={shape} fill="#f3ead2" /><g transform="translate(24 24) scale(.88) translate(-24 -24)"><path d={shape} fill={c.color} /><path d={shape} fill="#0a1526" opacity=".34" /></g><g transform="translate(11.500 10) scale(1.040)"><path d={ICON[MARKS[id]]} fill="#fffaf0" fillRule="evenodd" /></g></svg>;
+  const [k] = id.split('-'), c = lookOf(id)!, shape = SHAPE[k] ?? SHAPE.AMB;
+  return <svg className="logo" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true"><path d={shape} fill="#f3ead2" /><g transform="translate(24 24) scale(.88) translate(-24 -24)"><path d={shape} fill={c.color} /><path d={shape} fill="#0a1526" opacity=".34" /></g><g transform="translate(11.500 10) scale(1.040)"><path d={ICON[c.mark]} fill="#fffaf0" fillRule="evenodd" /></g></svg>;
 }

@@ -22,6 +22,7 @@ import { stintsOf } from '../engine/clubs';
 import { futHonors } from '../engine/futures';
 import { adNext, adsOf } from '../engine/ads';
 import { CompanyLogo } from './Brand';
+import { hasCrest } from './Crest';
 import { Cup, cupOf } from './Art';
 import { agencyNeeds, needsOf, nowNeeds } from '../engine/needs';
 import { Factors, Level, NeedList } from './Needs';
@@ -58,9 +59,9 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
             {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? <>독립리그 <Indie name={p.indie} /></> : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
-        {crest && (TEAM[crest] || clubLogo(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
+        {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">

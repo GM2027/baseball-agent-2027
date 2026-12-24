@@ -19,8 +19,8 @@ export function Team({ id }: { id: string | null | undefined }) {
   return <span className="team">{id && (TEAM[id] || clubLogo(id) || hasCrest(id)) ? <Logo id={id} size={22} /> : <i style={{ background: abroadClub(id)?.color ?? '#5b6b82' }} />}{teamShort(id)}</span>;
 }
 export const Logo = ({ id, size }: { id: string; size: number }) => !clubLogo(id) && hasCrest(id) ? <Crest id={id} size={size} /> : <img className="logo" src={clubLogo(id) ?? `${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
-/** 학교나 독립리그 팀 이름. 로고를 넣은 독립리그 구단은 로고도 보여 준다 */
-export const Indie = ({ name }: { name: string }) => { const id = indieId(name); return id && clubLogo(id) ? <span className="team"><Logo id={id} size={20} />{name}</span> : <>{name}</>; };
+/** 학교나 독립리그 팀 이름. 독립리그 구단은 로고도 보여 준다 */
+export const Indie = ({ name }: { name: string }) => { const id = indieId(name); return id && (clubLogo(id) || hasCrest(id)) ? <span className="team"><Logo id={id} size={20} />{name}</span> : <>{name}</>; };
 export const PLink = ({ p, label }: { p: Player; label?: string }) => <button className="link" onClick={() => openPlayer(p.id)}>{label ?? p.name}</button>;
 /** 지난해 말과 비교한 OVR 변화 */
 export const Delta = ({ p }: { p: Player }) => { const d = p.lastOvr === undefined ? null : p.ovr - p.lastOvr; return <span className={`num ${d ? (d > 0 ? 'good' : 'bad') : 'sub'}`}>{d === null ? '-' : d > 0 ? `+${d}` : d}</span>; };

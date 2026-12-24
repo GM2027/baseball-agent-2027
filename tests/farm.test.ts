@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { existsSync } from 'node:fs';
+import { hasCrest } from '../src/ui/Crest';
+import { INDIE_IDS } from '../src/engine/data/indie';
 import { farmChamp, farmDay, farmNews, farmPast, farmTable } from '../src/engine/farm';
 import { ABROAD_ALL, FARM, FARM_CLUBS, farmClub, farmGroups, FARMS, MARKS } from '../src/engine/data/farm';
 import { GROUPS, OVERSEAS_CLUBS, isMajor } from '../src/engine/data/overseas';
@@ -18,7 +19,7 @@ test('미국 120개, 일본 14개 구단의 코드와 이름이 겹치지 않고
   expect(FARM_CLUBS.filter((c) => !c.parent)).toHaveLength(2);
   for (const k of FARMS) expect(farmGroups(k).flatMap((g) => g.ids).sort()).toEqual(FARM_CLUBS.filter((c) => c.level === k).map((c) => c.id).sort());
   for (const c of ABROAD_ALL) if (isMajor(OVERSEAS_CLUBS.find((x) => x.id === c.id)?.league) || c.id in MARKS) { expect(MARKS[c.id]).toBeTruthy(); expect(c.color).toMatch(/^#[0-9a-f]{6}$/); expect(c.name.length).toBeLessThanOrEqual(20); expect(c.short.length).toBeLessThanOrEqual(10); }
-  expect(Object.keys(MARKS)).toHaveLength(176); expect(existsSync('src/ui/Crest.tsx')).toBe(true);
+  expect(Object.keys(MARKS)).toHaveLength(176); expect([...Object.keys(MARKS), ...INDIE_IDS].every(hasCrest)).toBe(true); expect([hasCrest('SD'), hasCrest(null)]).toEqual([false, false]);
 });
 test('순위는 경기 수와 승패가 맞고, 언제 계산해도 같으며 저장과 난수를 바꾸지 않는다', () => {
   const s = make(), was = toJson(s);

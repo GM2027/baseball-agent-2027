@@ -71,7 +71,7 @@ function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
         <Panel title="재정"><dl className="kv">
           <dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd><dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
           <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd>{!!grantFor(g).length && <><dt>월 육성 지원금 (2~11월)</dt><dd className="num">{won(grantFor(g).length * GROW_GRANT)}</dd></>}<dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
-          {a.overdue > 0 && <><dt className="bad">미납금</dt><dd className="num bad">{won(a.overdue)}</dd></>}</dl></Panel>
+          {a.rehab && <><dt className="bad">회생 절차</dt><dd className="num">{won(a.rehab.debt)}, {a.rehab.left}회 남음</dd></>}{a.overdue > 0 && <><dt className="bad">미납금</dt><dd className="num bad">{won(a.overdue)}</dd></>}</dl></Panel>
         <Panel title="주요 일정"><dl className="kv">{upcoming(g, 5).map((e) => <div key={e.date + e.name} style={{ display: 'contents' }}><dt className="num">{fmtShort(e.date)}</dt><dd>{e.name} <span className="sub small">{diffDays(g.date, e.date)}일 뒤</span></dd></div>)}</dl></Panel>
         <Panel title="최근 소식" extra={<button className="btn sm" onClick={() => go('news')}>야구 뉴스</button>} flush>{news.length ? <ul className="items">{news.map((n) => <li key={n.id}><span className={n.mine ? 'gold b' : ''}>{n.title}</span> <span className="sub small num nw">{fmtShort(n.date)}</span></li>)}</ul> : <Empty>최근 한 달 동안 소식이 없습니다.</Empty>}</Panel>
       </div>

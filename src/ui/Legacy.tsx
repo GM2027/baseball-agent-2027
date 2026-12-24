@@ -1,7 +1,7 @@
 /** 에이전시 성장 단계, 순위, 업적 화면과 축하 연출, 엔딩 */
 import { clubAt } from '../engine/data/farm';
 import { useEffect, useRef, useState } from 'react';
-import type { GameState } from '../engine/types';
+import type { EndingId, GameState } from '../engine/types';
 import { ageOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
 import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, buzz, keepLine, myScore, progress } from '../engine/legacy';
@@ -16,6 +16,7 @@ import { Country } from './Flag';
 import { act, closePlayer, useApp, useGame } from './store';
 import { play } from './sound';
 import { JoinDay } from './DraftShow';
+import { EndingPanel, LiveEnding } from './Ending';
 
 /** 단계 기준 사이의 진행률 */
 function step(g: GameState) {
@@ -82,7 +83,8 @@ export function Feats() {
       <ul className="lg-feats">{ACHIEVEMENTS.map((a) => { const on = L.done[a.id], v = a.now(g), pct = progress(g, a) * 100; return <li key={a.id} data-on={!!on}><FeatIcon id={a.id} on={!!on} /><div className="grow"><b>{a.name}</b><p className="sub small">{a.desc}</p>{on ? <p className="gold small">{fmtDate(on)} 달성</p> : <div className="lg-prog"><span className="bar lg-bar"><i style={{ width: `${pct}%` }} /></span><span className="num small">{a.show ? a.show(v) : v}{a.id !== 'home1' && a.id !== 'world1' && ` / ${a.show ? a.show(a.goal) : a.goal}`}</span></div>}</div></li>; })}</ul>
     </Panel>
     <div className="stack">
-      <Panel title="엔딩">{L.ending ? <div className="stack"><p>{fmtDate(L.ending)}, 세계 1위 에이전시가 됐습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => setFilm(true)}>엔딩 다시 보기</button></div> : <p className="sub">시즌 순위에서 세계 1위에 오르면 우리 회사의 기록으로 만든 엔딩이 열립니다. 엔딩을 본 뒤에도 게임은 계속됩니다.</p>}</Panel>
+      <EndingPanel />
+      <Panel title="세계 1위 기념 영상">{L.ending ? <div className="stack"><p>{fmtDate(L.ending)}, 세계 1위 에이전시가 됐습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => setFilm(true)}>영상 다시 보기</button></div> : <p className="sub">시즌 순위에서 세계 1위에 오르면 우리 회사의 기록으로 만든 기념 영상이 열립니다.</p>}</Panel>
       <Panel title="에이전시 연혁" flush><Timeline g={g} /></Panel>
     </div>
     {film && <Ending onClose={() => setFilm(false)} />}
@@ -95,12 +97,13 @@ const Timeline = ({ g }: { g: GameState }) => <ol className="lg-time">{g.legacy.
 export function Celebrate() {
   const g = useGame(), { intro } = useApp(), q = g.legacy.queue[0];
   const next = () => { act((s) => { s.legacy.queue.shift(); }, { silent: true }); };
-  if (!q || intro || g.gameOver) return null;
+  if (!q || intro || (g.gameOver && q.type !== 'end')) return null;
   const key = `${q.type}${q.id}${g.legacy.queue.length}`;
   if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
   if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
   if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
   if (q.type === 'join') return <JoinDay key={key} id={q.id} />;
+  if (q.type === 'end') return <LiveEnding key={key} id={q.id as EndingId} done={() => { next(); closePlayer(); }} />;
   if (q.type === 'gala') return <Ceremony key={key} year={Number(q.id)} done={next} />;
   return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
 }

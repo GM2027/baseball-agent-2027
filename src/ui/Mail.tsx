@@ -9,7 +9,7 @@ import { AgencyLogo, CompanyLogo } from './Brand';
 import { Confirm, Empty, Panel, PLink, type Ask } from './parts';
 import { Portrait } from './Portrait';
 import { useMobile } from './Mobile';
-import { act, go, goTab, openPlayer, setTab, useGame } from './store';
+import { act, go, goTab, openPlayer, safeCopy, setTab, useGame } from './store';
 
 type Go = (t: 'report') => void;
 type Item = InboxItem | Mail;
@@ -32,7 +32,7 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
     if (o.id === 'defer' || o.id === 'refuse') ask({ title: `${it.title}: ${o.label}`, body: o.hint, yes: o.label, danger: true, run: () => run(o.id) });
     else run(o.id);
   };
-  if (it.type === 'request' || it.type === 'path' || it.type === 'event') return <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div>;
+  if (it.type === 'request' || it.type === 'path' || it.type === 'event' || it.type === 'crisis') return <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => (o.id === 'close' && it.type === 'crisis' ? ask({ title: '폐업을 확정할까요?', body: '커리어가 끝나고 되돌릴 수 없습니다. 직전 상태는 설정의 자동 백업에 남깁니다.', yes: '폐업 확정', danger: true, run: () => void safeCopy('폐업하기 전').then(() => run(o.id)) }) : run(o.id))}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div>;
   return <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
     {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>;
 }

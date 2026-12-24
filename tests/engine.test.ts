@@ -130,7 +130,7 @@ describe('사용자 승인 원칙', () => {
     if (p.status === '프로') { expect(activeNeg(s, p.id)?.kind).toBe('연봉'); expect(p.nextContract).toBeNull(); expect(p.contract!.endYear).toBe(2027); }
     ledgerOk(s);
   });
-  test('자금이 부족하면 지급되지 않고, 3회 연기하면 폐업한다', () => {
+  test('자금이 부족하면 지급되지 않고, 3회 연기하면 회생과 폐업을 고른다', () => {
     const s = start();
     post(s, 'x', '스카우팅', -4990, '테스트');
     for (let k = 0; k < 3; k++) {
@@ -140,6 +140,10 @@ describe('사용자 승인 원칙', () => {
       expect(s.agency.cash).toBe(10);
       expect(resolveInbox(s, b.id, 'defer').ok).toBe(true);
     }
+    // 저절로 문을 닫지 않는다. 폐업은 사용자가 확정할 때만 일어난다
+    expect(s.gameOver).toBeUndefined();
+    const c = blockers(s)[0]; expect(c.type).toBe('crisis'); expect(nextDay(s).moved).toBe(false);
+    expect(resolveInbox(s, c.id, 'close').ok).toBe(true);
     expect(s.gameOver).toBeTruthy();
     expect(nextDay(s).moved).toBe(false);
   });

@@ -103,7 +103,13 @@ export const closeEditor = () => { setClubs(state.game ?? undefined); set({ edit
 export const startTour = () => { go('home'); setTour(0); };
 export function openGame(g: GameState) { setClubs(g); dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null, tour: null, editor: null }); }
 /** 시작화면으로 나간다. 자동 저장이 켜져 있으면 저장이 끝난 뒤에 나가고, 실패하면 게임에 남는다(force 제외). */
-export async function exitGame(force = false) {
+let fresh = false;
+/** 새 커리어를 고르고 나왔으면 시작 화면이 바로 새 게임을 연다 */
+export const takeFresh = () => { const f = fresh; fresh = false; return f; };
+/** 되돌릴 수 없는 결정 앞에서 지금 게임을 백업한다. 저장소를 쓸 수 없어도 막지 않는다 */
+export const safeCopy = async (note: string) => { if (state.game) await db.backup(state.game, note).catch(() => undefined); };
+export async function exitGame(force = false, again = false) {
+  fresh = again;
   clearTimeout(timer);
   if (dirty && state.game && autosaveOn()) {
     dirty = false;

@@ -1,5 +1,6 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
 import { CARE_COST, DIFF, GROW_GRANT, OFFICES } from './data/config';
+import { pushCrisis } from './endings';
 import { careFactor, rentFactor } from './founding';
 import { addNews, addReputation, addTrust, clients, nextId, onDuty, won } from './util';
 
@@ -67,17 +68,18 @@ export function issueBill(s: GameState) {
   if (s.done[`bill:${ym}`]) return;
   s.done[`bill:${ym}`] = true;
   const c = monthlyCosts(s);
-  const late = s.agency.overdue ? Math.ceil(s.agency.overdue * 0.05) : 0;
-  const total = c.total + s.agency.overdue + late;
+  const R = s.agency.rehab, late = s.agency.overdue ? Math.ceil(s.agency.overdue * 0.05) : 0, part = R ? Math.ceil(R.debt / Math.max(1, R.left)) : 0;
+  const total = c.total + s.agency.overdue + late + part;
   const lines = [`임대료 ${won(c.rent)}`, `인건비 ${won(c.staff)}`, `선수 관리비 ${won(c.care)}`];
   if (s.agency.overdue) lines.push(`미납금 ${won(s.agency.overdue)}`, `연체료 ${won(late)}`);
+  if (R) lines.push(`회생 분납금 ${won(part)}(남은 ${R.left}회)`);
   const it: InboxItem = {
     id: nextId(s, 'i'), type: 'bill', blocking: true, date: s.date, amount: total,
     title: `${Number(ym.slice(5))}월 정산`, body: lines.join(' · '),
-    data: { ym, rent: c.rent, staff: c.staff, care: c.care, overdue: s.agency.overdue, late },
+    data: { ym, rent: c.rent, staff: c.staff, care: c.care, overdue: s.agency.overdue, late, ...(part ? { part } : {}) },
     options: [
       { id: 'pay', label: `${won(total)} 지급`, primary: true },
-      { id: 'defer', label: '지급 연기', hint: '명성 하락, 다음 달 연체료 5%. 3개월 연속 연기하면 폐업합니다.' },
+      { id: 'defer', label: '지급 연기', hint: R ? '회생 절차에서 두 번 밀리면 절차가 중단됩니다.' : '명성 하락, 다음 달 연체료 5%. 3개월 연속 연기하면 회생 절차나 폐업을 골라야 합니다.' },
     ],
   };
   if (s.agency.autoPay && !s.agency.overdue && canPay(s, total)) resolveBill(s, it, 'pay');
@@ -97,16 +99,24 @@ export function resolveBill(s: GameState, it: InboxItem, option: string): string
     post(s, `overdue:${ym}`, '연체료', -(Number(d.overdue) + Number(d.late)), `이월 미납금 ${won(Number(d.overdue))} + 연체료 ${won(Number(d.late))}`);
     s.agency.overdue = 0;
     s.agency.deferCount = 0;
+    const R = s.agency.rehab, part = Number(d.part ?? 0);
+    if (R && part) {
+      post(s, `rehab:${ym}`, '연체료', -part, `회생 분납금 (남은 ${R.left - 1}회)`);
+      R.debt -= part; R.left--;
+      if (R.left <= 0 || R.debt <= 0) { delete s.agency.rehab; s.agency.rehabbed = s.date; addReputation(s, 2); addNews(s, '에이전시', `${s.agency.name}, 회생 절차 졸업`, '밀린 운영비를 모두 갚고 정상 운영으로 돌아왔다.', { mine: true }); }
+    }
+    return null;
+  }
+  if (s.agency.rehab) {
+    const R = s.agency.rehab; R.debt += total - Number(d.part ?? 0); R.miss++;
+    if (R.miss >= 2) pushCrisis(s);
     return null;
   }
   s.agency.overdue = total;
   s.agency.deferCount++;
   addReputation(s, -2);
   clients(s).forEach((p) => addTrust(p, -2));
-  if (s.agency.deferCount >= 3) {
-    s.gameOver = '운영비를 3개월 연속 지급하지 못해 에이전시가 문을 닫았습니다.';
-    addNews(s, '에이전시', `${s.agency.name}, 자금난으로 폐업`, s.gameOver, { mine: true });
-  }
+  if (s.agency.deferCount >= 3) pushCrisis(s);
   return null;
 }
 

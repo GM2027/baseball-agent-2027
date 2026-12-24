@@ -18,6 +18,7 @@ import { earlyBlock, earlySeat, toggleEarly } from '../src/engine/draft';
 export function decide(s: GameState) {
   for (const it of [...s.inbox]) {
     if (it.type === 'bill') { if (!resolveInbox(s, it.id, 'pay').ok) resolveInbox(s, it.id, 'defer'); }
+    else if (it.type === 'crisis') { for (const o of ['pay', 'rehab', 'close']) if (resolveInbox(s, it.id, o).ok) break; }
     else if (it.type === 'negDeadline') {
       if (!resolveInbox(s, it.id, 'accept').ok) resolveInbox(s, it.id, it.options[1].id);
     } else if (it.type === 'request' || it.type === 'event') {

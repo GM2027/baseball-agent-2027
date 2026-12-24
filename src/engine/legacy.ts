@@ -125,7 +125,9 @@ export function recordClient(s: GameState, p: Player) {
   if (!person(s, p.id)) s.legacy.people.push({ id: p.id, name: p.name, pos: p.pos, from: s.date, seasons: 0, peak: p.ovr, points: careerPoints(p), awards: 0 });
 }
 export function recordDeal(s: GameState, p: Player, kind: string, total: number, teamId: string, years = 1, fair = 0) {
-  s.tally?.deals.push({ id: p.id, name: p.name, k: kind, team: teamId, y: years, v: Math.round(total) });
+  const deal = { id: p.id, name: p.name, k: kind, team: teamId, y: years, v: Math.round(total) };
+  s.tally?.deals.push(deal);
+  s.legacy.deals = [...(s.legacy.deals ?? []), { ...deal, d: s.date }].sort((a, b) => b.v - a.v).slice(0, 100);
   // 현지 선수의 해외 계약은 해외 진출 실적으로 세지 않는다
   const L = p.nationality === '대한민국' ? leagueOf(teamId)?.id : undefined, k = s.legacy;
   addDeal(s, 'me', total, L, fair);

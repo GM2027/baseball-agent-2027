@@ -25,6 +25,7 @@ import { cutTrainees, monthlyTrainees, resolveConvert } from './trainee';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
 import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
+import { checkEndings, resolveCrisis } from './endings';
 import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
@@ -201,7 +202,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
 
   // 오늘 프로가 된 선수에게 첫 시장 가치를 매긴다
   ensureMarket(s);
-  checkLegacy(s);
+  checkLegacy(s); checkEndings(s);
   if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
   const scope = recruitScope(s);
   if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; s.agency.scopeNew = true; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '2군·무소속 선수 영입 시작' : '1군·FA 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 프로 2군 선수와 팀을 찾는 무소속 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 1군 선수와 FA 선수까지 모든 국내 선수에게 계약을 제안할 수 있고, 소속 선수에게 해외 구단의 제안도 올 수 있습니다.', { mine: true }); }
@@ -245,6 +246,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
       const err = resolveBill(s, it, opt);
       return err ? { ok: false, msg: err } : done(opt === 'pay' ? '월 정산을 마쳤습니다.' : '지급을 다음 달로 미뤘습니다.');
     }
+    case 'crisis': return resolveCrisis(s, it, opt, done);
     case 'sponsor': return it.data?.pays ? resolveAd(s, it, opt, done) : sponsor(s, it, opt, done);
     case 'option': return resolveOption(s, p!, String(it.data?.act), opt, done);
     case 'path': return done(resolvePath(s, it, opt));

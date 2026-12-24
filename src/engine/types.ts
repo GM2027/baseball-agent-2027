@@ -412,7 +412,7 @@ export interface Legacy {
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join' | 'end'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -422,6 +422,21 @@ export interface Legacy {
   /** 업적 계산용 선수 id. 같은 선수는 한 번만 센다 */
   ids: Record<'roy' | 'mvp' | 'nat' | 'abroad' | 'majors' | 'debut' | 'first' | 'numbers' | 'hof', string[]>;
   ending?: string;
+  /** 금액이 큰 계약부터. 100건까지 */
+  deals?: (DealNote & { d: string })[];
+}
+export type EndingId = 'legend' | 'success' | 'mentor' | 'successor' | 'failure' | 'retirement';
+export interface Heir { id: string; name: string; age: number; k: string }
+/** 엔딩: 연 날짜, 지정한 후계자, 역대 대표, 끝난 커리어 */
+export interface Endings { got: Partial<Record<EndingId, string>>; heir?: Heir; ceos?: { name: string; from: string; to: string }[]; over?: 'failure' | 'retirement' }
+/** 프로필 이미지를 그리는 데 필요한 값만 */
+export type Face = Pick<Player, 'faceId' | 'look' | 'status' | 'teamId' | 'overseas' | 'school' | 'draft' | 'photo'>;
+/** 커리어 결산. 게임을 지워도 엔딩을 다시 볼 수 있게 따로 보관한다 */
+export interface Finale {
+  id: EndingId | null; d: string; gid: string; agency: string; logo?: string; color?: string; ceo: string; heir?: string; from: string; grade: number; rep: number;
+  people: number; pros: number; abroad: number; total: number; income: number; cash: number; wins: number; top?: { name: string; team: string; y: number; v: number };
+  honors: [string, number][]; first?: { name: string; d: string }; best?: { name: string; pos: string; peak: number; seasons: number; awards: number; face?: Face };
+  kids: { name: string; face: Face }[]; time: { date: string; text: string }[]; got: EndingId[];
 }
 
 export interface Agency {
@@ -432,6 +447,8 @@ export interface Agency {
   /** 이번 주 남은 활동력 */
   ap: number;
   overdue: number;
+  /** 회생 절차: 시작한 날, 남은 빚, 남은 달, 밀린 횟수. rehabbed는 마지막으로 끝난 날 */
+  rehab?: { d: string; debt: number; left: number; miss: number }; rehabbed?: string;
   deferCount: number;
   /** 'm1'~'m8' 기본 로고 또는 업로드한 이미지 데이터 */
   logo?: string;
@@ -515,7 +532,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event';
+export type InboxType = 'crisis' | 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event';
 /** 수신함에서 처리했거나 기한이 지난 항목. how는 고른 답 */
 export interface Mail { id: string; type: InboxType; title: string; body: string; date: string; done: string; how: string; msg?: string; playerId?: string; brand?: string }
 export interface InboxItem {
@@ -602,6 +619,7 @@ export interface GameState {
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;
+  endings?: Endings;
   schedule: GameResult[];
   post: PostSeason | null;
   negotiations: Negotiation[];

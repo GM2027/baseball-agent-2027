@@ -13,7 +13,7 @@ import { addDealSat, startRelation } from './relations';
 import { agencyNeeds, hasNeed } from './needs';
 import { prizePull } from './gala';
 import { note } from './report';
-import { appeal, noteMove, rivalFee } from './rivals';
+import { appeal, noteMove, rivalFee, versus } from './rivals';
 import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
 import { isNative, nativeBarrier } from './foreign';
@@ -103,7 +103,10 @@ export function recruitFactors(s: GameState, p: Player, fee: number, years: numb
     if (demand > 40) add('계약 경험', -(demand - 40) * 0.25 * (1 - Math.min(1, s.legacy.feats.total / ((demand - 40) * 20000))));
     add('최근 활약', -Math.min(4, p.awards.filter((a) => Number(a.slice(0, 4)) >= s.year - 1 && !a.endsWith('국가대표')).length * 1.5));
     add('시상식 수상', prizePull(s, 'me')); add('요구 조건', needs);
-    if (p.rivalBid) add('경쟁 에이전시', -5 - Math.max(0, fee - p.rivalBid.fee) * 2 - (p.rivalBid.others?.length ?? 0) * 1.5);
+    if (p.rivalBid) {
+      const r = s.rivals.find((x) => x.id === p.rivalBid!.agencyId), v = r && versus(s, p, r, fee, p.rivalBid.fee), edge = v ? v.me.reduce((n, x, i) => n + x - v.them[i], 0) / v.me.length : 0;
+      add('경쟁 에이전시', -5 - Math.max(0, fee - p.rivalBid.fee) * 2 - (p.rivalBid.others?.length ?? 0) * 1.5 + clamp(edge * 0.12, -4, 4));
+    }
   }
   const over = fee - w.fee;
   if (p.agencyId !== 'me') add('보호자 동의', guardian(s, p, over));

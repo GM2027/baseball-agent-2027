@@ -66,6 +66,25 @@ export const fits = (s: GameState, r: RivalAgency, p: Player) => {
   }
 };
 
+/** 영입 전략. 전문 분야에서 정하고, 투수·야수 전문 회사는 회사마다 국내나 해외에 힘을 쏟는다 */
+export type Aim = '스타 선수' | '신인 발굴' | '해외 진출' | '베테랑 관리' | '국내 계약' | '종합 관리';
+export const aimOf = (r: RivalAgency): Aim => (r.specialty === '스타' ? '스타 선수' : r.specialty === '유망주' ? '신인 발굴' : r.specialty === '베테랑' ? '베테랑 관리' : r.specialty === '종합' ? '종합 관리' : hash01(r.id + 'aim') < 0.45 ? '해외 진출' : '국내 계약');
+/** 선수의 목표와 회사의 전략이 맞는 정도 0~5 */
+export const aimFit = (s: GameState, r: RivalAgency, p: Player) => { const a = aimOf(r); return a === '해외 진출' ? (p.goal === '해외 진출' ? 5 : 0) : a === '국내 계약' ? (p.goal === '해외 진출' ? 0 : p.status === '프로' ? 3 : 1) : a === '종합 관리' ? 2 : fits(s, r, p) ? 3 : 0; };
+/** 소속 선수가 많은 구단. 그 구단과 자주 만난다 */
+export function clubNet(s: GameState, id: string): [string, number][] {
+  const m = new Map<string, number>();
+  for (const p of Object.values(s.players)) if (p.agencyId === id && p.status === '프로' && p.teamId) m.set(p.teamId, (m.get(p.teamId) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3);
+}
+export const VERSUS = ['회사 명성', '제시한 조건', '선수 관리', '선수와의 관계', '해외 지원', '목표 적합성'] as const;
+/** 한 선수를 두고 우리와 경쟁사를 항목마다 0~100점으로 견준다. 명성만 높다고 이기지 않는다 */
+export function versus(s: GameState, p: Player, r: RivalAgency, myFee: number, fee: number): { me: number[]; them: number[] } {
+  const mine = clients(s), cost = (v: number) => clamp(100 - (v - FEE_MIN) * 13, 0, 100), abroad = s.legacy.ids.abroad.length, part = s.partners?.length ?? 0;
+  const me = [s.agency.reputation, cost(myFee), mine.length ? mine.reduce((n, c) => n + c.trust, 0) / mine.length : 50, clamp(30 + (p.tie ?? 0) * 0.7, 0, 100), clamp(10 + abroad * 9 + part * 18, 0, 100), p.goal === '해외 진출' ? clamp(25 + abroad * 9 + part * 18, 0, 100) : ageOf(s, p) <= 23 ? clamp(45 + s.legacy.ids.debut.length * 4, 0, 90) : 60];
+  const them = [r.reputation, cost(fee), clamp(48 + (r.style === '관계 중시' ? 18 : r.style === '실리형' ? -6 : 0) + r.negotiation * 0.12, 0, 100), clamp(30 + hash01(r.id + p.id) * 25 + (ageOf(s, p) <= 23 ? r.scouting * 0.2 : 0), 0, 100), clamp(10 + (r.feats?.abroad ?? 0) * 9 + (aimOf(r) === '해외 진출' ? 25 : 0), 0, 100), clamp(38 + aimFit(s, r, p) * 11, 0, 100)];
+  return { me: me.map(Math.round), them: them.map(Math.round) };
+}
 const CUT: Record<AgencyStyle, number> = { 공격적: -0.8, 실리형: -0.3, 안정적: 0.1, '관계 중시': 0.2 };
 /** 이 회사가 선수에게 부르는 수수료율 */
 export const rivalFee = (s: GameState, r: RivalAgency, p: Player) =>
@@ -73,7 +92,7 @@ export const rivalFee = (s: GameState, r: RivalAgency, p: Player) =>
 /** 선수가 느끼는 매력: 명성, 수수료, 협상력과 관리, 전문 분야, 성향 */
 export function appeal(s: GameState, p: Player, r: RivalAgency, fee: number): number {
   const gap = r.reputation - agencyDemand(p);
-  return clamp(gap * 0.3, -15, 9) - (fee - 5.5) * (p.priority === '낮은 수수료' ? 4.5 : 2.5) + r.negotiation * 0.05 + (fits(s, r, p) ? 5 : 0) + (p.priority === '에이전시 명성' ? r.reputation * 0.08 : 0)
+  return clamp(gap * 0.3, -15, 9) - (fee - 5.5) * (p.priority === '낮은 수수료' ? 4.5 : 2.5) + r.negotiation * 0.05 + (fits(s, r, p) ? 5 : 0) + aimFit(s, r, p) * 0.6 + (p.priority === '에이전시 명성' ? r.reputation * 0.08 : 0)
     + (p.priority === '세심한 관리' && r.style === '관계 중시' ? 5 : 0) + (p.personality === '야심' ? r.reputation * 0.05 : 0) + (ageOf(s, p) <= 23 ? r.scouting * 0.05 : 0) + prizePull(s, r.id);
 }
 
@@ -85,7 +104,7 @@ export function matchRival(s: GameState, p: Player): RivalAgency | null {
     if (r.reputation < demand - 18) continue;
     const gap = r.reputation - demand - 8;
     // 명성이 모자란 쪽은 크게, 남는 쪽은 조금만 불리하다
-    const v = -Math.abs(gap) * (gap < 0 ? 0.5 : 0.16) + (fits(s, r, p) ? 9 : 0) + (r.style === '공격적' ? 5 : 0) + (p.status === '아마추어' ? ((r.scouting ?? 50) - 50) * 0.12 : 0) + rnd(s) * 26;
+    const v = -Math.abs(gap) * (gap < 0 ? 0.5 : 0.16) + (fits(s, r, p) ? 9 : 0) + aimFit(s, r, p) + (r.style === '공격적' ? 5 : 0) + (p.status === '아마추어' ? ((r.scouting ?? 50) - 50) * 0.12 : 0) + rnd(s) * 26;
     if (v > bv) { bv = v; best = r; }
   }
   return best;

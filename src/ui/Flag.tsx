@@ -1,5 +1,8 @@
 /** 에이전시의 본사가 있는 나라와 작은 국기. 윈도우는 국기 이모지를 그리지 못해 SVG로 그린다. 저장 자료에는 넣지 않는다 */
 import type { ReactNode } from 'react';
+import type { Player } from '../engine/types';
+import { farmTitle } from '../engine/data/farm';
+import { leagueOf } from '../engine/data/overseas';
 
 /** 해외 회사 번호 → 나라. 없는 번호는 활동 리그의 나라다 */
 const HQ: Record<string, string> = {
@@ -47,3 +50,13 @@ export const COUNTRIES = Object.keys(FLAGS);
 /** 나라 이름과 국기 */
 export const Nation = ({ n }: { n: string }) => <span className="nation"><svg viewBox="0 0 30 20" width="18" height="12" aria-hidden="true">{FLAGS[n]}</svg><span>{n}</span></span>;
 export const Country = ({ id, short }: { id: string; short?: boolean }) => { const c = countryOf(id); return <span className="nation" title={c}><svg viewBox="0 0 30 20" width="18" height="12" role="img" aria-label={c}>{FLAGS[c]}</svg><span className={short ? 'hm' : ''}>{c}</span></span>; };
+/** 띄어쓰기가 다르게 적힌 국적도 같은 국기를 쓴다 */
+const flagOf = (n: string) => { const k = n.replace(/\s/g, ''), hit = COUNTRIES.find((c) => c.replace(/\s/g, '') === k); return hit && FLAGS[hit]; };
+const Mini = ({ n, name }: { n: string; name?: boolean }) => { const f = flagOf(n); return f ? <svg className="flag" viewBox="0 0 30 20" width="18" height="12" {...(name ? { role: 'img', 'aria-label': n } : { 'aria-hidden': true })}>{name && <title>{n}</title>}{f}</svg> : null; };
+/** 선수 국적. short면 국기만, 국기가 없는 나라는 이름을 적는다 */
+export const Nat = ({ n, short }: { n: string; short?: boolean }) => (short ? flagOf(n) ? <Mini n={n} name /> : <span className="sub small">{n}</span> : <span className="nation"><Mini n={n} /><span>{n}</span></span>);
+/** 해외 구단에 진출한 한국 선수 표시. full이면 리그와 단계까지 적는다 */
+export function AbroadMark({ p, full }: { p: Player; full?: boolean }) {
+  const L = p.status === '해외' && p.nationality === '대한민국' ? leagueOf(p.overseas) : undefined;
+  return L ? <span className="tag abroad"><Mini n={L.country} />{full ? `해외 진출, ${p.minor?.at ? farmTitle(p.minor.at) : `${L.name} 1군`}` : '해외'}</span> : null;
+}

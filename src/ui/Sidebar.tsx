@@ -31,7 +31,7 @@ const GROUPS: [string, Row[]][] = [
     { v: 'home', tab: 'mail', name: '수신함', icon: more.mail },
     { v: 'home', tab: 'money', name: '수입·지출', icon: more.money },
     { v: 'home', tab: 'office', name: '사무실', icon: more.office },
-    { v: 'home', tab: 'report', name: '연간 보고서', icon: more.report },
+    { v: 'home', tab: 'report', name: '보고서·기록', icon: more.report },
   ]],
   ['선수', [
     { v: 'clients', name: '소속 선수', icon: ICON.clients },

@@ -138,7 +138,7 @@ export interface Need { k: NeedKey; must: boolean }
 
 /** 한 해 실적을 세는 출발점: 시작할 때의 누적 실적, 떠난 선수 수, 자유 계약의 총액과 시세 */
 export interface YearBase { f: Feats; lost: number; t: number; fair: number }
-export type GalaKey = 'agent' | 'rookie' | 'scout' | 'nego' | 'agency' | 'world';
+export type GalaKey = 'agent' | 'rookie' | 'scout' | 'nego' | 'agency' | 'world' | 'abroad' | 'care';
 /** parts는 gala.ts의 CRITERIA 순서로 0~100점 */
 export interface GalaRow { id: string; name: string; area: string; parts: number[]; score: number }
 export interface Honor { year: number; win: { k: GalaKey; id: string; name: string; agent: string; score: number }[]; top: GalaRow[]; world: GalaRow[]; me: GalaRow & { rank: number; of: number } }
@@ -161,7 +161,17 @@ export interface AdContract {
   id: string; playerId: string; name: string; kind: string; start: string; end: string;
   total: number; feePct: number; pays: number; paid: number; next: string;
   cond: AdCond; status: '진행' | '종료' | '해지'; earned: number; fee: number; bonus?: boolean;
+  /** 첫 지급에 더하는 계약금(total에 포함), 촬영 날짜, 독점 계약, 중도 해지 때 남은 금액의 10%를 선수가 부담 */
+  up?: number; shoots?: string[]; only?: true; quit?: 'back';
 }
+export type BrandKind = '사인 유니폼' | '응원 굿즈' | '의류 협업' | '시그니처 장비';
+export type FanKind = '언론 인터뷰' | '영상 콘텐츠' | '팬 사인회' | '팬 미팅' | '사회공헌 활동' | '자선 행사';
+export type AidKind = 'talk' | 'home' | 'visit';
+/** 제휴한 현지 에이전시. cut은 그 리그 선수의 연봉 수수료에서 나누는 비율(%), lift는 구단 관심도에 더하는 값 */
+export interface Partner { id: string; league: 'AMB' | 'JPL'; since: string; end: string; cut: number; lift: number }
+export interface Showcase { y: number; d: string; clubs: string[]; rows: { pid: string; name: string; v: number; t: string; up: number; down: number; ask: string[] }[] }
+/** 창립 기념일에 남긴 기록 */
+export interface Anniv { y: number; d: string; people: number; pros: number; abroad: number; total: number; awards: number; rank: number; grade: number; best?: { id: string; name: string } }
 
 /** 시장 가치 평가 한 번. k: 0 시즌 초, 1 중반, 2 종료. v: 예상 FA 총액(만원) */
 export interface MarketPoint { y: number; k: 0 | 1 | 2; v: number }
@@ -259,6 +269,16 @@ export interface Player {
   watch?: { st: Record<string, number>; log: { d: string; t: string }[]; told?: string };
   osBat?: BatLine;
   osPit?: PitLine;
+  /** 지명받지 못하고 육성선수로 입단한 기록. 정식 선수가 된 뒤에도 남는다 */
+  entry?: { year: number; teamId: string };
+  /** 쇼케이스 평가가 관심도에 주는 영향과 지켜본 구단 */
+  show?: { y: number; v: number; at: string[] };
+  /** 해외 현지 지원을 마지막으로 한 날 */
+  aid?: Partial<Record<AidKind, string>>;
+  /** 판매 중인 개인 브랜드. earned는 선수, fee는 우리 회사가 받은 금액 */
+  brand?: { k: BrandKind; from: string; end: string; next: string; earned: number; fee: number };
+  /** 마지막 언론·팬 활동 */
+  fanAt?: string;
 
   bat?: BatLine;
   pit?: PitLine;
@@ -412,7 +432,7 @@ export interface Legacy {
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join' | 'end'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join' | 'end' | 'anniv'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -468,7 +488,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '에디터 조정';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '제휴 비용' | '인수·합병' | '에디터 조정';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -627,6 +647,13 @@ export interface GameState {
   /** 수신함의 처리한 기록. 최근 것이 앞 */
   mail?: Mail[];
   ads: AdContract[];
+  /** 날짜를 잡아 둔 언론·팬 활동 */
+  plans?: { id: string; pid: string; k: FanKind; d: string }[];
+  /** 예정된 해외 쇼케이스와 지난 결과. 최근 것이 앞 */
+  show?: { d: string; pids: string[] }; shows?: Showcase[];
+  partners?: Partner[];
+  /** 인수한 회사와 창립 기념 기록 */
+  merged?: { d: string; name: string; n: number; v: number }[]; annivs?: Anniv[];
   news: NewsItem[];
   ledger: LedgerEntry[];
   missions: ScoutMission[];

@@ -47,7 +47,7 @@ export const richness = (clubId: string) => 0.92 + hash01(`${clubId}rich`) * 0.1
 
 export interface Reason { name: string; v: number }
 /** 관심도를 정하는 항목. 화면 안내에도 쓴다 */
-export const FACTORS = '능력치, 최근 3시즌 성적, 나이, 국가대표와 수상, 부상 이력, 포지션 수요, 적응 가능성, 성장세';
+export const FACTORS = '능력치, 최근 3시즌 성적, 나이, 국가대표와 수상, 부상 이력, 포지션 수요, 적응 가능성, 성장세, 쇼케이스와 현지 제휴사';
 /** 기준 기량에 딱 맞고 다른 조건이 평범한 선수의 관심도. 현지 선수는 옮겨 오는 부담이 없어 조금 높다 */
 const BASE = 44, HOME_BASE = 50;
 /** 관심을 보인 구단이 실제로 제안할 확률. 기준을 갓 넘은 선수는 셋 중 한 곳 남짓만 제안한다 */
@@ -69,6 +69,9 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
     { name: '성장세', v: age <= 27 ? clamp((p.ovr - (last?.ovr ?? p.ovr)) * 0.8, 0, 4) : 0 },
     { name: '예산 부담', v: L.posting ? 0 : -Math.max(0, v - bar - 8) * 9 },
     { name: '현재 소속', v: p.overseas === clubId ? 10 : 0 },
+    // 쇼케이스를 본 구단은 이듬해 6월까지 그 인상을 기억한다
+    { name: '쇼케이스', v: p.show && (p.show.y === s.year || (p.show.y === s.year - 1 && s.date.slice(5) < '07-01')) && p.show.at.includes(clubId) ? p.show.v : 0 },
+    { name: '현지 제휴사', v: p.agencyId === 'me' ? s.partners?.find((x) => x.league === L.id)?.lift ?? 0 : 0 },
   ];
 }
 export function overseasInterest(s: GameState, p: Player, clubId: string): number {

@@ -40,6 +40,8 @@ const FIELD: Record<AdField, ReactNode> = {
   통신: <><path {...line} d="M10 21c8-8 20-8 28 0M16 28c5-5 11-5 16 0" /><circle cx="24" cy="35" r="3" fill="currentColor" /></>,
   '식품 및 음료': <path {...line} d="M12 15h24l-3 25H15zM10 15h28M24 15l3-8h6" />,
   생활용품: <path {...line} d="M8 23 24 9l16 14M13 20v19h22V20M20 39V28h8v11" />,
+  '방송 및 미디어': <><rect {...line} x="7" y="14" width="24" height="20" rx="2" /><path {...line} d="m31 21 10-6v18l-10-6z" /></>,
+  '공익 캠페인': <path {...line} d="M24 39S9 30 9 19a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 20-15 20Z" />,
   '의료 및 건강관리': <path {...line} d="M19 9h10v10h10v10H29v10H19V29H9V19h10z" />,
 };
 export function CompanyLogo({ name, size }: { name: string; size: number }) {

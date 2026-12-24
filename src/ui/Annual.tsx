@@ -10,6 +10,7 @@ import { Panel, PLink, Signed, Tabs } from './parts';
 import { Portrait } from './Portrait';
 import { Cup } from './Art';
 import { Country } from './Flag';
+import { Archive } from './Archive';
 import { useApp, useGame } from './store';
 
 export const Trophy = ({ size = 44, star }: { size?: number; star?: boolean }) => <svg className="trophy" viewBox="0 0 64 80" width={size * 0.8} height={size} aria-hidden="true">
@@ -73,6 +74,10 @@ export function SeasonAwards() {
 /* ---------- 연간 결산 보고서 ---------- */
 type Tab = 'firm' | 'deal' | 'player' | 'plan';
 export function Reports() {
+  const [old, setOld] = useState<'year' | 'all'>('year');
+  return <><Tabs label="기록" value={old} onChange={setOld} tabs={[['year', '연간 보고서'], ['all', '기록 보관소']]} />{old === 'year' ? <Yearly /> : <Archive />}</>;
+}
+function Yearly() {
   const g = useGame(), list = [...g.reports].reverse(), [y, setY] = useState<number | null>(null), [tab, setTab] = useState<Tab>('firm');
   const r = list.find((x) => x.year === y) ?? list[0];
   if (!r) return <Panel title="연간 보고서"><p>첫 시즌을 마치고 새해가 되면 회사 실적, 계약, 선수 성과, 다음 시즌 전망을 담은 보고서가 자동으로 만들어집니다. 해마다 쌓이고 지워지지 않습니다.</p></Panel>;

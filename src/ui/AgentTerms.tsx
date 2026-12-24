@@ -1,7 +1,8 @@
 /** 에이전트 계약 조항 고르기와 보기, 육성선수의 정식 전환과 방출 요청 */
 import type { AgentExtra, Player, VowKey } from '../engine/types';
 import { FEE_MIN } from '../engine/data/config';
-import { AD_FEES, AD_STD, BONUS_MAX, EXITS, presets, termLines, VOWS, vowText, vowsFor, VOW_MAX, type Exit } from '../engine/agentTerms';
+import { AD_STD } from '../engine/data/config';
+import { AD_FEES, BONUS_MAX, EXITS, presets, termLines, VOWS, vowText, vowsFor, VOW_MAX, type Exit } from '../engine/agentTerms';
 import { askConvert, askRelease, convertBlock, convertChecks, convertOdds, isTrainee, releaseBlock, releaseOdds } from '../engine/trainee';
 import { teamName } from '../engine/data/teams';
 import { josa } from '../engine/util';

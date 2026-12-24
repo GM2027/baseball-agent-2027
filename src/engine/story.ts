@@ -25,7 +25,7 @@ export function storyDeal(s: GameState, p: Player, kind: string, teamId: string,
   if (L) mark(s, p, 'abroad', `${club} 입단, 해외 진출`);
   else if (kind === 'FA') mark(s, p, 'fa', `첫 FA 계약, ${josa(club, '과/와')} 총액 ${won(total)}`);
   else if (kind === '입단' && p.story?.filter((x) => x.k === 'release' || x.k === 'resign').at(-1)?.k === 'release') mark(s, p, 'resign', `${club} 입단, 방출 뒤 재취업`, '새 유니폼을 입고 다시 도전한다.');
-  if ((kind === '신인' || kind === '입단') && !p.career.length) mark(s, p, 'pro', `${josa(club, '과/와')} 프로 첫 계약`, '프로 선수로 첫발을 내디딘다.');
+  if ((kind === '신인' || kind === '입단') && !p.career.length) mark(s, p, 'pro', p.contract?.trainee || p.contract?.prep ? `${club}에 육성선수로 입단` : `${josa(club, '과/와')} 프로 첫 계약`, '프로 선수로 첫발을 내디딘다.');
 }
 export const storyRelease = (s: GameState, p: Player) => { if (local(p)) mark(s, p, 'release', `${teamName(p.teamId)}에서 방출`); };
 export const storyClient = (s: GameState, p: Player) => mark(s, p, 'client', `${josa(s.agency.name, '과/와')} 에이전트 계약`);

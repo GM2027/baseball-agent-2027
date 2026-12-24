@@ -44,7 +44,7 @@ test('광고 조건 협상이 결렬돼 선택지가 바뀌어도 기록이 남�
     if (!offerAd(s, p)) continue;
     const id = s.inbox[0].id;
     expect(resolveInbox(s, id, 'nego').ok).toBe(true);
-    if (!s.inbox.length) { gone++; expect(s.mail![0]).toMatchObject({ id, how: '조건 협상' }); }
+    if (!s.inbox.length) { gone++; expect(s.mail![0]).toMatchObject({ id, how: '금액 올리기' }); }
   }
   expect(gone).toBe(1);
 });

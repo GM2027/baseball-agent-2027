@@ -2,12 +2,12 @@
  * 에이전트 계약의 세부 조항: 계약금·광고 수수료, 해지 위약금, 선수에게 하는 약속.
  * 조항을 비워 둔 계약(이전 저장 포함)은 표준 조건으로 본다. 약속의 이행은 실제 기록으로만 판단한다.
  */
+import { AD_STD } from './data/config';
 import type { AgentContract, AgentExtra, GameState, Player, VowKey } from './types';
 import { FEE_MIN } from './data/config';
 import { addDays, addNews, addTrust, clamp, clients, diffDays, fmtShort, won } from './util';
 import { feeOf } from './finance';
 
-export const AD_STD = 15;
 export const AD_FEES = [10, 15, 20];
 export const BONUS_MAX = 12;
 export type Exit = NonNullable<AgentContract['exit']>;

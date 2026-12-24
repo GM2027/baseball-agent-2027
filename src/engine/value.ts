@@ -74,7 +74,8 @@ export function marketSalary(s: Clock, p: Player): number {
   return clamp(tidy(1800 + 9000 * Object.values(marketParts(s, p)).reduce((a, b) => a * b, 1)), MIN_SALARY, MAX_SALARY);
 }
 
-const SERVICE_F = [0.14, 0.2, 0.28, 0.36, 0.45, 0.55, 0.65, 0.74, 0.82];
+/** 1군 경력에 따라 시장 연봉에서 받는 비율. 자리를 잡은 젊은 선수의 연봉이 해마다 오르게 한다 */
+const SERVICE_F = [0.28, 0.4, 0.49, 0.56, 0.62, 0.68, 0.74, 0.79, 0.84];
 /** 보류권을 가진 원소속구단과의 적정 연봉 */
 export function targetSalary(s: Clock, p: Player): number {
   const m = marketSalary(s, p);

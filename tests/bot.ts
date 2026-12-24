@@ -4,7 +4,10 @@ import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { eligible, recoClubs, recommend } from '../src/engine/draft';
 import { found, missionLimit, missionLock, scoutAgain, startMission, recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
 import { activeNeg, annual, availableKind, bargain, consent, openNegotiation, salaryTalk, signDeal } from '../src/engine/negotiation';
-import { clients, hash01, weekday } from '../src/engine/util';
+import { addDays, clients, hash01, weekday } from '../src/engine/util';
+import { BRAND_KINDS, brandBlock, FAN_KINDS, fanBlock, freeDay, openBrand, planFan } from '../src/engine/brand';
+import { AID_KINDS, aidBlock, giveAid, openShow, partnerList, partnerOf, showBlock, showList, signPartner } from '../src/engine/bridge';
+import { lookInto, mergeBlock, mergeView, takeOver } from '../src/engine/merge';
 import { withPlan } from '../src/engine/options';
 import { meet, moveOffice } from '../src/engine/management';
 import { OFFICES } from '../src/engine/data/config';
@@ -68,12 +71,30 @@ export function recruit(s: GameState, reserve = 1500) {
   }
 }
 
+/** 광고 밖의 활동과 해외 업무, 인수까지 여유가 있을 때 함께 돌려 본다 */
+export function extras(s: GameState) {
+  const free = () => s.agency.cash - monthlyCosts(s).total * 4 - 3000;
+  if (free() < 0) return;
+  for (const p of clients(s)) {
+    if (hash01(p.id + s.date) < 0.04 && !fanBlock(s, p)) { const d = freeDay(s, p, addDays(s.date, 3)); if (d) planFan(s, p.id, FAN_KINDS[Math.floor(hash01(s.date + p.id) * FAN_KINDS.length)], d); }
+    for (const k of BRAND_KINDS) if (free() > 1000 && !brandBlock(s, p, k) && hash01(p.id + k + s.year) < 0.2) openBrand(s, p.id, k);
+    for (const k of AID_KINDS) if (free() > 1000 && !aidBlock(s, p, k)) giveAid(s, p.id, k);
+  }
+  if (free() > 3000 && recruitScope(s) >= 2) {
+    if (!showBlock(s)) openShow(s, showList(s).map((p) => p.id));
+    for (const k of ['AMB', 'JPL'] as const) if (!partnerOf(s, k)) { const x = partnerList(s, k).find((y) => y.ok); if (x && free() > x.cost * 3) signPartner(s, x.a.id); }
+    const r = s.rivals.find((x) => !mergeBlock(s, x) && mergeView(s, x).gross + mergeView(s, x).debt < free() / 2 && mergeView(s, x).men.filter((m) => m.yes).length <= OFFICES[s.agency.office].clients - clients(s).length);
+    if (r && lookInto(s, r.id).ok) takeOver(s, r.id);
+  }
+}
+
 export function play(s: GameState, days: number, check?: (s: GameState) => void) {
   for (let i = 0; i < days && !s.gameOver; i++) {
     decide(s);
     negotiate(s);
     if (weekday(s.date) === 1) {
       recruit(s);
+      extras(s);
       for (const p of clients(s)) {
         if (p.agent!.end < `${s.year + (s.date.slice(5) > '09' ? 1 : 0)}-06-01` && !recruitBlock(s, p)) { const w = wishes(s, p); propose(s, p.id, w.fee, w.years); }
         if ((p.trust < 60 || p.agent!.vows?.some((v) => v.k === 'meet')) && s.agency.ap > 0) meet(s, p.id);

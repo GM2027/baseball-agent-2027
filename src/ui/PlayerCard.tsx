@@ -15,7 +15,7 @@ import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestP
 import { TEAM } from '../engine/data/teams';
 import { inCurrency, isMajor, leagueOf, LEAGUES } from '../engine/data/overseas';
 import { indieId } from '../engine/data/indie';
-import { abroadShut, demandText, FACTORS, STAGES, watchersOf } from '../engine/interest';
+import { abroadShut, FACTORS, watchersOf } from '../engine/interest';
 import { isNative } from '../engine/foreign';
 import { optionText } from '../engine/options';
 import { assess } from '../engine/scouting';
@@ -23,7 +23,8 @@ import { clubRel, moodLevel, trustLevel } from '../engine/relations';
 import { arcOf, timelineOf } from '../engine/story';
 import { stintsOf } from '../engine/clubs';
 import { futHonors } from '../engine/futures';
-import { adNext, adsOf } from '../engine/ads';
+import { adNext, adsOf, quitAd, quitCost } from '../engine/ads';
+import { AidDesk, Studio, Versus, WatchRow } from './Studio';
 import { CompanyLogo } from './Brand';
 import { hasCrest } from './Crest';
 import { Cup, cupOf } from './Art';
@@ -33,6 +34,8 @@ import { Market } from './Market';
 import { stageText, youthStage } from '../engine/gems';
 import { bodyOf, pitchOf } from '../engine/profile';
 import { board, earlyBlock, earlySeat, eligible, expectAt, expectText, sophomore, toggleEarly } from '../engine/draft';
+import { devOf } from '../engine/trainee';
+import { AbroadMark, Nat } from './Flag';
 import { jobless } from '../engine/rehire';
 import { Rehire } from './Rehire';
 import { RecoButton } from './Reco';
@@ -53,16 +56,17 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
   if (!p) return null;
+  const away = p.status === '해외' && !isNative(p), dev = devOf(g, p);
   const before = stintsOf(g, p).reverse(), crest = clubAt(p) ?? indieId(p.indie);
   const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
-      <div className="dhead">
+      <div className="dhead" data-abroad={away}>
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}{p.minor && p.status === '해외' && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full />{p.status !== '프로' && !away && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
         </div>
         {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
@@ -89,6 +93,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
             <dl className="kv" style={{ alignContent: 'start' }}>
               <dt>시장 가치</dt><dd className="num b">{won(marketValue(g, p))}</dd>
               <dt>인지도</dt><dd className="num">{p.status === '아마추어' && !p.draft ? '프로 지명 후 공개' : p.fame}</dd>
+              <dt>국적</dt><dd><Nat n={p.nationality} /></dd>
               <dt>신체</dt><dd className="num">{body.cm}cm, {body.kg}kg</dd>
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
@@ -105,6 +110,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {p.after ? <><dt>은퇴 후</dt><dd>{p.after.k}<br /><span className="sub small">{p.after.y}년부터{p.after.t && `, ${teamName(p.after.t)}`}</span></dd></> : <><dt>커리어 목표</dt><dd>{open ? p.goal : '미확인'}</dd></>}
               {!!p.favTeams.length && <><dt>희망 구단</dt><dd>{p.favKnown ? p.favTeams.map(teamShort).join(', ') : mine ? '면담으로 확인' : '미확인'}</dd></>}
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
+              {dev && <><dt>드래프트</dt><dd>지명받지 못함<br /><b>육성선수로 입단</b><br /><span className="sub small">{dev.year}년 {teamName(dev.teamId)}{p.status === '프로' && !p.contract?.trainee && ', 지금은 정식 선수'}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
               {p.duty && <><dt>군 복무</dt><dd>{p.duty.until ? `${fmtShort(p.duty.until)} 전역` : '군필'}</dd></>}
               {p.injury && <><dt>부상</dt><dd className="bad">{fmtShort(p.injury.until)} 복귀 예정</dd></>}
@@ -128,7 +134,7 @@ function Abroad({ p }: { p: Player }) {
   if (p.nationality !== '대한민국' || (p.status !== '프로' && p.status !== '무소속') || (!list.length && !p.watch?.log.length)) return null;
   return (
     <div><h3>해외 구단의 관심</h3>
-      <ul className="items watch">{list.slice(0, 5).map((x) => <li key={x.id} className="row"><span className="grow"><Team id={x.id} /> <span className="sub small">{leagueOf(x.id)!.country}, {p.pos} {demandText(x.id, p.pos, g.year)}</span></span><span className={`tag ${x.stage >= 3 ? 'gold' : ''}`}>{STAGES[x.stage]}</span></li>)}</ul>
+      <ul className="items watch">{list.slice(0, 5).map((x) => <WatchRow key={x.id} p={p} x={x} />)}</ul>
       {!!p.watch?.log.length && <details><summary>최근 관찰 기록</summary>{p.watch.log.map((x, i) => <p key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</p>)}</details>}
       <details><summary>리그별 이동 조건</summary>{Object.values(LEAGUES).filter((L) => isMajor(L.id)).map((L) => <p key={L.id} className="small"><b>{L.country}</b> 1군 기준 기량 OVR {L.bar}. {L.rule}. 최장 {L.years}년, 최저 연봉 {won(L.min)}. {L.posting ? '포스팅과 FA 모두 가능' : '소속팀이 없는 선수만 영입'}</p>)}</details>
       <p className="sub small">기준 기량을 넘고 관심이 높아도 계약 제안이 온다는 보장은 없습니다. {FACTORS}에 따라 매달 달라집니다.</p>
@@ -147,10 +153,10 @@ function Story({ p }: { p: Player }) {
   if (!a && !list.length) return null;
   return <div><h3>커리어 타임라인</h3>{a && <p style={{ margin: '4px 0' }}><span className="tag gold">{a.name}</span> {a.text}</p>}<ol className="lg-time" style={{ padding: '6px 0' }}>{list.map((x, i) => <li key={i}><span className="num sub">{x.date.slice(0, 7).replace('-', '.')}</span><span>{x.text}</span></li>)}</ol></div>;
 }
-function Ads({ p }: { p: Player }) {
+function Ads({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame(), list = [...adsOf(g, p.id)].reverse();
   if (!list.length) return null;
-  return <div><h3 style={{ marginBottom: 6 }}>광고 계약</h3><ul className="items">{list.map((a) => <li key={a.id} className="row" style={{ padding: '8px 0', flexWrap: 'nowrap' }}><CompanyLogo name={a.name} size={34} /><div className="grow"><b>{a.name}</b> <span className="sub small">{a.kind}, {fmtDate(a.end)}까지</span><div className="small">총액 {won(a.total)}. 지금까지 선수 {won(a.earned)}, 수수료 {won(a.fee)}</div></div><span className={`tag ${a.status === '진행' ? 'gold' : ''}`}>{adNext(a)}</span></li>)}</ul></div>;
+  return <div><h3 style={{ marginBottom: 6 }}>광고 계약</h3><ul className="items">{list.map((a) => <li key={a.id} className="row" style={{ padding: '8px 0', flexWrap: 'nowrap' }}><CompanyLogo name={a.name} size={34} /><div className="grow"><b>{a.name}</b> <span className="sub small">{a.kind}, {fmtDate(a.end)}까지</span><div className="small">총액 {won(a.total)}. 지금까지 선수 {won(a.earned)}, 수수료 {won(a.fee)}</div>{!!a.shoots?.length && <div className="sub small">촬영 {a.shoots.map(fmtShort).join(', ')}{a.only && ', 독점'}</div>}</div>{a.status === '진행' && <button className="btn sm" onClick={() => ask({ title: `${a.name} 광고를 해지할까요?`, body: `남은 지급은 받지 못합니다. ${quitCost(a) ? `위약금 ${won(quitCost(a))}은 선수가 부담합니다. ` : ''}선수의 계약 만족도와 신뢰도가 조금 내려갑니다.`, yes: '광고 해지', danger: true, run: () => act((s) => quitAd(s, a.id)) })}>해지</button>}<span className={`tag ${a.status === '진행' ? 'gold' : ''}`}>{adNext(a)}</span></li>)}</ul></div>;
 }
 
 const pitCells = (l: PitLine) => [l.g, l.w, l.l, l.sv, l.hld, ip(l.outs), l.so, l.bb, era(l).toFixed(2), whip(l).toFixed(2)];
@@ -224,6 +230,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
       {!!needs.length && <div><h3>요구 조건</h3><NeedList p={p} list={needs} /><p className="sub small">우리 회사의 성장 단계와 실적으로 판단합니다. 회사가 성장하거나 수수료를 낮추면 채울 수 있습니다.</p></div>}
       {!renew && <div className="row"><div className="grow"><b>관계 쌓기</b> <span className="num sub">{p.tie ?? 0} / 100</span><div className="sub small">만나서 이야기를 나눕니다. 가까워질수록 영입이 쉬워집니다. 2주에 한 번, 활동력 1</div></div><button className="btn sm" disabled={!!meetNo} onClick={() => act((s) => visit(s, p.id))}>{meetNo ?? '만나기'}</button></div>}
       {rival && <p className="warn">{josa(rival.name, '이/가')} 수수료 {p.rivalBid!.fee}%를 제시했습니다. {p.rivalBid!.others && ` ${p.rivalBid!.others.map((o) => `${g.rivals.find((r) => r.id === o.agencyId)?.name ?? '다른 회사'}(${o.fee}%)`).join(', ')}도 경쟁하고 있습니다.`} 오늘 안에 다시 제안하지 않으면 선수를 놓칩니다.</p>}
+      {rival && !stop && <Versus p={p} r={rival} fee={fee} />}
       {p.promised && !stop && <p className="warn">선수가 수수료 {p.promised.fee}%, {p.promised.years}년이면 계약하겠다고 했습니다.</p>}
       {!stop && <ExtraPicker p={p} fee={fee} x={extra} set={setExtra} />}
       {stop ? <p className="sub">{stop}</p> : (
@@ -280,7 +287,9 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
-      <Ads p={p} />
+      <AidDesk p={p} ask={ask} />
+      <Ads p={p} ask={ask} />
+      <Studio p={p} ask={ask} />
       <div><h3 style={{ marginBottom: 8 }}>에이전트 재계약</h3><Terms key={p.agent!.end} p={p} renew /></div>
       <div className="row">
         <label className="btn sm" style={{ position: 'relative' }}>사진 등록<input className="sr" type="file" accept="image/*" onChange={async (e) => {

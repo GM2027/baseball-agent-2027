@@ -16,6 +16,13 @@ import type { Result } from './recruiting';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 export const isTrainee = (p: Player) => p.status === '프로' && !!p.contract?.trainee;
+/** 육성선수로 입단한 해와 구단. 기록을 남기기 전에 입단한 선수는 지금 계약과 전환 소식에서 찾는다 */
+export function devOf(s: GameState, p: Player): { year: number; teamId: string } | null {
+  if (p.draft || p.entry) return p.entry ?? null;
+  if (p.contract?.trainee || p.contract?.prep) return { year: Number(p.contract.signedOn.slice(0, 4)), teamId: p.contract.teamId };
+  const n = s.news.find((x) => x.playerId === p.id && x.title.endsWith('정식 선수로 전환')), at = p.story?.find((x) => x.k === 'pro')?.d ?? n?.date;
+  return n?.teamId && at ? { year: Number(at.slice(0, 4)), teamId: n.teamId } : null;
+}
 export const TRAINEE_DAYS = 60, ASK_GAP = 30;
 const FORM_OK = 0.3;
 
@@ -62,6 +69,7 @@ export function askConvert(s: GameState, pid: string): Result {
 export function resolveConvert(s: GameState, p: Player, it: InboxItem, opt: string): string {
   if (!isTrainee(p) || !activeContract(s, p)) return '그사이 계약 상태가 바뀌어 제안이 사라졌습니다.';
   if (opt !== 'accept') return '정식 전환 제안을 거절했습니다.';
+  const dev = devOf(s, p); if (dev) p.entry = dev;
   p.contract!.salary = it.amount!; delete p.contract!.trainee; delete p.convertAt;
   addTrust(p, 7); addClubSat(p, 6); addReputation(s, 0.5);
   addNews(s, '계약', `${p.name}, ${teamName(p.teamId)} 정식 선수로 전환`, `육성선수로 입단해 정식 선수가 됐다. 연봉은 ${won(it.amount!)}이다.`, { playerId: p.id, teamId: p.teamId!, mine: true });

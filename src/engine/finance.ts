@@ -1,5 +1,6 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
 import { CARE_COST, DIFF, GROW_GRANT, OFFICES } from './data/config';
+import { leagueOf } from './data/overseas';
 import { pushCrisis } from './endings';
 import { careFactor, rentFactor } from './founding';
 import { addNews, addReputation, addTrust, clients, nextId, onDuty, won } from './util';
@@ -35,11 +36,14 @@ export function payCommissions(s: GameState) {
   for (const p of clients(s)) {
     if (!isPaid(s, p) || !p.agent) continue;
     post(s, `sal:${p.id}:${s.date.slice(0, 7)}`, '연봉 수수료', installment(p.contract!.salary, p.agent.fee, idx), `${p.name} 연봉 수수료 ${p.agent.fee}% (${idx}/10회)`, p.id);
+    // 제휴를 맺은 나라에서 뛰는 선수의 수수료는 약속한 비율만큼 현지 회사와 나눈다
+    const x = p.status === '해외' ? s.partners?.find((y) => y.league === leagueOf(p.overseas)?.id) : undefined;
+    if (x) post(s, `pcut:${p.id}:${s.date.slice(0, 7)}`, '제휴 비용', -feeOf(installment(p.contract!.salary, p.agent.fee, idx), x.cut), `${p.name} 수수료 배분 ${x.cut}%`, p.id);
   }
 }
 
-/** 육성 지원금을 받는 선수. 선수협회가 작은 에이전시의 신인 육성을 돕는 돈이라 중형 사무실로 옮기면 끝난다 */
-export const grantFor = (s: GameState) => (s.agency.office ? [] : clients(s).filter((p) => p.status === '프로' && p.nationality === '대한민국' && isPaid(s, p) && p.contract!.salary <= 5000));
+/** 육성 지원금을 받는 선수. 선수협회가 작은 에이전시의 신인 육성을 돕는 돈이라 대형 오피스로 옮기면 끝난다 */
+export const grantFor = (s: GameState) => (s.agency.office > 1 ? [] : clients(s).filter((p) => p.status === '프로' && p.nationality === '대한민국' && isPaid(s, p) && p.contract!.salary <= 5000));
 /** 연봉 수수료와 같은 날, 달마다 한 번만 들어온다 */
 export function payGrant(s: GameState) {
   const n = grantFor(s).length;

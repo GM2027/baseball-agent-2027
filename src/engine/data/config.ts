@@ -1,6 +1,6 @@
 import type { Difficulty } from '../types';
 
-export const VERSION = '1.32.0';
+export const VERSION = '1.33.0';
 /** 밸런스 상수 모음. 금액은 만원 단위. */
 export const START_CASH = 5000;
 export const START_YEAR = 2027;
@@ -19,7 +19,7 @@ export const OFFICES = [
   { name: '대형 오피스', rent: 880, crew: 8, wage: 880, team: 65, clients: 20, price: 35000, rep: 6 },
   { name: '프리미엄 사옥', rent: 2350, crew: 16, wage: 2150, team: 85, clients: 30, price: 130000, rep: 10 },
 ] as const;
-/** 육성 지원금: 소형 사무실을 쓰는 동안 연봉 5,000만 원 이하 프로 선수 한 명마다 받는 월 금액(2~11월) */
+/** 육성 지원금: 소형과 중형 사무실을 쓰는 동안 연봉 5,000만 원 이하 프로 선수 한 명마다 받는 월 금액(2~11월) */
 export const GROW_GRANT = 10;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */
 export const CARE_COST = 5;
@@ -32,6 +32,8 @@ export const DIFF: Record<Difficulty, { label: string; desc: string; recruit: nu
 /** 주간 기본 활동력 */
 export const BASE_AP = 10;
 export const REPORT_COST = 60;
+/** 광고 수수료 표준(%). 파일을 불러오는 순서와 상관없이 쓰도록 여기에 둔다 */
+export const AD_STD = 15;
 export const MISSION_COST = 300;
 /** 발굴 의뢰 한 번에 찾아오는 선수 수 */
 export const MISSION_FINDS = 5;

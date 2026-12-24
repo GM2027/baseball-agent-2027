@@ -20,9 +20,11 @@ export const PRIZES: Record<GalaKey, { name: string; how: string; rep: number; p
   scout: { name: '올해의 유망주 발굴 에이전트', how: '드래프트 60%, 24세 이하 선수의 성장 40%', rep: 1.5, pull: 1.5 },
   nego: { name: '올해의 계약 협상 에이전트', how: '시세 대비 계약 조건 50%, 계약 실적 50%', rep: 1.5, pull: 1.5 },
   agency: { name: '올해의 에이전시', how: '종합 점수 40%, 신뢰·계약 유지 30%, 성장·성적 30%', rep: 2, pull: 2 },
+  abroad: { name: '해외 진출 공로상', how: '해외 구단과 맺은 계약. 미국 1군 계약은 두 배로 평가', rep: 1, pull: 1 },
+  care: { name: '선수 관리 우수상', how: '선수 신뢰도 60%, 떠나지 않은 선수의 비율 40%', rep: 1, pull: 1.5 },
   world: { name: '세계 올해의 에이전트', how: '국내와 해외 모든 회사의 종합 점수', rep: 5, pull: 4 },
 };
-export const ORDER: GalaKey[] = ['rookie', 'scout', 'nego', 'agency', 'agent', 'world'];
+export const ORDER: GalaKey[] = ['rookie', 'scout', 'nego', 'abroad', 'care', 'agency', 'agent', 'world'];
 
 /* ---------- 한 해의 기록 ---------- */
 export const newBase = (f: Feats): YearBase => ({ f: { ...f }, lost: 0, t: 0, fair: 0 });
@@ -98,6 +100,8 @@ export function holdGala(s: GameState, year: number) {
   give('rookie', home.filter((r) => r.raw.founded >= year - 4 && !s.honors.some((h) => h.win.some((w) => w.k === 'rookie' && w.id === r.id))).map((r) => ({ r, v: total(r) })), 20);
   give('scout', home.map((r) => ({ r, v: r.parts[2] * 0.6 + r.young * 0.4 })), 30);
   give('nego', home.filter((r) => r.raw.f.deals >= 3 && r.raw.quality > 0).map((r) => ({ r, v: clamp((r.raw.quality - 0.75) / 0.4, 0, 1) * 50 + r.parts[0] * 0.5 })), 30);
+  give('abroad', home.filter((r) => r.raw.f.abroad > 0).map((r) => ({ r, v: r.parts[5] })), 30);
+  give('care', home.filter((r) => r.raw.n >= 5).map((r) => ({ r, v: r.parts[4] })), 40);
   give('agency', home.map((r) => ({ r, v: total(r) * 0.4 + r.parts[4] * 0.3 + r.parts[1] * 0.3 })), 30);
   give('agent', home.map((r) => ({ r, v: total(r) })), 25);
   give('world', all.map((r) => ({ r, v: total(r) })), 25);

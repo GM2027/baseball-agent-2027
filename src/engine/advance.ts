@@ -20,6 +20,9 @@ import {
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients } from './management';
 import { AD_FEE, dailyAds, resolveAd } from './ads';
+import { dailyBrands, dailyFans } from './brand';
+import { dailyPartners, dailyShow } from './bridge';
+import { dailyAnniv } from './merge';
 import { checkVows } from './agentTerms';
 import { cutTrainees, monthlyTrainees, resolveConvert } from './trainee';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
@@ -196,7 +199,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (dow === 1) { weeklyRequests(s); weeklyEvents(s); }
   dueEvents(s);
   if (md === '02-01') alumniYear(s);
-  dailyAds(s);
+  dailyAds(s); dailyBrands(s); dailyFans(s); dailyShow(s); dailyPartners(s); dailyAnniv(s);
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
 

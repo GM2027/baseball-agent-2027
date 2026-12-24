@@ -165,7 +165,7 @@ export function monthlyAdapt(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.status !== '해외' || !p.adapt || isNative(p) || !playing(s, p)) continue;
     const was = p.adapt.v;
-    p.adapt.v = Math.round(clamp(was + range(s, 2, 6) + (p.agencyId === 'me' ? power(s) / 40 : 0) - (p.injury ? 2 : 0), 0, 100) * 10) / 10;
+    p.adapt.v = Math.round(clamp(was + range(s, 2, 6) + (p.agencyId === 'me' ? power(s) / 40 + (s.partners?.some((x) => x.league === leagueOf(p.overseas)?.id) ? 1.5 : 0) : 0) - (p.injury ? 2 : 0), 0, 100) * 10) / 10;
     if (p.agencyId === 'me' && was < 75 && p.adapt.v >= 75) addNews(s, '선수', `${p.name}, 현지 적응 완료`, `${teamName(p.overseas)} 생활이 편해지면서 경기력도 안정을 찾고 있다.`, { playerId: p.id });
   }
 }
@@ -199,11 +199,11 @@ const seasonOf = (s: GameState, p: Player, awards: string[]): Player['career'][n
   ...(p.osBat ? { osBat: p.osBat } : {}), ...(p.osPit ? { osPit: p.osPit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
 });
 const clearLines = (p: Player) => { delete p.osBat; delete p.osPit; delete p.minorBat; delete p.minorPit; };
-function freeAgain(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
+export function freeAgain(s: GameState, p: Player, toFree: (s: GameState, p: Player) => void) {
   if (p.homeTeam) p.formerTeam = p.homeTeam;
   // 하부리그에서 끝난 선수는 FA가 아니라 무소속으로 새 팀을 찾는다
   if (!p.minor?.at) p.faMarket = true;
-  delete p.overseas; delete p.homeTeam;
+  delete p.overseas; delete p.homeTeam; delete p.aid;
   toFree(s, p);
 }
 

@@ -1,7 +1,7 @@
 /** 처리할 일과 수신함. 첫 화면에는 급한 순서로 몇 건만, 수신함에는 모두와 처리한 기록을 보인다 */
 import { useEffect, useState } from 'react';
 import type { AdCond, GameState, InboxItem, Mail } from '../engine/types';
-import { COND, payPlan } from '../engine/ads';
+import { adTerms, COND, payPlan } from '../engine/ads';
 import { resolveInbox } from '../engine/advance';
 import { BOXES, boxOf, confirmNotices, isPlain, markSeen, unread, type Box } from '../engine/mail';
 import { diffDays, fmtDate, fmtShort } from '../engine/util';
@@ -37,7 +37,7 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
     {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>;
 }
 const State = ({ g, it }: { g: GameState; it: InboxItem }) => (it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.data?.hi ? <span className="tag gold">중요</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null);
-const AdNote = ({ it }: { it: InboxItem }) => (it.type === 'sponsor' && it.data?.pays ? <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]}</p> : null);
+const AdNote = ({ it }: { it: InboxItem }) => (it.type === 'sponsor' && it.data?.pays ? <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]} {adTerms(it.data)}</p> : null);
 /** 광고 제안을 한꺼번에 승인한다 */
 function AllAds() {
   const ads = useGame().inbox.filter((i) => i.type === 'sponsor');

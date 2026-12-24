@@ -5,7 +5,9 @@ import type { EndingId, GameState } from '../engine/types';
 import { ageOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
 import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, buzz, keepLine, myScore, progress } from '../engine/legacy';
-import { sizeOf, worldRanking, type RankRow } from '../engine/rivals';
+import { aimOf, clubNet, sizeOf, worldRanking, type RankRow } from '../engine/rivals';
+import { Anniversary, MergeDesk } from './Archive';
+import { PRIZES } from '../engine/gala';
 import { AgencyLogo, RivalLogo } from './Brand';
 import { Empty, Logo, Modal, Panel, PLink, Tabs, Team } from './parts';
 import { TEAM, teamName } from '../engine/data/teams';
@@ -63,10 +65,12 @@ function Rival({ row, me, onClose }: { row: RankRow; me: RankRow; onClose: () =>
   const grade = GRADES.filter((x) => row.score >= x.min).at(-1)?.name ?? GRADES[0].name;
   const stars = abroad ? g.world.stars.filter((x) => x.agencyId === row.id).sort((a, b) => b.ovr - a.ovr) : [];
   const list = abroad ? [] : Object.values(g.players).filter((p) => p.agencyId === row.id && p.status !== '은퇴').sort((a, b) => b.ovr - a.ovr);
+  const won1 = g.honors.flatMap((h) => h.win.filter((w) => w.id === row.id).map((w) => `${h.year} ${PRIZES[w.k].name}`));
   const cmp: [string, (r: RankRow) => string][] = [['순위', (r) => `세계 ${r.world}위${r.domestic ? `, 국내 ${r.domestic}위` : ''}`], ['종합 점수', (r) => r.score.toFixed(1)], ['명성', (r) => r.reputation.toFixed(1)], ['누적 계약 총액', (r) => won(r.feats.total)], ['소속 선수 연봉 총액', (r) => won(r.pay)], ['MVP / 신인왕', (r) => `${r.feats.mvp} / ${r.feats.roy}`], ['타이틀 / 베스트9', (r) => `${r.feats.titles} / ${r.feats.best}`], ['국가대표 / 해외 진출', (r) => `${r.feats.nat} / ${r.feats.abroad}`]];
   return <Modal label={row.name} onClose={onClose}><div className="dhead">{mine ? <AgencyLogo a={g.agency} size={56} /> : <RivalLogo r={{ ...row, logo: R?.logo }} size={56} />}<div className="grow"><h2>{row.name}</h2><p className="sub small"><Country id={row.id} />{R && ` ${R.region} 본사, ${R.founded}년 설립`}{row.specialty !== '-' && `, 전문 분야 ${row.specialty}`}{row.style !== '-' && `, 영업 성향 ${row.style}`}</p></div><button className="btn sm" onClick={onClose}>닫기</button></div>
     <div className="dbody"><table className="lg-cmp"><thead><tr><th>비교</th><th className="r">{row.name}</th>{!mine && <th className="r">우리 회사</th>}</tr></thead><tbody>{cmp.map(([k, f]) => <tr key={k}><td className="sub">{k}</td><td className="r">{f(row)}</td>{!mine && <td className="r">{f(me)}</td>}</tr>)}</tbody></table>
-      <dl className="kv" style={{ maxWidth: 420 }}><dt>평가</dt><dd>{grade}</dd><dt>회사 규모</dt><dd>{sizeOf(row.n)}, 선수 {row.n}명</dd>{R && <><dt>협상 능력</dt><dd className="num">{R.negotiation}</dd><dt>유망주 발굴 능력</dt><dd className="num">{R.scouting}</dd></>}</dl>
+      <dl className="kv" style={{ maxWidth: 420 }}><dt>평가</dt><dd>{grade}</dd><dt>회사 규모</dt><dd>{sizeOf(row.n)}, 선수 {row.n}명</dd>{R && <><dt>협상 능력</dt><dd className="num">{R.negotiation}</dd><dt>유망주 발굴 능력</dt><dd className="num">{R.scouting}</dd><dt>영입 전략</dt><dd>{aimOf(R)}</dd><dt>재정</dt><dd>{R.trouble ? '자금난' : R.cash > 40000 ? '넉넉함' : R.cash > 9000 ? '안정적' : '빠듯함'}</dd><dt>올해 구단 계약</dt><dd className="num">{Math.max(0, R.feats.deals - (R.base?.f.deals ?? R.feats.deals))}건</dd><dt>가까운 구단</dt><dd>{clubNet(g, R.id).map(([id, n]) => <span key={id} className="nw"><Team id={id} /> <span className="sub small">{n}명</span> </span>)}{!clubNet(g, R.id).length && '없음'}</dd></>}{won1.length > 0 && <><dt>시상식 수상</dt><dd>{won1.slice(-5).join(', ')}</dd></>}</dl>
+      {R && <MergeDesk r={R} onDone={onClose} />}
       {R && <div><h3>최근 영입 활동</h3>{R.moves.length ? R.moves.map((m, i) => <div key={i} className="small"><span className="sub num">{fmtDate(m.d)}</span> {m.t}</div>) : <p className="sub small">아직 눈에 띄는 영입이 없습니다.</p>}</div>}
       <h3>소속 선수 {row.n}명</h3>
       {row.n ? <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">나이</th>{abroad && <th className="r">OVR</th>}<th className="r">연봉</th></tr></thead><tbody>
@@ -104,6 +108,7 @@ export function Celebrate() {
   if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
   if (q.type === 'join') return <JoinDay key={key} id={q.id} />;
   if (q.type === 'end') return <LiveEnding key={key} id={q.id as EndingId} done={() => { next(); closePlayer(); }} />;
+  if (q.type === 'anniv') return <Anniversary key={key} y={Number(q.id)} done={next} />;
   if (q.type === 'gala') return <Ceremony key={key} year={Number(q.id)} done={next} />;
   return <Ending key={key} onClose={() => { next(); closePlayer(); }} />;
 }

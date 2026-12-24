@@ -476,6 +476,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   };
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   p.contract = c;
+  if ((c.trainee || c.prep) && !p.draft && !p.entry) p.entry = { year: Number(s.date.slice(0, 4)), teamId };
   storyDeal(s, p, kind, teamId, totalOf(t));
   if (p.status === '아마추어' || p.status === '무소속') keepTeam(s, p);
   closeYouth(s, p); delete p.indie; delete p.retry; delete p.job; delete p.reco;

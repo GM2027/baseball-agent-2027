@@ -10,7 +10,8 @@ import { push, REQUESTS, tradePartner } from '../src/engine/requests';
 import { startRelation } from '../src/engine/relations';
 import { stintsOf } from '../src/engine/clubs';
 import { arcOf, timelineOf } from '../src/engine/story';
-import { recruitChance } from '../src/engine/recruiting';
+import { recruitChance, terminate } from '../src/engine/recruiting';
+import { addWork, openWorks } from '../src/engine/work';
 import { addDays, addYears } from '../src/engine/util';
 import { upgrade } from '../src/save/migrate';
 import { fromJson, toJson } from '../src/save/db';
@@ -33,6 +34,12 @@ test('신뢰도가 낮아도 계약 기간에는 떠나지 않고, 재계약 확
   expect(s.inbox.filter((x) => x.data?.kind === 'crisis')).toHaveLength(1);
   const at = (v: number) => { p.trust = v; return recruitChance(s, p, 5, 2); };
   expect(at(10)).toBeLessThan(0.25); expect(at(85)).toBeGreaterThan(0.85);
+});
+test('계약을 해지하면 그 선수의 진행 중인 업무도 그날 끝난다', () => {
+  const s = make(), [a, b] = pros(s), p = take(s, a), q = take(s, b); s.agency.cash = 900000;
+  addWork(s, p, 'play'); addWork(s, q, 'play');
+  expect(terminate(s, p.id).ok).toBe(true);
+  expect(openWorks(s).map((w) => w.pid)).toEqual([q.id]);
 });
 test('광고: 총액은 선수 몫과 수수료의 합이고, 장부에는 수수료만 회차마다 한 번 들어간다', () => {
   const s = make(), p = take(s, pros(s).sort((a, b) => b.fame - a.fame)[0]), cash = s.agency.cash;

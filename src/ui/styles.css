@@ -67,7 +67,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 17px; height: 17px; mar
 .kpi { display: grid; line-height: 1.3; } .kpi dt { font-size: 12px; color: var(--sub); } .kpi dd { margin: 0; font-weight: 700; }
 .kpis { display: flex; gap: 22px; margin: 0; }
 .advance { margin-left: auto; display: flex; gap: 6px; }
-.page { padding: 16px 18px 40px; max-width: 1360px; display: grid; gap: 14px; }
+.page { padding: 16px 18px 40px; max-width: 1360px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .two { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .half { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; align-items: start; }
 
@@ -286,7 +286,9 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
 .asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; } .asks button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 9px 12px; min-height: 44px; background: var(--raise); border: 1px solid var(--line2); border-radius: 8px; cursor: pointer; color: var(--text); } .asks button:hover, .asks button.on { border-color: var(--gold); }
 .lg-cmp { table-layout: fixed; } .lg-cmp :is(th, td) { white-space: normal; word-break: keep-all; padding-left: 4px; padding-right: 4px; }
 .bond { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 22px; } .bond .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 3px; } .bond > p { grid-column: 1 / -1; } .bond > p:empty { display: none; }
-@media (max-width: 1080px) { .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .two { grid-template-columns: minmax(0, 1fr); } .top { flex-wrap: wrap; gap: 8px 16px; } .kpis { flex-wrap: wrap; gap: 6px 18px; } }
+.mread > article { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 761px) and (max-width: 1080px) { .mail { grid-template-columns: minmax(200px, 36%) minmax(0, 1fr); } .mread { padding: 16px; } }
 @media (max-width: 760px) {
   .app { display: block; }
   .hm { display: none; } th, td { padding: 7px 8px; }

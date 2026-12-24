@@ -19,6 +19,7 @@ const more = {
   games: <path d="M5 6h14v14H5zM5 10.500h14M9 3.500v4M15 3.500v4" />,
   draft: <path d="M9 5h9v15H6V5h3M9 3.500h6v3H9zM9 12l2 2 4-4" />,
   school: <path d="m3 9 9-4 9 4-9 4zM7 11v5c3 2.200 7 2.200 10 0v-5M21 9v5" />,
+  globe: <path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
   exit: <path d="M13 4H6v16h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" />,
 };
@@ -43,6 +44,7 @@ const GROUPS: [string, Row[]][] = [
     { v: 'news', tab: 'games', also: ['post'], name: '일정·결과', icon: more.games },
     { v: 'news', tab: 'draft', name: '드래프트', icon: more.draft },
     { v: 'news', tab: 'school', name: '고교야구', icon: more.school },
+    { v: 'news', tab: 'intl', name: '국제대회', icon: more.globe },
   ]],
   ['평가', [
     { v: 'home', tab: 'rank', name: '에이전시 순위', icon: more.rank },

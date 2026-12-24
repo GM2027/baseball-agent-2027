@@ -26,6 +26,7 @@ import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests 
 import { dailyFirsts, yearlyArcs } from './story';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
+import { INTL, INTL_DAYS, intlDay } from './intl';
 import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
@@ -51,6 +52,7 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-07`, name: '계약 옵션 행사' },
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
     { date: `${y}-11-10`, name: '해외 포스팅 신청 시작' },
+    { date: `${y}-${INTL_DAYS[0]}`, name: `${INTL} 개막` },
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
     { date: `${y + 1}-01-01`, name: '새해' },
     { date: `${y + 1}-01-31`, name: '연봉 협상 마감' },
@@ -168,6 +170,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '11-07') optionDay(s);
   if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); setDemand(s); stop = true; }
   if (md === '11-10') postingNotice(s);
+  intlDay(s);
   if (md === '03-25') springCall(s);
   if (md === '11-20') protect(s);
   if (md === '11-25') npcExodus(s);

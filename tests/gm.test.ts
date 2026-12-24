@@ -13,7 +13,7 @@ import { TEAMS } from '../src/engine/data/teams';
 import { startRelation } from '../src/engine/relations';
 import { addYears, ageOf } from '../src/engine/util';
 import { nextDay } from '../src/engine/advance';
-import { soundOf } from '../src/ui/sound';
+import { daySound, soundOf } from '../src/ui/sound';
 import { kitOf } from '../src/ui/Portrait';
 import { refuseRookie } from '../src/engine/offseason';
 import { toFree } from '../src/engine/draft';
@@ -106,6 +106,14 @@ test('효과음: 계약, 영입, 거절, 새 결재를 구분하고 날짜만 �
   b.players[Object.keys(b.players)[0]].agencyId = 'me'; expect(soundOf(a, b, false)).toBe('join');
   const n = nego(b, offer('SD')); expect(soundOf(a, b, false)).toBe('join'); n.status = '타결'; expect(soundOf(a, b, false)).toBe('sign');
   const c = structuredClone(a); c.inbox.unshift({ id: 'z', type: 'bill', blocking: true, date: c.date, title: '', body: '', options: [] }); expect(soundOf(a, c, false)).toBe('notice');
+});
+
+test('효과음: 돈의 출입과 날짜 진행 중의 부상, 수상, 개막을 구분한다', () => {
+  const a = make(26), b = structuredClone(a); b.agency.cash += 10; expect(soundOf(a, b, false)).toBe('coin'); b.agency.cash -= 30; expect(soundOf(a, b, false)).toBe('pay'); b.agency.cash = a.agency.cash;
+  expect(daySound(a, b)).toEqual([]); b.date = `${a.year}-04-02`; b.agency.cash += 100; expect(daySound(a, b)).toEqual(['day']);
+  b.news.unshift({ ...a.news[0], id: 'n', date: b.date, category: '리그', title: `${a.year} 정규시즌 개막` }); expect(daySound(a, b)).toEqual(['open']);
+  const id = Object.keys(a.players)[0]; a.players[id].agencyId = b.players[id].agencyId = 'me'; a.players[id].injury = null; b.players[id].awards.push(`${a.year} MVP`); expect(daySound(a, b)).toEqual(['award']);
+  b.players[id].injury = { name: '염좌', until: '2099-01-01' } as never; expect(daySound(a, b)).toEqual(['hurt']);
 });
 
 test('한 해의 성장: 30세까지 1~5씩 오르고, 그 뒤에도 5를 넘지 않는다', () => {

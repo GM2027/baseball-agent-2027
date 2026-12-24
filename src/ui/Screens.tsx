@@ -25,6 +25,7 @@ import { Level } from './Needs';
 import { Feed } from './Feed';
 import { Finds } from './Finds';
 import { DraftInfo, HighSchool } from './Draft';
+import { IntlCup } from './Intl';
 import { Futures, Games, Leaders, Past, Post, Standings } from './League';
 import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
 import { act, go, openPlayer, setTab, useGame, useTab } from './store';
@@ -224,10 +225,10 @@ function PlayerList({ pool }: { pool: Pool }) {
 }
 
 /* ---------- 야구 뉴스 ---------- */
-type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'school';
+type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'school' | 'intl';
 export function News() {
   const tab = useTab('news') as NewsTab;
-  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, school: HighSchool };
+  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, school: HighSchool, intl: IntlCup };
   const View = view[tab];
-  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={[['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['school', '고교야구']]} /><View /></div>;
+  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={[['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['school', '고교야구'], ['intl', '국제대회']]} /><View /></div>;
 }

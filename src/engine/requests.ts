@@ -11,6 +11,7 @@ import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, client
 import { calcOvr, valueOvr } from './value';
 import { era, ops } from './stats';
 import { married } from './needs';
+import { INTL, skipIntl } from './intl';
 import { canPay, post } from './finance';
 import { effect } from './founding';
 import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
@@ -180,12 +181,12 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     },
   },
   national: {
-    every: 300, odds: 0.35, title: (p) => `${p.name}, 대표팀 평가전 참가 상담`,
-    when: (s, p) => (md(s) >= '11-02' && md(s) <= '11-20' && !p.injury && p.awards.includes(`${s.year} 국가대표`) ? {} : null),
-    body: (_s, p) => `국가대표로 뽑혀 11월 평가전에 부름을 받았습니다. ${p.teamId ? `${josa(teamName(p.teamId), '은/는')} 휴식을 바랍니다.` : ''}`,
+    every: 300, odds: 0.35, title: (p) => `${p.name}, 국제대회 참가 상담`,
+    when: (s, p) => (md(s) >= '11-02' && md(s) <= '11-11' && !p.injury && p.awards.includes(`${s.year} 국가대표`) ? {} : null),
+    body: (_s, p) => `국가대표로 뽑혀 11월 12일에 시작하는 ${INTL}에 부름을 받았습니다. ${p.teamId ? `${josa(teamName(p.teamId), '은/는')} 휴식을 바랍니다.` : ''}`,
     options: {
-      join: { label: '참가를 권한다', hint: '이름을 알릴 기회지만 구단이 걱정합니다', run: (s, p) => fx(s, p, '태극마크를 달고 평가전에 나섰습니다.', { trust: by(p, { 신중: 0, 야심: 4 }, 2), fame: 3, rep: 0.3, club: -2, rel: -2 }) },
-      rest: { label: '휴식을 권한다', hint: '구단이 반기지만 아쉬워하는 선수도 있습니다', run: (s, p) => fx(s, p, '정중히 양해를 구하고 회복에 전념하기로 했습니다.', { trust: by(p, { 야심: -5, 다혈질: -3, 신중: 3 }, 0), fame: -1, club: 4, rel: 3 }) },
+      join: { label: '참가를 권한다', hint: '이름을 알릴 기회지만 구단이 걱정합니다', run: (s, p) => fx(s, p, '태극마크를 달고 국제대회에 나가기로 했습니다.', { trust: by(p, { 신중: 0, 야심: 4 }, 2), fame: 3, rep: 0.3, club: -2, rel: -2 }) },
+      rest: { label: '휴식을 권한다', hint: '대회에 나가지 않습니다. 구단이 반기지만 아쉬워하는 선수도 있습니다', run: (s, p) => { skipIntl(s, p); return fx(s, p, '정중히 양해를 구하고 회복에 전념하기로 했습니다.', { trust: by(p, { 야심: -5, 다혈질: -3, 신중: 3 }, 0), fame: -1, club: 4, rel: 3 }); } },
     },
   },
   ad: {

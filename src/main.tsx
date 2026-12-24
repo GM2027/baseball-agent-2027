@@ -17,6 +17,7 @@ import { Celebrate } from './ui/Legacy';
 import { DraftDay } from './ui/Draft';
 import { SeasonAwards } from './ui/Annual';
 import { Tour } from './ui/Tour';
+import { wireTaps } from './ui/sound';
 import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
 
 /** 에디터는 열 때 내려받는다 */
@@ -38,7 +39,7 @@ function Shell() {
   const move = (mode: Step) => {
     if (wait) { toast('먼저 승인하거나 결정할 일이 있습니다.', 'bad'); go('home'); return; }
     let stop = false;
-    const r = act((s) => { const x = advance(s, mode); stop = blockers(s).length > 0; return x; }, { silent: true });
+    const r = act((s) => { const x = advance(s, mode); stop = blockers(s).length > 0; return x; }, { silent: true, day: true });
     if (r) toast(r.msg);
     // 결정할 일이 생겨 멈췄으면 바로 그 화면을 보여 준다
     if (stop) go('home');
@@ -84,4 +85,5 @@ class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
   }
 }
 const App = () => { const { game, intro, editor } = useApp(); return <>{game ? <Shell /> : <Title />}{editor && <Suspense fallback={null}><Editor at={editor} /></Suspense>}{intro && <Intro g={intro} />}<Toasts /></>; };
+wireTaps();
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>);

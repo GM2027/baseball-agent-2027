@@ -155,7 +155,7 @@ export function pickNational(s: GameState) {
     if (p.agencyId === 'me') { s.legacy.feats.nat++; note(s, 'nat', p); add(s.legacy.ids.nat, p.id); addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id }); }
     else { const f = s.rivals.find((r) => r.id === p.agencyId)?.feats; if (f) f.nat++; }
   }
-  if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다.`);
+  if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다. 11월 12일 월드 다이아몬드컵에 나선다.`);
 }
 
 /** 시즌 결산이 끝난 뒤 소속 선수의 함께한 시즌과 통산 기록을 갱신한다 */

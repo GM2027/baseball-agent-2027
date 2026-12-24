@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../engine/types';
 import * as db from '../save/db';
-import { play, soundOf } from './sound';
+import { daySound, play, playQuiet, soundOf } from './sound';
 import { setClubs } from '../engine/data/teams';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
@@ -20,6 +20,7 @@ export const useGame = () => useApp().game!;
 let tid = 0;
 export function toast(text: string, tone: Toast['tone'] = 'info') {
   if (!text) return;
+  if (tone !== 'info') playQuiet(tone === 'bad' ? 'fail' : 'done');
   const id = ++tid;
   set({ toasts: [...state.toasts.slice(-2), { id, text, tone }] });
   setTimeout(() => dismiss(id), 5200);
@@ -65,13 +66,14 @@ function commit(game: GameState) {
 }
 
 /** 엔진 함수를 실행한다. 예외가 나면 게임 상태는 그대로 유지된다. */
-export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean } = {}): T | undefined {
+export function act<T>(fn: (s: GameState) => T, opt: { silent?: boolean; /** 날짜 진행처럼 알림은 따로 띄우고 소리만 낼 때 */ day?: boolean } = {}): T | undefined {
   if (!state.game) return undefined;
   const next = structuredClone(state.game);
   try {
     const was = state.game, r = fn(next);
     commit(next);
     if (!opt.silent) { const x = soundOf(was, next, !!r && typeof r === 'object' && 'ok' in r && r.ok === false); if (x) play(x); }
+    if (opt.day) daySound(was, next).forEach((x, i) => (i ? setTimeout(() => play(x), i * 1100) : play(x)));
     if (!opt.silent && r && typeof r === 'object' && 'msg' in r) {
       const x = r as { ok?: boolean; msg: string };
       toast(x.msg, x.ok === false ? 'bad' : 'ok');

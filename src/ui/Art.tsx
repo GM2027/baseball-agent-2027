@@ -23,6 +23,10 @@ const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.nam
 const ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
 const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
+  // 국제대회
+  [/^대한민국, .*다이아몬드컵 우승$|다이아몬드컵 MVP$/, 'award'],
+  [/^대한민국, .*승리$|, 월드 다이아몬드컵 우승$/, 'hero', ['리그', '선수']],
+  [/다이아몬드컵 개막$/, 'press'],
   // 선수 개인의 수상은 트로피를 든 선수, 에이전트의 수상은 시상식장
   [/정규시즌 .*시상식|시즌 시상식| 수상$/, 'award', ['리그', '선수']],
   [/시상식|올해의 에이전트| 수상$/, 'gala'],

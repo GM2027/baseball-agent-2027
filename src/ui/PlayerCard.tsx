@@ -187,6 +187,7 @@ function Records({ p }: { p: Player }) {
         </table></div>
       ) : <p className="sub">아직 프로 기록이 없습니다.</p>}
       {!!school.length && <div><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></div>}
+      {!!p.intl?.length && <div><h3>월드 다이아몬드컵</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={c.y} style={{ display: 'contents' }}><dt>{c.y}년 <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
       {!!p.cups?.length && <div><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></div>}
       {!!fut.length && <div><h3>{HOME.FUT} 수상</h3><p>{fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p></div>}
       <div className="half">

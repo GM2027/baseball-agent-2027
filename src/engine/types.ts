@@ -173,6 +173,10 @@ export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by:
 export interface CupGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
 /** next, alive, lines는 대회가 열리는 동안만 쓴다. best의 첫 선수가 MVP */
 export interface Cup { id: string; name: string; y: number; next?: string; alive: string[]; games: CupGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; win?: string; lose?: string; best: { pid: string; name: string; school: string; pos: string; t: string }[] }
+/** 국제대회 경기. r은 0~2 조별리그, 3 4강, 4 결승. pid와 t는 대한민국 경기에서 가장 잘한 선수와 그날 기록 */
+export interface IntlGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
+/** 국제대회 한 해. next와 lines는 대회가 열리는 동안만 쓰고, team은 대한민국 선수를 활약 순서로 적는다 */
+export interface Intl { y: number; groups: [string[], string[]]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
 /** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
 export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true }
 /** 최근 드래프트. out은 지명받지 못한 소속 선수 */
@@ -302,6 +306,8 @@ export interface Player {
   /** 정기 평가한 시장 가치. 지난 해는 시즌 종료 평가만 남긴다 */
   mv?: MarketPoint[];
   youth?: YouthRecord[];
+  /** 국제대회 출전 기록 */
+  intl?: { y: number; r: string; t: string; mvp?: true }[];
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */
@@ -604,6 +610,8 @@ export interface GameState {
   missions: ScoutMission[];
   finds: Find[];
   cups: Cup[];
+  /** 국제대회. 최근 대회가 앞 */
+  intl?: Intl[];
   draft?: DraftLog;
   /** 포지션별 시장 수요. 1이 보통 */
   demand?: Record<string, number>;

@@ -32,6 +32,7 @@ const FLAGS: Record<string, ReactNode> = {
   뉴질랜드: <>{R(0, 0, 30, 20, '#012169')}{jack(0.5)}{[[22.5, 16.5], [22.5, 4], [19, 9], [26, 8]].map(([x, y]) => <g key={`${x}`+y}>{star(x, y, 2, '#fff')}<g>{star(x, y, 1.3, '#c8102e')}</g></g>)}</>,
   '도미니카 공화국': <>{R(0, 0, 30, 20, '#fff')}{R(0, 0, 12.5, 8, '#002d62')}{R(17.5, 0, 12.5, 8, '#ce1126')}{R(0, 12, 12.5, 8, '#ce1126')}{R(17.5, 12, 12.5, 8, '#002d62')}</>,
   푸에르토리코: <>{R(0, 0, 30, 20, '#fff')}{R(0, 0, 30, 4, '#ed0000')}{R(0, 8, 30, 4, '#ed0000')}{R(0, 16, 30, 4, '#ed0000')}<path d="M0 0 15 10 0 20z" fill="#0050f0" />{star(5.200, 10, 3.200, '#fff')}</>,
+  쿠바: <>{R(0, 0, 30, 20, '#002a8f')}{R(0, 4, 30, 4, '#fff')}{R(0, 12, 30, 4, '#fff')}<path d="M0 0 16 10 0 20z" fill="#cb1515" />{star(5.4, 10, 3.2, '#fff')}</>,
   파나마: <>{R(0, 0, 30, 20, '#fff')}{R(15, 0, 15, 10, '#d21034')}{R(0, 10, 15, 10, '#005293')}{star(7.5, 5, 3, '#005293')}{star(22.5, 15, 3, '#d21034')}</>,
   그리스: <>{R(0, 0, 30, 20, '#fff')}{[0, 2, 4, 6, 8].map((i) => <rect key={i} y={(i * 20) / 9} width={30} height={20 / 9} fill="#0d5eaf" />)}{R(0, 0, 11.1, 11.1, '#0d5eaf')}<path d="M5.550 0v11.100M0 5.550h11.100" stroke="#fff" strokeWidth="2.200" /></>,
   대만: <>{R(0, 0, 30, 20, '#fe0000')}{R(0, 0, 15, 10, '#000095')}<circle cx="7.500" cy="5" r="3.200" fill="#fff" /><circle cx="7.500" cy="5" r="2" fill="#000095" /><circle cx="7.500" cy="5" r="1.600" fill="#fff" /></>,
@@ -43,4 +44,6 @@ const FLAGS: Record<string, ReactNode> = {
   필리핀: <>{R(0, 0, 30, 10, '#0038a8')}{R(0, 10, 30, 10, '#ce1126')}<path d="M0 0 16 10 0 20z" fill="#fff" /><circle cx="5.500" cy="10" r="2.200" fill="#fcd116" /></>,
 };
 export const COUNTRIES = Object.keys(FLAGS);
+/** 나라 이름과 국기 */
+export const Nation = ({ n }: { n: string }) => <span className="nation"><svg viewBox="0 0 30 20" width="18" height="12" aria-hidden="true">{FLAGS[n]}</svg><span>{n}</span></span>;
 export const Country = ({ id, short }: { id: string; short?: boolean }) => { const c = countryOf(id); return <span className="nation" title={c}><svg viewBox="0 0 30 20" width="18" height="12" role="img" aria-label={c}>{FLAGS[c]}</svg><span className={short ? 'hm' : ''}>{c}</span></span>; };

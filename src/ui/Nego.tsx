@@ -13,7 +13,7 @@ import { lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
 import { similar } from '../engine/market';
 import { gradeEdge, GRADES } from '../engine/legacy';
-import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, TALKS, talkTerms, type TalkMode, activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, clubOdds, pushTerms, persuade, rejectOffer, reopen, REOPENS, reopenBlock, roleOf, softBlock, softOdds, signDeal, unsignedFa, clubWalk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
+import { adviseSalary, clubRoom, holdBlock, holdTalk, salaryTalk, setYears, yearsBlock, TALKS, talkTerms, type TalkMode, activeNeg, annual, availableKind, bargain, consent, openNegotiation, openMarket, preference, PUSH, clubOdds, pushTerms, persuade, rejectOffer, reopen, REOPENS, reopenBlock, roleOf, softBlock, softOdds, signDeal, unsignedFa, clubWalk, totalOf, wantOf, type Push, type Terms } from '../engine/negotiation';
 import { Confirm, Empty, Panel, PLink, Tabs, Team, type Ask } from './parts';
 import { clubNeeds, needsOf } from '../engine/needs';
 import { NeedList } from './Needs';
@@ -92,7 +92,7 @@ function Offers({ n, pick }: { n: Negotiation; pick: (teamId: string) => void })
     <>
       <div className="body facts">
         <div><span className="sub small">선수 희망 연평균</span><b className="num gold">{won(n.want)}</b></div>
-        <div><span className="sub small">희망 기간</span><b>{n.wantYears}년</b></div>
+        <div><span className="sub small">희망 기간</span><b>{(n.kind === '연봉' || n.kind === '입단') && n.offers.some((x) => x.maxYears > 1) ? '2년 이상 선호' : `${n.wantYears}년`}</b></div>
         <div><span className="sub small">현재 연봉</span><b className="num">{p.contract ? won(p.contract.salary) : '없음'}</b></div>
         <div><span className="sub small">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div>
       </div>
@@ -124,7 +124,7 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
     <>
       <div className="body facts">
         <div><span className="sub small">선수 희망 연평균</span><b className="num gold">{won(n.want)}</b></div>
-        <div><span className="sub small">희망 기간</span><b>{n.wantYears}년</b></div>
+        <div><span className="sub small">희망 기간</span><b>{(n.kind === '연봉' || n.kind === '입단') && n.offers.some((x) => x.maxYears > 1) ? '2년 이상 선호' : `${n.wantYears}년`}</b></div>
         <div><span className="sub small">제안한 구단</span><b>{list.length}곳</b></div>
         <div><span className="sub small">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div>
       </div>
@@ -183,6 +183,11 @@ function Edge() {
   const at = useGame().legacy.grade;
   return <p className="sub small"><b className="gold">{GRADES[at].name}</b> {at ? `협상 이점: ${gradeEdge(at)}` : '단계입니다. 에이전시가 성장할수록 구단이 우리 요구를 더 잘 받아들입니다.'}</p>;
 }
+/** 계약 기간 고르기. 구단이 제안한 가장 긴 기간까지 자유롭게 바꾼다 */
+function Years({ n, o }: { n: Negotiation; o: ClubOffer }) {
+  const b = yearsBlock(n, o), up = Math.round((n.step ?? 0) * 100);
+  return <div><h3>계약 기간</h3><div className="row yrs" role="group" aria-label="계약 기간">{Array.from({ length: o.maxYears }, (_, i) => i + 1).map((y) => <button key={y} type="button" className={`btn sm ${y === o.years ? 'pri' : ''}`} aria-pressed={y === o.years} disabled={!!b && y !== o.years} onClick={() => act((s) => setYears(s, n.id, y), { silent: true })}>{y}년</button>)}</div><p className="sub small">{b ?? (up ? `길게 계약하면 앞으로 오를 몫을 미리 받아, 1년 길어질 때마다 연봉이 ${up}%p씩 높아집니다. 대신 계약 기간에는 연봉이 바뀌지 않습니다.` : '계약 기간에는 연봉이 바뀌지 않습니다.')}</p></div>;
+}
 /** 연봉 협상: 수락, 희망 연봉 요구, 중간 금액 타협, 보류 */
 function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {
   const g = useGame(), p = g.players[n.playerId], now = p.contract?.salary ?? 0, used = n.talk?.n ?? 0, hold = holdBlock(g, n), rate = now ? Math.round((o.salary / now - 1) * 100) : 0;
@@ -192,6 +197,7 @@ function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {
   return (
     <div className="stack">
       <div className="facts split">{([['현재 연봉', now], ['구단 첫 제안', n.talk?.first ?? o.salary], ['지금 제안', o.salary], ['선수 희망', n.want], ['추천 연봉', adviseSalary(g, n, o)], ['FA 시장 가치', marketValue(g, p)]] as [string, number][]).map(([k, v]) => <div key={k}><span className="sub small">{k}</span><b className={`num ${k === '추천 연봉' ? 'gold' : ''}`}>{v ? won(v) : '없음'}</b>{k === '지금 제안' && !!rate && <span className={`small ${rate > 0 ? 'good' : 'bad'}`}>{rate > 0 ? '+' : ''}{rate}%</span>}</div>)}</div>
+      {o.maxYears > 1 && <Years n={n} o={o} />}
       <details><summary>성적과 연봉 비교 자료</summary><div className="half" style={{ paddingTop: 8 }}>
         <div><h3>최근 시즌</h3>{recs.length ? <dl className="kv">{recs.map((c, i) => <div key={i} style={{ display: 'contents' }}><dt>{c.year}년</dt><dd>{lineText(c.bat, c.pit)}<div className="sub small">연봉 {won(c.salary)}</div></dd></div>)}</dl> : <p className="sub">1군 기록이 없습니다.</p>}<p className="sub small">팀 내 역할 {roleOf(g, p, o.teamId)}, 구단 연봉 여력 {clubRoom(g, o.teamId)}. 부진했거나 출전이 적으면 동결이나 삭감 제안이 나올 수 있습니다.</p></div>
         <div><h3>비슷한 선수의 연봉</h3>{like.length ? <dl className="kv">{like.map((x) => <div key={x.id} style={{ display: 'contents' }}><dt><PLink p={x} /> <span className="small">{x.pos} OVR {x.ovr}</span></dt><dd>{won(x.contract!.salary)}</dd></div>)}</dl> : <p className="sub">비교할 선수가 없습니다.</p>}</div></div></details>

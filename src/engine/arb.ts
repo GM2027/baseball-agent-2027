@@ -25,6 +25,7 @@ export function arbBlock(s: GameState, n: Negotiation): string | null {
   if (p.service < R.service) return `1군 ${R.service}시즌부터 가능`;
   if (md < R.from || md > R.to) return '1월 5일~20일에 신청 가능';
   if (!(n.talk?.n)) return '먼저 구단과 금액을 협의해야 함';
+  if (o.years > 1) return '계약 기간을 1년으로 바꿔야 함';
   if (o.agreed || o.salary >= n.want) return '이미 희망 금액에 가까움';
   return s.agency.ap < 1 ? '활동력 부족' : !canPay(s, R.cost) ? '자금 부족' : null;
 }

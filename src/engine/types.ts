@@ -563,6 +563,10 @@ export interface Negotiation {
   want: number;
   floor: number;
   wantYears: number;
+  /** 연봉 협상에서 기간이 1년 길어질 때마다 연봉에 미리 얹는 인상분 (v1.36) */
+  step?: number;
+  /** 기간을 바꿀 때 기준으로 삼는 조건. 여러 번 바꿔도 금액이 불어나지 않는다 */
+  base?: { years: number; pay: number; ceiling: number; want: number; floor: number; first: number; /** 마지막으로 맞춘 연봉·희망·기간 */ last: string };
   offers: ClubOffer[];
   /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
   talk?: { first: number; n: number; hold?: string; held?: true };

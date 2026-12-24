@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
 import type { CaseKind, ClubOffer, GameState, Negotiation, Player, PressKind } from '../src/engine/types';
-import { annual, openNegotiation, sweeten, signDeal, holdBlock, salaryTalk } from '../src/engine/negotiation';
+import { annual, createNegotiation, clubYears, openNegotiation, setYears, sweeten, signDeal, holdBlock, salaryTalk } from '../src/engine/negotiation';
 import { askTime, bestTags, leverage, leverBlock, rivalOffer, seekBlock, seekOffers, tune, tuneTerms, TUNES, type Tune } from '../src/engine/bids';
 import { actCase, CASES, dailyCases, dropCase, heldPay, openCase, settleCase } from '../src/engine/cases';
 import { ARB, arbAsks, arbBlock, dailyArb, dropArb, fileArb } from '../src/engine/arb';
@@ -18,6 +18,7 @@ import { startRelation } from '../src/engine/relations';
 import { addDays, addNews, addYears } from '../src/engine/util';
 import { fromJson, toJson } from '../src/save/db';
 import { play } from './bot';
+import { faLeft } from '../src/engine/value';
 
 const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed });
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
@@ -95,7 +96,7 @@ test('연봉 조정: 정한 기간에만 신청하고, 결정이 나도 계약�
   for (let k = 0; k < 60 && seen < 8; k++) {
     const s = make(70 + (k % 6)), p = pro(s, k); s.date = '2028-01-08'; s.year = 2028; p.service = 5; p.contract = { ...p.contract!, startYear: 2027, endYear: 2027, salary: 6000 };
     const n = openNegotiation(s, p.id); if (typeof n === 'string' || n.kind !== '연봉' || !n.offers[0] || n.offers[0].salary >= n.want) continue;
-    expect(arbBlock(s, n)).toContain('먼저'); n.talk = { ...(n.talk ?? {}), n: 1 } as never; n.offers[0].agreed = false; if (arbBlock(s, n)) continue; seen++;
+    expect(arbBlock(s, n)).toContain('먼저'); setYears(s, n.id, 1); n.talk = { ...(n.talk ?? {}), n: 1 } as never; n.offers[0].agreed = false; if (arbBlock(s, n)) continue; seen++;
     s.date = '2028-02-10'; expect(arbBlock(s, n)).toContain('1월'); s.date = '2028-01-08';
     const ask = arbAsks(s, n)[0], cash = s.agency.cash, club = n.offers[0].salary, con = JSON.stringify(p.contract), b = body(p); expect(ask.v).toBeGreaterThan(club);
     expect(fileArb(s, n.id, 'want').ok).toBe(true); expect(cash - s.agency.cash).toBe(ARB.KPB!.cost); expect(fileArb(s, n.id, 'want').ok).toBe(false); expect(salaryTalk(s, n.id, 'mid').ok).toBe(false); expect(holdBlock(s, n)).not.toBeNull();
@@ -136,4 +137,18 @@ test('미국·일본 1군 42개와 독립리그 4개, 상무와 울산은 모두
   const l = OVERSEAS_CLUBS.filter((c) => isMajor(c.league)); expect(l).toHaveLength(42); for (const id of [...l.map((c) => c.id), ...INDIE_IDS, 'SM', 'UL']) { expect(existsSync(`public/logo/${id}.webp`)).toBe(true); expect(hasLogoArt(id)).toBe(true); }
   expect(['AAA-NY', 'SD'].map(hasLogoArt)).toEqual([false, false]);
   setClubs({ labels: { abroad: { 'AMB-NY': { name: '뉴욕 이글스' } }, indie: { 'IND-PJ': '파주 이글스' } } } as never); expect(['AMB-NY', 'IND-PJ', 'AMB-BO', 'IND-YC'].map(hasLogoArt)).toEqual([false, false, true, true]); setClubs(); expect(hasLogoArt('AMB-NY')).toBe(true);
+});
+
+test('연봉 계약: 주전과 젊은 선수에게는 여러 해를 제안하고, 기간을 바꿔도 금액의 균형은 같으며 FA 자격 해를 넘기지 않는다', () => {
+  const s = make(90); s.date = '2027-12-05'; let long = 0, seen = 0;
+  for (const p of pros(s).slice(0, 120)) {
+    p.contract = { ...p.contract!, startYear: 2027, endYear: 2027 }; p.nextContract = null; sign(s, p); const n = createNegotiation(s, p, '연봉', 2028), o = n.offers[0], left = faLeft(p) || 9; seen++; if (o.years > 1) long++;
+    expect(o.years).toBe(o.maxYears); expect(o.maxYears).toBe(clubYears(s, p, p.teamId!)); expect(o.years).toBeLessThanOrEqual(Math.min(5, left));
+    const was = [annual(o) / n.want, annual(o) / o.ceiling, o.salary], con = JSON.stringify(p.contract);
+    if (o.maxYears > 1) { expect(setYears(s, n.id, 1).ok).toBe(true); expect(o.salary).toBeLessThanOrEqual(was[2]); expect(annual(o) / n.want).toBeCloseTo(was[0], 1); expect(annual(o) / o.ceiling).toBeCloseTo(was[1], 1); for (let i = 0; i < 6; i++) setYears(s, n.id, i % 2 ? 1 : o.maxYears); setYears(s, n.id, o.maxYears); expect(Math.abs(o.salary / was[2] - 1)).toBeLessThan(0.001); }
+    expect(setYears(s, n.id, o.maxYears + 1).ok).toBe(false); expect(setYears(s, n.id, 0).ok).toBe(false); expect(JSON.stringify(p.contract)).toBe(con);
+    if (signDeal(s, n.id, p.teamId!).ok) { expect(p.contract!.endYear - p.contract!.startYear + 1).toBe(o.years); expect(p.contract!.salary).toBe(o.salary); }
+    p.agencyId = null as never;
+  }
+  expect(long / seen).toBeGreaterThan(0.6);
 });

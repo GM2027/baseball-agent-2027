@@ -22,7 +22,7 @@ import { actCase, caseActs, openCases, settleCase } from '../src/engine/cases';
 import { actPress, answer, openPress, pressActs, questions } from '../src/engine/press';
 import { arbBlock, arbOpen, fileArb } from '../src/engine/arb';
 import { askTime, leverage, leverBlock, seekBlock, seekOffers, tune } from '../src/engine/bids';
-import { openMarket } from '../src/engine/negotiation';
+import { openMarket, setYears } from '../src/engine/negotiation';
 import { earlyBlock, earlySeat, toggleEarly } from '../src/engine/draft';
 
 /** 업무도 하나씩 수락해 면담, 확인, 협의, 마무리까지 돌려 본다 */
@@ -56,7 +56,7 @@ export function negotiate(s: GameState) {
     if (typeof n === 'string') continue;
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0];
     if (!o) continue;
-    if (n.kind === '연봉') { while (!o.final && !n.talk?.hold) salaryTalk(s, n.id, 'mid'); }
+    if (n.kind === '연봉') { if (hash01(n.id + 'y') < 0.25) setYears(s, n.id, 1); while (!o.final && !n.talk?.hold) salaryTalk(s, n.id, 'mid'); }
     if (n.kind === '연봉') { if (!arbBlock(s, n) && hash01(n.id) < 0.5) fileArb(s, n.id, 'want'); if (arbOpen(n)) continue; }
     if (openMarket(n) && hash01(n.id + 'b') < 0.6) { if (!seekBlock(s, n)) seekOffers(s, n.id); for (const x of [...n.offers]) { if (!leverBlock(s, n, x)) leverage(s, n.id, x.teamId); tune(s, n.id, x.teamId, hash01(x.teamId + n.id) < 0.5 ? 'sure' : 'long'); askTime(s, n.id, x.teamId); } }
     if (!n.offers.includes(o)) continue;

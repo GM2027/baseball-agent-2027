@@ -173,9 +173,11 @@ export function retireAndRelease(s: GameState) {
     roster.forEach((p) => { cnt[p.pos] = (cnt[p.pos] ?? 0) + 1; });
     const keep = (p: Player) => { const a = ageOf(s, p); return p.ovr + Math.max(0, p.pot - p.ovr) * (a <= 23 ? 0.85 : a <= 26 ? 0.5 : 0.2) - Math.max(0, a - 30) * 0.6; };
     const cand = roster.filter((p) => p.contract && p.contract.startYear <= s.year && p.contract.endYear === s.year && !p.nextContract && p.contract.opt !== '선수' && p.contract.opt !== '연장').sort((a, b) => keep(a) - keep(b));
+    // 계약이 남은 선수가 많아 자리가 안 나면, 우리 소속이 아닌 최하위 선수는 계약 중에도 내보낸다
+    const extra = roster.filter((p) => p.agencyId !== 'me' && !p.nextContract && p.contract && p.contract.startYear <= s.year && p.contract.endYear > s.year && p.contract.type !== 'FA').sort((a, b) => keep(a) - keep(b)).slice(0, 12), late = new Set(extra);
     let size = roster.length;
-    for (const p of cand) {
-      if (size <= 50) break;
+    for (const p of [...cand, ...extra]) {
+      if (size <= (late.has(p) ? 52 : 50)) break;
       if (cnt[p.pos] <= MIN_POS[p.pos]) continue;
       cnt[p.pos]--; size--;
       storyRelease(s, p);
@@ -212,7 +214,7 @@ export function openFaMarket(s: GameState) {
     if (p.agencyId === 'me') {
       s.inbox.unshift({
         id: nextId(s, 'i'), type: 'faDeclare', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, FA 자격 취득`,
-        body: 'FA를 선언하면 모든 구단과 협상할 수 있습니다. 잔류하면 12월에 원소속구단과 1년 연봉 협상을 합니다.',
+        body: 'FA를 선언하면 모든 구단과 협상할 수 있습니다. 잔류하면 12월에 원소속구단과 연봉 협상을 합니다.',
         options: [{ id: 'declare', label: 'FA 선언', primary: true }, { id: 'stay', label: '잔류' }],
       });
     } else if (p.ovr >= 62 || chance(s, 0.35)) { if (p.ovr >= 68) names.push(p.name); declareFa(s, p); }
@@ -253,7 +255,7 @@ export function salaryDeadline(s: GameState, open: (pid: string) => unknown) {
     if (s.date.slice(5) !== '01-31') sweeten(s, n, o);
     s.inbox.unshift({
       id: nextId(s, 'i'), type: 'negDeadline', blocking: true, date: s.date, playerId: p.id, negId: n.id, title: `${p.name} 연봉 협상 마감`,
-      body: `${teamName(o.teamId)}의 현재 제안은 연봉 ${won(o.salary)}입니다. 미계약 상태로 두면 경기에 출전할 수 없고 연봉도 지급되지 않습니다.`,
+      body: `${teamName(o.teamId)}의 현재 제안은 ${o.years}년, 연봉 ${won(o.salary)}입니다. 미계약 상태로 두면 경기에 출전할 수 없고 연봉도 지급되지 않습니다.`,
       options: [{ id: 'accept', label: '현재 제안으로 계약', primary: true }, { id: 'hold', label: '미계약으로 계속 협상', hint: '신뢰도 -3' }],
     });
   }

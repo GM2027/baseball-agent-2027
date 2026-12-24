@@ -247,7 +247,7 @@ describe('구단 협상', () => {
       const ok = consent(s, n, o).ok;
       expect(signDeal(s, n.id, o.teamId).ok).toBe(ok);
       if (ok) {
-        expect(p.contract).toMatchObject({ salary: o.salary, startYear: 2027, endYear: 2027, teamId: p.teamId });
+        expect(p.contract).toMatchObject({ salary: o.salary, startYear: 2027, endYear: 2026 + o.years, teamId: p.teamId });
         expect(signDeal(s, n.id, o.teamId).ok).toBe(false);
         expect(availableKind(s, p)).toBeNull();
       }

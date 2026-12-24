@@ -156,7 +156,11 @@ describe('프로필 이미지', () => {
     const s = start(2);
     const own = Object.values(s.players).filter((p) => p.nationality === '대한민국');
     expect(own.every((p) => p.faceId && existsSync(`public/face/${p.faceId}.webp`))).toBe(true);
-    expect(Object.values(s.players).filter((p) => p.nationality !== '대한민국').every((p) => !p.faceId)).toBe(true);
+    expect(Object.values(s.players).filter((p) => p.nationality !== '대한민국' && p.nationality !== '일본').every((p) => !p.faceId)).toBe(true);
+    // 일본 선수는 일본 선수용 사진만 쓰고, 서로 겹치지 않는다
+    const jp = Object.values(s.players).filter((p) => p.nationality === '일본'); expect(jp.length).toBeGreaterThan(10); expect(jp.every((p) => p.faceId![0] === 'j') && own.every((p) => p.faceId![0] !== 'j')).toBe(true); expect(new Set(jp.map((p) => p.faceId)).size).toBe(jp.length);
+    // 사진이 없던 저장도 불러오면 배정하고, 이미 정해진 얼굴은 그대로 둔다
+    const old = structuredClone(s); for (const p of Object.values(old.players)) if (p.nationality === '일본') delete p.faceId; const up = upgrade(old); expect(Object.values(up.players).every((p) => (p.nationality === '일본' ? p.faceId?.[0] === 'j' : p.faceId === s.players[p.id].faceId))).toBe(true);
     for (const t of TEAMS) { const f = own.filter((p) => p.teamId === t.id).map((p) => p.faceId); expect(f.length - new Set(f).size).toBeLessThanOrEqual(3); }
     // 신인은 유망주·신인 사진을 쓴다
     expect(own.filter((p) => p.draft?.year === s.year - 1 && ageOf(s, p) <= 26).every((p) => p.faceId![0] === 'y')).toBe(true);
@@ -183,7 +187,7 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v - REMOVED_FACES.size + 1);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j - REMOVED_FACES.size + 1);
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();

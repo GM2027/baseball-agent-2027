@@ -9,6 +9,7 @@ import { foreignName } from './data/names';
 import { teamName } from './data/teams';
 import { addDays, addNews, ageOf, chance, clamp, gauss, hash01, int, isPitcher, pick, range, tidy } from './util';
 import { makePlayer } from './playerGen';
+import { assignFaces } from './faces';
 import { japaneseName } from './world';
 import { emptyBat, emptyPit } from './stats';
 import { quickBat, quickPit } from './sim';
@@ -57,7 +58,7 @@ export function fillNatives(s: GameState) {
 export function dropClosed(s: GameState) {
   for (const p of Object.values(s.players)) if (isNative(p) && p.status === '해외' && p.agencyId !== 'me' && !isMajor(leagueOf(p.overseas)?.id) && !s.negotiations.some((n) => n.playerId === p.id && n.status === '진행')) delete s.players[p.id];
 }
-export const ensureNatives = (s: GameState) => { if (!Object.values(s.players).some(isNative)) fillNatives(s); };
+export const ensureNatives = (s: GameState) => { if (!Object.values(s.players).some(isNative)) fillNatives(s); assignFaces(s); };
 
 /** 현지 선수 영입의 어려움. 해외에 선수를 보내 본 경험과 인맥이 쌓이면 줄어든다 */
 export const nativeBarrier = (s: GameState, p: Player) => (isNative(p) ? Math.min(0, -15 - (isMajor(leagueOf(p.overseas)?.id) ? 4 : 0) + s.legacy.ids.abroad.length * 2.5 + (power(s) - 20) * 0.12) : 0);

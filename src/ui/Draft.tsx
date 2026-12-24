@@ -6,7 +6,7 @@ import { ageOf, fmtShort } from '../engine/util';
 import { stageText } from '../engine/gems';
 import { board, clubPlans, DRAFT_DAY, DRAFT_ROUNDS, draftScore, expectAt, expectText } from '../engine/draft';
 import { CUPS, ROUND } from '../engine/cups';
-import { Empty, Logo, Modal, Panel, PLink, Team } from './parts';
+import { Indie, Empty, Logo, Modal, Panel, PLink, Team } from './parts';
 import { Portrait } from './Portrait';
 import { RecoButton } from './Reco';
 import { play } from './sound';
@@ -39,7 +39,7 @@ function Before() {
         : <Empty>올해 드래프트에 나가는 소속 선수가 없습니다. 고교 3학년과 대학 4학년 선수를 영입하거나, 대학 2학년 선수의 얼리 드래프트를 신청하면 이곳에 나옵니다.</Empty>}</Panel>
     <div className="two">
       <Panel title={club ? `${teamName(club)}의 관심 선수` : `드래프트 참가 명단 ${list.length}명`} extra={<select aria-label="구단별 관심 선수" style={{ width: 'auto' }} value={club} onChange={(e) => setClub(e.target.value)}><option value="">전체 명단</option>{plans.map((x) => <option key={x.id} value={x.id}>{teamName(x.id)}</option>)}</select>} flush>
-        <table className="dr-list"><tbody>{shown.map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td className="r">{list.indexOf(p) + 1}</td><td><PLink p={p} /> <span className="sub small">{p.pos}, {ageOf(g, p)}세</span><div className="sub small">{p.school?.name ?? p.indie}{p.early === g.year && ', 얼리 드래프트'}{stageText(p) && `, ${stageText(p)}`}</div></td><td className="r b">{p.ovr}</td><td className="r small">{expectText(expectAt(list.indexOf(p)))}</td></tr>)}</tbody></table>
+        <table className="dr-list"><tbody>{shown.map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td className="r">{list.indexOf(p) + 1}</td><td><PLink p={p} /> <span className="sub small">{p.pos}, {ageOf(g, p)}세</span><div className="sub small">{p.school?.name ?? (p.indie && <Indie name={p.indie} />)}{p.early === g.year && ', 얼리 드래프트'}{stageText(p) && `, ${stageText(p)}`}</div></td><td className="r b">{p.ovr}</td><td className="r small">{expectText(expectAt(list.indexOf(p)))}</td></tr>)}</tbody></table>
         {!club && list.length > n && <div className="body"><button className="btn sm" onClick={() => setN(n + 30)}>더 보기</button></div>}</Panel>
       <Panel title="구단별 포지션 수요" extra={<span className="sub small">현재 지명 순서</span>} flush><table><tbody>{plans.map((x, i) => <tr key={x.id}><td className="r sub">{i + 1}</td><td><Team id={x.id} /></td><td>{x.needs.map((k, j) => <span key={k} className={`tag ${j ? '' : 'gold'}`} style={{ marginRight: 4 }}>{k}</span>)}</td></tr>)}</tbody></table>
         <p className="body sub small">예상 라운드는 OVR, 올해 성적, 학교를 보고 매깁니다. 구단의 내부 평가는 알 수 없어 실제 지명과 다를 수 있습니다.</p></Panel>

@@ -5,7 +5,9 @@
  * 하나라도 잘못된 항목이 있으면 아무것도 바꾸지 않는다.
  */
 import type { GameState, Position, Ratings } from './types';
-import { clubBase, TEAM, TEAMS, type ClubNames } from './data/teams';
+import { clubBase, LEAGUE_NAMES, TEAM, TEAMS, type ClubNames } from './data/teams';
+import { ABROAD_BASE, OVERSEAS_CLUBS } from './data/overseas';
+import { INDIE_BASE, INDIE_IDS } from './data/indie';
 import { MIN_SALARY } from './data/config';
 import { contract, makePlayer } from './playerGen';
 import { calcOvr, ratingKeys } from './value';
@@ -20,41 +22,97 @@ export interface PatchPlayer {
   ratings?: Record<string, number>; pot?: number; salary?: number; endYear?: number; fame?: number; service?: number; photo?: string;
 }
 /** 이름과 로고는 따로 바꿀 수 있다. logo를 빈 문자열로 적으면 원래 로고로 돌아간다 */
-export interface PatchTeam { id: string; name?: string; short?: string; logo?: string }
-export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; teams?: PatchTeam[]; players: PatchPlayer[] }
+export interface PatchTeam { id: string; name?: string; short?: string; logo?: string; /** 국내 구단만 */ stadium?: string; /** 해외 구단만. 로고가 없을 때 쓰는 색 */ color?: string }
+export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; leagues?: { id: string; name: string }[]; teams?: PatchTeam[]; overseas?: PatchTeam[]; indie?: PatchTeam[]; players: PatchPlayer[] }
+export interface ClubCounts { clubs: number; logos: number; parks: number; leagues: number }
 
-/** 구단 이름과 로고를 확인해 저장할 형태로 바꾼다. 짧은 이름을 비우면 이름의 마지막 낱말을 쓴다 */
-function patchClubs(state: GameState, teams: PatchTeam[]): { names: ClubNames; n: number; logos: Record<string, string>; ln: number } {
-  const now: ClubNames = Object.fromEntries(TEAMS.map((t) => [t.id, state.clubNames?.[t.id] ?? clubBase(t.id)]));
-  const logos = { ...state.clubLogos };
-  let n = 0, ln = 0;
-  teams.forEach((x, i) => {
-    const at = `${i + 1}번째 구단`;
-    if (!x || !TEAM[x.id]) throw new Error(`${at}: 알 수 없는 구단 코드 ${x?.id ?? ''}`);
-    if (x.logo !== undefined) {
-      if (typeof x.logo !== 'string' || (x.logo && !/^data:image\/(png|jpeg|webp);base64,/.test(x.logo))) throw new Error(`${at}(${x.id}): 로고는 ZIP의 logos 폴더에 넣은 png, jpg, webp 이미지여야 합니다.`);
-      if ((logos[x.id] ?? '') !== x.logo) ln++;
-      if (x.logo) logos[x.id] = x.logo; else delete logos[x.id];
-    }
-    if (x.name === undefined && x.short === undefined && x.logo !== undefined) return;
-    const name = x.name === undefined && x.short !== undefined ? now[x.id].name : typeof x.name === 'string' ? x.name.trim().replace(/\s+/g, ' ') : '', short = x.short === undefined ? name.split(' ').at(-1)! : typeof x.short === 'string' ? x.short.trim() : '';
-    if (!name || name.length > 20) throw new Error(`${at}(${x.id}): 이름은 1~20자여야 합니다.`);
-    if (!short || short.length > 10) throw new Error(`${at}(${x.id}): 짧은 이름(short)은 1~10자여야 합니다.`);
-    if (now[x.id].name !== name || now[x.id].short !== short) n++;
-    now[x.id] = { name, short };
+const abroadOf = (s: GameState) => Object.fromEntries(OVERSEAS_CLUBS.map((c, i) => [c.id, s.labels?.abroad?.[c.id] ?? { ...ABROAD_BASE[i] }]));
+const indieOf = (s: GameState) => Object.fromEntries(INDIE_IDS.map((id, i) => [id, s.labels?.indie?.[id] ?? INDIE_BASE[i]]));
+const leaguesOf = (s: GameState) => ({ ...LEAGUE_NAMES, ...s.labels?.leagues });
+
+/** 구단, 구장, 리그의 이름과 로고를 확인해 저장한다. 적지 않은 항목은 그대로 두고, 짧은 이름을 비우면 새 이름의 마지막 낱말을 쓴다 */
+function patchClubs(s: GameState, patch: RosterPatch): ClubCounts {
+  const n: ClubCounts = { clubs: 0, logos: 0, parks: 0, leagues: 0 }, logos = { ...s.clubLogos };
+  const text = (v: unknown, max: number, at: string, label: string) => {
+    const t = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
+    if (!t || t.length > max) throw new Error(`${at}: ${label} 1~${max}자여야 합니다.`);
+    return t;
+  };
+  const logo = (x: PatchTeam, at: string) => {
+    if (x.logo === undefined) return;
+    if (typeof x.logo !== 'string' || (x.logo && !/^data:image\/(png|jpeg|webp);base64,/.test(x.logo))) throw new Error(`${at}: 로고는 ZIP의 logos 폴더에 넣은 png, jpg, webp 이미지여야 합니다.`);
+    if ((logos[x.id] ?? '') !== x.logo) n.logos++;
+    if (x.logo) logos[x.id] = x.logo; else delete logos[x.id];
+  };
+  const names = (x: PatchTeam, old: { name: string; short: string }, at: string) => {
+    const name = x.name === undefined ? old.name : text(x.name, 20, at, '이름은');
+    return { name, short: x.short !== undefined ? text(x.short, 10, at, '짧은 이름(short)은') : name === old.name ? old.short : text(name.split(' ').at(-1), 10, at, '짧은 이름(short)은') };
+  };
+  const once = (list: string[], what: string) => { if (new Set(list).size !== list.length) throw new Error(`같은 이름을 쓰는 ${what}이 있습니다. 서로 다르게 적어 주세요.`); };
+  /** 항목마다 코드를 확인하고 처리한다 */
+  const each = <T extends { id: string }>(list: T[] | undefined, known: object, label: string, fn: (x: T, at: string) => void) => (list ?? []).forEach((x, i) => {
+    if (!x || typeof x.id !== 'string' || !Object.hasOwn(known, x.id)) throw new Error(`${i + 1}번째 ${label}: 알 수 없는 코드 ${x?.id ?? ''}`);
+    fn(x, `${i + 1}번째 ${label}(${x.id})`);
   });
-  for (const k of ['name', 'short'] as const) if (new Set(Object.values(now).map((t) => t[k])).size !== TEAMS.length) throw new Error('같은 이름을 쓰는 구단이 있습니다. 구단마다 name과 short를 다르게 적어 주세요.');
-  return { names: now, n, logos, ln };
+
+  const home: ClubNames = Object.fromEntries(TEAMS.map((t) => [t.id, { ...clubBase(t.id), ...s.clubNames?.[t.id] }]));
+  each(patch.teams, home, '구단', (x, at) => {
+    logo(x, at);
+    const old = home[x.id], now = { ...names(x, old, at), stadium: x.stadium === undefined ? old.stadium! : text(x.stadium, 20, at, '구장 이름(stadium)은') };
+    if (now.name !== old.name || now.short !== old.short) n.clubs++;
+    if (now.stadium !== old.stadium) n.parks++;
+    home[x.id] = now;
+  });
+  if (n.clubs || n.parks) s.clubNames = Object.fromEntries(Object.entries(home).map(([id, { stadium, ...x }]) => [id, stadium === clubBase(id).stadium ? x : { ...x, stadium }]));
+  once(Object.values(home).map((t) => t.name), '구단'); once(Object.values(home).map((t) => t.short), '구단');
+
+  const abroad = abroadOf(s), was = n.clubs;
+  each(patch.overseas, abroad, '해외 구단', (x, at) => {
+    logo(x, at);
+    const old = abroad[x.id], now = { ...names(x, old, at), color: x.color ?? old.color };
+    if (!/^#[0-9a-f]{6}$/i.test(now.color)) throw new Error(`${at}: 색(color)은 #4f8fd9 형식이어야 합니다.`);
+    if (now.name !== old.name || now.short !== old.short || now.color !== old.color) n.clubs++;
+    abroad[x.id] = now;
+  });
+  once(Object.values(abroad).map((t) => t.name), '해외 구단');
+  if (n.clubs > was) s.labels = { ...s.labels, abroad };
+
+  const indie = indieOf(s), renamed = new Map<string, string>();
+  each(patch.indie, indie, '독립리그 구단', (x, at) => {
+    logo(x, at);
+    const name = x.name === undefined ? indie[x.id] : text(x.name, 20, at, '이름은');
+    if (name === indie[x.id]) return;
+    renamed.set(indie[x.id], name); indie[x.id] = name; n.clubs++;
+  });
+  once(Object.values(indie), '독립리그 구단');
+  if (renamed.size) {
+    s.labels = { ...s.labels, indie };
+    for (const p of Object.values(s.players)) {
+      if (p.indie) p.indie = renamed.get(p.indie) ?? p.indie;
+      for (const x of p.past ?? []) if (!x.id && x.name) x.name = renamed.get(x.name) ?? x.name;
+      for (const x of p.youth ?? []) x.at = renamed.get(x.at) ?? x.at;
+    }
+  }
+
+  const leagues = leaguesOf(s);
+  each(patch.leagues, leagues, '리그', (x, at) => { const name = text(x.name, 20, at, '이름은'); if (name !== leagues[x.id]) { leagues[x.id] = name; n.leagues++; } });
+  once(Object.values(leagues), '리그');
+  if (n.leagues) s.labels = { ...s.labels, leagues };
+
+  if (n.logos) { if (Object.keys(logos).length) s.clubLogos = logos; else delete s.clubLogos; }
+  return n;
 }
 
+/** 패치 파일에 적을 수 있는 목록 */
+export const KINDS = ['players', 'teams', 'overseas', 'indie', 'leagues'] as const;
 const POS = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 
-export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number; clubs: number; logos: number } {
+export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number } & ClubCounts {
   const patch = raw as RosterPatch;
-  if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players ?? []) || !Array.isArray(patch.teams ?? []) || !(patch.players || patch.teams)) throw new Error('로스터 패치 파일이 아닙니다.');
+  if (patch?.type !== 'baseball-agent-roster' || KINDS.some((k) => !Array.isArray(patch[k] ?? [])) || KINDS.every((k) => !patch[k])) throw new Error('로스터 패치 파일이 아닙니다.');
   const s = structuredClone(state);
-  let updated = 0, added = 0, clubs = 0, logos = 0;
-  if (patch.teams?.length) { const r = patchClubs(s, patch.teams); clubs = r.n; logos = r.ln; if (r.n) s.clubNames = r.names; if (r.ln) { if (Object.keys(r.logos).length) s.clubLogos = r.logos; else delete s.clubLogos; } }
+  let updated = 0, added = 0;
+  const counts = patchClubs(s, patch);
   (patch.players ?? []).forEach((x, i) => {
     const at = `${i + 1}번째 선수${x?.name ? `(${x.name})` : ''}`;
     const num = (v: unknown, lo: number, hi: number, label: string) => {
@@ -122,10 +180,12 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
     refreshValue(s, p);
   });
   assignFaces(s);
-  return { state: s, updated, added, clubs, logos };
+  return { state: s, updated, added, ...counts };
 }
 /** 적용 결과에서 구단 부분을 알리는 말 */
-export const clubText = (r: { clubs: number; logos: number }) => [r.clubs && `구단 이름 ${r.clubs}곳`, r.logos && `구단 로고 ${r.logos}곳`].filter(Boolean).join(', ');
+export const clubText = (r: ClubCounts) => [r.leagues && `리그 명칭 ${r.leagues}개`, r.clubs && `구단 정보 ${r.clubs}곳`, r.parks && `구장 이름 ${r.parks}곳`, r.logos && `구단 로고 ${r.logos}곳`].filter(Boolean).join(', ');
+/** 파일에 무엇이 들었는지 알리는 말 */
+export const patchText = (x: RosterPatch) => { const c = (x.teams?.length ?? 0) + (x.overseas?.length ?? 0) + (x.indie?.length ?? 0); return [x.leagues?.length && `리그 ${x.leagues.length}개`, c && `구단 ${c}곳`, `선수 ${x.players.length}명`].filter(Boolean).join(', '); };
 
 /** 비공개 값을 뺀 패치. 편집 모드가 꺼져 있을 때 쓴다. hid는 뺀 값이 있었는지 */
 export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boolean } {
@@ -136,7 +196,10 @@ export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boole
 export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
-    teams: TEAMS.map((t) => ({ id: t.id, ...(s.clubNames?.[t.id] ?? clubBase(t.id)) })),
+    leagues: Object.entries(leaguesOf(s)).map(([id, name]) => ({ id, name })),
+    teams: TEAMS.map((t) => ({ id: t.id, ...clubBase(t.id), ...s.clubNames?.[t.id] })),
+    overseas: Object.entries(abroadOf(s)).map(([id, x]) => ({ id, ...x })),
+    indie: Object.entries(indieOf(s)).map(([id, name]) => ({ id, name })),
     players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({
       id: p.id, name: p.name, age: s.year - p.birthYear, nationality: p.nationality, pos: p.pos, teamId: p.teamId!, hand: p.hand,
       ratings: Object.fromEntries(Object.entries(p.ratings).map(([k, v]) => [k, Math.round(v as number)])), ...(hidden ? { pot: p.pot } : {}), fame: p.fame, service: p.service,

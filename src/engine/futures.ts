@@ -3,7 +3,7 @@
  * 결과는 그날 2군에서 뛸 수 있는 선수들의 공개 능력치와 컨디션으로 정한다. 선수 개인 성적과 1군 경기, 난수 상태는 바꾸지 않는다.
  */
 import type { FutName, FutRecord, FutYear, GameState, Player } from './types';
-import { TEAM, TEAMS, teamShort } from './data/teams';
+import { HOME, TEAM, TEAMS, teamShort } from './data/teams';
 import { canPlay } from './sim';
 import { avg, era, rate3 } from './stats';
 import { addNews, clamp, diffDays, hash01, isPitcher, weekday } from './util';
@@ -69,8 +69,8 @@ export function endFutures(s: GameState) {
   const text = (t: typeof n) => `${futName(t.id)} ${t.w}승 ${t.l}패 ${t.t}무`;
   const y = yearLog(s);
   y.win = [n, m].map(({ id, w, l, t }) => ({ id, w, l, t })); y.best = titles(s);
-  for (const b of y.best) if (s.players[b.pid]?.agencyId === 'me') addNews(s, '선수', `${b.name}, 퓨처스리그 ${b.k}`, `${futName(b.team)} 2군에서 ${b.t}.`, { playerId: b.pid, mine: true });
-  addNews(s, '리그', `퓨처스리그 ${futName(n.id)}, ${futName(m.id)} 우승`, `북부리그 ${text(n)}, 남부리그 ${text(m)}로 정상에 올랐다.`);
+  for (const b of y.best) if (s.players[b.pid]?.agencyId === 'me') addNews(s, '선수', `${b.name}, ${HOME.FUT} ${b.k}`, `${futName(b.team)} 2군에서 ${b.t}.`, { playerId: b.pid, mine: true });
+  addNews(s, '리그', `${HOME.FUT} ${futName(n.id)}, ${futName(m.id)} 우승`, `북부리그 ${text(n)}, 남부리그 ${text(m)}로 정상에 올랐다.`);
 }
 
 /* ---------- 역대 기록과 개인 타이틀 ---------- */

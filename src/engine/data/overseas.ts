@@ -45,6 +45,9 @@ export const OVERSEAS_CLUBS: OverseasClub[] = [
   ...['SY:시드니 서퍼스', 'ME:멜버른 트램스', 'BR:브리즈번 리프스', 'PE:퍼스 듄스'].map(club('AUL', '#d9a441')),
   ...['MX:멕시코시티 아길라스', 'MO:몬테레이 푸마스', 'TJ:티후아나 솔레스', 'GD:과달라하라 토레스'].map(club('MXL', '#b9774f')),
 ];
+/** 게임의 원래 해외 구단 정보. 순서는 OVERSEAS_CLUBS와 같다 */
+export const ABROAD_BASE = OVERSEAS_CLUBS.map(({ name, short, color }) => ({ name, short, color }));
+export const LEAGUE_BASE = Object.fromEntries(Object.values(LEAGUES).map((L) => [L.id, L.name])) as Record<LeagueId, string>;
 export const OVERSEAS: Record<string, OverseasClub> = Object.fromEntries(OVERSEAS_CLUBS.map((c) => [c.id, c]));
 export const leagueOf = (clubId: string | null | undefined) => (clubId && OVERSEAS[clubId] ? LEAGUES[OVERSEAS[clubId].league] : null);
 /** 원화(만원)를 계약 통화로 바꿔 적는다. 환율은 게임 안에서 고정이다 */

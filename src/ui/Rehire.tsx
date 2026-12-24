@@ -11,7 +11,7 @@ import { activeNeg } from '../engine/negotiation';
 import { needsOf } from '../engine/needs';
 import { abroadBlock, CAREERS, clubJobs, endBlock, endCareer, indieBlock, leaguesFor, pitchAbroad, pitchClub, playIndie, requestTest, type CareerWay } from '../engine/rehire';
 import { NeedList } from './Needs';
-import { Team, type Ask } from './parts';
+import { Indie, Team, type Ask } from './parts';
 import { act, closePlayer, go, useGame } from './store';
 
 export function Rehire({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
@@ -19,7 +19,7 @@ export function Rehire({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   return (
     <section className="stack rehire"><h3>재취업 계획</h3>
       <dl className="kv" style={{ maxWidth: 480 }}>
-        <dt>계약 상태</dt><dd>{p.faMarket ? 'FA, 소속팀 없음' : p.indie ? `독립리그 ${p.indie}, 프로 계약 없음` : '소속팀 없음'}</dd>
+        <dt>계약 상태</dt><dd>{p.faMarket ? 'FA, 소속팀 없음' : p.indie ? <>독립리그 <Indie name={p.indie} />, 프로 계약 없음</> : '소속팀 없음'}</dd>
         <dt>최근 성적</dt><dd>{stageText(p) || lineText(l.bat, l.pit)}</dd>
         <dt>건강</dt><dd>{p.injury ? <span className="bad">{p.injury.name}, {fmtShort(p.injury.until)} 복귀 예정</span> : '이상 없음'}</dd>
         <dt>희망 연봉</dt><dd className="num">{won(n?.want ?? Math.max(3000, Math.round(marketSalary(g, p) * 0.55 / 100) * 100))} 안팎</dd>

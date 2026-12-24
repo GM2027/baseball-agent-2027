@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import { newGame } from '../engine/newGame';
-import { applyRosterPatch, clubText, dropHidden, type RosterPatch } from '../engine/rosterPatch';
+import { applyRosterPatch, clubText, dropHidden, patchText, type RosterPatch } from '../engine/rosterPatch';
 import { fmtDate } from '../engine/util';
 import * as db from '../save/db';
 import { makeRosterZip, readRosterZip } from '../save/rosterZip';
@@ -39,9 +39,9 @@ export function TitleRoster({ saves, onNew }: { saves: db.SaveMeta[]; onNew: (r:
     } catch (e) { toast(msg(e), 'bad'); }
   };
   return <div className="stack" style={{ gap: 8 }}>
-    <p className="sub small">ZIP 파일로 구단 이름과 로고, 선수 이름, 소속, 능력치, 연봉, 사진을 바꿉니다.</p>
+    <p className="sub small">ZIP 파일로 리그 명칭, 국내·해외·독립리그 구단의 이름과 로고, 구장, 선수 이름, 소속, 능력치, 연봉, 사진을 바꿉니다.</p>
     <div className="row"><FileButton pri label={got ? '다른 ZIP 고르기' : '패치 ZIP 넣기'} accept=".zip,application/zip" onFile={(f) => void pick(f)} /><button className="btn" onClick={() => saveForm()}>양식 ZIP 내려받기</button></div>
-    {got && <><p><b>{got.file}</b>, {got.patch.teams?.length ? `구단 ${got.patch.teams.length}곳, ` : ''}선수 {got.patch.players.length}명. 어디에 적용할까요?</p>
+    {got && <><p><b>{got.file}</b>, {patchText(got.patch)}. 어디에 적용할까요?</p>
       <ul className="items"><li className="row"><span className="grow">새 게임</span><button className="btn sm pri" onClick={toNew}>새 게임 만들기</button></li>
         {saves.map((m) => <li key={m.key} className="row"><div className="grow">{m.agency}<div className="sub small">슬롯 {m.slot} {m.kind === 'manual' ? '수동' : '자동'} 저장, {fmtDate(m.date)}</div></div><button className="btn sm" onClick={() => void toSave(m)}>적용</button></li>)}</ul></>}
     <Confirm ask={ask} onClose={() => setAsk(null)} />

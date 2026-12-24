@@ -542,7 +542,9 @@ export interface GameState {
   players: Record<string, Player>;
   teams: Record<string, TeamState>;
   /** 로스터 패치로 바꾼 구단 이름 */
-  clubNames?: Record<string, { name: string; short: string }>;
+  clubNames?: Record<string, { name: string; short: string; stadium?: string }>;
+  /** 로스터 패치로 바꾼 리그, 해외 구단, 독립리그 구단. 바꾸지 않은 것은 없다 */
+  labels?: { leagues?: Record<string, string>; abroad?: Record<string, { name: string; short: string; color: string }>; indie?: Record<string, string> };
   /** 로스터 패치로 바꾼 구단 로고. 이미지 데이터이며 바꾸지 않은 구단은 없다 */
   clubLogos?: Record<string, string>;
   /** 퓨처스리그 순위. 상무(SM)와 울산(UL)을 더한 12팀 */

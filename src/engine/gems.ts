@@ -3,6 +3,7 @@
  * 후보는 실제 성적과 능력치에서 고르며, 발굴했다고 능력치나 성장 데이터를 바꾸지 않는다.
  * 보고서 문구는 화면에서 확인할 수 있는 사실만 쓴다.
  */
+import { INDIE } from './data/indie';
 import { power } from './founding';
 import type { BatLine, BatRatings, Find, FindKind, GameState, PitLine, PitRatings, Player, RivalAgency } from './types';
 import { DIFF } from './data/config';
@@ -14,7 +15,7 @@ import { recruitBlock, rivalSign } from './recruiting';
 import { fits } from './rivals';
 
 const local = (p: Player) => p.nationality === '대한민국';
-export const INDIE = ['파주 호크스', '연천 피닉스', '가평 블루웨이브', '성남 팔콘스'];
+export { INDIE };
 
 /* ---------- 고교·대학·독립리그 경기 ---------- */
 /** 지금 뛰는 아마추어·독립리그 무대. 프로 선수는 null */

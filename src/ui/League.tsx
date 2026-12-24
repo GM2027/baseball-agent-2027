@@ -1,7 +1,7 @@
 /** 야구 뉴스 안의 리그 기록 탭 */
 import { useMemo, useState } from 'react';
 import type { FutName, Player } from '../engine/types';
-import { TEAMS, teamName, teamShort } from '../engine/data/teams';
+import { HOME, TEAM, TEAMS, teamName, teamShort } from '../engine/data/teams';
 import { fmtDate, fmtShort, WEEK, weekday } from '../engine/util';
 import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
 import { phase } from '../engine/advance';
@@ -13,13 +13,13 @@ import { useGame } from './store';
 
 export function Standings() {
   const g = useGame();
-  return <Panel title={`${g.year} 정규시즌 순위`} extra={<span className="sub small">{phase(g)}</span>} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
+  return <Panel title={`${g.year} ${HOME.KPB} 순위`} extra={<span className="sub small">{phase(g)}</span>} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>구단</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
         <tbody>{standings(g).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><Team id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>;
 }
 /** 퓨처스리그 북부와 남부 순위 */
 export function Futures() {
   const g = useGame();
-  return <><div className="futs">{(Object.keys(DIVISIONS) as Side[]).map((side) => <Panel key={side} title={`${g.year} 퓨처스 ${side}리그`} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>팀</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
+  return <><div className="futs">{(Object.keys(DIVISIONS) as Side[]).map((side) => <Panel key={side} title={`${g.year} ${HOME.FUT} ${side}`} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>팀</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
     <tbody>{futStandings(g, side).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><FutTeam id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>)}</div>
     <p className="sub small">각 구단 2군과 퓨처스 전용 팀인 상무, 울산이 화요일부터 토요일까지 경기합니다. 2군 선수들의 능력치와 컨디션이 결과를 정합니다.</p><FutPast /></>;
 }
@@ -27,7 +27,7 @@ const FutTeam = ({ id }: { id: string }) => (TEAMS.some((x) => x.id === id) ? <T
 const Who = ({ x }: { x: FutName }) => { const p = useGame().players[x.pid]; return p ? <PLink p={p} /> : <span>{x.name}</span>; };
 function FutPast() {
   const g = useGame(), list = (g.futLog ?? []).filter((x) => x.win);
-  return <Panel title="퓨처스리그 역대 기록">{list.length ? <ul className="items">{list.map((x) => <li key={x.y} className="fyr"><b className="num">{x.y}</b><div className="grow"><div className="fwin">{x.win!.map((w, i) => <span key={w.id}><span className="sub small">{i ? '남부' : '북부'} 우승</span> <FutTeam id={w.id} /> <span className="sub small num">{w.w}승 {w.l}패 {w.t}무</span></span>)}</div>
+  return <Panel title={`${HOME.FUT} 역대 기록`}>{list.length ? <ul className="items">{list.map((x) => <li key={x.y} className="fyr"><b className="num">{x.y}</b><div className="grow"><div className="fwin">{x.win!.map((w, i) => <span key={w.id}><span className="sub small">{i ? '남부' : '북부'} 우승</span> <FutTeam id={w.id} /> <span className="sub small num">{w.w}승 {w.l}패 {w.t}무</span></span>)}</div>
     <div className="ftit">{x.best?.map((b) => <span key={b.k}><span className="sub small">{b.k}</span> <Who x={b} /> <span className="sub small num">{b.t}</span></span>)}</div></div></li>)}</ul> : <p className="sub">정규시즌이 끝나면 북부와 남부 우승 팀, 타격·홈런·평균자책점·탈삼진 1위가 기록됩니다.</p>}</Panel>;
 }
 export function Past() {
@@ -65,6 +65,8 @@ export function Leaders() {
   );
 }
 
+/** 홈 팀의 구장 */
+const Park = ({ id }: { id: string }) => <div className="sub small park">{TEAM[id].stadium}</div>;
 export function Games() {
   const g = useGame();
   const days = useMemo(() => [...new Set(g.schedule.map((x) => x.d))], [g.schedule]);
@@ -73,13 +75,13 @@ export function Games() {
   const at = Math.min(days.length - 1, Math.max(0, near + off)), d = days[at];
   return (
     <Panel title={`${fmtDate(d)} (${WEEK[weekday(d)]})`} extra={<div className="row"><button className="btn sm" disabled={!at} onClick={() => setOff(at - near - 1)}>이전 경기일</button><button className="btn sm" disabled={at >= days.length - 1} onClick={() => setOff(at - near + 1)}>다음 경기일</button></div>} flush>
-      <table><thead><tr><th>원정</th><th className="r">점수</th><th>홈</th></tr></thead><tbody>{g.schedule.filter((x) => x.d === d).map((x) => <tr key={x.h}><td className={x.as > x.hs ? 'b' : ''}><Team id={x.a} /></td><td className="r">{x.done ? `${x.as} : ${x.hs}` : '예정'}</td><td className={x.hs > x.as ? 'b' : ''}><Team id={x.h} /></td></tr>)}</tbody></table>
+      <table><thead><tr><th>원정</th><th className="r">점수</th><th>홈</th></tr></thead><tbody>{g.schedule.filter((x) => x.d === d).map((x) => <tr key={x.h}><td className={x.as > x.hs ? 'b' : ''}><Team id={x.a} /></td><td className="r">{x.done ? `${x.as} : ${x.hs}` : '예정'}</td><td className={x.hs > x.as ? 'b' : ''}><Team id={x.h} /><Park id={x.h} /></td></tr>)}</tbody></table>
     </Panel>
   );
 }
 export function Post() {
   const g = useGame();
   if (!g.post) return <Panel title="포스트시즌"><p className="sub">정규시즌이 끝나면 상위 5개 팀이 우승을 다툽니다. 4위와 5위는 와일드카드 결정전부터 시작하고, 1위는 챔피언십 시리즈에 직행합니다.</p></Panel>;
-  return <div className="stack">{g.post.champion && <p className="warn b">{g.year}시즌 우승: {teamName(g.post.champion)}</p>}{[...g.post.series].reverse().map((s) => <Panel key={s.round} title={s.name} extra={<b className="num">{teamShort(s.hi)} {s.hiW} : {s.loW} {teamShort(s.lo)}</b>} flush>{s.games.length ? <table><tbody>{s.games.map((x, i) => <tr key={i}><td className="sub nw">{i + 1}차전 {fmtShort(x.d)}</td><td><Team id={x.a} /></td><td className="r b">{x.as} : {x.hs}</td><td><Team id={x.h} /></td></tr>)}</tbody></table> : <Empty>{fmtShort(g.post!.next)} 1차전 예정</Empty>}</Panel>)}</div>;
+  return <div className="stack">{g.post.champion && <p className="warn b">{g.year}시즌 우승: {teamName(g.post.champion)}</p>}{[...g.post.series].reverse().map((s) => <Panel key={s.round} title={s.name} extra={<b className="num">{teamShort(s.hi)} {s.hiW} : {s.loW} {teamShort(s.lo)}</b>} flush>{s.games.length ? <table><tbody>{s.games.map((x, i) => <tr key={i}><td className="sub nw">{i + 1}차전 {fmtShort(x.d)}</td><td><Team id={x.a} /></td><td className="r b">{x.as} : {x.hs}</td><td><Team id={x.h} /><Park id={x.h} /></td></tr>)}</tbody></table> : <Empty>{fmtShort(g.post!.next)} 1차전 예정</Empty>}</Panel>)}</div>;
 }
 

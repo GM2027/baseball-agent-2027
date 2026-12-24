@@ -1,7 +1,7 @@
 /** 성장 단계 엠블럼, 업적 아이콘, 뉴스 썸네일, 시상식 트로피. 화면에 보일 때만 불러오고, 파일을 못 읽으면 대신할 그림을 쓴다 */
 import { useState, type ReactNode } from 'react';
 import type { NewsItem } from '../engine/types';
-import { OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { ABROAD_BASE, OVERSEAS_CLUBS } from '../engine/data/overseas';
 
 function Art({ src, w, h, cls, at, alt = '', instead = null, now }: { src: string; w: number; h: number; cls?: string; at?: string; alt?: string; instead?: ReactNode; now?: boolean }) {
   const [broken, setBroken] = useState('');
@@ -18,7 +18,9 @@ export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; 
 
 export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall'] as const;
 type ArtName = (typeof NEWS_ART)[number];
-const CLUBS = new RegExp(OVERSEAS_CLUBS.map((c) => c.name).join('|')), ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
+/** 제목에 해외 구단이 있는지. 패치로 이름을 바꾸기 전의 소식도 찾는다 */
+const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.name) || t.includes(ABROAD_BASE[i].name));
+const ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
 const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   [/시상식|올해의 에이전트| 수상$/, 'gala'],
@@ -55,7 +57,7 @@ export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
   if (x.category === '드래프트') return /결렬$/.test(x.title) ? 'stall' : / 지명$/.test(x.title) ? 'rookie' : 'draft';
   if (/해외 진출 무산$|포스팅 불허$/.test(x.title)) return 'stall';
   if (/포스팅 공시$/.test(x.title)) return 'depart';
-  const club = CLUBS.test(x.title);
+  const club = abroadClub(x.title);
   if (!/ 수상$/.test(x.title) && (club || ABROAD.test(x.title))) {
     // 해외 구단과 계약을 마치면 입단식, 떠나거나 오가는 소식이면 공항
     if (club && x.category === '계약') return /(계약|행)$/.test(x.title) ? 'major' : /제안$/.test(x.title) ? 'talk' : 'airport';

@@ -156,6 +156,8 @@ npm run build    # 타입 검사 후 dist/ 생성
 
 구단 로고(v1.19)는 ZIP 안 `logos/` 폴더에 구단 코드를 이름으로 한 이미지(`logos/SD.png`)를 넣으면 바뀐다. `roster.json` 없이 로고만 넣어도 되고, `teams`에 `"logo": ""`를 적으면 원래 로고로 돌아간다. 208×208로 줄여 `GameState.clubLogos`에 저장하므로 그 게임에만 적용된다. 유니폼 원단에는 로고가 없어 따로 바꾸지 않는다.
 
+v1.20부터 `leagues`(리그 명칭), `teams`의 `stadium`(홈구장), `overseas`(해외 구단의 name·short·color), `indie`(독립리그 구단의 name)도 바꿀 수 있고, 로고는 `logos/AMB-NY.png`, `logos/IND-PJ.png`처럼 넣는다. 코드는 양식의 `읽어보세요.txt`에 있다. 바꾼 값은 `GameState.labels`, `clubNames`, `clubLogos`에 저장하고 게임을 열 때 `setClubs`가 적용한다. 독립리그 구단은 선수에 이름으로 저장하므로 패치가 선수 기록도 함께 바꾼다. 이미 나온 뉴스의 글은 바뀌지 않는다.
+
 ## 선수 프로필 이미지
 
 배경 → 얼굴 → 유니폼 순서로 WebP 레이어를 겹칩니다. 유니폼은 선수별 마스크 안에만 그리므로, 이적하면 마스크는 그대로 두고 원단만 바뀝니다. 얼굴·마스크·원단을 바꾸면 `src/ui/fits.ts`의 목둘레 기준점도 함께 고쳐야 합니다.

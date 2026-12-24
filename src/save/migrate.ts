@@ -97,7 +97,8 @@ export function upgrade(input: unknown): GameState {
   ensureLegacy(g);
   dropLetters(g);
   renameAgencies(g);
-  for (const x of [g.players, g.news, g.inbox, g.draft, g.finds, g.reports, g.history, g.legacy]) renameIndie(x);
+  // 로스터 패치로 직접 정한 이름은 건드리지 않는다
+  if (!g.labels?.indie) for (const x of [g.players, g.news, g.inbox, g.draft, g.finds, g.reports, g.history, g.legacy]) renameIndie(x);
   fillRivals(g);
   ensureRelations(g);
   // 8 → 9: 해외 현지 선수와 적응도. 기존 선수, 계약, 장부는 바꾸지 않는다

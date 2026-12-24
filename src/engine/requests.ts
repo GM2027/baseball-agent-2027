@@ -55,7 +55,7 @@ export function tradePartner(s: GameState, p: Player): Player | null {
 }
 
 /** 올해 성적이 크게 부진한지. 표본이 충분할 때만 본다 */
-const slumping = (p: Player) => (p.pit ? p.pit.outs >= (p.pos === 'SP' ? 150 : 75) && era(p.pit) > 6.2 : p.bat ? p.bat.pa >= 120 && ops(p.bat) < 0.62 : false);
+export const slumping = (p: Player) => (p.pit ? p.pit.outs >= (p.pos === 'SP' ? 150 : 75) && era(p.pit) > 6.2 : p.bat ? p.bat.pa >= 120 && ops(p.bat) < 0.62 : false);
 const NEAR: Partial<Record<Position, Position[]>> = { C: ['1B'], SS: ['2B', '3B'], '2B': ['3B', 'SS'], '3B': ['1B', '2B'], CF: ['LF', 'RF'], LF: ['RF', '1B'], RF: ['LF', '1B'] };
 const RANK = { 주전: 3, '주전 경쟁': 2, 백업: 1, 육성: 0 };
 /** 지금 팀에서 자리가 막힌 야수가 옮기면 역할이 나아지는 포지션 */

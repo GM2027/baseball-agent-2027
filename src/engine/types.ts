@@ -22,7 +22,7 @@ export type PlayerStatus = '프로' | '아마추어' | '무소속' | '해외' | 
 export type Squad = '1군' | '2군';
 export type Personality = '성실' | '야심' | '의리' | '다혈질' | '신중' | '낙천';
 export type GrowthType = '조숙' | '꾸준' | '대기만성';
-export type CareerGoal = '1군 정착' | '주전 확보' | '개인 타이틀' | '우승' | 'FA 대박';
+export type CareerGoal = '1군 정착' | '주전 확보' | '개인 타이틀' | '우승' | 'FA 대박' | '신인왕' | '베스트9' | '국가대표 발탁' | '해외 진출' | '명예로운 은퇴';
 /** 에이전트를 고를 때 가장 중요하게 보는 것 */
 export type AgentPriority = '낮은 수수료' | '에이전시 명성' | '세심한 관리' | '짧은 계약' | '장기 동행';
 
@@ -114,6 +114,8 @@ export interface InjuryRecord { name: string; from: string; days: number; care?:
 export interface Relation {
   /** 계약 만족도와 구단 만족도 0~100 */
   deal: number; club: number;
+  /** 출전 기회 만족도와 커리어 만족도. 없으면 50 */
+  play?: number; career?: number;
   /** 요청 종류별 마지막 날짜 */
   asked: Record<string, string>;
   /** 우리가 한 약속. by까지 지키지 않으면 신뢰를 잃는다 */
@@ -127,7 +129,7 @@ export interface Relation {
   /** 은퇴하기로 한 해, 더 뛰기로 한 해 */
   farewell?: number; keepOn?: number;
 }
-export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client';
+export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client' | 'after';
 export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move';
 
 /** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
@@ -322,6 +324,8 @@ export interface Player {
   indie?: string;
   /** 은퇴한 해와, 은퇴 후의 영예가 우리 회사의 기록이 되는지 */
   retired?: number;
+  /** 은퇴한 뒤 고른 길. t는 지도자로 간 구단 */
+  after?: { k: '지도자' | '해설위원' | '스카우트' | '에이전트' | '야구 아카데미' | '야구계 은퇴'; y: number; t?: string };
   alumni?: boolean;
 }
 
@@ -447,7 +451,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '에디터 조정';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '에디터 조정';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -511,7 +515,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event';
 /** 수신함에서 처리했거나 기한이 지난 항목. how는 고른 답 */
 export interface Mail { id: string; type: InboxType; title: string; body: string; date: string; done: string; how: string; msg?: string; playerId?: string; brand?: string }
 export interface InboxItem {
@@ -610,6 +614,8 @@ export interface GameState {
   missions: ScoutMission[];
   /** 마지막으로 스카우팅을 시작한 날. 한 달 뒤에 다시 할 수 있다 */
   scouted?: string;
+  /** 이벤트 기록: 마지막 날짜, 회사 일의 마지막 날짜, 이어질 일 */
+  events?: { at: Record<string, string>; due: { e: string; pid: string; on: string }[]; firm?: string };
   finds: Find[];
   cups: Cup[];
   /** 국제대회. 최근 대회가 앞 */

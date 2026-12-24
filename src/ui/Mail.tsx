@@ -14,7 +14,7 @@ import { act, go, goTab, openPlayer, setTab, useGame } from './store';
 type Go = (t: 'report') => void;
 type Item = InboxItem | Mail;
 const isMail = (it: Item): it is Mail => 'how' in it;
-const rank = (i: InboxItem) => (i.blocking ? 0 : i.type === 'request' ? 1 : i.type === 'sponsor' ? 3 : 2);
+const rank = (i: InboxItem) => (i.blocking ? 0 : i.data?.hi ? 0.5 : i.type === 'request' ? 1 : i.type === 'event' ? 2.5 : i.type === 'sponsor' ? 3 : 2);
 const brandOf = (it: Item) => (isMail(it) ? it.brand : it.type === 'sponsor' && it.data?.brand ? String(it.data.brand) : undefined);
 
 /** 항목의 단추. 되돌릴 수 없는 미루기와 거절은 한 번 더 묻는다 */
@@ -32,11 +32,11 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
     if (o.id === 'defer' || o.id === 'refuse') ask({ title: `${it.title}: ${o.label}`, body: o.hint, yes: o.label, danger: true, run: () => run(o.id) });
     else run(o.id);
   };
-  if (it.type === 'request' || it.type === 'path') return <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div>;
+  if (it.type === 'request' || it.type === 'path' || it.type === 'event') return <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => run(o.id)}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div>;
   return <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
     {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>;
 }
-const State = ({ g, it }: { g: GameState; it: InboxItem }) => (it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null);
+const State = ({ g, it }: { g: GameState; it: InboxItem }) => (it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.data?.hi ? <span className="tag gold">중요</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null);
 const AdNote = ({ it }: { it: InboxItem }) => (it.type === 'sponsor' && it.data?.pays ? <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]}</p> : null);
 /** 광고 제안을 한꺼번에 승인한다 */
 function AllAds() {
@@ -66,7 +66,7 @@ function Face({ g, it, size }: { g: GameState; it: Item; size: number }) {
   const brand = brandOf(it), p = it.playerId ? g.players[it.playerId] : undefined;
   return brand ? <CompanyLogo name={brand} size={size} /> : p ? <Portrait p={p} size={size} /> : <AgencyLogo a={g.agency} size={size} />;
 }
-const fromOf = (g: GameState, it: Item) => brandOf(it) ?? (it.playerId && g.players[it.playerId]?.name) ?? (it.type === 'bill' ? '재무 담당' : '운영 매니저');
+const fromOf = (g: GameState, it: Item) => brandOf(it) ?? (it.playerId && g.players[it.playerId]?.name) ?? (it.type === 'bill' ? '재무 담당' : it.type === 'event' && !isMail(it) ? g.players[String(it.data?.pid)]?.name ?? '운영 매니저' : '운영 매니저');
 
 export function MailBox({ open, scout }: { open: Go; scout: () => void }) {
   const g = useGame(), mob = useMobile(), [box, setBox] = useState<Box>('all'), [id, setId] = useState<string | null>(null), [ask, setAsk] = useState<Ask | null>(null);

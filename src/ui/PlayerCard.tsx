@@ -102,7 +102,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {p.status === '해외' && p.adapt && !isNative(p) && <><dt>현지 적응</dt><dd>{adaptText(p.adapt.v)} <span className="num sub small">{Math.round(p.adapt.v)}</span></dd></>}
               {isNative(p) ? <><dt>활동 리그</dt><dd>{leagueOf(p.overseas)?.name ?? '없음'}</dd></> : <><dt>1군 경력</dt><dd>{p.service}시즌</dd></>}
               <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
-              <dt>커리어 목표</dt><dd>{open ? p.goal : '미확인'}</dd>
+              {p.after ? <><dt>은퇴 후</dt><dd>{p.after.k}<br /><span className="sub small">{p.after.y}년부터{p.after.t && `, ${teamName(p.after.t)}`}</span></dd></> : <><dt>커리어 목표</dt><dd>{open ? p.goal : '미확인'}</dd></>}
               {!!p.favTeams.length && <><dt>희망 구단</dt><dd>{p.favKnown ? p.favTeams.map(teamShort).join(', ') : mine ? '면담으로 확인' : '미확인'}</dd></>}
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
@@ -138,7 +138,7 @@ function Abroad({ p }: { p: Player }) {
 /** 관계 수치. 소속 선수만 가진다 */
 function Bond({ p }: { p: Player }) {
   const g = useGame(), r = p.rel!;
-  const rows: [string, number, string, string][] = [['에이전트 신뢰도', Math.round(p.trust), trustLevel(Math.round(p.trust)), '면담, 계약 결과, 요청 처리, 성적에 따라 변합니다. 낮으면 재계약을 거부할 수 있습니다.'], ['계약 만족도', Math.round(r.deal), moodLevel(Math.round(r.deal)), '연봉이 활약과 비슷한 선수에 어울리는지, 우리 수수료가 적당한지를 봅니다.'], ...(p.status === '프로' ? [['구단 만족도', Math.round(r.club), moodLevel(Math.round(r.club)), '출전 기회, 팀 성적, 희망 구단인지에 따라 변합니다.'] as [string, number, string, string]] : [])];
+  const rows: [string, number, string, string][] = [['에이전트 신뢰도', Math.round(p.trust), trustLevel(Math.round(p.trust)), '면담, 계약 결과, 요청 처리, 성적에 따라 변합니다. 낮으면 재계약을 거부할 수 있습니다.'], ['연봉·계약 만족도', Math.round(r.deal), moodLevel(Math.round(r.deal)), '연봉이 활약과 비슷한 선수에 어울리는지, 우리 수수료가 적당한지를 봅니다.'], ...(p.status === '프로' ? [['구단 만족도', Math.round(r.club), moodLevel(Math.round(r.club)), '출전 기회, 팀 성적, 희망 구단인지에 따라 변합니다.'], ['출전 만족도', Math.round(r.play ?? 50), moodLevel(Math.round(r.play ?? 50)), '1군에 있는지, 경기에 얼마나 나서는지를 봅니다. 다친 동안에는 변하지 않습니다.']] as [string, number, string, string][] : []), ['커리어 만족도', Math.round(r.career ?? 50), moodLevel(Math.round(r.career ?? 50)), '나이에 맞는 자리에 있는지, 최근 수상과 목표 달성이 있었는지를 봅니다.']];
   return <div className="bond">{rows.map(([label, v, level, hint]) => <div key={label} title={hint}><div className="hd"><span className="sub">{label}</span><span><b className="num">{v}</b> <span className={`small ${v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub'}`}>{level}</span></span></div><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>)}
     <p className="sub small">{p.status === '프로' && `${teamName(p.teamId)}의 우리 회사에 대한 호감 ${Math.round(clubRel(g, p.teamId))}. `}{r.promise && `약속: ${r.promise.kind === 'raise' ? '다음 협상에서 연봉 10% 이상 인상' : `${fmtShort(r.promise.by)}까지 포스팅 신청`}. `}{r.exit && r.exit === p.teamId && '계약이 끝나면 새 팀을 찾고 싶어 합니다. '}{r.suitor && `${g.rivals.find((x) => x.id === r.suitor!.agencyId)?.name ?? '다른 에이전시'}의 제안을 마음에 두고 있습니다.`}</p></div>;
 }

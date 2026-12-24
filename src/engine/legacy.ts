@@ -2,7 +2,7 @@
 import type { Contract, GameState, Legacy, Person, Player } from './types';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
-import { addNews, clients, dealTotal, hash01, nextId, won } from './util';
+import { addDays, addNews, addReputation, clients, dealTotal, hash01, nextId, won } from './util';
 import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
 import { addAward, addDeal, emptyFeats, fresh, LEAGUE_W, partsOf, scoreOf, wearOut } from './feats';
@@ -173,6 +173,9 @@ export function onRetire(s: GameState, p: Player, mine: boolean) {
   // 은퇴할 때 함께했거나 세 시즌 이상 맡은 선수의 영예는 우리 회사의 기록이 된다
   if (x && (mine || x.seasons >= 3)) p.alumni = true;
   if (x) x.points = Math.max(x.points, pts);
+  // 며칠 뒤 은퇴 후의 진로를 상담한다
+  if (mine || p.alumni) (s.events ??= { at: {}, due: [] }).due.push({ e: 'after', pid: p.id, on: addDays(s.date, 3) });
+  if (mine && p.goal === '명예로운 은퇴') { addReputation(s, 1); addNews(s, '선수', `${p.name}, 커리어 목표 "명예로운 은퇴" 달성`, '우리와 함께 선수 생활을 아름답게 마무리했다.', { playerId: p.id, mine: true }); }
   const by = new Map<string, number>();
   for (const c of p.career) if (c.teamId) by.set(c.teamId, (by.get(c.teamId) ?? 0) + 1);
   const [team, years] = [...by].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];

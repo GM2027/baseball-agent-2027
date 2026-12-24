@@ -15,6 +15,7 @@ export const clubRel = (s: GameState, id: string | null | undefined) => (id ? s.
 export function addClubRel(s: GameState, id: string | null | undefined, v: number) { if (id && s.teams[id]) s.teams[id].rel = r1(clubRel(s, id) + v); }
 export function addDealSat(p: Player, v: number) { if (p.rel) p.rel.deal = r1(p.rel.deal + v); }
 export function addClubSat(p: Player, v: number) { if (p.rel) p.rel.club = r1(p.rel.club + v); }
+export function addSat(p: Player, k: 'play' | 'career', v: number) { if (p.rel) p.rel[k] = r1((p.rel[k] ?? 50) + v); }
 
 const DEAL: Record<Personality, number> = { 야심: -4, 다혈질: -3, 신중: 0, 성실: 2, 의리: 3, 낙천: 4 };
 const CLUB: Record<Personality, number> = { 야심: -4, 다혈질: -5, 신중: 0, 성실: 3, 의리: 6, 낙천: 4 };
@@ -54,6 +55,19 @@ export function clubAim(s: GameState, p: Player): number {
   if (g >= 30) v += clamp((t.w / Math.max(1, t.w + t.l) - 0.5) * 70, -10, 12);
   return r1(v);
 }
+/** 출장과 역할로 본 출전 기회 만족도. 다친 동안과 시즌 밖에는 움직이지 않는다 */
+export function playAim(s: GameState, p: Player): number | null {
+  if (p.status !== '프로') return 50;
+  if (p.injury || games(s, p.teamId) < 12) return null;
+  const v = p.squad === '2군' ? (p.ovr >= 56 ? -26 : ageOf(s, p) <= 22 || p.contract?.trainee ? 2 : -12) : clamp((playShare(s, p) - 0.42) * 60, -22, 28);
+  return r1(50 + v + CLUB[p.personality] * 0.5 + (p.favorUntil && p.favorUntil >= s.date ? 6 : 0));
+}
+/** 나이에 맞는 자리에 와 있는지, 최근에 이룬 일이 있는지로 본 커리어 만족도 */
+export function careerAim(s: GameState, p: Player): number {
+  const age = ageOf(s, p), won = p.awards.filter((a) => Number(a.slice(0, 4)) >= s.year - 1).length;
+  const v = p.status === '아마추어' ? 4 : p.status === '무소속' ? -16 : p.status === '해외' ? (p.minor?.at ? 2 : 14) : p.squad === '2군' ? (age >= 26 ? -12 : 0) : clamp((p.ovr - 62) * 0.9, -6, 16);
+  return r1(52 + v + Math.min(15, won * 6) + CLUB[p.personality] * 0.5);
+}
 export function startRelation(s: GameState, p: Player) { p.rel = { deal: dealAim(s, p), club: clubAim(s, p), asked: {} }; markNeeds(s, p); }
 /** 이 시스템 이전의 저장: 지금 상황에서 계산한 값으로 시작한다 */
 export function ensureRelations(s: GameState) { for (const p of clients(s)) if (!p.rel) startRelation(s, p); }
@@ -67,7 +81,10 @@ export function monthlyRelations(s: GameState) {
     r.deal = r1(r.deal + (dealAim(s, p) - r.deal) * 0.2);
     if (m >= 5 && m <= 10 && p.status === '프로') r.club = r1(r.club + (clubAim(s, p) - r.club) * 0.22);
     else if (p.status !== '프로') r.club = r1(r.club + (50 - r.club) * 0.2);
-    addTrust(p, r.deal >= 72 ? 0.4 : r.deal < 30 ? -1 : 0);
+    const pa = playAim(s, p), old = r.play ?? 50, was = r.career ?? 50;
+    if (pa !== null) r.play = r1(old + (pa - old) * 0.2);
+    r.career = r1(was + (careerAim(s, p) - was) * 0.15);
+    addTrust(p, (r.deal >= 72 ? 0.4 : r.deal < 30 ? -1 : 0) + (r.career >= 72 ? 0.2 : r.career < 25 ? -0.3 : 0));
   }
   monthlyNeeds(s);
   for (const t of Object.values(s.teams)) if (t.rel !== undefined) t.rel = r1(t.rel + (50 - t.rel) * 0.04);

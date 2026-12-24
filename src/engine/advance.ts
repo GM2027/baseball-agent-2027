@@ -24,6 +24,8 @@ import { checkVows } from './agentTerms';
 import { cutTrainees, monthlyTrainees, resolveConvert } from './trainee';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
+import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
+import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
 import { INTL, INTL_DAYS, intlDay } from './intl';
@@ -113,7 +115,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   let stop = false;
   const why: string[] = [];
 
-  if (md === '01-01') { rollover(s); rivalsYearly(s); yearlyArcs(s); stop = true; }
+  if (md === '01-01') { rollover(s); rivalsYearly(s); yearlyArcs(s); reviewGoals(s); stop = true; }
   recover(s);
   expireInbox(s);
 
@@ -190,7 +192,9 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (agentContracts(s)) stop = true;
   checkPromises(s);
   checkVows(s);
-  if (dow === 1) weeklyRequests(s);
+  if (dow === 1) { weeklyRequests(s); weeklyEvents(s); }
+  dueEvents(s);
+  if (md === '02-01') alumniYear(s);
   dailyAds(s);
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
   if (md.endsWith('-01')) issueBill(s);
@@ -203,8 +207,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; s.agency.scopeNew = true; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '2군·무소속 선수 영입 시작' : '1군·FA 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 프로 2군 선수와 팀을 찾는 무소속 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 1군 선수와 FA 선수까지 모든 국내 선수에게 계약을 제안할 수 있고, 소속 선수에게 해외 구단의 제안도 올 수 있습니다.', { mine: true }); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
-  // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다
-  const items = s.inbox.filter((i) => i.type !== 'sponsor' && !inboxBefore.has(i.id));
+  // 광고 제안과 급하지 않은 이벤트는 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다
+  const items = s.inbox.filter((i) => i.type !== 'sponsor' && !(i.type === 'event' && !i.data?.hi) && !inboxBefore.has(i.id));
   if (items.length) { stop = true; why.push(items.length > 1 ? `${items[0].title} 외 ${items.length - 1}건` : items[0].title); }
   return { moved: true, stop, why };
 }
@@ -245,6 +249,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
     case 'option': return resolveOption(s, p!, String(it.data?.act), opt, done);
     case 'path': return done(resolvePath(s, it, opt));
     case 'convert': return done(resolveConvert(s, p!, it, opt));
+    case 'event': return resolveEvent(s, it, opt, done);
     case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }

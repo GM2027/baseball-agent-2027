@@ -22,6 +22,7 @@ import { closeAll } from './gems';
 import { MIN_POS, toFree } from './draft';
 import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
+import { hitGoal } from './goals';
 
 /** 144경기 기준의 값을 올해 경기 수에 맞춘다 */
 const per = (s: GameState, n: number) => Math.round((n * gamesOf(s)) / 144);
@@ -106,15 +107,9 @@ function checkGoal(s: GameState, p: Player, champion: string) {
   const hit = p.goal === '1군 정착' ? p.regDays >= serviceDays(s)
     : p.goal === '주전 확보' ? (p.bat?.pa ?? 0) >= per(s, 446) || (p.pit?.outs ?? 0) >= per(s, p.pos === 'SP' ? 360 : 165)
       : p.goal === '개인 타이틀' ? p.seasonAwards.length > 0
-        : p.goal === '우승' ? p.teamId === champion : false;
-  if (!hit) return;
-  addNews(s, '선수', `${p.name}, 커리어 목표 "${p.goal}" 달성`, '신뢰도와 에이전시 명성이 올랐다.', { playerId: p.id });
-  addTrust(p, 8);
-  addReputation(s, 1);
-  // 다음 단계의 목표를 세운다
-  const old = p.goal;
-  p.goal = pickGoal(s, { ...p, service: p.service + 1 });
-  if (p.goal === old) p.goal = pick(s, ['주전 확보', '개인 타이틀', '우승', 'FA 대박'] as const);
+        : p.goal === '우승' ? p.teamId === champion
+          : p.goal === '신인왕' ? p.seasonAwards.includes('신인왕') : p.goal === '베스트9' ? p.seasonAwards.some((a) => a.startsWith('베스트9')) : p.goal === '국가대표 발탁' ? p.awards.includes(`${s.year} 국가대표`) : false;
+  if (hit) hitGoal(s, p);
 }
 
 /* ---------- 신인 계약 (드래프트는 draft.ts) ---------- */

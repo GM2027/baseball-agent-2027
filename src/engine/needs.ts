@@ -54,7 +54,7 @@ function weights(s: GameState, p: Player): Partial<Record<NeedKey, number>> {
   else if (p.service < 3) add({ play: 1.5, pos: 0.9, fee: 0.7, pay: 0.8, care: 0.5, win: 0.4, local: 0.5 });
   else add({ pay: 1.2, pos: 1.1, win: 0.9, long: 0.8, metro: 0.6, stay: 0.5, fee: 0.6, local: 0.5, ...(p.ovr >= 70 ? { abroad: 1 } : {}), ...(p.fame >= 35 ? { ad: 0.9 } : {}) });
   if (p.status !== '아마추어') {
-    const goal: Partial<Record<Player['goal'], NeedKey>> = { '주전 확보': 'pos', '1군 정착': 'play', 우승: 'win', 'FA 대박': 'pay' }, k = goal[p.goal];
+    const goal: Partial<Record<Player['goal'], NeedKey>> = { '주전 확보': 'pos', '1군 정착': 'play', 우승: 'win', 'FA 대박': 'pay', 신인왕: 'play', 베스트9: 'pos', '국가대표 발탁': 'care', '해외 진출': 'abroad', '명예로운 은퇴': 'stay' }, k = goal[p.goal];
     if (k && p.status !== '해외') add({ [k]: 0.6 });
     if (married(s, p)) add({ family: 1.1, long: 0.4 });
   }

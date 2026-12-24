@@ -24,6 +24,7 @@ import { addDeal } from './feats';
 import { checkLegacy, recordDeal } from './legacy';
 import { addClubRel, addClubSat, clubRel } from './relations';
 import { storyDeal } from './story';
+import { hitGoal } from './goals';
 import { gmLine, gmOdds, gmOf, remember } from './gm';
 import { draftHope, endDirect, recoBonus, slotBonus } from './draft';
 import { clubNeeds, clubPull, NEEDS, NEED_SCORE } from './needs';
@@ -538,6 +539,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   if (big) s.legacy.queue.push({ type: 'deal', id: [p.id, teamId, o.years, total, from ?? p.formerTeam ?? ''].join('|') });
   const text = n.kind === '연봉' ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;
   addNews(s, '계약', `${big ? '[대형 FA] ' : ''}${p.name}, ${josa(clubName(o), '과/와')} ${text}에 계약`, `${s.agency.name} ${s.agent.name} 에이전트가 협상을 맡았다. ${L && school ? `${school} 졸업을 앞두고 국내 드래프트 대신 해외로 직행한다. ` : ''}${o.farm ? `${o.prep ? '육성선수' : '하부리그'} 계약이며, 1군에 오르면 있는 동안 연봉 ${won(o.up!)}을 받는다. 승격은 보장되지 않는다. ` : ''}${o.bonus ? `계약금 ${won(o.bonus)}, ` : ''}연봉 ${won(o.salary)}${o.incentive + (o.perf ?? 0) ? `, 연간 인센티브 최대 ${won(o.incentive + (o.perf ?? 0))}` : ''}.${o.opt || o.out ? ` ${optionText(o, n.startYear)} 조항이 있다.` : ''}${L?.posting && from && n.kind === '해외' ? ` ${josa(teamName(from), '은/는')} 포스팅 비용 ${won(tidy(total * L.postingFee))}을 받는다.` : ''}`, { playerId: p.id, teamId, mine: true });
+  if (p.goal === '해외 진출' && L) hitGoal(s, p);
   if (p.goal === 'FA 대박' && n.kind === 'FA' && ratio >= 1.02 && !p.goalDone) { p.goalDone = true; addTrust(p, 10); addReputation(s, 2); }
   checkLegacy(s);
   const gm = gmOf(teamId);

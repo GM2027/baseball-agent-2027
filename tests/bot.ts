@@ -20,7 +20,7 @@ export function decide(s: GameState) {
     if (it.type === 'bill') { if (!resolveInbox(s, it.id, 'pay').ok) resolveInbox(s, it.id, 'defer'); }
     else if (it.type === 'negDeadline') {
       if (!resolveInbox(s, it.id, 'accept').ok) resolveInbox(s, it.id, it.options[1].id);
-    } else if (it.type === 'request') {
+    } else if (it.type === 'request' || it.type === 'event') {
       // 한쪽 선택으로 쏠리지 않게 항목마다 다른 답을 고르고, 조건이 안 되면 다음 답을 고른다
       const n = it.options.length, k = Math.floor(hash01(it.id + it.date) * n);
       for (let j = 0; j < n && !resolveInbox(s, it.id, it.options[(k + j) % n].id).ok; j++);

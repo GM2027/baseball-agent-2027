@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { GameState } from '../engine/types';
 import * as db from '../save/db';
 import { play, soundOf } from './sound';
+import { setClubNames } from '../engine/data/teams';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'bad' | 'info' }
 interface AppState { game: GameState | null; toasts: Toast[]; savedAt: string | null; saveError: string | null; intro: GameState | null; leaving: boolean; /** 튜토리얼 단계. 저장하지 않는다 */ tour: number | null; /** LIVE EDITOR. 기억하지 않으며 게임을 나가면 꺼진다 */ edit: boolean }
@@ -95,7 +96,7 @@ export const endIntro = () => set({ intro: null, tour: state.game ? 0 : null });
 export const setTour = (tour: number | null) => set({ tour });
 export const setEdit = (edit: boolean) => set({ edit });
 export const startTour = () => { go('home'); setTour(0); };
-export function openGame(g: GameState) { dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null, tour: null, edit: false }); }
+export function openGame(g: GameState) { setClubNames(g.clubNames); dirty = false; set({ game: g, savedAt: g.savedAt, saveError: null, tour: null, edit: false }); }
 /** 시작화면으로 나간다. 자동 저장이 켜져 있으면 저장이 끝난 뒤에 나가고, 실패하면 게임에 남는다(force 제외). */
 export async function exitGame(force = false) {
   clearTimeout(timer);
@@ -107,6 +108,7 @@ export async function exitGame(force = false) {
       if (!force) { toast('저장하지 못해 나가지 않았습니다. 설정에서 JSON으로 내보내 두세요.', 'bad'); return; }
     }
   }
+  setClubNames();
   dirty = false;
   set({ game: null, leaving: false, tour: null, edit: false });
   go('home');
@@ -114,7 +116,7 @@ export async function exitGame(force = false) {
 /** 저장되지 않은 진행이 있으면 먼저 묻는다 */
 export function requestExit() { if (dirty && !autosaveOn()) set({ leaving: true }); else void exitGame(); }
 export const cancelExit = () => set({ leaving: false });
-export function replaceGame(g: GameState) { commit(g); }
+export function replaceGame(g: GameState) { setClubNames(g.clubNames); commit(g); }
 
 export async function manualSave(slot: number): Promise<boolean> {
   if (!state.game) return false;

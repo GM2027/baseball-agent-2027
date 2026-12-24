@@ -37,7 +37,7 @@ const JOB: Record<AgentOrigin, ReactNode> = {
   rookie: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2" />,
 };
 /** 성장 단계마다 새로 영입할 수 있는 선수 (recruiting.ts의 recruitScope) */
-const ROAD = ['고교·대학 유망주와 독립리그 선수', '구단 소속 프로 선수', 'FA와 무소속 선수'];
+const ROAD = ['고교·대학 유망주와 독립리그 선수', '프로 2군과 무소속 선수', '프로 1군과 FA 선수'];
 const Head = ({ n, title, sub }: { n: number; title: string; sub: string }) => <header className="cstep"><i className="num">{n}</i><h2>{title}</h2><span className="sub small">{sub}</span></header>;
 
 export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; setDraft: (d: Draft) => void; saves: db.SaveMeta[]; onClose: () => void }) {

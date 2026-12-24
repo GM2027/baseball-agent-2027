@@ -189,12 +189,12 @@ export function Scout() {
 const Chance = ({ v }: { v: number }) => <><Level odds={v} /> <span className="sub small num hm">{Math.round(v * 100)}%</span></>;
 function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
   const g = useGame();
-  const lock = kinds.every((k) => missionLock(g, k)) ? missionLock(g, kinds[0]) : null;
+  const lock = kinds.every((k) => missionLock(g, k)) ? missionLock(g, kinds.at(-1)!) : null, later = !lock && kinds.includes('1군') ? missionLock(g, '1군') : null;
   if (lock) return <section className="panel mission"><div className="grow"><b>아직 영입할 수 없습니다</b><p className="sub small">{lock} 유망주를 영입해 드래프트와 신인 계약을 도우면 회사가 성장합니다.</p></div></section>;
   const why = g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < MISSION_COST ? '자금이 부족합니다.' : '';
   const full = g.missions.length >= missionLimit(g);
   return (
-    <section className="panel mission" data-tour="mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 선수 ${MISSION_FINDS}명의 발굴 보고서가 도착합니다. 비용 ${won(MISSION_COST)}, 활동력 2`}{why && <span className="gold"> {why}</span>}</p></div>
+    <section className="panel mission" data-tour="mission"><div className="grow"><b>스카우팅</b><p className="sub small">{g.missions.length ? g.missions.map((m) => `${m.focus} 발굴 중, ${fmtShort(m.due)} 완료`).join(' / ') : `일주일쯤 뒤 선수 ${MISSION_FINDS}명의 발굴 보고서가 도착합니다. 비용 ${won(MISSION_COST)}, 활동력 2`}{why && <span className="gold"> {why}</span>}</p>{later && <p className="sub small">{later}</p>}</div>
       {kinds.filter((k) => kinds.length === 1 || !missionLock(g, k)).map((k) => <button key={k} className="btn" disabled={full || !!why} onClick={() => act((s) => startMission(s, k))}>{k} 발굴 시작</button>)}</section>
   );
 }
@@ -246,7 +246,7 @@ function PlayerList({ pool }: { pool: Pool }) {
           <tr key={p.id}><td><button className="link star" aria-label={`${p.name} 관심 선수`} aria-pressed={!!p.shortlist} onClick={() => act((s) => { s.players[p.id].shortlist = !p.shortlist; })}><span className={p.shortlist ? 'gold' : 'sub'}>{p.shortlist ? '★' : '☆'}</span></button></td>
             <td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? <span className="nw">{p.school.name} <span className="sub small hm">{p.school.grade}학년</span></span> : <><Team id={clubOf(p)} /> <span className="sub small hm">{p.status === '프로' ? p.squad : p.faMarket ? 'FA' : p.indie ?? ''}</span></>}</td><td className="r hm">{ageOf(g, p)}</td><td className="r b">{p.ovr}</td><td className="r"><Delta p={p} /></td>{pool !== 'amateur' && <td className="r hm">{p.contract ? won(p.contract.salary) : '-'}</td>}<td className="r hm">{won(marketValue(g, p))}</td><td className="r">{no ? <span className="sub">-</span> : <Chance v={wishOdds(g, p)} />}</td><td className="hm small">{agencyLabel(g, p)}</td>
             <td className="r">{no ? <button className="btn sm" onClick={() => openPlayer(p.id)}>보기</button> : <button className="btn sm pri" onClick={() => openPlayer(p.id, 'deal')}>영입</button>}</td></tr>); })}</tbody></table></div>
-        : <Empty>{star ? '관심 선수가 없습니다. 스카우팅을 시작하거나 목록에서 별표를 누르세요.' : !known ? `아직 발굴한 선수가 없습니다. 스카우팅을 시작하면 일주일쯤 뒤 선수 ${MISSION_FINDS}명이 이곳에 나옵니다.` : (pool === 'pro' && recruitScope(g) < 1) || (pool === 'free' && recruitScope(g) < 2) ? '"지금 제안할 수 있는 선수만"을 끄면 발굴한 선수를 볼 수 있습니다.' : '조건에 맞는 선수가 없습니다. 조건을 줄이거나 초기화해 보세요.'}</Empty>}
+        : <Empty>{star ? '관심 선수가 없습니다. 스카우팅을 시작하거나 목록에서 별표를 누르세요.' : !known ? `아직 발굴한 선수가 없습니다. 스카우팅을 시작하면 일주일쯤 뒤 선수 ${MISSION_FINDS}명이 이곳에 나옵니다.` : (pool === 'pro' || pool === 'free') && recruitScope(g) < 2 ? '"지금 제안할 수 있는 선수만"을 끄면 발굴한 선수를 볼 수 있습니다.' : '조건에 맞는 선수가 없습니다. 조건을 줄이거나 초기화해 보세요.'}</Empty>}
       {pages > 1 && <div className="body row" style={{ justifyContent: 'center' }}><button className="btn sm" disabled={!at} onClick={() => turn(at - 1)}>이전</button><span className="num">{at + 1} / {pages}</span><button className="btn sm" disabled={at >= pages - 1} onClick={() => turn(at + 1)}>다음</button></div>}
     </Panel>
   );

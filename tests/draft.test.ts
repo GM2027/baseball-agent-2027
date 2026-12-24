@@ -38,7 +38,7 @@ test('고교야구 대회: 한 해 세 번 열리고 성적이 학교 기록과 
 test('드래프트: 공개 정보로만 예상하고, 지명은 80명이며, 다시 실행해도 바뀌지 않는다', () => {
   const s = make(12); s.agency.cash = 1e6;
   until(s, '2027-09-05');
-  const list = board(s); expect(list.length).toBeGreaterThan(80); expect(list.every((p) => eligible(p))).toBe(true);
+  const list = board(s); expect(list.length).toBeGreaterThan(80); expect(list.every((p) => eligible(p, 2027))).toBe(true);
   // 숨은 값이 바뀌어도 예상 순번은 그대로다
   const t = structuredClone(s); for (const p of Object.values(t.players)) p.pot = 95; expect(board(t).map((p) => p.id)).toEqual(list.map((p) => p.id)); expect(clubPlans(t).map((x) => x.likes.map((p) => p.id))).toEqual(clubPlans(s).map((x) => x.likes.map((p) => p.id)));
   expect(clubPlans(s)).toHaveLength(10); expect(clubPlans(s).every((x) => x.needs.length === 3 && x.likes.length === 5)).toBe(true);

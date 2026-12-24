@@ -59,7 +59,7 @@ export const GOALS: Record<FirstGoal, { label: string; desc: string }> = {
   pro: { label: '기존 프로선수 영입', desc: '구단 소속 선수를 맡아 연봉 수수료를 받습니다.' },
 };
 /** 첫 목표를 고를 수 있는 영입 범위 */
-export const GOAL_SCOPE: Record<FirstGoal, number> = { prospect: 0, pro: 1, free: 2 };
+export const GOAL_SCOPE: Record<FirstGoal, number> = { prospect: 0, pro: 1, free: 1 };
 const matches = (g: FirstGoal, p: Player) => (g === 'prospect' ? p.status === '아마추어' : g === 'free' ? p.status === '무소속' : p.status === '프로');
 export function setFirstGoal(s: GameState, g: FirstGoal) { s.agency.firstGoal = g; }
 /** 영입이 성사됐을 때 첫 목표를 달성했는지 확인한다. 영입 자체는 언제나 사용자의 제안으로만 이뤄진다. */

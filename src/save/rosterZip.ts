@@ -1,6 +1,6 @@
 /** 로스터 패치 ZIP: roster.json(필수) + photos/ 폴더의 선수 사진(선택) */
 import type { GameState } from '../engine/types';
-import { exportRoster, type PatchPlayer, type RosterPatch } from '../engine/rosterPatch';
+import { exportRoster, type PatchPlayer, type PatchTeam, type RosterPatch } from '../engine/rosterPatch';
 import { TEAMS } from '../engine/data/teams';
 import { readZip, writeZip } from './zip';
 
@@ -10,13 +10,14 @@ export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Prom
   const files = await readZip(buf);
   const jsons = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
   if (!jsons.length) throw new Error('ZIP 안에 roster.json 파일이 없습니다.');
-  const players: PatchPlayer[] = [];
+  const players: PatchPlayer[] = [], teams: PatchTeam[] = [];
   for (const f of jsons) {
     let d: RosterPatch;
     try { d = JSON.parse(new TextDecoder().decode(f.data).replace(/^\uFEFF/, '')); } catch { throw new Error(`${f.name}: JSON 문법 오류가 있습니다.`); }
-    if (d?.type !== 'baseball-agent-roster' || !Array.isArray(d.players)) throw new Error(`${f.name}: 로스터 양식이 아닙니다.`);
+    if (d?.type !== 'baseball-agent-roster' || !(Array.isArray(d.players) || Array.isArray(d.teams))) throw new Error(`${f.name}: 로스터 양식이 아닙니다.`);
+    if (Array.isArray(d.teams)) teams.push(...d.teams);
     const base = f.name.includes('/') ? f.name.slice(0, f.name.lastIndexOf('/') + 1) : '';
-    for (const p of d.players) {
+    for (const p of d.players ?? []) {
       if (typeof p?.photo === 'string' && !/^(https:|data:)/.test(p.photo)) {
         const path = base + p.photo.replace(/^\.\//, '');
         const img = files.find((x) => x.name === path);
@@ -26,7 +27,7 @@ export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Prom
       } else players.push(p);
     }
   }
-  return { type: 'baseball-agent-roster', players };
+  return { type: 'baseball-agent-roster', ...(teams.length ? { teams } : {}), players };
 }
 
 export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
@@ -39,6 +40,8 @@ export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
     '4. 사진은 photos 폴더에 넣고 해당 선수에 "photo": "photos/파일이름.png"를 추가합니다. (png, jpg, webp)',
     '5. roster.json과 photos 폴더를 다시 ZIP으로 묶어 설정 > 로스터 패치에 넣습니다. 시작 화면의 설정에서도 넣을 수 있습니다.',
     '6. 새 게임에 적용할 파일은 선수마다 name, pos, teamId, age를 남겨 두세요.', '',
+    '구단 이름은 teams에서 바꿉니다. id는 그대로 두고 name(전체 이름, 20자까지)과 short(짧은 이름, 10자까지)를 고치세요.',
+    '구단 이름만 바꾸려면 players를 지우고 teams만 남겨도 됩니다.', '',
     '구단 코드: ' + TEAMS.map((t) => `${t.id}=${t.name}`).join(', '),
     '포지션: SP, RP, C, 1B, 2B, 3B, SS, LF, CF, RF',
     '투수 능력치: velocity 구위, control 제구, breaking 변화구, stamina 체력, mental 정신력',

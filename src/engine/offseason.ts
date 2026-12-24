@@ -122,12 +122,13 @@ export function signRookies(s: GameState) {
 }
 /** 지명 구단과 계약하지 않은 선수 처리 */
 export function refuseRookie(s: GameState, p: Player) {
-  const hs = p.school?.level === '고교';
-  delete p.draft;
-  if (hs) { p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
+  const hs = p.school?.level === '고교', early = !!p.early && p.school?.level === '대학';
+  delete p.draft; delete p.early;
+  // 얼리 드래프트로 나온 선수는 다니던 학교로 돌아간다
+  if (early) void 0; else if (hs) { p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   addTrust(p, -8);
-  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id });
+  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id });
 }
 
 /* ---------- 11월 6일: 은퇴와 방출 ---------- */
@@ -266,7 +267,7 @@ export function rookieDeadline(s: GameState, open: (pid: string) => unknown) {
     s.inbox.unshift({
       id: nextId(s, 'i'), type: 'negDeadline', blocking: true, date: s.date, playerId: p.id, negId: n.id, title: `${p.name} 신인 계약 마감`,
       body: `${teamName(o.teamId)}의 현재 제안은 계약금 ${won(o.bonus)}, 연봉 ${won(o.salary)}입니다. 오늘이 계약 마감일입니다.`,
-      options: [{ id: 'accept', label: '현재 제안으로 계약', primary: true }, { id: 'refuse', label: '입단 거부', hint: '고졸은 대학 진학, 대졸은 무소속' }],
+      options: [{ id: 'accept', label: '현재 제안으로 계약', primary: true }, { id: 'refuse', label: '입단 거부', hint: p.early ? '학교에 남아 4학년에 다시 나갑니다' : '고졸은 대학 진학, 대졸은 무소속' }],
     });
   }
 }

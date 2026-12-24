@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BatLine, PitLine, Player } from '../engine/types';
+import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { teamName, teamShort } from '../engine/data/teams';
 import { ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
@@ -25,10 +25,12 @@ import { Factors, Level, NeedList } from './Needs';
 import { Market } from './Market';
 import { stageText, youthStage } from '../engine/gems';
 import { bodyOf, pitchOf } from '../engine/profile';
-import { board, eligible, expectAt, expectText } from '../engine/draft';
+import { board, earlyBlock, earlySeat, eligible, expectAt, expectText, sophomore, toggleEarly } from '../engine/draft';
 import { jobless } from '../engine/rehire';
 import { Rehire } from './Rehire';
 import { RecoButton } from './Reco';
+import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
+import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
 import { PlayerEditor } from './Editor';
 import { Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
@@ -53,7 +55,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2><span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
         {p.teamId && TEAM[p.teamId] && <Logo id={p.teamId} size={48} />}{edit && p.status !== '은퇴' && <button className="btn sm" onClick={() => setEditing(true)}>편집</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
@@ -84,7 +86,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               <dt>신체</dt><dd className="num">{body.cm}cm, {body.kg}kg</dd>
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
-              <dt>계약</dt><dd>{p.contract ? <>{p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
+              <dt>계약</dt><dd>{p.contract ? <>{p.contract.trainee ? '육성선수' : p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
               {p.homeTeam && <><dt>국내 원소속</dt><dd>{teamName(p.homeTeam)}</dd></>}
@@ -190,10 +192,11 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
   const w = wishes(g, p);
   const [fee, setFee] = useState(p.promised?.fee ?? w.fee);
   const [years, setYears] = useState(p.promised?.years ?? w.years);
+  const [extra, setExtra] = useState<AgentExtra>(renew ? extraOf(p.agent, p) : {});
   const stop = recruitBlock(g, p);
   const cost = signCost(p);
-  const sure = p.promised && fee <= p.promised.fee && years === p.promised.years && diffDays(p.promised.date, g.date) <= 7;
-  const prob = sure ? 1 : recruitChance(g, p, fee, years);
+  const sure = p.promised && fee <= p.promised.fee && years === p.promised.years && extraScore(p, fee, extra) >= 0 && diffDays(p.promised.date, g.date) <= 7;
+  const prob = sure ? 1 : recruitChance(g, p, fee, years, extra);
   const needs = agencyNeeds(g, p, fee, w.fee), meetNo = visitBlock(g, p);
   const rival = p.rivalBid && g.rivals.find((r) => r.id === p.rivalBid!.agencyId);
   if (!stop && !found(p)) return <div className="stack"><p>아직 스카우팅하지 않은 선수입니다. 리포트를 작성하거나 발굴 의뢰로 찾아내면 영입을 제안할 수 있습니다.</p><div className="row"><button className="btn pri" disabled={g.agency.ap < 1 || g.agency.cash < REPORT_COST} onClick={() => act((s) => scoutReport(s, p.id))}>스카우팅 리포트 작성 · {won(REPORT_COST)}</button><span className="sub small">활동력 1. 작성하면 선수 발굴 목록에도 나옵니다.</span></div></div>;
@@ -210,21 +213,28 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
       {!renew && <div className="row"><div className="grow"><b>관계 쌓기</b> <span className="num sub">{p.tie ?? 0} / 100</span><div className="sub small">만나서 이야기를 나눕니다. 가까워질수록 영입이 쉬워집니다. 2주에 한 번, 활동력 1</div></div><button className="btn sm" disabled={!!meetNo} onClick={() => act((s) => visit(s, p.id))}>{meetNo ?? '만나기'}</button></div>}
       {rival && <p className="warn">{josa(rival.name, '이/가')} 수수료 {p.rivalBid!.fee}%를 제시했습니다. {p.rivalBid!.others && ` ${p.rivalBid!.others.map((o) => `${g.rivals.find((r) => r.id === o.agencyId)?.name ?? '다른 회사'}(${o.fee}%)`).join(', ')}도 경쟁하고 있습니다.`} 오늘 안에 다시 제안하지 않으면 선수를 놓칩니다.</p>}
       {p.promised && !stop && <p className="warn">선수가 수수료 {p.promised.fee}%, {p.promised.years}년이면 계약하겠다고 했습니다.</p>}
+      {!stop && <ExtraPicker p={p} fee={fee} x={extra} set={setExtra} />}
       {stop ? <p className="sub">{stop}</p> : (
         <div className="row" style={{ alignItems: 'end' }}>
           <label className="field"><span>수수료</span><select value={fee} onChange={(e) => setFee(Number(e.target.value))}>{Array.from({ length: (FEE_MAX - FEE_MIN) * 2 + 1 }, (_, i) => FEE_MIN + i / 2).map((f) => <option key={f} value={f}>{f}%</option>)}</select></label>
           <label className="field"><span>기간</span><select value={years} onChange={(e) => setYears(Number(e.target.value))}>{[1, 2, 3].map((y) => <option key={y} value={y}>{y}년</option>)}</select></label>
-          <button className="btn pri" disabled={(g.agency.ap < 1 && !rival && !sure) || g.agency.cash < cost} onClick={() => act((s) => propose(s, p.id, fee, years))}>
+          <button className="btn pri" disabled={(g.agency.ap < 1 && !rival && !sure) || g.agency.cash < cost} onClick={() => act((s) => propose(s, p.id, fee, years, extra))}>
             {renew ? '재계약 제안' : '계약 제안'} · 성공률 {Math.round(prob * 100)}%
           </button>
         </div>
       )}
-      {!stop && !sure && <Factors list={recruitFactors(g, p, fee, years)} />}
+      {!stop && !sure && <Factors list={recruitFactors(g, p, fee, years, extra)} />}
       {!stop && <p className="sub small">활동력 1 사용{cost ? `, 성사되면 영입 비용 ${won(cost)} 지출` : ''}. 현재 활동력 {g.agency.ap}, 자금 {won(g.agency.cash)}.</p>}
     </div>
   );
 }
 const Recruit = ({ p }: { p: Player }) => (p.status === '은퇴' ? <p className="sub">은퇴한 선수입니다.</p> : <Terms p={p} />);
+
+/** 대학 2학년의 얼리 드래프트 신청과 취소 */
+function Early({ p }: { p: Player }) {
+  const g = useGame(), on = p.early === g.year, stop = earlyBlock(g, p);
+  return <div className="row"><div className="grow"><b>얼리 드래프트{on && <span className="tag gold" style={{ marginLeft: 6 }}>신청함</span>}</b><div className="sub small">6월 1일부터 8월 31일까지 신청합니다. 활동력 1. {on ? '' : '지금 신청하면 '}예상 {expectText(expectAt(earlySeat(g, p)))}. 지명받지 못하면 학교에 남습니다.</div></div><button className={`btn sm ${on ? '' : 'pri'}`} disabled={!!stop} onClick={() => act((s) => toggleEarly(s, p.id))}>{stop ?? (on ? '신청 취소' : '신청하기')}</button></div>;
+}
 
 function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame();
@@ -241,6 +251,9 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
       {jobless(p) && <Rehire p={p} ask={ask} />}
+      <TermSheet p={p} />
+      <ClubDesk p={p} ask={ask} />
+      {sophomore(p) && !g.done[`draft:${g.year}`] && <Early p={p} />}
       {eligible(p, g.year) && !g.done[`draft:${g.year}`] && <div className="row"><div className="grow"><b>드래프트 구단 추천</b><div className="sub small">8월 1일부터 드래프트 전날까지 구단 세 곳에 선수를 소개합니다. 활동력 1</div></div><RecoButton p={p} /></div>}
       <div className="row"><div className="grow"><b>면담</b><div className="sub small">신뢰도가 오르고, 첫 면담에서 희망 구단을 알 수 있습니다. 이미 신뢰가 두터우면 조금만 오릅니다. 활동력 1</div></div><button className="btn sm" disabled={!!wait} onClick={() => act((s) => meet(s, p.id))}>{wait ?? '면담하기'}</button></div>
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
@@ -258,7 +271,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         }} /></label>
         {p.photo && <button className="btn sm" onClick={() => act((s) => { delete s.players[p.id].photo; })}>사진 삭제</button>}
         <span className="grow" />
-        <button className="btn sm danger" onClick={() => ask({ title: `${josa(p.name, '과/와')}의 계약을 해지할까요?`, body: '되돌릴 수 없습니다. 명성이 1 떨어지고 다른 선수들의 신뢰도도 내려갑니다.', yes: '계약 해지', danger: true, run: () => act((s) => terminate(s, p.id)) })}>에이전트 계약 해지</button>
+        <button className="btn sm danger" onClick={() => ask({ title: `${josa(p.name, '과/와')}의 계약을 해지할까요?`, body: `되돌릴 수 없습니다. ${breakFee(g, p) ? `선수에게 위약금 ${won(breakFee(g, p))}을 지금 지급합니다. ` : ''}명성이 1 떨어지고 다른 선수들의 신뢰도도 내려갑니다.`, yes: '계약 해지', danger: true, run: () => act((s) => terminate(s, p.id)) })}>에이전트 계약 해지</button>
       </div>
     </>
   );

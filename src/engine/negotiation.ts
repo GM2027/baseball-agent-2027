@@ -11,6 +11,7 @@ import { faYears, marketOvr, marketSalary, targetSalary } from './value';
 import { closeYouth, stageForm } from './gems';
 import { standings } from './season';
 import { feeOf, post } from './finance';
+import { bonusFeeOf, dealVow } from './agentTerms';
 import { EDGE, effect } from './founding';
 import { leagueOf, OVERSEAS_CLUBS } from './data/overseas';
 import { overseasOffer, POSTING_DAYS, startAdapt } from './overseas';
@@ -172,8 +173,10 @@ export function makeOffer(s: GameState, p: Player, kind: NegotiationKind, teamId
   // FA는 일부를 출전 조건 인센티브로 돌린다. 나이가 많거나 많이 다친 선수일수록 비중이 크다
   const risk = kind !== 'FA' || first < 8000 ? 0 : 0.05 + (ageOf(s, p) >= 33 ? 0.05 : 0) + Math.min(0.08, p.injuries.slice(0, 4).filter((x) => x.from >= addDays(s.date, -730)).reduce((a, x) => a + x.days, 0) / 1500);
   const terms = shape(kind, first, years, kind === 'FA' ? 0.35 : 0.2, first * risk);
+  // 프로 경험이 없고 자리도 없는 선수에게는 육성선수 계약을 제안한다
+  const trainee = kind === '입단' && p.agencyId === 'me' && !p.service && roleOf(s, p, teamId) === '육성';
   return {
-    teamId, interest, ...terms, ceiling: Math.round(ceiling), maxYears,
+    teamId, interest, ...terms, ceiling: Math.round(ceiling), maxYears: trainee ? 1 : maxYears, ...(trainee ? { trainee: true as const } : {}),
     final: false, agreed: false,
     expires: addDays(s.date, kind === 'FA' ? Math.round(range(s, 18, 40)) : 45),
   };
@@ -419,10 +422,12 @@ export function consent(s: GameState, n: Negotiation, o: ClubOffer | Terms & { t
   return { ok, label: score >= 62 ? '매우 긍정적' : ok ? '수락 의사 있음' : score >= 28 ? '망설임' : '거부', reasons };
 }
 
-function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: string, t: Terms, startYear: number) {
+function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: string, t: Terms & { trainee?: true }, startYear: number) {
   const c: Contract = {
     type: kind, teamId, salary: t.salary, startYear, endYear: startYear + t.years - 1, bonus: t.bonus, incentive: t.incentive, signedOn: s.date,
     ...(t.perf ? { perf: t.perf } : {}), ...(t.opt ? { opt: t.opt } : {}), ...(t.out ? { out: startYear + t.out - 1 } : {}),
+    // 육성선수는 재계약해도 정식 전환을 거쳐야 정식 선수가 된다
+    ...(t.trainee || (kind === '연봉' && p.contract?.trainee) ? { trainee: true as const } : {}),
   };
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   p.contract = c;
@@ -438,7 +443,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   }
   p.teamId = teamId;
   if (p.status !== '프로') { p.status = '프로'; p.squad = '2군'; assignFaces(s); }
-  delete p.faMarket; delete p.formerTeam; delete p.releasedYear; delete p.school;
+  delete p.faMarket; delete p.formerTeam; delete p.releasedYear; delete p.school; delete p.early;
 }
 
 /** plan은 최종 승인 전에 고른 세부 옵션. 규정에 맞지 않는 옵션은 반영되지 않는다 */
@@ -461,7 +466,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   n.status = '타결';
   n.log.unshift({ date: s.date, text: `${josa(teamName(teamId), '과/와')} 계약 체결` });
   s.inbox = s.inbox.filter((i) => i.negId !== n.id);
-  if (o.bonus) post(s, `bonus:${n.id}`, '계약금 수수료', feeOf(o.bonus, p.agent.fee), `${p.name} ${n.kind} 계약금 ${won(o.bonus)}의 ${p.agent.fee}%`, p.id);
+  if (o.bonus) post(s, `bonus:${n.id}`, '계약금 수수료', feeOf(o.bonus, bonusFeeOf(p.agent)), `${p.name} ${n.kind} 계약금 ${won(o.bonus)}의 ${bonusFeeOf(p.agent)}%`, p.id);
   const ratio = annual(o) / wantOf(n, teamId);
   addTrust(p, clamp((ratio - 0.92) * 60, -5, 10) + 2 + met.reduce((v, x) => v + (x.ok ? 1.5 : x.ok === false ? (x.must ? -4 : -1) : 0), 0));
   if (p.rel) {
@@ -472,6 +477,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
     // 지난 약속을 지켰는지는 실제로 서명한 연봉으로 본다
     if (r.promise?.kind === 'raise' && n.kind !== '다년') { const kept = annual(o) >= r.promise.base * 1.1; delete r.promise; addTrust(p, kept ? 5 : -7); if (!kept) addNews(s, '선수', `${p.name}, 약속보다 적은 인상에 실망`, '다음 협상에서는 약속을 지켜야 신뢰를 되찾을 수 있다.', { playerId: p.id }); }
   }
+  dealVow(s, p, ratio);
   addClubRel(s, L ? null : teamId, 1.5);
   remember(s, teamId, `${p.name} ${n.kind} 계약`, 1.5);
   // 갈 곳 없던 선수에게 새 팀을 찾아 주면 깊은 신뢰를 얻는다

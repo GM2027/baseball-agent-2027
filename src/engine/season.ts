@@ -43,7 +43,8 @@ export const closingDay = (s: GameState) => s.schedule[s.schedule.length - 1]?.d
 /* ---------- 엔트리 ---------- */
 export function setSquad(s: GameState, teamId: string, announce: boolean) {
   const all = Object.values(s.players).filter((p) => p.teamId === teamId && p.status === '프로');
-  const ok = all.filter((p) => canPlay(s, p));
+  // 육성선수는 정식 전환 전까지 1군에 등록할 수 없다
+  const ok = all.filter((p) => canPlay(s, p) && !p.contract?.trainee);
   const score = new Map(ok.map((p) => [p.id, usage(s, p) + (p.squad === '1군' ? 1.5 : 0) + (ageOf(s, p) <= 23 && p.pot >= 75 ? 1.5 : 0) + (p.nationality !== '대한민국' ? 6 : 0)]));
   const by = (a: Player, b: Player) => score.get(b.id)! - score.get(a.id)!;
   const chosen = new Set<string>();

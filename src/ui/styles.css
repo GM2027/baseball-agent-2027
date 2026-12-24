@@ -350,3 +350,12 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
   .nside { gap: 8px; } .nside button { grid-template-columns: 112px minmax(0, 1fr); min-height: 84px; } .nside .npic { min-height: 82px; } .nside button > span { padding: 9px 12px; } .nlist li > button { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 11px 12px; align-items: start; } .nlist .nart { width: 92px; height: 62px; } .nlist h3 { padding: 8px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .nart { transition: none; } button:hover > .nart { transform: none; } }
+
+/* 에이전트 계약 조항 */
+.terms{gap:8px}
+.terms summary{cursor:pointer}
+.terms .filters{margin-top:8px}
+.vows{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0 0;display:grid;gap:6px;min-width:0}
+.vows legend{padding:0 6px;font-weight:600}
+.vows .row{flex-wrap:nowrap;align-items:flex-start}
+.checks .row{flex-wrap:nowrap;gap:10px}

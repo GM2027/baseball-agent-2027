@@ -12,7 +12,7 @@ import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, start
 import { setVolume, volumeOf } from './sound';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
-export const VERSION = '1.15.0';
+export const VERSION = '1.16.0';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSaves() {
@@ -112,8 +112,8 @@ export function Settings() {
       const r = applyRosterPatch(g, patch);
       setAsk({
         title: '로스터 패치를 적용할까요?', yes: '적용',
-        body: <><p>선수 {r.updated}명을 수정하고 {r.added}명을 추가합니다.</p>{hid && <p>파일에 든 비공개 성장 값은 LIVE EDITOR를 켠 상태에서만 적용됩니다.</p>}<p className="sub">진행 중인 날짜, 재정, 기록은 유지됩니다. 되돌리려면 적용 전에 수동 저장해 두세요.</p></>,
-        run: () => { replaceGame(r.state); toast(`로스터 패치를 적용했습니다. 수정 ${r.updated}명, 추가 ${r.added}명`, 'ok'); },
+        body: <><p>{r.clubs > 0 && `구단 이름 ${r.clubs}곳을 바꾸고 `}선수 {r.updated}명을 수정하고 {r.added}명을 추가합니다.</p>{hid && <p>파일에 든 비공개 성장 값은 LIVE EDITOR를 켠 상태에서만 적용됩니다.</p>}<p className="sub">진행 중인 날짜, 재정, 기록은 유지됩니다. 되돌리려면 적용 전에 수동 저장해 두세요.</p></>,
+        run: () => { replaceGame(r.state); toast(`로스터 패치를 적용했습니다. ${r.clubs ? `구단 이름 ${r.clubs}곳, ` : ''}수정 ${r.updated}명, 추가 ${r.added}명`, 'ok'); },
       });
     } catch (e) { toast(msg(e), 'bad'); }
   };

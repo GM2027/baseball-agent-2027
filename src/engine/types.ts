@@ -79,14 +79,27 @@ export interface Contract {
   out?: number;
   /** 지금까지 달성해 받은 인센티브 합계 */
   earned?: number;
+  /** 육성선수 계약. 정식 전환 전에는 1군에 등록할 수 없다 */
+  trainee?: true;
 }
 
 export interface AgentContract {
   since: string;
   end: string;
-  /** 수수료율(%) */
+  /** 연봉·인센티브 수수료율(%) */
   fee: number;
+  /** 계약금 수수료율. 없으면 fee와 같다 */
+  bonusFee?: number;
+  /** 광고 수수료율. 없으면 15 */
+  adFee?: number;
+  /** 해지 위약금 조건. 없으면 mutual */
+  exit?: 'free' | 'mutual' | 'lock';
+  /** 선수에게 한 약속과 기한. 기한이 빈 것은 다음 구단 계약 때 판단한다 */
+  vows?: { k: VowKey; by: string }[];
 }
+export type VowKey = 'meet' | 'ad' | 'raise' | 'debut';
+/** 영입·재계약을 제안할 때 고르는 조항 */
+export interface AgentExtra { bonusFee?: number; adFee?: number; exit?: AgentContract['exit']; vows?: VowKey[] }
 
 export interface Injury { name: string; until: string }
 /** care: 재활 방식. rest는 후유증이 줄고 rush는 다시 다칠 수 있다 */
@@ -156,9 +169,9 @@ export interface CupGame { r: number; a: string; b: string; as: number; bs: numb
 /** next, alive, lines는 대회가 열리는 동안만 쓴다. best의 첫 선수가 MVP */
 export interface Cup { id: string; name: string; y: number; next?: string; alive: string[]; games: CupGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; win?: string; lose?: string; best: { pid: string; name: string; school: string; pos: string; t: string }[] }
 /** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
-export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string }
+export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true }
 /** 최근 드래프트. out은 지명받지 못한 소속 선수 */
-export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string; name: string }[]; seen?: true }
+export interface DraftLog { year: number; picks: DraftPick[]; out: { id: string; name: string; /** 얼리 드래프트로 나왔다가 학교에 남음 */ back?: true }[]; seen?: true }
 
 /** 프로필 이미지 선택과 선수별 위치 보정 */
 export interface Look { kit: 'home' | 'away'; x: number; y: number; s: number }
@@ -253,6 +266,9 @@ export interface Player {
   /** 구단 면담 등으로 얻은 기용 가산점의 만료일 */
   favorUntil?: string;
   lastMeeting?: string;
+  /** 정식 전환과 방출을 마지막으로 요청한 날 */
+  convertAt?: string;
+  releaseAt?: string;
   /** 스카우팅 정확도 0~100 */
   scout: number;
   favKnown: boolean;
@@ -272,6 +288,8 @@ export interface Player {
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */
+  /** 얼리 드래프트를 신청한 해 */
+  early?: number;
   reco?: { y: number; to: Record<string, 1 | 2 | 3> };
   /** 독립리그에서 뛰며 다시 나갈 드래프트의 해 */
   retry?: number;
@@ -388,8 +406,10 @@ export interface Agency {
   philosophy?: Philosophy;
   firstGoal?: FirstGoal;
   firstGoalDone?: boolean;
-  /** 영입할 수 있게 된 범위. 1 프로, 2 FA·무소속까지. 성장 단계가 내려가도 줄지 않는다 */
+  /** 영입할 수 있게 된 범위. 1 프로 2군·무소속, 2 1군·FA까지. 성장 단계가 내려가도 줄지 않는다 */
   scope?: number;
+  /** 2군·무소속 다음에 1군·FA가 열리는 규칙으로 정한 범위 */
+  scopeNew?: true;
   /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
   autoPay?: boolean;
 }
@@ -397,7 +417,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장';
+  | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -455,7 +475,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path';
+export type InboxType = 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert';
 export interface InboxItem {
   id: string;
   type: InboxType;
@@ -514,6 +534,8 @@ export interface GameState {
   agency: Agency;
   players: Record<string, Player>;
   teams: Record<string, TeamState>;
+  /** 로스터 패치로 바꾼 구단 이름 */
+  clubNames?: Record<string, { name: string; short: string }>;
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;

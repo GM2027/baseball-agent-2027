@@ -22,7 +22,7 @@ export const MIN_POS: Record<string, number> = { SP: 9, RP: 11, C: 3, '1B': 2, '
 const CORE: Record<string, number> = { SP: 4, RP: 5 };
 
 /** 올해 드래프트에 나올 수 있는 선수. 독립리그에서 재도전하기로 한 선수도 들어간다 */
-export const eligible = (p: Player, year?: number) => (p.status === '아마추어' && !p.draft && ((p.school?.level === '고교' && p.school.grade === 3) || (p.school?.level === '대학' && p.school.grade === 4)))
+export const eligible = (p: Player, year?: number) => (p.status === '아마추어' && !p.draft && ((p.school?.level === '고교' && p.school.grade === 3) || (p.school?.level === '대학' && (p.school.grade === 4 || (year !== undefined && p.early === year && p.school.grade === 2)))))
   || (year !== undefined && p.status === '무소속' && p.retry === year && !p.contract);
 export const draftPool = (s: GameState) => (s.done[`draft:${s.year}`] ? [] : Object.values(s.players).filter((p) => eligible(p, s.year)));
 
@@ -59,6 +59,41 @@ export function clubPlans(s: GameState, list = board(s)): ClubPlan[] {
     id, needs: [...POS].sort((a, b) => want(d[id], b) - want(d[id], a)).slice(0, 3),
     likes: list.slice(0, 60).map((p) => ({ p, v: openValue(p) + want(d[id], p.pos) * 1.3 + hash01(id + p.id + s.year) * 7 + recoBoost(s, p, id) })).sort((a, b) => b.v - a.v).slice(0, 5).map((x) => x.p),
   }));
+}
+
+/* ---------- 얼리 드래프트: 대학 2학년이 6월부터 8월까지 신청한다 ---------- */
+export const EARLY_OPEN = '06-01', EARLY_END = '08-31';
+export const sophomore = (p: Player) => p.status === '아마추어' && !p.draft && p.school?.level === '대학' && p.school.grade === 2;
+/** 지금 신청하면 예상되는 순번 */
+export const earlySeat = (s: GameState, p: Player) => { const l = board(s); return p.early === s.year ? l.indexOf(p) : l.filter((x) => openValue(x) > openValue(p)).length; };
+/** 신중한 선수는 졸업을 먼저 생각해 더 깊은 신뢰가 필요하다 */
+export const earlyTrust = (p: Player) => (p.personality === '신중' ? 65 : p.personality === '야심' ? 35 : 50);
+export function earlyBlock(s: GameState, p: Player): string | null {
+  const md = s.date.slice(5);
+  if (p.agencyId !== 'me' || !sophomore(p)) return '대학 2학년만 가능';
+  if (p.early === s.year) return md > EARLY_END ? '신청 완료' : null;
+  return md < EARLY_OPEN ? '6월 1일부터' : md > EARLY_END ? '내년에 가능' : p.trust < earlyTrust(p) ? `신뢰도 ${earlyTrust(p)} 필요` : s.agency.ap < 1 ? '활동력 부족' : null;
+}
+/** 신청하거나(활동력 1) 마감 전에 취소한다 */
+export function toggleEarly(s: GameState, pid: string): { ok: boolean; msg: string } {
+  const p = s.players[pid], b = p ? earlyBlock(s, p) : '선수를 찾을 수 없습니다.';
+  if (b) return { ok: false, msg: b };
+  if (p.early === s.year) { delete p.early; delete p.reco; return { ok: true, msg: `${p.name} 선수의 얼리 드래프트 신청을 취소했습니다.` }; }
+  s.agency.ap--; p.early = s.year;
+  addNews(s, '드래프트', `${p.name}, 얼리 드래프트 신청`, `${p.school!.name} 2학년. 9월 13일 신인 드래프트에 나간다. 지명받지 못하면 학교에 남는다.`, { playerId: p.id, mine: true });
+  return { ok: true, msg: `${p.name} 선수가 얼리 드래프트를 신청했습니다. 8월 31일까지 취소할 수 있습니다.` };
+}
+/** 6월 1일: 소속 대학 2학년에게 신청할 수 있다고 알린다 */
+export function earlyNotice(s: GameState) {
+  for (const p of clients(s).filter(sophomore)) s.inbox.unshift({
+    id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: `${s.year}-${EARLY_END}`, playerId: p.id, title: `${p.name}, 얼리 드래프트 신청 가능`,
+    body: `대학 2학년은 졸업 전에 드래프트에 나갈 수 있습니다. 지금 신청하면 예상 순번은 ${expectText(expectAt(earlySeat(s, p)))}입니다. 신청하지 않으면 4학년에 나갑니다.`,
+    options: [{ id: 'open', label: '선수 화면 열기', primary: true }, { id: 'ok', label: '확인' }],
+  });
+}
+/** 9월 1일: 다른 대학 2학년 가운데 올해 성적과 실력이 상위권인 선수가 나온다 */
+export function earlyOthers(s: GameState) {
+  for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && sophomore(p) && earlySeat(s, p) < 35 && chance(s, 0.5)) p.early = s.year;
 }
 
 /* ---------- 드래프트 전 추천: 8월 1일부터 전날까지 ---------- */
@@ -138,7 +173,7 @@ export function runDraft(s: GameState) {
       const p = best as Player, ex = expectAt(rank.get(p.id) ?? 99);
       pool.delete(p);
       d[tid][p.pos].n++; d[tid][p.pos].gap = 0;
-      picks.push({ r, n: i + 1, t: tid, id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ex, ...(p.agencyId ? { by: p.agencyId } : {}) });
+      picks.push({ r, n: i + 1, t: tid, id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ex, ...(p.agencyId ? { by: p.agencyId } : {}), ...(p.early === s.year ? { early: true as const } : {}) });
       if (p.status === '무소속') { closeYouth(s, p); p.status = '아마추어'; delete p.indie; delete p.releasedYear; for (const n of s.negotiations) if (n.playerId === p.id && n.status === '진행') n.status = '종료'; s.inbox = s.inbox.filter((x) => !(x.playerId === p.id && x.negId)); }
       delete p.retry;
       p.draft = { year: s.year, round: r, pick: i + 1, teamId: tid, ...(p.agencyId ? { by: p.agencyId } : {}) };
@@ -158,7 +193,13 @@ export function runDraft(s: GameState) {
   addNews(s, '드래프트', `${s.year} 신인 드래프트, 전체 1순위 ${one[0] ? `${one[0].name}(${teamName(one[0].t)})` : '-'}`, `1라운드: ${one.map((x) => `${x.n}. ${x.name}(${teamName(x.t)})`).join(', ')}.${jump && jump.ex[0] > jump.r ? ` ${teamName(jump.t)}의 ${jump.name} ${jump.r}라운드 지명은 예상을 앞지른 선택으로 꼽힌다.` : ''}`, { teamId: one[0]?.t });
   s.draft = { year: s.year, picks, out: [] };
   for (const p of pool) {
-    if (p.agencyId === 'me') s.draft.out.push({ id: p.id, name: p.name });
+    const back = p.early === s.year;
+    if (p.agencyId === 'me') s.draft.out.push({ id: p.id, name: p.name, ...(back ? { back: true as const } : {}) });
+    if (back) {
+      delete p.early;
+      if (p.agencyId === 'me') { addTrust(p, -2); addNews(s, '드래프트', `${p.name}, 얼리 드래프트 미지명`, `${p.school!.name}에 남아 4학년에 다시 드래프트에 나간다.`, { playerId: p.id }); }
+      continue;
+    }
     if (p.status === '무소속') {
       delete p.retry;
       if (p.agencyId === 'me') addNews(s, '드래프트', `${p.name}, 드래프트 재도전 실패`, `독립리그 ${p.indie ?? ''}에 남아 구단의 입단 제안을 기다린다.`, { playerId: p.id });

@@ -11,6 +11,9 @@ import { OFFICES } from '../src/engine/data/config';
 import { expectedMonthlyFee, monthlyCosts, rentOf, wageOf } from '../src/engine/finance';
 import { postingBlock, requestPosting } from '../src/engine/overseas';
 import { valueOvr } from '../src/engine/value';
+import { presets } from '../src/engine/agentTerms';
+import { askConvert } from '../src/engine/trainee';
+import { earlyBlock, earlySeat, toggleEarly } from '../src/engine/draft';
 
 export function decide(s: GameState) {
   for (const it of [...s.inbox]) {
@@ -57,7 +60,8 @@ export function recruit(s: GameState, reserve = 1500) {
     .sort((a, b) => b.v - a.v);
   for (const { p, w } of list) {
     if (s.agency.ap < 4 || clients(s).length >= cap || s.agency.cash - signCost(p) < reserve) break;
-    let r = propose(s, p.id, w.fee, w.years);
+    // 일부 계약에는 선수 우대 조항을 넣어 약속과 위약금까지 함께 돌려 본다
+    let r = propose(s, p.id, w.fee, w.years, presets(p, w.fee)[hash01(p.id + 'x') < 0.25 ? 1 : 0].x);
     if (r.again) r = propose(s, p.id, p.promised?.fee ?? w.fee, p.promised?.years ?? w.years);
   }
 }
@@ -70,7 +74,9 @@ export function play(s: GameState, days: number, check?: (s: GameState) => void)
       recruit(s);
       for (const p of clients(s)) {
         if (p.agent!.end < `${s.year + (s.date.slice(5) > '09' ? 1 : 0)}-06-01` && !recruitBlock(s, p)) { const w = wishes(s, p); propose(s, p.id, w.fee, w.years); }
-        if (p.trust < 60 && s.agency.ap > 0) meet(s, p.id);
+        if ((p.trust < 60 || p.agent!.vows?.some((v) => v.k === 'meet')) && s.agency.ap > 0) meet(s, p.id);
+        if (p.contract?.trainee) askConvert(s, p.id);
+        if (p.early !== s.year && !earlyBlock(s, p) && earlySeat(s, p) < 45) toggleEarly(s, p.id);
         if (eligible(p, s.year)) for (const x of recoClubs(s, p).filter((c) => !c.block).sort((a, b) => b.fit - a.fit).slice(0, 1)) recommend(s, p.id, x.id);
       }
       const nx = OFFICES[s.agency.office + 1];

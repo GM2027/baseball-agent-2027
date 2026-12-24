@@ -5,6 +5,7 @@ import { advance } from '../engine/advance';
 import { teamName } from '../engine/data/teams';
 import { clients, fmtDate, fmtShort, tidy, won } from '../engine/util';
 import { feeOf } from '../engine/finance';
+import { bonusFeeOf } from '../engine/agentTerms';
 import { inCurrency, leagueOf } from '../engine/data/overseas';
 import { allowed, OPT_HINT, OPT_NAME, optionText, outAfter, PERF_RULE, PLAY_RULE, withPlan, type Extra, type Plan } from '../engine/options';
 import { lineText } from '../engine/stats';
@@ -100,7 +101,7 @@ function Offers({ n, pick }: { n: Negotiation; pick: (teamId: string) => void })
 }
 
 /** 계약 기간 동안 받을 것으로 예상되는 수수료. 인센티브는 달성해야 받으므로 넣지 않는다 */
-const feeAll = (p: Player, o: ClubOffer) => feeOf(o.bonus, p.agent!.fee) + feeOf(o.salary, p.agent!.fee) * o.years;
+const feeAll = (p: Player, o: ClubOffer) => feeOf(o.bonus, bonusFeeOf(p.agent!)) + feeOf(o.salary, p.agent!.fee) * o.years;
 /** 여러 구단의 제안을 한 화면에서 비교한다. PC는 표, 모바일은 카드 */
 function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
   const g = useGame(), p = g.players[n.playerId], [ask, setAsk] = useState<Ask | null>(null);
@@ -211,8 +212,8 @@ function Final({ n, base, plan, back }: { n: Negotiation; base: ClubOffer; plan:
         <dt>계약 기간</dt><dd>{n.startYear}~{n.startYear + o.years - 1}년 ({o.years}년)</dd><dt>연봉</dt><dd>{won(o.salary)}{L && <span className="sub small"> {inCurrency(L, o.salary)}</span>}</dd>
         {o.bonus > 0 && <><dt>계약금</dt><dd>{won(o.bonus)}</dd></>}{o.incentive > 0 && <><dt>출장 인센티브</dt><dd>연 {won(o.incentive)} <span className="sub small">{PLAY_RULE(p.pos, !!L)} 이상</span></dd></>}{!!o.perf && <><dt>성적 인센티브</dt><dd>연 {won(o.perf)} <span className="sub small">{PERF_RULE(p.pos)}</span></dd></>}{(o.opt || o.out) && <><dt>옵션</dt><dd>{optionText(o, n.startYear)}</dd></>}
         {inc > 0 && <><dt>보장 금액</dt><dd>{won(o.salary * o.years + o.bonus)}</dd></>}<dt>{inc > 0 ? '최대 총액' : '총액'}</dt><dd className="b">{won(totalOf(o))}</dd>
-        <dt>에이전트 수수료율</dt><dd>{p.agent!.fee}%</dd>
-        {o.bonus > 0 && <><dt>바로 받을 수수료</dt><dd className="gold b">{won(feeOf(o.bonus, p.agent!.fee))}</dd></>}
+        <dt>에이전트 수수료율</dt><dd>{p.agent!.fee}%{o.bonus > 0 && bonusFeeOf(p.agent!) !== p.agent!.fee && `, 계약금은 ${bonusFeeOf(p.agent!)}%`}</dd>{o.trainee && <><dt>계약 형태</dt><dd>육성선수 <span className="sub small">정식 전환 전에는 1군에 나설 수 없습니다</span></dd></>}
+        {o.bonus > 0 && <><dt>바로 받을 수수료</dt><dd className="gold b">{won(feeOf(o.bonus, bonusFeeOf(p.agent!)))}</dd></>}
         <dt>해마다 받을 수수료</dt><dd className="gold b">{won(feeOf(o.salary, p.agent!.fee))}</dd>
         {L?.posting && p.status === '프로' && n.kind === '해외' && <><dt>포스팅 비용</dt><dd>{won(tidy(totalOf(o) * L.postingFee))} <span className="sub small">해외 구단 부담</span></dd></>}
       </dl></div>

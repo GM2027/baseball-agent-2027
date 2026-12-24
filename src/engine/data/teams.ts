@@ -16,5 +16,11 @@ export const TEAMS: TeamInfo[] = [
   { id: 'GP', name: '광주 팬서스', short: '팬서스', city: '광주', stadium: '광주 팬서스 필드', color: '#e0344a' },
 ];
 export const TEAM: Record<string, TeamInfo> = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
+const BASE = TEAMS.map(({ name, short }) => ({ name, short }));
+/** 게임의 원래 구단 이름 */
+export const clubBase = (id: string) => ({ ...BASE[TEAMS.findIndex((t) => t.id === id)] });
+export type ClubNames = Record<string, { name: string; short: string }>;
+/** 지금 여는 게임의 구단 이름을 쓴다. 비우면 원래 이름으로 돌아간다 */
+export function setClubNames(names?: ClubNames) { TEAMS.forEach((t, i) => Object.assign(t, BASE[i], names?.[t.id])); }
 export const teamName = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.name) || '무소속';
 export const teamShort = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.short) || '무소속';

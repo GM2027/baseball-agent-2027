@@ -22,14 +22,18 @@ const freed = (s: GameState, ok: (p: Player) => boolean) => { const p = own(s, p
 
 test('신생 단계에서는 유망주만, 성장하면 프로와 무소속까지 영입하고 해외 선수는 영입하지 않는다', () => {
   const s = make(), by = (st: Player['status']) => Object.values(s.players).filter((p) => p.status === st && p.agencyId !== 'me' && !p.agencyId && (p.nationality === '대한민국' || st === '해외'));
-  const [kid, pro, free, abroad] = [by('아마추어')[0], by('프로')[0], by('무소속').find((p) => !p.indie)!, by('해외')[0]];
+  const [kid, pro, free, abroad] = [by('아마추어')[0], by('프로').find((p) => p.squad === '1군')!, by('무소속').find((p) => !p.indie)!, by('해외')[0]];
   const open = () => [kid, pro, free, abroad].map((p) => !recruitBlock(s, p));
   expect(open()).toEqual([true, false, false, false]);
   const ap = s.agency.ap; expect(propose(s, pro.id, 5, 2).ok).toBe(false); expect(s.agency.ap).toBe(ap); expect(pro.agencyId).toBeNull();
   expect([startMission(s, '2군').ok, startMission(s, '무소속').ok, startMission(s, '해외').ok]).toEqual([false, false, false]);
   // 독립리그 선수는 처음부터 찾아서 영입할 수 있다
   const league = by('무소속').filter((p) => p.indie); expect(league.length).toBeGreaterThan(5); expect(league.every((p) => !recruitBlock(s, p))).toBe(true);
-  s.legacy.grade = 1; expect(open()).toEqual([true, true, false, false]);
+  const farm = by('프로').find((p) => p.squad === '2군')!; expect(recruitBlock(s, farm)).toMatch(/지역/);
+  s.legacy.grade = 1; expect(open()).toEqual([true, false, true, false]); expect(recruitBlock(s, farm)).toBeNull();
+  free.faMarket = true; expect(recruitBlock(s, free)).toMatch(/유망/); delete free.faMarket;
+  // 1군까지 열려 있던 이전 저장은 그대로 영입할 수 있다
+  s.agency.scope = 1; expect(open()).toEqual([true, true, true, false]); s.agency.scopeNew = true; expect(recruitScope(s)).toBe(1); delete s.agency.scope;
   s.legacy.grade = 2; expect(open()).toEqual([true, true, true, false]);
   // 한 번 열린 범위는 단계가 내려가도 남는다
   s.agency.scope = 2; s.legacy.grade = 0; expect(recruitScope(s)).toBe(2);

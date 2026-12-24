@@ -16,11 +16,13 @@ import {
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients } from './management';
 import { AD_FEE, dailyAds, resolveAd } from './ads';
+import { checkVows } from './agentTerms';
+import { cutTrainees, monthlyTrainees, resolveConvert } from './trainee';
 import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
-import { draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
+import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { rehireDay } from './rehire';
@@ -123,6 +125,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     addReputation(s, -s.agency.reputation * 0.009 * (0.6 + s.agency.reputation / 60));
     addReputation(s, buzz(s));
     monthlyClients(s);
+    monthlyTrainees(s);
     nagRequests(s);
     monthlyAdapt(s);
     if (m >= 4 && m <= 11) updateWatch(s);
@@ -136,6 +139,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   dailyFirsts(s);
   overseasWeek(s, (p) => injure(s, p));
   cupDay(s);
+  if (md === '06-01') earlyNotice(s);
+  if (md === '09-01') earlyOthers(s);
   if (md === '08-01') recoNotice(s);
   if (md === '09-06') draftPreview(s);
   if (md === '09-13') { runDraft(s); stop = true; }
@@ -148,7 +153,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (s.date === openingDay(s)) revalue(s, 0); else if (md === '07-10') revalue(s, 1); else if (md === '11-02') revalue(s, 2);
   if (md === '03-20') joinIndie(s);
   if (md.endsWith('-15')) monthlyTip(s);
-  if (md === '11-06') { retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
+  if (md === '11-06') { cutTrainees(s); retireAndRelease(s); if (s.news.some((n) => n.mine && n.date === s.date)) { stop = true; why.push('소속 선수의 은퇴·방출 소식이 있습니다'); } }
   if (md === '07-15') midseasonCut(s, toFree);
   if (md === '11-07') optionDay(s);
   if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); setDemand(s); stop = true; }
@@ -169,6 +174,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (finishMissions(s)) { stop = true; why.push('스카우팅 결과가 나왔습니다'); }
   if (agentContracts(s)) stop = true;
   checkPromises(s);
+  checkVows(s);
   if (dow === 1) weeklyRequests(s);
   dailyAds(s);
   // 청구서는 그날의 모든 변동이 반영된 뒤 발행한다
@@ -179,7 +185,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   checkLegacy(s);
   if (s.legacy.grade > grade) { stop = true; why.push(`${GRADES[s.legacy.grade].name}로 성장했습니다`); }
   const scope = recruitScope(s);
-  if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '프로 선수 영입 시작' : 'FA·무소속 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 구단 소속 프로 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 모든 국내 선수에게 계약을 제안할 수 있습니다.', { mine: true }); }
+  if (scope > (s.agency.scope ?? 0)) { s.agency.scope = scope; s.agency.scopeNew = true; if (grade < s.legacy.grade) addNews(s, '에이전시', scope === 1 ? '2군·무소속 선수 영입 시작' : '1군·FA 선수 영입 시작', scope === 1 ? '회사가 성장해 이제 프로 2군 선수와 팀을 찾는 무소속 선수에게도 계약을 제안할 수 있습니다.' : '회사가 성장해 이제 1군 선수와 FA 선수까지 모든 국내 선수에게 계약을 제안할 수 있습니다.', { mine: true }); }
   if (s.legacy.ending === s.date) { stop = true; why.push('세계 1위 에이전시가 됐습니다'); }
 
   // 광고 제안은 기한이 넉넉하므로 알림만 남기고 진행을 멈추지 않는다
@@ -221,6 +227,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
     case 'sponsor': return it.data?.pays ? resolveAd(s, it, opt, done) : sponsor(s, it, opt, done);
     case 'option': return resolveOption(s, p!, String(it.data?.act), opt, done);
     case 'path': return done(resolvePath(s, it, opt));
+    case 'convert': return done(resolveConvert(s, p!, it, opt));
     case 'request': return resolveRequest(s, it, opt, done);
     case 'faDeclare':
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }

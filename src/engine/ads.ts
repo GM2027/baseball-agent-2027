@@ -5,11 +5,12 @@
 import type { AdContract, AdCond, GameState, InboxItem, Player } from './types';
 import { addDays, addNews, addReputation, addTrust, chance, clamp, clients, fmtShort, josa, nextId, pick, range, teamSkill, tidy, won } from './util';
 import { feeOf, post } from './finance';
+import { AD_STD, adFeeOf } from './agentTerms';
 import { effect } from './founding';
 import type { Result } from './recruiting';
 import { addDealSat } from './relations';
 
-export const AD_FEE = 15;
+export const AD_FEE = AD_STD;
 export type AdField = '스포츠용품' | '의류' | '자동차' | '전자제품' | '금융 서비스' | '통신' | '식품 및 음료' | '생활용품' | '의료 및 건강관리';
 /** 업종별 계약 규모. 모두 가상 기업이다 */
 export const FIELDS: Record<AdField, { size: number; need: number; types: string[] }> = {
@@ -56,11 +57,11 @@ export function offerAd(s: GameState, p: Player): boolean {
     data: { brand: c.name, kind: pick(s, f.types), months, pays, cond },
     options: [{ id: 'accept', label: '계약 승인', primary: true }, { id: 'nego', label: '조건 협상' }, { id: 'decline', label: '거절' }],
   };
-  describe(it);
+  describe(s, it);
   s.inbox.unshift(it);
   return true;
 }
-const describe = (it: InboxItem) => { const fee = feeOf(it.amount!, AD_FEE); it.body = `${it.data!.kind}, ${it.data!.months}개월, 총액 ${won(it.amount!)}. 선수 몫 ${won(it.amount! - fee)}, 에이전시 수수료 ${won(fee)}.`; };
+const describe = (s: GameState, it: InboxItem) => { const fee = feeOf(it.amount!, adFeeOf(s.players[it.playerId!]?.agent ?? null)); it.body = `${it.data!.kind}, ${it.data!.months}개월, 총액 ${won(it.amount!)}. 선수 몫 ${won(it.amount! - fee)}, 에이전시 수수료 ${won(fee)}.`; };
 export const payPlan = (pays: number) => (pays === 1 ? '계약일에 한 번' : `계약일부터 3개월마다 ${pays}번`);
 
 /** 매달 1일: 인기에 맞춰 제안이 들어온다 */
@@ -74,7 +75,7 @@ export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: st
   if (opt === 'nego') {
     it.options = it.options.filter((o) => o.id !== 'nego');
     const r = chance(s, clamp(0.5 + effect.sponsor(s) + teamSkill(s) / 500 + s.agency.reputation / 500, 0.3, 0.85));
-    if (r) { it.amount = tidy(it.amount! * range(s, 1.1, 1.22)); describe(it); it.title = `${d.brand}, ${p.name} 광고 수정안`; return { ok: true, msg: `${josa(String(d.brand), '이/가')} 총액을 ${won(it.amount!)}으로 올렸습니다. 승인하면 계약됩니다.` }; }
+    if (r) { it.amount = tidy(it.amount! * range(s, 1.1, 1.22)); describe(s, it); it.title = `${d.brand}, ${p.name} 광고 수정안`; return { ok: true, msg: `${josa(String(d.brand), '이/가')} 총액을 ${won(it.amount!)}으로 올렸습니다. 승인하면 계약됩니다.` }; }
     if (chance(s, 0.3)) return done(`${josa(String(d.brand), '이/가')} 제안을 거둬들였습니다.`);
     return { ok: true, msg: `${josa(String(d.brand), '은/는')} 처음 조건이 최선이라고 답했습니다. 제안은 그대로 유효합니다.` };
   }
@@ -82,7 +83,7 @@ export function resolveAd(s: GameState, it: InboxItem, opt: string, done: (m: st
   if (live.length >= MAX_ADS) return { ok: false, msg: `한 선수는 광고를 ${MAX_ADS}건까지만 진행할 수 있습니다.` };
   const months = Number(d.months), pays = Number(d.pays);
   const a: AdContract = {
-    id: nextId(s, 'ad'), playerId: p.id, name: String(d.brand), kind: String(d.kind), start: s.date, end: monthsLater(s.date, months), total: it.amount!, feePct: AD_FEE, pays, paid: 0, next: s.date,
+    id: nextId(s, 'ad'), playerId: p.id, name: String(d.brand), kind: String(d.kind), start: s.date, end: monthsLater(s.date, months), total: it.amount!, feePct: adFeeOf(p.agent), pays, paid: 0, next: s.date,
     cond: d.cond as AdCond, status: '진행', earned: 0, fee: 0,
   };
   s.ads.push(a);

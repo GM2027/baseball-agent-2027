@@ -5,7 +5,7 @@
  * 하나라도 잘못된 항목이 있으면 아무것도 바꾸지 않는다.
  */
 import type { GameState, Position, Ratings } from './types';
-import { TEAM } from './data/teams';
+import { clubBase, TEAM, TEAMS, type ClubNames } from './data/teams';
 import { MIN_SALARY } from './data/config';
 import { contract, makePlayer } from './playerGen';
 import { calcOvr, ratingKeys } from './value';
@@ -19,16 +19,35 @@ export interface PatchPlayer {
   name?: string; age?: number; nationality?: string; pos?: Position; teamId?: string; hand?: string;
   ratings?: Record<string, number>; pot?: number; salary?: number; endYear?: number; fame?: number; service?: number; photo?: string;
 }
-export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; players: PatchPlayer[] }
+export interface PatchTeam { id: string; name: string; short?: string }
+export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; teams?: PatchTeam[]; players: PatchPlayer[] }
+
+/** 구단 이름을 확인해 저장할 형태로 바꾼다. 짧은 이름을 비우면 이름의 마지막 낱말을 쓴다 */
+function clubNames(state: GameState, teams: PatchTeam[]): { names: ClubNames; n: number } {
+  const now: ClubNames = Object.fromEntries(TEAMS.map((t) => [t.id, state.clubNames?.[t.id] ?? clubBase(t.id)]));
+  let n = 0;
+  teams.forEach((x, i) => {
+    const at = `${i + 1}번째 구단`;
+    if (!x || !TEAM[x.id]) throw new Error(`${at}: 알 수 없는 구단 코드 ${x?.id ?? ''}`);
+    const name = typeof x.name === 'string' ? x.name.trim().replace(/\s+/g, ' ') : '', short = x.short === undefined ? name.split(' ').at(-1)! : typeof x.short === 'string' ? x.short.trim() : '';
+    if (!name || name.length > 20) throw new Error(`${at}(${x.id}): 이름은 1~20자여야 합니다.`);
+    if (!short || short.length > 10) throw new Error(`${at}(${x.id}): 짧은 이름(short)은 1~10자여야 합니다.`);
+    if (now[x.id].name !== name || now[x.id].short !== short) n++;
+    now[x.id] = { name, short };
+  });
+  for (const k of ['name', 'short'] as const) if (new Set(Object.values(now).map((t) => t[k])).size !== TEAMS.length) throw new Error('같은 이름을 쓰는 구단이 있습니다. 구단마다 name과 short를 다르게 적어 주세요.');
+  return { names: now, n };
+}
 
 const POS = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 
-export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number } {
+export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number; clubs: number } {
   const patch = raw as RosterPatch;
-  if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players)) throw new Error('로스터 패치 파일이 아닙니다.');
+  if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players ?? []) || !Array.isArray(patch.teams ?? []) || !(patch.players || patch.teams)) throw new Error('로스터 패치 파일이 아닙니다.');
   const s = structuredClone(state);
-  let updated = 0, added = 0;
-  patch.players.forEach((x, i) => {
+  let updated = 0, added = 0, clubs = 0;
+  if (patch.teams?.length) { const r = clubNames(s, patch.teams); clubs = r.n; if (r.n) s.clubNames = r.names; }
+  (patch.players ?? []).forEach((x, i) => {
     const at = `${i + 1}번째 선수${x?.name ? `(${x.name})` : ''}`;
     const num = (v: unknown, lo: number, hi: number, label: string) => {
       if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi)) throw new Error(`${at}: ${label} 값은 ${lo}~${hi}여야 합니다.`);
@@ -95,17 +114,19 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
     refreshValue(s, p);
   });
   assignFaces(s);
-  return { state: s, updated, added };
+  return { state: s, updated, added, clubs };
 }
 
 /** 비공개 값을 뺀 패치. 편집 모드가 꺼져 있을 때 쓴다. hid는 뺀 값이 있었는지 */
 export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boolean } {
+  if (!patch.players) return { hid: false, patch: { ...patch, players: [] } };
   return { hid: patch.players.some((p) => p?.pot !== undefined), patch: { ...patch, players: patch.players.map(({ pot: _, ...p }) => p) } };
 }
 /** 현재 로스터를 패치 형식으로 내보낸다. 비공개인 잠재력은 편집 모드에서만 넣는다. */
 export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
+    teams: TEAMS.map((t) => ({ id: t.id, ...(s.clubNames?.[t.id] ?? clubBase(t.id)) })),
     players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({
       id: p.id, name: p.name, age: s.year - p.birthYear, nationality: p.nationality, pos: p.pos, teamId: p.teamId!, hand: p.hand,
       ratings: Object.fromEntries(Object.entries(p.ratings).map(([k, v]) => [k, Math.round(v as number)])), ...(hidden ? { pot: p.pot } : {}), fame: p.fame, service: p.service,

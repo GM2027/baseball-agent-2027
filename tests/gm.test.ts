@@ -18,7 +18,7 @@ import { kitOf } from '../src/ui/Portrait';
 import { refuseRookie } from '../src/engine/offseason';
 import { toFree } from '../src/engine/draft';
 import { createNegotiation, signDeal } from '../src/engine/negotiation';
-import { GROW_AGE, GROW_MAX, GROW_MIN, monthlyGrowth } from '../src/engine/season';
+import { GROW, growRange, LEAP, monthlyGrowth } from '../src/engine/season';
 
 const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed });
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
@@ -116,21 +116,30 @@ test('효과음: 돈의 출입과 날짜 진행 중의 부상, 수상, 개막을
   b.players[id].injury = { name: '염좌', until: '2099-01-01' } as never; expect(daySound(a, b)).toEqual(['hurt']);
 });
 
-test('한 해의 성장: 30세까지 1~5씩 오르고, 그 뒤에도 5를 넘지 않는다', () => {
+test('한 해의 성장: 나이마다 정한 폭 안에서만 바뀌고, 드물게 크게 성장한다', () => {
   const s = make(9);
   // 첫 시즌의 '지난해 말 대비'는 0에서 시작한다
   expect(Object.values(s.players).every((p) => p.lastOvr === p.ovr)).toBe(true);
   for (const p of Object.values(s.players).slice(0, 80)) { p.pot = 97; p.dev = 1.8; }
+  let leap = 0, all = 0;
   for (const y of [2027, 2028, 2029]) {
     s.year = y;
+    const range = new Map(Object.values(s.players).map((p) => [p.id, growRange(p, y)]));
     const was = new Map(Object.values(s.players).map((p) => [p.id, p.ovr]));
     for (let m = 2; m <= 10; m++) { s.date = `${y}-${String(m).padStart(2, '0')}-01`; monthlyGrowth(s); }
     for (const p of Object.values(s.players)) {
       const d = p.ovr - was.get(p.id)!;
-      expect(d).toBeLessThanOrEqual(GROW_MAX);
-      if (ageOf(s, p) <= GROW_AGE && was.get(p.id)! < 95) expect(d).toBeGreaterThanOrEqual(GROW_MIN);
+      const { lo, hi } = range.get(p.id)!, row = GROW.find(([a]) => ageOf(s, p) <= a)!;
+      if (hi === LEAP.hi) leap++; else expect([lo, hi]).toEqual(row.slice(1));
+      if (ageOf(s, p) <= LEAP.age) all++;
+      expect(d).toBeLessThanOrEqual(hi);
+      if (was.get(p.id)! < 90) expect(d).toBeGreaterThanOrEqual(lo);
     }
   }
+  expect(leap / all).toBeGreaterThan(0.02); expect(leap / all).toBeLessThan(0.04);
+  // 이전 버전에서 시작한 해는 이미 오른 능력치를 깎지 않고 그때의 폭으로 마친다
+  const p = Object.values(s.players).find((x) => ageOf(s, x) === 29 && x.ovr < 85)!; p.yr = { y: s.year, v: p.ovr - 5 }; const v = p.ovr;
+  s.date = `${s.year}-10-01`; monthlyGrowth(s); expect(p.ovr).toBeGreaterThanOrEqual(v - 1);
 });
 
 test('유니폼: 고교·대학 선수는 지명된 날부터, 프로 선수는 이적하면 새 구단 유니폼을 입는다', () => {

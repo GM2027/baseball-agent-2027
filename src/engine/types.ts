@@ -268,8 +268,8 @@ export interface Player {
   growth: GrowthType;
   /** 개인별 성장 속도 */
   dev: number;
-  /** 올해 성장을 시작할 때의 OVR. 한 해에 오르는 폭을 1~5로 맞추는 기준 */
-  yr?: { y: number; v: number };
+  /** 올해 성장을 시작할 때의 OVR과 올해 바뀔 수 있는 폭. 폭이 없으면 이전 버전에서 시작한 해다 */
+  yr?: { y: number; v: number; lo?: number; hi?: number };
   goal: CareerGoal;
   goalDone: boolean;
   priority: AgentPriority;

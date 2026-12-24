@@ -170,11 +170,28 @@ export function refreshOvr(s: GameState, p: Player) {
   p.ovr = Math.round(calcOvr(p.pos, p.ratings));
   if (p.pot < p.ovr || ageOf(s, p) >= 31) p.pot = p.ovr;
 }
-/** 한 해(2~10월)에 오르는 OVR의 최소와 최대. 최소는 30세까지, 최대는 모두에게 적용한다 */
-export const GROW_MIN = 1, GROW_MAX = 5, GROW_AGE = 30;
+/** 한 해(2~10월)에 바뀌는 OVR의 최소와 최대: [이 나이까지, 최소, 최대] */
+export const GROW: [number, number, number][] = [[21, 2, 5], [24, 1, 4], [27, 0, 3], [30, -1, 2], [33, -2, 1], [99, -4, 0]];
+/** 크게 성장하는 해. 30세까지 해마다 선수의 3% */
+export const LEAP = { odds: 0.03, age: 30, lo: 6, hi: 7, top: 88 };
+export function growRange(p: Player, year: number): { lo: number; hi: number } {
+  const age = year - p.birthYear;
+  if (age <= LEAP.age && p.ovr <= LEAP.top && hash01(`${p.id}${p.name}${year}leap`) < LEAP.odds) return { lo: LEAP.lo, hi: LEAP.hi };
+  const [, lo, hi] = GROW.find(([a]) => age <= a)!;
+  return { lo, hi };
+}
+/** 28세부터는 자라는 힘보다 떨어지는 힘이 커진다. 해마다 몸 상태가 달라 반등하는 해도 있다(한 해에 바뀌는 OVR) */
+function ageing(p: Player, year: number, age: number) {
+  if (age < 28) return 0;
+  const luck = (hash01(`${p.id}${p.name}${year}body`) + hash01(`${p.id}${p.name}${year}care`) - 1) * 2.4;
+  const drop = age <= 30 ? 0.7 : age <= 33 ? 0.1 + (age - 30) * 0.3 : 1.5 + (age - 33) * 0.35;
+  return luck - drop * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1);
+}
 /** 한 해의 성장을 정한 폭 안에 맞춘다. OVR은 능력치의 가중 평균이라 모든 능력치를 같은 만큼 옮긴다 */
 function yearlyRange(s: GameState, p: Player, r: Record<string, number>, age: number, month: number) {
-  if (p.yr?.y !== s.year) p.yr = { y: s.year, v: p.ovr };
+  if (p.yr?.y !== s.year) p.yr = { y: s.year, v: p.ovr, ...growRange(p, s.year) };
+  // 이전 버전에서 시작한 해는 그때의 폭으로 마친다
+  const lo = p.yr.lo ?? (age <= 30 ? 1 : -99), hi = p.yr.hi ?? 5;
   const move = (to: number, up: boolean) => {
     // 20이나 99에 걸린 능력치가 있으면 한 번에 닿지 않으므로 되풀이한다
     for (let i = 0; i < 6; i++) {
@@ -183,8 +200,8 @@ function yearlyRange(s: GameState, p: Player, r: Record<string, number>, age: nu
       for (const k of Object.keys(r)) if (k !== 'speed') r[k] = Math.round(clamp(r[k] + gap, 20, 99) * 100) / 100;
     }
   };
-  move(p.yr.v + GROW_MAX, false);
-  if (age <= GROW_AGE) move(Math.min(97, p.yr.v + (GROW_MIN * (month - 1)) / 9), true);
+  move(p.yr.v + hi, false);
+  move(Math.min(97, p.yr.v + (lo > 0 ? (lo * (month - 1)) / 9 : lo)), true);
 }
 /** 훈련은 구단이 맡는다. 나이, 잠재력, 출전 기회, 부상, 성적에 따라 매달 능력치가 변한다. */
 export function monthlyGrowth(s: GameState) {
@@ -200,10 +217,9 @@ export function monthlyGrowth(s: GameState) {
       const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
       // 어린 선수는 2군에서도 자라지만, 24세부터는 1군 경험이 필요하다
       const chanceF = p.status !== '프로' ? 1 : p.squad === '1군' ? 1.1 : age <= 23 ? 1 : 0.8;
-      delta = Math.max(0, p.pot - p.ovr) * 0.032 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
-    } else if (age >= 32) {
-      delta = -(age - 31) * 0.065 * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1) * (p.injury ? 1.2 : 1) * (2 - play) * range(s, 0, 2);
+      delta = Math.max(0, p.pot - p.ovr) * 0.024 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
     }
+    if (age >= 28) { const a = ageing(p, s.year, age) / 9; delta += (a < 0 ? a * (p.injury ? 1.2 : 1) * (2 - play) : a * play) * range(s, 0, 2); }
     const r = p.ratings as unknown as Record<string, number>;
     for (const k of Object.keys(r)) {
       const phys = k === 'speed' || k === 'velocity' || k === 'stamina';
@@ -231,7 +247,7 @@ export function shiftPotential(s: GameState, p: Player) {
   const age = ageOf(s, p);
   if (age > 25 || p.status === '은퇴') return;
   const perf = perfOvr(p);
-  const d = gauss(s, 0, 1.4) + (perf ? clamp((perf.v - p.ovr) * 0.12, -1, 1.5) * perf.w : 0);
+  const d = gauss(s, -0.35, 1.4) + (perf ? clamp((perf.v - p.ovr) * 0.12, -1, 1.5) * perf.w : 0);
   p.pot = Math.round(clamp(p.pot + clamp(d, age <= 23 ? -1 : -2, 3), p.ovr, 97));
 }
 

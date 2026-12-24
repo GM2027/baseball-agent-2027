@@ -471,3 +471,10 @@ dialog.room { position: fixed; inset: 0; margin: auto; width: min(920px, calc(10
 @media (max-width: 767px) { dialog.room { width: 100vw; max-width: none; height: 100dvh; border: 0; border-radius: 0; } .room-man { align-items: flex-start; } .case-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; } }
 @media (max-width: 767px) { .bids td.club .best:empty { display: none; } .dfoot.wait > .grow { flex-basis: 100%; } .dfoot.wait > .btn { flex: 1 1 130px; } }
 @media (prefers-reduced-motion: reduce) { .room-flash { display: none; } }
+
+/* 스폰서 */
+.blogo { flex: none; box-sizing: border-box; object-fit: contain; background: #fff; border: 1px solid var(--line2); border-radius: 8px; vertical-align: middle; }
+.firm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; } .two.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.firms { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; } .firms > li { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; } .firms > li > div { min-width: 0; } .firms p { margin: 5px 0 0; }
+.adsay { margin: 0; padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--raise); border-radius: 0 8px 8px 0; } .signed { justify-items: center; text-align: center; } .signed .pair { display: flex; align-items: center; justify-content: center; gap: 14px; } .signed .kv { width: 100%; }
+@media (max-width: 760px) { .two.even, .firms { grid-template-columns: minmax(0, 1fr); } .dhead.ad-head { flex-wrap: nowrap; } }

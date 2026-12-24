@@ -10,6 +10,7 @@ import { goTab, openEditor, requestExit, useGame, useTab, type View } from './st
 
 const more = {
   mail: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
+  ads: <path d="M4 10v4h3l8 4V6l-8 4zM18 9.500c1.300 1.500 1.300 3.500 0 5M8 14.500 9.500 19h2.500" />,
   money: <path d="M4 7h16v11H4zM4 11h16M15 15h2" />,
   office: <path d="M5 20V5h9v15M14 10h5v10M3 20h18M8 9h3M8 12.500h3M8 16h3" />,
   report: <path d="M5 20h15M7.500 16v-4M12 16V7M16.500 16v-6.500" />,
@@ -32,6 +33,7 @@ const GROUPS: [string, Row[]][] = [
     { v: 'home', tab: 'now', name: '에이전시 현황', icon: ICON.home },
     { v: 'home', tab: 'mail', name: '수신함', icon: more.mail },
     { v: 'home', tab: 'work', name: '업무 센터', icon: more.work },
+    { v: 'home', tab: 'ads', name: '스폰서', icon: more.ads },
     { v: 'home', tab: 'money', name: '수입·지출', icon: more.money },
     { v: 'home', tab: 'office', name: '사무실', icon: more.office },
     { v: 'home', tab: 'report', name: '보고서·기록', icon: more.report },

@@ -30,6 +30,7 @@ import { DraftInfo, HighSchool } from './Draft';
 import { IntlCup } from './Intl';
 import { Futures, Games, Leaders, Past, Post, Standings } from './League';
 import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
+import { Sponsors } from './Ads';
 import { act, go, openPlayer, setTab, useGame, useTab } from './store';
 
 /* ---------- 에이전시 ---------- */
@@ -45,8 +46,8 @@ const toFinds = () => openScout('finds');
 export function Agency() {
   const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), open = (t: string) => setTab('home', t);
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
-      {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
+    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['ads', '스폰서'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', '사무실']]} />
+      {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'ads' && <Sponsors />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
 }

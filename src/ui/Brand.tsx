@@ -1,6 +1,6 @@
 /** 에이전시 로고 */
 import type { ReactNode } from 'react';
-import { companyOf, type AdField } from '../engine/ads';
+import { companyOf, type AdField } from '../engine/data/brands';
 import { LOGO_OF, LOGOS, SPARE_LOGOS } from '../engine/data/logos';
 import { hash01 } from '../engine/util';
 
@@ -42,10 +42,17 @@ const FIELD: Record<AdField, ReactNode> = {
   생활용품: <path {...line} d="M8 23 24 9l16 14M13 20v19h22V20M20 39V28h8v11" />,
   '방송 및 미디어': <><rect {...line} x="7" y="14" width="24" height="20" rx="2" /><path {...line} d="m31 21 10-6v18l-10-6z" /></>,
   '공익 캠페인': <path {...line} d="M24 39S9 30 9 19a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 20-15 20Z" />,
+  게임: <><rect {...line} x="7" y="15" width="34" height="19" rx="8" /><path {...line} d="M16 21v7M12.500 24.500h7M31 22v.1M35 27v.1" /></>,
+  'IT 서비스': <path {...line} d="M15 34a7 7 0 0 1 0-14 10 10 0 0 1 19-1 7.500 7.500 0 0 1 0 15z" />,
+  '항공 및 여행': <path {...line} d="m8 27 32-14-9 24-7-8zM24 29l16-16" />,
+  '건설 및 에너지': <path {...line} d="M9 39V22h12v17M21 39V10h12v29M33 24h7v15M6 39h36" />,
+  물류: <path {...line} d="M8 16 24 9l16 7v17l-16 7-16-7zM8 16l16 7 16-7M24 23v17" />,
   '의료 및 건강관리': <path {...line} d="M19 9h10v10h10v10H29v10H19V29H9V19h10z" />,
 };
 export function CompanyLogo({ name, size }: { name: string; size: number }) {
   const c = companyOf(name);
+  // 로고 그림은 흰 바탕에 원래 비율 그대로 담는다. 자르거나 늘리지 않는다
+  if (c?.logo) return <img className="blogo" src={`${import.meta.env.BASE_URL}brand/${c.logo}.webp`} alt={`${name} 로고`} loading="lazy" decoding="async" style={{ width: Math.round(size * 1.45), height: size, padding: Math.max(2, Math.round(size * 0.07)) }} />;
   return <svg className="alogo" width={size} height={size} viewBox="0 0 48 48" style={{ background: c?.color ?? '#3b4656', color: '#fff' }} aria-hidden="true">{c ? <g transform="translate(5 5) scale(.79)">{FIELD[c.field]}</g> : <text x="24" y="25" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="24" fontWeight="800">{name[0]}</text>}</svg>;
 }
 

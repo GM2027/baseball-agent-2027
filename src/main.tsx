@@ -6,6 +6,7 @@ import { advance, blockers, maxAp, phase, upcoming, type Step } from './engine/a
 import { GRADES } from './engine/legacy';
 import { fmtDate, WEEK, weekday, won } from './engine/util';
 import { Modal, Toasts } from './ui/parts';
+import { AdRoom } from './ui/Ads';
 import { act, cancelExit, exitGame, go, manualSave, toast, useApp, useGame, useRoute, type View } from './ui/store';
 import { Agency, Clients, News, Scout } from './ui/Screens';
 import { Nego } from './ui/Nego';
@@ -85,6 +86,6 @@ class Guard extends Component<{ children: ReactNode }, { err: Error | null }> {
     return this.state.err ? <div className="page"><h1>화면을 표시하지 못했습니다</h1><p className="sub">{this.state.err.message}</p><p>저장된 게임은 그대로 있습니다.</p><button className="btn pri" style={{ justifySelf: 'start' }} onClick={() => { location.hash = '/home'; location.reload(); }}>다시 시작</button></div> : this.props.children;
   }
 }
-const App = () => { const { game, intro, editor } = useApp(); return <>{game ? <Shell /> : <Title />}{editor && <Suspense fallback={null}><Editor at={editor} /></Suspense>}{intro && <Intro g={intro} />}<Toasts /></>; };
+const App = () => { const { game, intro, editor } = useApp(); return <>{game ? <><Shell /><AdRoom /></> : <Title />}{editor && <Suspense fallback={null}><Editor at={editor} /></Suspense>}{intro && <Intro g={intro} />}<Toasts /></>; };
 wireTaps();
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>);

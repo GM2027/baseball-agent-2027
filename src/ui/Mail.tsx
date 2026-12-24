@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { AdCond, GameState, InboxItem, Mail } from '../engine/types';
 import { adTerms, COND, payPlan } from '../engine/ads';
+import { openAd } from './Ads';
 import { resolveInbox } from '../engine/advance';
 import { BOXES, boxOf, confirmNotices, isPlain, markSeen, unread, type Box } from '../engine/mail';
 import { diffDays, fmtDate, fmtShort } from '../engine/util';
@@ -32,6 +33,7 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
     if (o.id === 'defer' || o.id === 'refuse') ask({ title: `${it.title}: ${o.label}`, body: o.hint, yes: o.label, danger: true, run: () => run(o.id) });
     else run(o.id);
   };
+  if (it.type === 'sponsor' && it.data?.pays) return <div className="row"><button className="btn sm pri" onClick={() => openAd(it.id)}>제안 검토</button><button className="btn sm" onClick={() => run('decline')}>거절</button></div>;
   if (it.type === 'request' || it.type === 'path' || it.type === 'event' || it.type === 'crisis') return <div className="asks">{it.options.map((o) => <button key={o.id} onClick={() => (o.id === 'close' && it.type === 'crisis' ? ask({ title: '폐업을 확정할까요?', body: '커리어가 끝나고 되돌릴 수 없습니다. 직전 상태는 설정의 자동 백업에 남깁니다.', yes: '폐업 확정', danger: true, run: () => void safeCopy('폐업하기 전').then(() => run(o.id)) }) : run(o.id))}><b>{o.label}</b><span className="sub small">{o.hint}</span></button>)}</div>;
   return <div className="row">{it.options.map((o) => <button key={o.id} title={o.hint} className={`btn sm ${o.primary ? 'pri' : ''}`} onClick={() => click(o)}>{o.label}{o.hint && o.id !== 'defer' && o.id !== 'refuse' ? <span style={{ fontWeight: 400 }}>{o.hint}</span> : null}</button>)}
     {it.type === 'negDeadline' && <button className="btn sm" onClick={() => go('nego')}>협상 화면</button>}</div>;
@@ -53,7 +55,7 @@ export function Todo({ open, scout }: { open: Go; scout: () => void }) {
     <Panel title="처리할 일" tour="inbox" extra={<div className="row"><AllAds />{list.length > 0 && <span className="count">{list.length}</span>}<button className="btn sm" onClick={() => setTab('home', 'mail')}>수신함</button></div>} flush>
       {list.length ? <ul className="items">{list.slice(0, FIRST).map((it) => (
         <li key={it.id} className="stack" style={{ gap: 7 }}>
-          <div className="hd"><b className="who1">{brandOf(it) && <CompanyLogo name={brandOf(it)!} size={30} />}<span>{it.title}</span></b><State g={g} it={it} /></div>
+          <div className="hd"><b className="who1">{brandOf(it) && <CompanyLogo name={brandOf(it)!} size={40} />}<span>{it.title}</span></b><State g={g} it={it} /></div>
           <p className="sub">{it.body}</p><AdNote it={it} /><Actions it={it} open={open} scout={scout} ask={setAsk} />
         </li>
       ))}{list.length > FIRST && <li><button className="link" onClick={() => setTab('home', 'mail')}>수신함에서 {list.length - FIRST}건 더 보기</button></li>}</ul> : <Empty>처리할 일이 없습니다. 날짜를 진행하면 선수 요청, 계약 제안, 월 정산이 이곳에 도착합니다.</Empty>}

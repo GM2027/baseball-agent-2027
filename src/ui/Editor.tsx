@@ -11,8 +11,10 @@ import {
 import { FEE_MAX, FEE_MIN, OFFICES } from '../engine/data/config';
 import { INDIE, INDIE_IDS } from '../engine/data/indie';
 import { MAJORS, OVERSEAS, OVERSEAS_CLUBS, LEAGUES } from '../engine/data/overseas';
+import { abroadClub, FARM, FARM_CLUB, FARM_CLUBS, FARMS, farmTitle, type FarmId } from '../engine/data/farm';
+import { hasCrest } from './Crest';
 import { koreanName } from '../engine/data/names';
-import { clubLogo, HOME, RULES, setClubs, TEAM, TEAMS } from '../engine/data/teams';
+import { clubLogo, HOME, RULES, setClubs, TEAM, teamName, TEAMS } from '../engine/data/teams';
 import { REGIONS } from '../engine/founding';
 import { GRADES, numberOf } from '../engine/legacy';
 import { baseData } from '../engine/newGame';
@@ -163,10 +165,10 @@ function Players({ c, deal, f, setF }: { c: Ctx; deal: boolean; f: Filter; setF:
 }
 
 /* ---------- 구단 ---------- */
-const clubsIn = (k: string): [string, string][] => (k === 'KPB' ? TEAMS.map((t): [string, string] => [t.id, t.name]) : k === 'IND' ? INDIE_IDS.map((id, i): [string, string] => [id, INDIE[i]]) : OVERSEAS_CLUBS.filter((c) => c.league === k).map((c): [string, string] => [c.id, c.name]));
-const Mark = ({ id, size }: { id: string; size: number }) => (TEAM[id] || clubLogo(id) ? <Logo id={id} size={size} /> : <i className="ed-dot" style={{ background: OVERSEAS[id]?.color ?? '#5b6b82', width: size * 0.7, height: size * 0.7 }} />);
+const clubsIn = (k: string): [string, string][] => (k === 'KPB' ? TEAMS.map((t): [string, string] => [t.id, t.name]) : k === 'IND' ? INDIE_IDS.map((id, i): [string, string] => [id, INDIE[i]]) : k === 'APDL' ? FARM_CLUBS.filter((c) => c.level !== 'JDL').map((c): [string, string] => [c.id, c.name]) : FARM[k as FarmId] ? FARM_CLUBS.filter((c) => c.level === k).map((c): [string, string] => [c.id, c.name]) : OVERSEAS_CLUBS.filter((c) => c.league === k).map((c): [string, string] => [c.id, c.name]));
+const Mark = ({ id, size }: { id: string; size: number }) => (TEAM[id] || clubLogo(id) || hasCrest(id) ? <Logo id={id} size={size} /> : <i className="ed-dot" style={{ background: abroadClub(id)?.color ?? '#5b6b82', width: size * 0.7, height: size * 0.7 }} />);
 function ClubForm({ c, id, onClose, roster }: { c: Ctx; id: string; onClose: () => void; roster: () => void }) {
-  const s = c.s, h = TEAM[id], o = OVERSEAS[id], t = s.teams[id], i = INDIE_IDS.indexOf(id);
+  const s = c.s, h = TEAM[id], o = abroadClub(id), t = s.teams[id], i = INDIE_IDS.indexOf(id);
   const was = useMemo(() => ({ name: h?.name ?? o?.name ?? INDIE[i], short: h?.short ?? o?.short ?? '', city: h?.city ?? '', stadium: h?.stadium ?? '', color: h?.color ?? o?.color ?? '', logo: s.clubLogos?.[id] ?? '', cap: t?.cap ?? NaN, fame: t?.fame ?? 50, grow: t?.grow ?? 50 }), [s, id, h, o, t, i]);
   const [x, setX] = useState(was), set = (v: Partial<typeof was>) => setX({ ...x, ...v }), men = Object.values(s.players).filter((p) => placeOf(p) === id && p.status !== '은퇴');
   const apply = () => { const d = diff(x, was) as ClubSet; if (!Object.keys(d).length || c.push([{ t: 'club', id, set: d }, `${was.name}: 구단 정보`])) onClose(); };
@@ -174,13 +176,13 @@ function ClubForm({ c, id, onClose, roster }: { c: Ctx; id: string; onClose: () 
     <div className="dbody"><div className="ed-grid"><Txt label="구단명" max={20} value={x.name} onChange={(name) => set({ name })} />{i < 0 && <Txt label="짧은 이름" max={10} value={x.short} onChange={(short) => set({ short })} />}{h && <><Txt label="연고지" max={10} value={x.city} onChange={(city) => set({ city })} /><Txt label="홈구장" max={20} value={x.stadium} onChange={(stadium) => set({ stadium })} /></>}{i < 0 && <label className="field"><span>상징 색상</span><input type="color" value={x.color} onChange={(e) => set({ color: e.target.value })} /></label>}</div>
       <Pic label="로고 올리기" has={!!x.logo} onPick={(logo) => set({ logo })} onClear={() => set({ logo: '' })} />
       {t && <><Int label="구단 예산: 총연봉 한도(만원)" money step={1000} value={x.cap} onChange={(cap) => set({ cap })} /><div className="stack" style={{ gap: 8 }}><Slide label="명성" min={0} max={100} value={x.fame} onChange={(fame) => set({ fame })} /><Slide label="육성" min={0} max={100} value={x.grow} onChange={(grow) => set({ grow })} /></div><p className="sub small">50이 보통입니다. 명성이 높으면 FA와 무소속 선수가 이 구단을 더 좋아하고, 육성 능력이 높으면 30세까지의 선수가 빨리 자랍니다.</p></>}
-      <div className="row"><span className="grow">선수단 {men.length}명{h && `, 1군 ${men.filter((p) => p.squad === '1군').length}명, 산하 2군(${HOME.FUT}) ${men.filter((p) => p.squad === '2군').length}명`}</span><button className="btn" onClick={roster}>선수단 관리</button></div></div>
+      {FARM_CLUB[id] ? <p className="sub small">{farmTitle(FARM_CLUB[id].level)} 소속, {FARM_CLUB[id].parent ? `${teamName(FARM_CLUB[id].parent)} 산하` : '모구단이 없는 독립 참가 구단'}입니다.</p> : <div className="row"><span className="grow">선수단 {men.length}명{h && `, 1군 ${men.filter((p) => p.squad === '1군').length}명, 산하 2군(${HOME.FUT}) ${men.filter((p) => p.squad === '2군').length}명`}</span><button className="btn" onClick={roster}>선수단 관리</button></div>}</div>
     <div className="dfoot"><button className="btn" onClick={onClose}>취소</button><button className="btn pri" onClick={apply}>적용</button></div></Modal>;
 }
 function Clubs({ c }: { c: Ctx }) {
   const [k, setK] = useState('KPB'), men = useMemo(() => { const m: Record<string, number> = {}; for (const p of Object.values(c.s.players)) if (p.status !== '은퇴') { const id = placeOf(p); m[id] = (m[id] ?? 0) + 1; } return m; }, [c.s]);
-  return <><div className="row" role="group" aria-label="리그">{[['KPB', HOME.KPB], ...MAJORS.map((x) => [x, LEAGUES[x].name]), ['IND', '독립리그']].map(([x, t]) => <button key={x} className={`btn ${k === x ? 'pri' : ''}`} aria-pressed={k === x} onClick={() => setK(x)}>{t}</button>)}</div>
-    <div className="ed-cards">{clubsIn(k).map(([id, name]) => <button key={id} className="ed-card" data-on={c.touched.has(id)} onClick={() => c.open('club', id)}><Mark id={id} size={40} /><span><b>{name}</b><small>{TEAM[id]?.stadium ?? id} · 선수 {men[id] ?? 0}명</small></span></button>)}</div></>;
+  return <><div className="row" role="group" aria-label="리그">{[['KPB', HOME.KPB], ...MAJORS.map((x) => [x, LEAGUES[x].name]), ...FARMS.map((x) => [x, farmTitle(x)]), ['IND', '독립리그']].map(([x, t]) => <button key={x} className={`btn ${k === x ? 'pri' : ''}`} aria-pressed={k === x} onClick={() => setK(x)}>{t}</button>)}</div>
+    <div className="ed-cards">{clubsIn(k).map(([id, name]) => <button key={id} className="ed-card" data-on={c.touched.has(id)} onClick={() => c.open('club', id)}><Mark id={id} size={40} /><span><b>{name}</b><small>{FARM_CLUB[id] ? FARM_CLUB[id].parent ? `${teamName(FARM_CLUB[id].parent)} 산하` : '독립 참가' : `${TEAM[id]?.stadium ?? id} · 선수 ${men[id] ?? 0}명`}</small></span></button>)}</div></>;
 }
 
 /* ---------- 리그 ---------- */
@@ -309,7 +311,7 @@ export function Editor({ at }: { at: EditorAt }) {
   };
   const q = find.trim(), hits: [Tab, string, string, string][] = !q ? [] : [
     ...Object.values(draft.players).filter((p) => p.name.includes(q)).sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p): [Tab, string, string, string] => ['player', p.id, p.name, `${p.school?.name ?? (p.status === '은퇴' ? '은퇴' : placeName(placeOf(p) || FREE))} ${p.pos} OVR ${p.ovr}`]),
-    ...['KPB', ...MAJORS, 'IND'].flatMap(clubsIn).filter(([, n]) => n.includes(q)).slice(0, 5).map(([id, n]): [Tab, string, string, string] => ['club', id, n, '구단']),
+    ...['KPB', ...MAJORS, ...FARMS, 'IND'].flatMap(clubsIn).filter(([, n]) => n.includes(q)).slice(0, 5).map(([id, n]): [Tab, string, string, string] => ['club', id, n, '구단']),
     ...draft.rivals.filter((r) => r.name.includes(q)).slice(0, 4).map((r): [Tab, string, string, string] => ['agency', r.id, r.name, '에이전시']),
     ...leagueList().filter(([, n]) => n.includes(q)).map(([id, n]): [Tab, string, string, string] => ['league', id, n, '리그'])];
   const player = form && (form.tab === 'player' || form.tab === 'deal') ? draft.players[form.id] : undefined, shut = () => setForm(null);

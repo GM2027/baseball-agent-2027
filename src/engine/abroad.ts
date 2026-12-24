@@ -21,7 +21,7 @@ export function powers(s: GameState): Record<string, number> {
   return v;
 }
 /** 한 바퀴를 도는 대진 */
-const circle = (ids: string[], r: number): [string, string][] => {
+export const circle = (ids: string[], r: number): [string, string][] => {
   const n = ids.length, a = [ids[0], ...ids.slice(1).map((_, i) => ids[1 + ((i + r) % (n - 1))])];
   return Array.from({ length: n / 2 }, (_, i): [string, string] => ((i + r) % 2 ? [a[n - 1 - i], a[i]] : [a[i], a[n - 1 - i]]));
 };
@@ -67,7 +67,12 @@ function game(s: GameState, league: MajorId, d: string, h: string, a: string, ga
 
 const pct = (t: FutRecord) => (t.w + t.l ? t.w / (t.w + t.l) : 0);
 export function abroadStandings(s: GameState, ids: string[]) {
-  const rec = s.os?.y === s.year ? s.os.rec : {}, list = ids.map((id) => ({ id, ...(rec[id] ?? empty()) })).sort((a, b) => pct(b) - pct(a) || b.rs - b.ra - (a.rs - a.ra));
+  const rec = s.os?.y === s.year ? s.os.rec : {};
+  return sortTable(ids.map((id) => ({ id, ...(rec[id] ?? empty()) })));
+}
+export interface Row extends FutRecord { id: string; rank: number; pct: number; gb: number }
+export function sortTable(rows: (FutRecord & { id: string })[]): Row[] {
+  const list = rows.sort((a, b) => pct(b) - pct(a) || b.rs - b.ra - (a.rs - a.ra));
   return list.map((t, i) => ({ ...t, rank: i + 1, pct: pct(t), gb: (list[0].w - t.w + (t.l - list[0].l)) / 2 }));
 }
 

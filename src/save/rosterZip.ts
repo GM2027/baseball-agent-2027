@@ -2,7 +2,8 @@
 import type { GameState } from '../engine/types';
 import { exportRoster, KINDS, type PatchAgency, type PatchPlayer, type PatchTeam, type RosterPatch } from '../engine/rosterPatch';
 import { LEAGUE_NAMES, TEAM, TEAMS } from '../engine/data/teams';
-import { isMajor, LEAGUES, OVERSEAS, OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { isMajor, LEAGUES, OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { abroadClub, FARM_CLUBS } from '../engine/data/farm';
 import { INDIE, INDIE_IDS } from '../engine/data/indie';
 import { readZip, writeZip } from './zip';
 
@@ -10,7 +11,7 @@ const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg
 
 const GROUPS = ['teams', 'overseas', 'indie', 'leagues'] as const;
 type Group = (typeof GROUPS)[number];
-const groupOf = (id: string): Group | null => (TEAM[id] ? 'teams' : OVERSEAS[id] ? 'overseas' : INDIE_IDS.includes(id) ? 'indie' : id in LEAGUE_NAMES ? 'leagues' : null);
+const groupOf = (id: string): Group | null => (TEAM[id] ? 'teams' : abroadClub(id) ? 'overseas' : INDIE_IDS.includes(id) ? 'indie' : id in LEAGUE_NAMES ? 'leagues' : null);
 
 export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Promise<string>, toLogo = toPhoto): Promise<RosterPatch> {
   const files = await readZip(buf);
@@ -78,6 +79,7 @@ export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
     '원래 로고로 되돌리려면 roster.json에서 그 구단에 "logo": ""를 적습니다.', '',
     '구단 코드: ' + TEAMS.map((t) => `${t.id}=${t.name}`).join(', '),
     '해외 구단 코드: ' + OVERSEAS_CLUBS.filter((c) => isMajor(c.league)).map((c) => `${c.id}=${c.name}`).join(', '),
+    '미국 하부리그와 일본 2군 구단 코드(overseas에 적습니다): ' + FARM_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
     '독립리그 구단 코드: ' + INDIE_IDS.map((id, i) => `${id}=${INDIE[i]}`).join(', '),
     '리그 코드: ' + Object.entries(LEAGUE_NAMES).filter(([id]) => !(id in LEAGUES) || isMajor(id)).map(([id, n]) => `${id}=${n}`).join(', '),
     '포지션: SP, RP, C, 1B, 2B, 3B, SS, LF, CF, RF',

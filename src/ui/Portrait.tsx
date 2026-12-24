@@ -68,7 +68,8 @@ export function Wardrobe({ p }: { p: Player }) {
       <Portrait p={p} size={176} look={l} />
       {p.photo ? <p className="sub small">등록한 사진을 표시하고 있습니다. 사진을 삭제하면 구단 유니폼 이미지로 돌아갑니다.</p> : (
         <div className="stack grow" style={{ gap: 9 }}>
-          {kitOf(p, 'home') !== kitOf(p, 'away') && <div className="row" role="group" aria-label="유니폼">
+          {/* 국내 구단은 유니폼이 한 가지라 홈과 원정을 고르지 않는다 */}
+          {kitOf(p, 'home') !== kitOf(p, 'away') && !TEAM[kitOf(p, 'home').split('-')[0]] && <div className="row" role="group" aria-label="유니폼">
             {(['home', 'away'] as const).map((k) => <button key={k} className={`btn sm ${l.kit === k ? 'pri' : ''}`} aria-pressed={l.kit === k} onClick={() => pick({ kit: k })}>{k === 'home' ? '홈' : '원정'}</button>)}
           </div>}
           {draft ? <>

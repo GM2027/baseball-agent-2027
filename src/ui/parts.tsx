@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Player } from '../engine/types';
 import { clubLogo, TEAM, teamShort } from '../engine/data/teams';
-import { OVERSEAS } from '../engine/data/overseas';
+import { abroadClub } from '../engine/data/farm';
+import { Crest, hasCrest } from './Crest';
 import { indieId } from '../engine/data/indie';
 import { dismiss, openPlayer, useApp } from './store';
 
@@ -15,9 +16,9 @@ export function Panel({ title, extra, children, flush, tour }: { title: string; 
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
 export function Team({ id }: { id: string | null | undefined }) {
-  return <span className="team">{id && (TEAM[id] || clubLogo(id)) ? <Logo id={id} size={22} /> : <i style={{ background: id && OVERSEAS[id] ? OVERSEAS[id].color : '#5b6b82' }} />}{teamShort(id)}</span>;
+  return <span className="team">{id && (TEAM[id] || clubLogo(id) || hasCrest(id)) ? <Logo id={id} size={22} /> : <i style={{ background: abroadClub(id)?.color ?? '#5b6b82' }} />}{teamShort(id)}</span>;
 }
-export const Logo = ({ id, size }: { id: string; size: number }) => <img className="logo" src={clubLogo(id) ?? `${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
+export const Logo = ({ id, size }: { id: string; size: number }) => !clubLogo(id) && hasCrest(id) ? <Crest id={id} size={size} /> : <img className="logo" src={clubLogo(id) ?? `${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
 /** 학교나 독립리그 팀 이름. 로고를 넣은 독립리그 구단은 로고도 보여 준다 */
 export const Indie = ({ name }: { name: string }) => { const id = indieId(name); return id && clubLogo(id) ? <span className="team"><Logo id={id} size={20} />{name}</span> : <>{name}</>; };
 export const PLink = ({ p, label }: { p: Player; label?: string }) => <button className="link" onClick={() => openPlayer(p.id)}>{label ?? p.name}</button>;

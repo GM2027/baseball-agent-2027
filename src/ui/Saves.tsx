@@ -96,6 +96,7 @@ export function Title() {
       </div>
       {open === 'load' && <Modal label="불러오기" onClose={() => setOpen(null)}><div className="dhead"><h2 className="grow">불러오기</h2><FileButton label="JSON 파일 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div style={{ overflowY: 'auto' }}><SlotList saves={saves ?? []} reload={() => void reload()} /></div></Modal>}
       {open === 'set' && <Modal label="설정" onClose={() => setOpen(null)} narrow><div className="dhead"><h2 className="grow">설정</h2><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div className="dbody">
+        <div><h3 style={{ marginBottom: 4 }}>에디터</h3><p className="sub small" style={{ marginBottom: 8 }}>선수, 구단, 리그를 고쳐 새 게임의 시작 로스터를 만듭니다.</p><div className="row"><button className="btn pri" onClick={() => { setOpen(null); openEditor(); }}>에디터 열기</button><button className="btn" onClick={() => { setOpen(null); openEditor({ tab: 'roster' }); }}>로스터 ZIP</button></div></div>
         <div><h3 style={{ marginBottom: 8 }}>화면 모드</h3><ThemeSwitch /></div>
         <div><h3 style={{ marginBottom: 8 }}>효과음</h3><SoundSwitch /></div>
         <div><h3 style={{ marginBottom: 8 }}>자동 저장</h3><AutoSwitch /></div>
@@ -123,12 +124,12 @@ export function Settings() {
         <SlotList saves={saves ?? []} reload={() => void reload()} onSave={(s) => void manualSave(s).then(reload)} />
       </Panel>
       <div className="stack">
+        <Panel title="에디터"><p className="sub" style={{ marginBottom: 10 }}>선수, 구단, 리그, 에이전시, 계약을 고치고 로스터 ZIP을 넣거나 내보냅니다. 저장을 승인하기 전에는 커리어가 바뀌지 않습니다.</p><div className="row"><button className="btn pri" onClick={() => openEditor()}>에디터 열기</button><button className="btn" onClick={() => openEditor({ tab: 'roster' })}>로스터 ZIP</button></div></Panel>
         <Panel title="화면 모드"><ThemeSwitch /></Panel>
         <Panel title="효과음"><SoundSwitch /><p className="sub small" style={{ marginTop: 6 }}>계약 체결, 지명, 회사 성장, 업적, 결재 요청에 짧은 소리가 납니다.</p></Panel>
         <Panel title="난이도"><div className="row" role="group" aria-label="난이도">{(Object.keys(DIFF) as Difficulty[]).map((k) => <button key={k} className={`btn ${g.difficulty === k ? 'pri' : ''}`} aria-pressed={g.difficulty === k} onClick={() => act((s) => { s.difficulty = k; })}>{DIFF[k].label}</button>)}</div><p className="sub small" style={{ marginTop: 6 }}>{DIFF[g.difficulty].desc}</p></Panel>
         <Panel title="자동 저장"><AutoSwitch /><p className={`small ${saveError ? 'bad' : 'sub'}`} style={{ marginTop: 6 }}>{saveError ? `저장 오류: ${saveError}` : savedAt ? `마지막 저장 ${when(savedAt)}` : ''}</p></Panel>
         <Panel title="저장 파일"><p className="sub" style={{ marginBottom: 10 }}>브라우저 데이터를 지우면 저장도 사라집니다. 중요한 게임은 파일로 보관하세요.</p><div className="row"><button className="btn" onClick={() => download(fileName(g.agency.name, g.date), db.toJson(g), 'application/json')}>JSON 내보내기</button><FileButton label="JSON 불러오기" accept=".json,application/json" onFile={(f) => setAsk({ title: '저장 파일을 불러올까요?', body: '빈 슬롯에 저장한 뒤 그 게임으로 이동합니다. 현재 게임은 자동 저장에 남습니다.', yes: '불러오기', run: () => void importJson(f) })} /></div></Panel>
-        <Panel title="에디터"><p className="sub" style={{ marginBottom: 10 }}>선수, 구단, 리그, 에이전시, 계약을 고치고 로스터 ZIP을 넣거나 내보냅니다. 저장을 승인하기 전에는 커리어가 바뀌지 않습니다.</p><div className="row"><button className="btn pri" onClick={() => openEditor()}>에디터 열기</button><button className="btn" onClick={() => openEditor({ tab: 'roster' })}>로스터 ZIP</button></div></Panel>
         <Panel title="게임"><p className="sub" style={{ marginBottom: 10 }}>버전 {VERSION}</p><div className="row"><button className="btn" onClick={startTour}>튜토리얼 보기</button><button className="btn" onClick={requestExit}>타이틀 화면으로</button><a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a></div></Panel>
       </div>
     </div><Confirm ask={ask} onClose={() => setAsk(null)} /></div>

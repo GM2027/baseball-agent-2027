@@ -48,7 +48,7 @@ const GROUPS: [string, Row[]][] = [
     { v: 'news', tab: 'news', name: '소식', icon: ICON.news },
     { v: 'news', tab: 'table', also: ['futures', 'leaders', 'past'], name: '순위·기록', icon: more.table },
     { v: 'news', tab: 'games', also: ['post'], name: '일정·결과', icon: more.games },
-    { v: 'news', tab: 'draft', name: '드래프트', icon: more.draft },
+    { v: 'news', tab: 'draft', also: ['scouts'], name: '드래프트', icon: more.draft },
     { v: 'news', tab: 'school', name: '고교야구', icon: more.school },
     { v: 'news', tab: 'intl', name: '국제대회', icon: more.globe },
   ]],

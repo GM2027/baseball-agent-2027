@@ -34,6 +34,7 @@ import { clubNeeds, clubPull, NEEDS, NEED_SCORE } from './needs';
 import { jobEdge } from './jobs';
 import { gain } from './skill';
 import { dealPic, queueScene } from './data/visuals';
+import { potSeen } from './clubScouts';
 import { faEdge, faEntry, faShock, faSigned, faWait } from './fa';
 import { canSign, capped, closeCase, COMP, compOf, homeEdge, homeRule, landHome, openTrip, signBlock, tripOf } from './trip';
 
@@ -130,7 +131,7 @@ export function clubInterest(s: GameState, p: Player, teamId: string): number {
   const age = ageOf(s, p);
   let i = 48 + (v - starter) * 3.2;
   if (v > depth) i = Math.max(i, 30 + (v - depth) * 1.2);
-  if (age <= 25) i += clamp((p.pot - 60) * 0.9, 0, 22);
+  if (age <= 25) i += clamp((potSeen(s, teamId, p) - 60) * 0.9, 0, 22);
   if (age >= 35) i -= (age - 34) * 4;
   // 정상을 노리는 구단은 즉시 전력을, 다시 만드는 구단은 젊은 선수를 찾는다
   const rank = clubRank(s, teamId);

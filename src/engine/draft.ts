@@ -18,6 +18,7 @@ import { DEV_MAX, devCount } from './trainee';
 import { gmOf, remember } from './gm';
 import { draftBarred } from './trip';
 import { lastClub } from './homecoming';
+import { potSeen, scoutHint } from './clubScouts';
 
 export const DRAFT_DAY = '09-13';
 const POS: Position[] = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -130,9 +131,9 @@ const level = (v: number): React => (v >= 0.6 ? 3 : v >= 0.36 ? 2 : 1);
 export function recoClubs(s: GameState, p: Player): { id: string; order: number; fit: number; odds: '높음' | '보통' | '낮음'; why: string[]; block: string | null }[] {
   const d = depths(s), at = board(s).indexOf(p), form = stageForm(p) ?? 0;
   return standings(s).map((t) => t.id).reverse().map((id, i) => {
-    const need = Math.min(2, want(d[id], p.pos)) / 2, rel = clubRel(s, id) - 50;
-    const fit = clamp(0.14 + need * 0.34 + clamp(form / 2, -0.6, 1) * 0.16 + (at < 0 ? 0 : at < 30 ? 0.24 : at < 80 ? 0.16 : at < 130 ? 0.07 : 0) + rel / 200 + s.legacy.grade * 0.02, 0.05, 0.95);
-    const why = [need >= 0.6 ? `${p.pos} 보강 필요` : need < 0.2 ? `${p.pos} 자원 충분` : '', form >= 0.8 ? '올해 성적 우수' : form <= -0.8 ? '올해 성적 부진' : '', rel >= 6 ? '우리와 좋은 관계' : rel <= -6 ? '우리와 서먹한 관계' : ''].filter(Boolean);
+    const need = Math.min(2, want(d[id], p.pos)) / 2, rel = clubRel(s, id) - 50, eye = scoutHint(s, p, id);
+    const fit = clamp(0.14 + need * 0.34 + clamp(form / 2, -0.6, 1) * 0.16 + (at < 0 ? 0 : at < 30 ? 0.24 : at < 80 ? 0.16 : at < 130 ? 0.07 : 0) + rel / 200 + s.legacy.grade * 0.02 + (eye?.v ?? 0), 0.05, 0.95);
+    const why = [need >= 0.6 ? `${p.pos} 보강 필요` : need < 0.2 ? `${p.pos} 자원 충분` : '', form >= 0.8 ? '올해 성적 우수' : form <= -0.8 ? '올해 성적 부진' : '', rel >= 6 ? '우리와 좋은 관계' : rel <= -6 ? '우리와 서먹한 관계' : '', eye?.text ?? ''].filter(Boolean);
     return { id, order: i + 1, fit, odds: (['낮음', '보통', '높음'] as const)[level(fit) - 1], why, block: recoBlock(s, p, id) };
   });
 }
@@ -175,12 +176,13 @@ export function runDraft(s: GameState) {
   const pool = new Set(Object.values(s.players).filter((p) => eligible(p, s.year))), d = depths(s), picks: DraftPick[] = [];
   let mine = 0; const rep0 = s.agency.reputation, r2 = (v: number) => Math.round(v * 100) / 100;
   const form = new Map([...pool].map((p) => [p.id, clamp(stageForm(p) ?? 0, -2, 2)]));
+  // 성장 가능성은 구단마다 자기 스카우트의 보고서로 판단한다. 조사하지 않은 선수는 공개된 사실로만 짐작한다
+  const seen = Object.fromEntries(order.map((t) => [t, new Map([...pool].map((p) => [p.id, potSeen(s, t, p)]))]));
   for (let r = 1; r <= RULES.rounds; r++) {
     order.forEach((tid, i) => {
       let best: Player | null = null, bv = -1e9;
       for (const p of pool) {
-        // 성장 가능성에 대한 구단의 판단에는 오차가 있다
-        const v = p.pot * 0.58 + p.ovr * 0.55 + form.get(p.id)! * 1.1 + recoBoost(s, p, tid) + want(d[tid], p.pos) * (r <= 2 ? 0.9 : 2.3) + gauss(s, 0, 2.2);
+        const v = seen[tid].get(p.id)! * 0.58 + p.ovr * 0.55 + form.get(p.id)! * 1.1 + recoBoost(s, p, tid) + want(d[tid], p.pos) * (r <= 2 ? 0.9 : 2.3) + gauss(s, 0, 1.4);
         if (v > bv) { bv = v; best = p; }
       }
       if (!best) return;
@@ -215,7 +217,7 @@ export function runDraft(s: GameState) {
     let best: Player | null = null, bv = -1e9;
     for (const p of pool) {
       if (p.agencyId === 'me' || p.early === s.year || dev.has(p)) continue;
-      const v = p.pot * 0.58 + p.ovr * 0.55 + want(d[tid], p.pos) * 2.3 + hash01(`${p.id}${tid}dev`) * 5;
+      const v = seen[tid].get(p.id)! * 0.58 + p.ovr * 0.55 + want(d[tid], p.pos) * 2.3 + hash01(`${p.id}${tid}dev`) * 5;
       if (v > bv) { bv = v; best = p; }
     }
     if (best) { dev.set(best, tid); full[tid] = (full[tid] ?? 0) + 1; }

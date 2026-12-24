@@ -42,6 +42,7 @@ import { cupDay } from './cups';
 import { INTL, INTL_DAYS, intlDay } from './intl';
 import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
+import { scoutWeek, scoutYear } from './clubScouts';
 import { answerFa, approveFa, faDay, faOffers } from './fa';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { rehireDay } from './rehire';
@@ -128,13 +129,14 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   let stop = false;
   const why: string[] = [];
 
-  if (md === '01-01') { rollover(s); rivalsYearly(s); yearlyArcs(s); reviewGoals(s); stop = true; }
+  if (md === '01-01') { rollover(s); scoutYear(s); rivalsYearly(s); yearlyArcs(s); reviewGoals(s); stop = true; }
   recover(s);
   expireInbox(s);
 
   if (dow === 1) {
     s.agency.ap = maxAp(s);
     rivalsWeekly(s);
+    scoutWeek(s);
     rivalsOnFinds(s);
     youthWeek(s);
     weeklyForm(s);

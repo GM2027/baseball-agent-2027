@@ -54,7 +54,7 @@
   .ed-filter > input { flex: 1 0 100%; } .ed-filter > select { flex: 1 1 40%; } .ed-filter > .btn { flex: 1 1 40%; min-height: 40px; } .ed .ed-table th, .ed .ed-table td { padding: 9px 6px; } .ed .two { grid-template-columns: minmax(0, 1fr); } .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dialog.narrow > .dbody { padding: 20px 18px 14px; } dialog.narrow > .dbody h2 { font-size: 17px; } dialog.narrow > .dfoot { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); } dialog.narrow > .dfoot .btn { flex: 1; min-height: 48px; }
 
-  .toasts { inset: auto 10px calc(var(--dock) + 8px) 10px; }
+  .toasts { inset: auto 10px calc(var(--dock) + 8px) 10px; } body:has(dialog .scene-body) .toasts { visibility: hidden; }
   .tour { bottom: calc(var(--dock) + 10px); } [data-tour] { scroll-margin-top: calc(var(--mtop) + 64px); } [data-tour-step] .toasts { inset: calc(var(--mtop) + 8px) 12px auto auto; }
 }
 @media (max-width: 350px) { .m-adv .btn { padding: 2px 7px; } .m-top { gap: 6px; } .pc-foot { gap: 9px; } }

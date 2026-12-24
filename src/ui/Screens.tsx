@@ -18,6 +18,7 @@ import { activeNeg } from '../engine/negotiation';
 import { Indie, Confirm, Empty, Panel, Delta, PLink, Signed, Tabs, Team, Trust, useSort, type Ask } from './parts';
 import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
+import { ClubScouts } from './ClubScouts';
 import { AgencyLogo, OfficePhoto } from './Brand';
 import { MailBox, Todo } from './Mail';
 import { deskCount, WorkCenter } from './Desk';
@@ -235,10 +236,10 @@ function PlayerList({ pool }: { pool: Pool }) {
 }
 
 /* ---------- 야구 뉴스 ---------- */
-type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'school' | 'intl';
+type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'scouts' | 'school' | 'intl';
 export function News() {
   const tab = useTab('news') as NewsTab;
-  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, school: HighSchool, intl: IntlCup };
+  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, scouts: ClubScouts, school: HighSchool, intl: IntlCup };
   const View = view[tab];
-  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={[['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['school', '고교야구'], ['intl', '국제대회']]} /><View /></div>;
+  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={[['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['scouts', '구단 스카우트'], ['school', '고교야구'], ['intl', '국제대회']]} /><View /></div>;
 }

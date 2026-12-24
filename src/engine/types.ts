@@ -230,6 +230,10 @@ export interface FaEntry {
   /** 한 번만 내는 소식, 단기 계약 전략, 마지막으로 전략을 바꾼 날 */
   hot?: true; huge?: true; short?: true; cool?: string; log: { d: string; t: string }[];
 }
+/** 구단 스카우트의 조사 (v1.45). n은 조사 기간(일), e는 예상 POT, o는 그때의 OVR, see는 우리에게 보여 준 보고서 */
+export interface ClubFile { d: string; n: number; k: '신인' | '국내' | '해외'; e?: number; o?: number; end?: string; see?: true }
+/** 구단 스카우트 조직. f는 선수 ID별 조사 */
+export interface ScoutOrg { skill: number; men: number; f: Record<string, ClubFile> }
 /** n은 승인된 선수 수, told는 개장 여부 */
 export interface FaMarket { y: number; n?: number; told?: true; list: FaEntry[] }
 export interface FaDeal { pid: string; name: string; pos: Position; from: string | null; t: string; d: string; years: number; bonus: number; salary: number; total: number; grade?: FaGrade; by?: string }
@@ -715,6 +719,8 @@ export interface GameState {
   /** 계약 분쟁과 언론 취재 (v1.35) */
   cases?: Dispute[];
   press?: Press[];
+  /** 구단별 스카우트 조직 (v1.45) */
+  clubScout?: Record<string, ScoutOrg>;
   /** 올겨울 FA 시장과 역대 FA 계약 (v1.44) */
   fa?: FaMarket;
   faLog?: FaDeal[];

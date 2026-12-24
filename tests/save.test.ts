@@ -4,6 +4,8 @@ import { newGame } from '../src/engine/newGame';
 import { nextDay } from '../src/engine/advance';
 import { fromJson, list, load, remove, save, toJson } from '../src/save/db';
 import { upgrade } from '../src/save/migrate';
+import { INDIE } from '../src/engine/gems';
+import { addNews } from '../src/engine/util';
 
 const make = (slot: number) => newGame({ agentName: '저장', agentAge: 30, agencyName: '슬롯', difficulty: 'normal', slot, seed: slot });
 
@@ -41,4 +43,13 @@ test('손상되거나 다른 파일은 거부한다', () => {
   expect(() => upgrade({ ...a, date: '2027-99-99' })).toThrow('손상');
   const l = { key: 'k', date: a.date, category: '스카우팅', memo: '', amount: -1, balance: 0 };
   expect(() => upgrade({ ...a, ledger: [l, l] })).toThrow('장부');
+});
+
+test('독립리그 구단명: 예전 저장은 이름만 바뀌고 나머지는 그대로다', () => {
+  const now = upgrade(newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 31 }));
+  const p = Object.values(now.players).find((x) => x.indie)!; addNews(now, '선수', `${p.name}, 독립리그 ${p.indie} 합류`, '', { playerId: p.id });
+  const OLD = ['한강 챌린저스', '중원 프런티어', '남해 웨이브', '백두 파이오니어'], text = JSON.stringify(now);
+  expect(new Set(Object.values(now.players).flatMap((x) => x.indie ?? []))).toEqual(new Set(INDIE));
+  const old = INDIE.reduce((s, n, i) => s.replaceAll(n, OLD[i]), text); expect(old).not.toBe(text);
+  expect(upgrade(JSON.parse(old))).toEqual(JSON.parse(text));
 });

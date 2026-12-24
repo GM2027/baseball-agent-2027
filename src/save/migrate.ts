@@ -19,6 +19,16 @@ const SCHOOLS: Record<string, string> = {
 };
 const SCHOOL_RE = new RegExp(Object.keys(SCHOOLS).join('|'), 'g');
 
+/** 이름을 바꾸기 전의 독립리그 구단 */
+const INDIE_OLD: Record<string, string> = { '한강 챌린저스': '파주 호크스', '중원 프런티어': '연천 피닉스', '남해 웨이브': '가평 블루웨이브', '백두 파이오니어': '성남 팔콘스' };
+const INDIE_RE = new RegExp(Object.keys(INDIE_OLD).join('|'), 'g');
+/** 선수, 드래프트, 뉴스, 성장 기록에 남은 예전 독립리그 구단명을 새 이름으로 바꾼다. 다른 값은 건드리지 않는다 */
+function renameIndie(v: unknown) {
+  if (typeof v !== 'object' || v === null) return;
+  const o = v as Record<string, unknown>;
+  for (const k in o) { const x = o[k]; if (typeof x === 'string') { if (x.includes(' ')) o[k] = x.replace(INDIE_RE, (n) => INDIE_OLD[n]); } else renameIndie(x); }
+}
+
 /**
  * 저장 버전별 변환 단계. 키는 "변환 전 버전".
  * 예) SAVE_VERSION을 12로 올릴 때: 11: (s) => { s.newField ??= 기본값; }
@@ -87,6 +97,7 @@ export function upgrade(input: unknown): GameState {
   ensureLegacy(g);
   dropLetters(g);
   renameAgencies(g);
+  for (const x of [g.players, g.news, g.inbox, g.draft, g.finds, g.reports, g.history, g.legacy]) renameIndie(x);
   fillRivals(g);
   ensureRelations(g);
   // 8 → 9: 해외 현지 선수와 적응도. 기존 선수, 계약, 장부는 바꾸지 않는다

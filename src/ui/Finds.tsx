@@ -1,7 +1,8 @@
 /** 숨은 유망주 발굴 보고서. 선수 발굴 화면의 한 탭으로 들어간다 */
+import { clubAt } from '../engine/data/farm';
 import { useState } from 'react';
 import type { Find, GameState, Player } from '../engine/types';
-import { ageOf, clubOf, fmtDate, won } from '../engine/util';
+import { ageOf, fmtDate, won } from '../engine/util';
 import { teamName } from '../engine/data/teams';
 import { latestLine, lineText } from '../engine/stats';
 import { opinion, stageForm, stageText, strengths, watchers, youthStage } from '../engine/gems';
@@ -11,7 +12,7 @@ import { Portrait } from './Portrait';
 import { Level } from './Needs';
 import { act, openPlayer, useGame } from './store';
 
-const club = (p: Player) => youthStage(p)?.at ?? (p.status === '은퇴' ? '은퇴' : `${teamName(clubOf(p))}${p.status === '프로' ? ` ${p.squad}` : ''}`);
+const club = (p: Player) => youthStage(p)?.at ?? (p.status === '은퇴' ? '은퇴' : `${teamName(clubAt(p))}${p.status === '프로' ? ` ${p.squad}` : ''}`);
 /** 능력치 변화: 학교와 프로에서 남긴 기록에 지금 값을 더한다 */
 function growth(g: GameState, p: Player): [number, number][] {
   const m = new Map<number, number>();

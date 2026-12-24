@@ -1,3 +1,4 @@
+import type { FarmId } from './data/farm';
 /**
  * 게임 전체 데이터 모델.
  * 금액 단위는 모두 "만원" 정수, 날짜는 'YYYY-MM-DD' 문자열이다.
@@ -48,6 +49,8 @@ export interface SeasonRecord {
   minorPit?: PitLine;
   /** 해외 구단에서 뛴 시즌 */
   overseas?: string;
+  /** 해외 하부리그에서 시즌을 마친 단계. 그 성적은 minorBat, minorPit에 있다 */
+  farm?: FarmId;
   osBat?: BatLine;
   osPit?: PitLine;
   salary: number;
@@ -81,6 +84,8 @@ export interface Contract {
   earned?: number;
   /** 육성선수 계약. 정식 전환 전에는 1군에 등록할 수 없다 */
   trainee?: true;
+  /** 해외 하부리그 계약: 처음 배정된 단계, 하부리그 연봉, 1군에 있는 동안의 연봉, JDL 육성선수, 스프링캠프 초청 */
+  farm?: FarmId; low?: number; up?: number; prep?: true; invite?: true;
 }
 
 export interface AgentContract {
@@ -240,6 +245,8 @@ export interface Player {
   /** 해외 소속 구단과 떠나기 전 국내 구단 (status가 '해외'일 때만) */
   overseas?: string;
   homeTeam?: string;
+  /** 해외 하부리그 신분: 지금 단계(1군이면 없음), 40인 명단, 마이너 옵션을 쓴 시즌, 이동 기록 */
+  minor?: { at?: FarmId; man?: true; opt?: number[]; log?: { d: string; t: string }[] };
   /** 해외 리그 적응도 0~100 */
   adapt?: { v: number; at: string };
   /** 소속 선수에 대한 해외 구단의 관심 단계(구단별)와 관찰 기록 */
@@ -467,6 +474,8 @@ export interface ClubOffer {
   agreed: boolean;
   /** 입단 테스트로 받은 육성선수 계약 */
   trainee?: true;
+  /** 해외 하부리그 계약. teamId는 모구단이다. up은 1군에 오르면 받는 연봉 */
+  farm?: FarmId; up?: number; prep?: true; invite?: true;
   /** 단장이 마지막으로 한 말 */
   say?: string;
   expires: string;

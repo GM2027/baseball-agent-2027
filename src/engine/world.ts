@@ -148,7 +148,7 @@ export function settleWorld(s: GameState, playing: Player[]): Map<string, string
   if (s.world.settled >= s.year) return won;
   s.world.settled = s.year;
   season(s.world, playing.filter((p) => (p.osBat || p.osPit) && isMajor(leagueOf(p.overseas)?.id)).map((p) => ({
-    league: leagueOf(p.overseas)!.id as MajorId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.overseas),
+    league: leagueOf(p.overseas)!.id as MajorId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.osBat || c.osPit),
     win: (name) => { won.set(p.id, [...(won.get(p.id) ?? []), name]); },
   })), s.year);
   return won;

@@ -1,7 +1,8 @@
 /** 에이전시 성장 단계, 순위, 업적 화면과 축하 연출, 엔딩 */
+import { clubAt } from '../engine/data/farm';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/types';
-import { ageOf, clubOf, diffDays, fmtDate, won } from '../engine/util';
+import { ageOf, diffDays, fmtDate, won } from '../engine/util';
 import { PARTS } from '../engine/feats';
 import { ACHIEVEMENTS, bestPerson, GRADES, gradeFx, buzz, keepLine, myScore, progress } from '../engine/legacy';
 import { sizeOf, worldRanking, type RankRow } from '../engine/rivals';
@@ -67,7 +68,7 @@ function Rival({ row, me, onClose }: { row: RankRow; me: RankRow; onClose: () =>
       {R && <div><h3>최근 영입 활동</h3>{R.moves.length ? R.moves.map((m, i) => <div key={i} className="small"><span className="sub num">{fmtDate(m.d)}</span> {m.t}</div>) : <p className="sub small">아직 눈에 띄는 영입이 없습니다.</p>}</div>}
       <h3>소속 선수 {row.n}명</h3>
       {row.n ? <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">나이</th>{abroad && <th className="r">OVR</th>}<th className="r">연봉</th></tr></thead><tbody>
-        {list.map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? p.school.name : <Team id={clubOf(p)} />}</td><td className="r">{ageOf(g, p)}</td><td className="r">{p.contract ? won(p.contract.salary) : '-'}</td></tr>)}
+        {list.map((p) => <tr key={p.id}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td>{p.school ? p.school.name : <Team id={clubAt(p)} />}</td><td className="r">{ageOf(g, p)}</td><td className="r">{p.contract ? won(p.contract.salary) : '-'}</td></tr>)}
         {stars.map((x) => <tr key={x.id}><td><b>{x.name}</b> <span className="sub small">{x.pos}</span>{x.last && <div className="sub small">{x.last}</div>}</td><td><Team id={x.club} /></td><td className="r">{g.year - x.born}</td><td className="r">{x.ovr}</td><td className="r">{won(x.salary)}</td></tr>)}</tbody></table></div> : <Empty>소속 선수가 없습니다.</Empty>}</div></Modal>;
 }
 

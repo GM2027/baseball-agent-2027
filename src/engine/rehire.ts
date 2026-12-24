@@ -6,6 +6,7 @@ import type { ClubOffer, GameState, Negotiation, Player } from './types';
 import { MIN_SALARY } from './data/config';
 import { LEAGUES, OVERSEAS_CLUBS, type LeagueId } from './data/overseas';
 import { teamName, TEAMS } from './data/teams';
+import { offerClub } from './data/farm';
 import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, gauss, josa, nextId, pick, tidy } from './util';
 import { marketOvr, marketSalary } from './value';
 import { activeNeg, annual, availableKind, clubInterest, clubRoom, createNegotiation, depthOf, makeOffer, negoPower, roleOf } from './negotiation';
@@ -124,7 +125,7 @@ export function pitchAbroad(s: GameState, pid: string, k: LeagueId): Result {
     const o = makeOffer(s, p, n.kind, c.id, negoPower(s));
     if (o && chance(s, abroadOdds(o.interest))) { offer(s, p, n, o); got.push(o); }
   }
-  return { ok: true, msg: got.length ? `${got.map((o) => teamName(o.teamId)).join(', ')}의 제안을 받았습니다. 협상 화면에서 확인하세요.` : `${LEAGUES[k].name} 구단 가운데 지금 관심을 보인 곳은 없습니다.` };
+  return { ok: true, msg: got.length ? `${got.map((o) => teamName(offerClub(o))).join(', ')}의 제안을 받았습니다. 협상 화면에서 확인하세요.` : `${LEAGUES[k].name} 구단 가운데 지금 관심을 보인 곳은 없습니다.` };
 }
 
 /* ---------- 은퇴와 다른 진로 ---------- */

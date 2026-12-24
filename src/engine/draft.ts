@@ -212,7 +212,7 @@ export function runDraft(s: GameState) {
 export function toFree(s: GameState, p: Player) {
   keepTeam(s, p);
   p.status = '무소속'; p.teamId = null; p.contract = null; p.nextContract = null; p.releasedYear = s.year;
-  delete p.school;
+  delete p.school; delete p.minor;
 }
 
 /* ---------- 미지명 선수의 진로 ---------- */

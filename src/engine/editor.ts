@@ -153,9 +153,9 @@ function stop(s: GameState, p: Player) {
 }
 /** 시즌 중에 팀을 떠나면 그때까지의 기록을 남긴다 */
 function closeLine(s: GameState, p: Player) {
-  const os = p.osBat || p.osPit, home = p.bat || p.pit || p.minorBat || p.minorPit;
+  const os = p.status === '해외' && (p.osBat || p.osPit || p.minorBat || p.minorPit), home = p.bat || p.pit || p.minorBat || p.minorPit;
   if (os || home) p.career.push({
-    year: s.year, ovr: p.ovr, teamId: os ? null : p.teamId, ...(os ? { overseas: p.overseas } : {}), regDays: p.regDays, salary: p.contract?.salary ?? 0, awards: [],
+    year: s.year, ovr: p.ovr, teamId: os ? null : p.teamId, ...(os ? { overseas: p.overseas, ...(p.minor?.at && { farm: p.minor.at }) } : {}), regDays: p.regDays, salary: p.contract?.salary ?? 0, awards: [],
     ...(p.bat && { bat: p.bat }), ...(p.pit && { pit: p.pit }), ...(p.minorBat && { minorBat: p.minorBat }), ...(p.minorPit && { minorPit: p.minorPit }), ...(p.osBat && { osBat: p.osBat }), ...(p.osPit && { osPit: p.osPit }),
   });
   for (const k of ['bat', 'pit', 'minorBat', 'minorPit', 'osBat', 'osPit'] as const) delete p[k];
@@ -179,7 +179,7 @@ function move(s: GameState, p: Player, to: string, salary?: number, endYear?: nu
       p.nextContract = null; p.squad = '2군';
       if (L) { startAdapt(p, L.id); p.status = '해외'; p.overseas = to; p.teamId = null; if (old) p.homeTeam = old; } else { p.status = '프로'; p.teamId = to; delete p.overseas; delete p.homeTeam; }
     } else { toFree(s, p); delete p.overseas; delete p.homeTeam; }
-    for (const k of ['faMarket', 'formerTeam', 'school', 'early', 'indie', 'retry', 'job', 'reco', 'watch', 'favorUntil', 'convertAt', 'releaseAt'] as const) delete p[k];
+    for (const k of ['faMarket', 'formerTeam', 'school', 'early', 'indie', 'retry', 'job', 'reco', 'watch', 'favorUntil', 'convertAt', 'releaseAt', 'minor'] as const) delete p[k];
     if (home || L) delete p.releasedYear;
     if (indie >= 0) p.indie = INDIE[indie];
   }
@@ -258,7 +258,7 @@ export function applyEdit(s: GameState, e: Edit) {
     }
     case 'move': for (const id of e.ids) move(s, alive(s, id), e.to, e.salary, e.endYear); break;
     case 'fa': for (const id of e.ids) { const p = alive(s, id); if (p.status !== '프로' || p.nationality !== '대한민국') fail(`${p.name}: 국내 구단의 한국 선수만 FA로 바꿀 수 있습니다.`); stop(s, p); closeLine(s, p); declareFa(s, p); } break;
-    case 'retire': for (const id of e.ids) { const p = alive(s, id), mine = p.agencyId === 'me'; stop(s, p); closeLine(s, p); onRetire(s, p, mine); if (mine) leave(s, p, '은퇴'); endCareer(p); for (const k of ['overseas', 'school', 'homeTeam', 'watch', 'duty'] as const) delete p[k]; } break;
+    case 'retire': for (const id of e.ids) { const p = alive(s, id), mine = p.agencyId === 'me'; stop(s, p); closeLine(s, p); onRetire(s, p, mine); if (mine) leave(s, p, '은퇴'); endCareer(p); for (const k of ['overseas', 'minor', 'school', 'homeTeam', 'watch', 'duty'] as const) delete p[k]; } break;
     case 'del': for (const id of e.ids) dropPlayer(s, one(s, id)); break;
     case 'agent': for (const id of e.ids) setAgent(s, alive(s, id), e.to, e.fee, e.years); break;
     case 'club': {

@@ -126,7 +126,7 @@ describe('해외 구단의 관심', () => {
       s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true;
       const n = createNegotiation(s, p, 'FA', 2028);
       if (n.offers.some((o) => ['TWL', 'MXL', 'AUL'].includes(leagueOf(o.teamId)?.id ?? ''))) got++;
-      for (const o of n.offers) { const L = leagueOf(o.teamId); if (L) { expect(o.years).toBeLessThanOrEqual(L.years); expect(o.salary).toBeGreaterThanOrEqual(L.min); } }
+      for (const o of n.offers) { const L = leagueOf(o.teamId); if (L) { expect(o.years).toBeLessThanOrEqual(L.years); expect(o.farm ? o.up! : o.salary).toBeGreaterThanOrEqual(L.min); } }
     }
     expect(got).toBe(0);
   });
@@ -194,7 +194,7 @@ describe('해외 진출 난이도', () => {
     expect(many(86, 'JPL')).toBeGreaterThanOrEqual(many(82, 'JPL'));
   });
   test('기준을 채워도 제안을 보장하지 않고, 조건이 좋을수록 제안이 잦다', () => {
-    const rate = (ovr: number) => { let n = 0; for (let i = 0; i < 40; i++) { const s = start(), p = plain(s, ovr); s.rng = i * 7919; s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true; if (createNegotiation(s, p, 'FA', 2028).offers.some((o) => leagueOf(o.teamId))) n++; } return n / 40; };
+    const rate = (ovr: number) => { let n = 0; for (let i = 0; i < 40; i++) { const s = start(), p = plain(s, ovr); s.rng = i * 7919; s.date = '2027-11-08'; declareFa(s, p); p.hadFa = true; if (createNegotiation(s, p, 'FA', 2028).offers.some((o) => leagueOf(o.teamId) && !o.farm)) n++; } return n / 40; };
     const a = rate(82), b = rate(90);
     expect(rate(76)).toBe(0); expect(a).toBeGreaterThan(0.1); expect(a).toBeLessThan(1); expect(b).toBeGreaterThan(a);
     expect(abroadOdds(44)).toBeLessThan(0.4); expect(abroadOdds(98)).toBeLessThanOrEqual(0.8);

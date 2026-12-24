@@ -27,7 +27,8 @@ const COST: Record<Extra, number> = { 연장: 1, 선수: 0.96, 구단: 1.04, 상
 const LIKE: Record<Extra, number> = { 연장: 2, 선수: 4, 구단: -5, 상호: 1 };
 
 /** 계약 종류와 리그 규정에 따라 쓸 수 있는 옵션 */
-export function allowed(n: Pick<Negotiation, 'kind'>, o: Pick<ClubOffer, 'teamId' | 'years' | 'salary' | 'bonus'>): Set<OptKey> {
+export function allowed(n: Pick<Negotiation, 'kind'>, o: Pick<ClubOffer, 'teamId' | 'years' | 'salary' | 'bonus' | 'farm'>): Set<OptKey> {
+  if (o.farm) return new Set();
   const L = leagueOf(o.teamId);
   let list: OptKey[] = n.kind === '신인' ? [] : L ? [...L.opts] : n.kind === '연봉' || n.kind === '입단' ? ['play', 'perf'] : ['play', 'perf', 'bonus', '연장', '선수', '구단', '상호', 'out'];
   if (o.years < 2) list = list.filter((k) => k === 'play' || k === 'perf');

@@ -2,6 +2,7 @@
  * 미국 APDL(AAA, AA, High-A, Single-A 각 30개)과 일본 JDL(산하 2군 12개, 독립 참가 2개)의 구단.
  * 지역은 실제 지명이고 애칭과 엠블럼은 게임에서 만든 것이다. 코드는 '단계-모구단'이라 모구단을 바로 알 수 있다.
  */
+import type { Player } from '../types';
 import { ABROAD_BASE, GROUPS, OVERSEAS, OVERSEAS_CLUBS, type Group, type MajorId } from './overseas';
 
 export type FarmId = 'AAA' | 'AA' | 'HA' | 'SA' | 'JDL';
@@ -80,6 +81,14 @@ export const FARM_CLUBS: FarmClub[] = [
 export const FARM_CLUB: Record<string, FarmClub> = Object.fromEntries(FARM_CLUBS.map((c) => [c.id, c]));
 /** 모구단의 그 단계 산하 구단 */
 export const farmClub = (parent: string, k: FarmId) => FARM_CLUB[`${k}-${parent.split('-')[1]}`];
+/** 하부리그 연봉(만원). 단계마다 정해져 있고, JDL은 육성선수 금액이다 */
+export const FARM_PAY: Record<FarmId, number> = { AAA: 4500, AA: 3200, HA: 2600, SA: 2200, JDL: 3000 };
+/** JDL 지배하 선수의 연봉 */
+export const JDL_PAY = 6000;
+/** 지금 실제로 뛰는 구단. 해외 하부리그 선수는 모구단이 아니라 산하 구단이다 */
+export const clubAt = (p: Pick<Player, 'teamId' | 'overseas' | 'minor'>): string | null => (p.overseas && p.minor?.at ? farmClub(p.overseas, p.minor.at).id : p.teamId ?? p.overseas ?? null);
+/** 제안한 구단. 하부리그 계약이면 산하 구단이다 */
+export const offerClub = (o: { teamId: string; farm?: FarmId }): string => (o.farm ? farmClub(o.teamId, o.farm).id : o.teamId);
 /** 이름과 로고를 바꿀 수 있는 모든 해외 구단과 원래 정보 */
 export const ABROAD_ALL: { id: string; name: string; short: string; color: string }[] = [...OVERSEAS_CLUBS, ...FARM_CLUBS];
 export const ALL_BASE = [...ABROAD_BASE, ...FARM_CLUBS.map(({ name, short, color }) => ({ name, short, color }))];

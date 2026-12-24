@@ -5,6 +5,7 @@
 import type { AnnualReport, GameState, Named, Player, Tally } from './types';
 import { OFFICES } from './data/config';
 import { teamName } from './data/teams';
+import { clubAt } from './data/farm';
 import { feeOf, isPaid, monthlyCosts, summarize } from './finance';
 import { GRADES, myScore } from './legacy';
 import { fairSalary } from './relations';
@@ -47,7 +48,7 @@ export function closeReport(s: GameState, year: number): AnnualReport | null {
   const r: AnnualReport = {
     year, ...(t.partial ? { partial: true as const } : {}), grade: [t.grade, s.legacy.grade], rep: [t.rep, s.agency.reputation], cash: [t.cash, s.agency.cash], revenue: f.revenue, expense: f.expense, by: f.by,
     fees: FEES.reduce((n, k) => n + (f.by[k] ?? 0), 0), joined: t.joined, left: t.left, renewed: t.renewed, failed: t.failed, kinds, ads: [ads.length, ads.reduce((n, a) => n + a.total, 0)], ...(top ? { top } : {}),
-    n: mine.length, debut, drafted: t.drafted, nat: t.nat, awards: t.awards, abroad: mine.filter((p) => p.status === '해외').map((p) => named(p, teamName(p.overseas))),
+    n: mine.length, debut, drafted: t.drafted, nat: t.nat, awards: t.awards, abroad: mine.filter((p) => p.status === '해외').map((p) => named(p, teamName(clubAt(p)))),
     ovr: [avg((p) => p.lastOvr!), avg((p) => p.ovr)], retired: t.retired, released: t.released,
     ...(up && up.ovr > up.lastOvr! ? { grown: named(up, `OVR ${up.lastOvr} → ${up.ovr}`) } : {}),
     ...(best ? { best: named(best, `OVR ${best.ovr}${line ? `, ${lineText(line.bat ?? line.osBat, line.pit ?? line.osPit)}` : ''}`) } : {}),
@@ -68,7 +69,7 @@ export function openYear(s: GameState) {
   for (const a of s.ads) if (a.status === '진행') maybe += feeOf(Math.round((a.total * (a.pays - a.paid)) / a.pays), a.feePct);
   const next = GRADES[s.legacy.grade + 1], room = OFFICES[s.agency.office].clients - mine.length, low = mine.filter((p) => p.trust < 40).length;
   r.plan = {
-    agents: agents.map((p) => named(p, p.agent!.end)), clubs: mine.filter((p) => (p.status === '프로' || p.status === '해외') && ends(p)).map((p) => named(p, `${teamName(p.teamId ?? p.overseas)} ${p.contract!.endYear < s.year ? '재계약 협상 중' : `${p.contract!.endYear}년 만료`}`)),
+    agents: agents.map((p) => named(p, p.agent!.end)), clubs: mine.filter((p) => (p.status === '프로' || p.status === '해외') && ends(p)).map((p) => named(p, `${teamName(clubAt(p))} ${p.contract!.endYear < s.year ? '재계약 협상 중' : `${p.contract!.endYear}년 만료`}`)),
     fa: fa.map((p) => named(p, `${p.pos}, OVR ${p.ovr}`)),
     watch: Object.values(s.players).filter((p) => p.shortlist && p.agencyId !== 'me' && p.status !== '은퇴').sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => named(p, `${p.pos}, OVR ${p.ovr}`)),
     sure, maybe, cost: monthlyCosts(s).total * 12,

@@ -48,7 +48,7 @@ function approve(s: GameState, p: Player): GameState {
 }
 
 describe('해외 구단 계약', () => {
-  test('구단과 계약하거나 저장을 불러와도 얼굴은 그대로이고, 32세가 되면 한 번 바뀐다', () => {
+  test('구단과 계약하거나 저장을 불러와도 얼굴은 은퇴할 때까지 그대로다', () => {
     for (const mine of [true, false]) {
       const s = start(), p = Object.values(s.players).find((x) => x.status === '무소속' && x.indie && !x.formerTeam && x.faceId![0] === 'y' && s.year - x.birthYear >= 21 && s.year - x.birthYear <= 25)!, face = p.faceId;
       if (mine) Object.assign(p, { agencyId: 'me', agent: { since: s.date, end: addYears(s.date, 9), fee: 5 }, trust: 90 }); else p.scout = 60;
@@ -58,7 +58,7 @@ describe('해외 구단 계약', () => {
       expect([p.status, p.teamId, p.faceId]).toEqual(['프로', 'SD', face]);
       expect(upgrade(structuredClone(s)).players[p.id].faceId).toBe(face);
       s.year++; assignFaces(s); expect(p.faceId).toBe(face);
-      s.year = p.birthYear + 32; assignFaces(s); const old = p.faceId; expect(old![0]).toBe('o'); s.year++; assignFaces(s); expect(p.faceId).toBe(old);
+      for (const age of [30, 32, 40]) { s.year = p.birthYear + age; assignFaces(s); expect(p.faceId).toBe(face); }
     }
   });
   test('초반에는 국내 구단의 제안만 받고, 유망 에이전시부터 해외 제안이 열린다', () => {
@@ -163,8 +163,8 @@ describe('프로필 이미지', () => {
     // 20대와 32세 이상 프로선수는 모두 나이대 전용 사진을 쓰고, 다른 선수는 쓰지 않는다
     for (const k of ['t', 'o']) expect(own.every((p) => (p.faceId![0] === k) === (ownPool(s, p) === k)), k).toBe(true);
     expect(own.filter((p) => p.status === '프로' && ageOf(s, p) >= 32).every((p) => p.faceId![0] === 'o')).toBe(true);
-    // 32세가 되면 한 번 바뀌고 그 뒤에는 그대로다
-    const v = own.find((p) => p.status === '프로' && ageOf(s, p) === 31)!; s.year++; assignFaces(s); const now = v.faceId; expect(now![0]).toBe('o'); s.year++; assignFaces(s); expect(v.faceId).toBe(now);
+    // 나이를 먹어도 모든 선수의 얼굴이 그대로다
+    const was = own.map((p) => p.faceId); s.year += 12; assignFaces(s); expect(own.map((p) => p.faceId)).toEqual(was);
     expect(existsSync(`public/face/t0${FACE_COUNT.t}.webp`) && existsSync(`public/face/o0${FACE_COUNT.o}.webp`) && existsSync(`public/face/y${FACE_COUNT.y}.webp`) && existsSync(`public/face/v0${FACE_COUNT.v}.webp`)).toBe(true);
   });
   test('모든 구단의 홈·원정 유니폼과 로고 파일이 있다', () => {
@@ -198,7 +198,7 @@ describe('프로필 이미지', () => {
     const before = Object.fromEntries(Object.values(s.players).map((p) => [p.id, p.faceId]));
     s.date = '2028-01-01';
     rollover(s);
-    for (const p of Object.values(s.players)) if (p.id in before && p.nationality === '대한민국') { const pool = ownPool(s, p); if (pool) expect(p.faceId![0]).toBe(pool); if (!pool || before[p.id]![0] === pool) expect(p.faceId).toBe(before[p.id]); }
+    for (const p of Object.values(s.players)) if (p.id in before && p.nationality === '대한민국') expect(p.faceId).toBe(before[p.id]);
     const old = structuredClone(s);
     for (const p of Object.values(old.players)) delete p.faceId;
     const up = upgrade(old);

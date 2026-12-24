@@ -1,8 +1,10 @@
+import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
+import { farmStatus } from '../engine/minors';
 import { useState } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
-import { onDuty, ageOf, clubOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
+import { onDuty, ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, whip } from '../engine/stats';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
@@ -50,7 +52,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const [tab, setTab] = useState<CardTab>(first);
   const [ask, setAsk] = useState<Ask | null>(null);
   if (!p) return null;
-  const before = stintsOf(g, p).reverse(), crest = clubOf(p) ?? indieId(p.indie);
+  const before = stintsOf(g, p).reverse(), crest = clubAt(p) ?? indieId(p.indie);
   const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
@@ -58,8 +60,8 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubOf(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{p.status !== '프로' && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}{p.minor && p.status === '해외' && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · {p.nationality} · {p.hand}</div>
         </div>
         {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
@@ -90,7 +92,9 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>거쳐 온 팀</dt><dd>{before.length ? before.map((x, i) => <div key={i} className="was">{x.id ? <Team id={x.id} /> : <span><Indie name={x.name!} /></span>}<span className="sub small num">{x.now ? `${x.from}~현재` : x.from === x.to ? x.to : `${x.from}~${x.to}`}</span></div>) : '없음'}</dd>
-              <dt>계약</dt><dd>{p.contract ? <>{p.contract.trainee ? '육성선수' : p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
+              <dt>계약</dt><dd>{p.contract ? <>{p.contract.trainee || p.contract.prep ? '육성선수' : p.contract.farm ? '하부리그' : p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
+              {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
+              {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
               {p.homeTeam && <><dt>국내 원소속</dt><dd>{teamName(p.homeTeam)}</dd></>}
@@ -159,11 +163,12 @@ function Records({ p }: { p: Player }) {
   add('c', '올해', p.teamId, pit ? p.pit : p.bat, false, p.ovr);
   if (p.status === '프로') add('cm', '올해 2군', p.teamId, pit ? p.minorPit : p.minorBat, true);
   add('ps', '올해 포스트시즌', p.teamId, pit ? p.psPit : p.psBat, true);
+  if (p.status === '해외' && p.overseas) add('of', '올해 하부리그', clubAt(p), pit ? p.minorPit : p.minorBat, true, p.osBat || p.osPit ? undefined : p.ovr);
   add('os', '올해 해외', p.overseas ?? null, pit ? p.osPit : p.osBat, true, p.ovr);
   [...p.career].reverse().forEach((c) => {
     add(`${c.year}o`, `${c.year} 해외`, c.overseas ?? null, pit ? c.osPit : c.osBat, true, c.ovr);
     add(`${c.year}`, `${c.year}`, c.teamId, pit ? c.pit : c.bat, false, c.ovr);
-    add(`${c.year}m`, `${c.year} 2군`, c.teamId, pit ? c.minorPit : c.minorBat, true);
+    add(`${c.year}m`, c.overseas ? `${c.year} 하부리그` : `${c.year} 2군`, c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, true, c.overseas && !c.osBat && !c.osPit ? c.ovr : undefined);
   });
   const t = pit ? total.pit : total.bat;
   const g = useGame(), fut = futHonors(g, p.id), stage = youthStage(p), school = [...(stage && (p.minorBat || p.minorPit) ? [{ y: g.year, at: stage.at, ovr: p.ovr, t: stageText(p) }] : []), ...[...(p.youth ?? [])].reverse()];

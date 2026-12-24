@@ -17,7 +17,7 @@ export function powers(s: GameState): Record<string, number> {
   const v = Object.fromEntries(OVERSEAS_CLUBS.filter((c) => isMajor(c.league)).map((c) => [c.id, (hash01(`${s.id}${c.id}base`) - 0.5) * 5 + (hash01(`${s.id}${c.id}${s.year}`) - 0.5) * 7])), star: Record<string, number> = {};
   for (const x of s.world?.stars ?? []) star[x.club] = (star[x.club] ?? 0) + (x.ovr - LEAGUES[x.league].need) * 0.12;
   for (const id in star) if (id in v) v[id] += clamp(star[id], -2, 3);
-  for (const p of Object.values(s.players)) if (p.status === '해외' && p.overseas && p.overseas in v && !p.injury) v[p.overseas] += clamp((p.ovr - leagueOf(p.overseas)!.level) * 0.12, -0.8, 1.6);
+  for (const p of Object.values(s.players)) if (p.status === '해외' && p.overseas && p.overseas in v && !p.minor?.at && !p.injury) v[p.overseas] += clamp((p.ovr - leagueOf(p.overseas)!.level) * 0.12, -0.8, 1.6);
   return v;
 }
 /** 한 바퀴를 도는 대진 */
@@ -96,7 +96,7 @@ function finals(s: GameState) {
       const t = entrants(s, league, u), play = (x: string, y: string, n: number) => series(s, pw, x, y, n).id;
       return league === 'AMB' ? play(play(t[0], t[3], 3), play(t[1], t[2], 3), 4) : play(t[0], play(t[1], t[2], 2), 4);
     });
-    const f = (win[league] = series(s, pw, a, b, 4)), mine = clients(s).filter((p) => p.status === '해외' && p.overseas === f.id);
+    const f = (win[league] = series(s, pw, a, b, 4)), mine = clients(s).filter((p) => p.status === '해외' && p.overseas === f.id && !p.minor?.at);
     addNews(s, '리그', `${teamName(f.id)}, ${s.year} ${LEAGUES[league].name} 우승`, `결승에서 ${josa(teamName(f.lose), '을/를')} ${f.g[0]}승 ${f.g[1]}패로 꺾었다.${mine.length ? ` 우리 선수 ${mine.map((p) => p.name).join(', ')}도 정상에 함께했다.` : ''}`, mine.length ? { playerId: mine[0].id, mine: true } : undefined);
   }
   log.unshift({ y: s.year, win }); if (log.length > 40) log.length = 40;

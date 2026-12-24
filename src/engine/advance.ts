@@ -10,6 +10,7 @@ import { updateWatch } from './interest';
 import { nativesYear } from './foreign';
 import { playAbroad } from './abroad';
 import { farmNews } from './farm';
+import { farmMoves, protect, springCall } from './minors';
 import { optionDay, resolveOption } from './options';
 import { note } from './report';
 import { closingDay, gamesOf, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
@@ -132,6 +133,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
     monthlyClients(s);
     monthlyTrainees(s);
     nagRequests(s);
+    if (m >= 5 && m <= 9) farmMoves(s);
     monthlyAdapt(s);
     if (m >= 4 && m <= 11) updateWatch(s);
   }
@@ -165,6 +167,8 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '11-07') optionDay(s);
   if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); setDemand(s); stop = true; }
   if (md === '11-10') postingNotice(s);
+  if (md === '03-25') springCall(s);
+  if (md === '11-20') protect(s);
   if (md === '11-25') npcExodus(s);
   winterMarket(s);
   rehireDay(s);

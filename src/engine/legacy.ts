@@ -134,6 +134,8 @@ export function recordDeal(s: GameState, p: Player, kind: string, total: number,
   if (L === 'AMB') add(k.ids.majors, p.id);
   if (kind === '신인' || (kind === '입단' && !p.career.length && !p.draft)) add(k.ids.debut, p.id);
 }
+/** 하부리그에서 출발한 선수가 1군에 오른 날, 해외 진출로 기록한다 */
+export function recordCallUp(s: GameState, p: Player) { const L = leagueOf(p.overseas)?.id; if (L) add(s.legacy.ids.abroad, p.id); if (L === 'AMB') add(s.legacy.ids.majors, p.id); }
 export function recordAward(s: GameState, p: Player, name: string) {
   addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name);
   if (p.agencyId !== 'me') return;

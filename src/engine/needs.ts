@@ -108,7 +108,7 @@ export function clubNeeds(s: GameState, p: Player, n: Negotiation, o: ClubOffer 
     if (n.kind === '신인') return r(x.k === 'pro' ? true : null, '프로 입단');
     if (n.kind === '연봉') return r(x.k === 'pay' && annual(o) >= n.want * 1.03 ? true : null, '희망보다 좋은 연봉');
     switch (x.k) {
-      case 'pay': return r(annual(o) >= wantOf(n, o.teamId) * 1.03, '희망 금액의 103% 이상');
+      case 'pay': return r(annual(o) >= wantOf(n, o.teamId, 'farm' in o ? o.farm : undefined) * 1.03, '희망 금액의 103% 이상');
       case 'long': return years > 1 ? r(o.years >= years, `${years}년 이상`) : r(null);
       case 'play': case 'pos': { if (L) return r(null); const role = roleOf(s, p, o.teamId); return r(role === '주전' || (x.k === 'play' && role === '주전 경쟁'), `구단 계획: ${role}`); }
       case 'win': { const rank = L ? null : clubRank(s, o.teamId); return r(rank === null ? null : rank <= 3, `최근 ${rank}위`); }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { AREA } from '../engine/world';
 import { abroadStandings, clubLeague, GAMES, type Row } from '../engine/abroad';
 import { farmDay, farmPast, farmTable } from '../engine/farm';
-import { FARM, FARM_FULL, farmGroups, FARMS, farmTitle, type FarmId } from '../engine/data/farm';
+import { clubAt, FARM, FARM_FULL, farmGroups, FARMS, farmTitle, type FarmId } from '../engine/data/farm';
 import { FULL_NAME, GROUPS, LEAGUES, MAJORS, type MajorId } from '../engine/data/overseas';
 import { fmtDate } from '../engine/util';
 import { lineText, rate3 } from '../engine/stats';
@@ -24,12 +24,13 @@ const Scores = ({ g }: { g: [string, string, number, number][] }) => <ul classNa
 
 /** 하부리그: 모든 값을 볼 때 계산한다 */
 function Farm({ k }: { k: FarmId }) {
-  const g = useGame(), F = FARM[k], G = farmGroups(k), day = farmDay(g, k), past = farmPast(g, k), jp = k === 'JDL';
+  const g = useGame(), F = FARM[k], G = farmGroups(k), day = farmDay(g, k), past = farmPast(g, k), jp = k === 'JDL', men = Object.values(g.players).filter((p) => p.status === '해외' && p.minor?.at === k).sort((a, b) => Number(b.agencyId === 'me') - Number(a.agencyId === 'me') || b.ovr - a.ovr);
   return <>
     <p className="sub small"><b>{farmTitle(k)}</b> {jp ? `${FARM_FULL.JDL}. 산하 2군 12개와 독립 참가 구단 2개` : `${FARM_FULL.APDL}. ${LEAGUES.AMB.name} 30개 구단의 산하 팀`}, 팀당 {F.games}경기. 영입 기준 기량 OVR {F.bar}</p>
     <div className="futs os">{G.map((x) => <Panel key={x.name} title={`${g.year} ${x.name}${jp ? '' : ' 산하'}`} flush><Rows rows={farmTable(g, k, x.ids)} jp={jp} /></Panel>)}</div>
     <Panel title={day ? `최근 경기, ${fmtDate(day.d)}` : '최근 경기'}>{day ? <Scores g={day.g} /> : <p className="sub">4월 3일에 개막하고, 9월 25일에 우승 팀이 정해집니다.</p>}</Panel>
-    <Panel title="역대 우승" flush>{past.length ? <table><tbody>{past.map((x) => <tr key={x.y}><td className="num">{x.y}</td><td className="b"><Team id={x.id} /></td><td className="sub small"><span className="nw">{x.w}승 {x.l}패</span>, 결승 상대 <Team id={x.lose} /></td></tr>)}</tbody></table> : <Empty>첫 시즌이 끝나면 우승 팀이 나옵니다.</Empty>}</Panel>
+    <div className="two"><Panel title={`${farmTitle(k)}의 한국 선수`} flush>{men.length ? <div className="scroll"><table><thead><tr><th>선수</th><th>구단</th><th className="r">OVR</th><th className="hm">올해 성적</th></tr></thead><tbody>{men.map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={clubAt(p)} /></td><td className="r b">{p.ovr}</td><td className="hm small">{p.minorBat || p.minorPit ? lineText(p.minorBat, p.minorPit) : '출전 기록 없음'}</td></tr>)}</tbody></table></div> : <Empty>지금 이 단계에서 뛰는 한국 선수가 없습니다.</Empty>}</Panel>
+    <Panel title="역대 우승" flush>{past.length ? <table><tbody>{past.map((x) => <tr key={x.y}><td className="num">{x.y}</td><td className="b"><Team id={x.id} /></td><td className="sub small"><span className="nw">{x.w}승 {x.l}패</span>, 결승 상대 <Team id={x.lose} /></td></tr>)}</tbody></table> : <Empty>첫 시즌이 끝나면 우승 팀이 나옵니다.</Empty>}</Panel></div>
   </>;
 }
 
@@ -37,7 +38,7 @@ function Top({ k }: { k: MajorId }) {
   const g = useGame(), [back, setBack] = useState(0);
   const jp = k === 'JPL', days = (g.os?.y === g.year ? g.os.days : []).map((x) => ({ d: x.d, g: x.g.filter((y) => clubLeague(y[0]) === k) })).filter((x) => x.g.length), day = days[Math.min(back, days.length - 1)];
   const rank = (p: { agencyId: string | null; nationality: string }) => (p.agencyId === 'me' ? 2 : p.nationality === '대한민국' ? 1 : 0);
-  const men = Object.values(g.players).filter((p) => p.status === '해외' && clubLeague(p.overseas!) === k).sort((a, b) => rank(b) - rank(a) || b.ovr - a.ovr);
+  const men = Object.values(g.players).filter((p) => p.status === '해외' && !p.minor?.at && clubLeague(p.overseas!) === k).sort((a, b) => rank(b) - rank(a) || b.ovr - a.ovr);
   const past = (g.osLog ?? []).filter((x) => x.win[k]);
   return <>
     <div className="row">{clubLogo(k) && <Logo id={k} size={30} />}<span className="sub small"><b>{LEAGUES[k].name}</b> {FULL_NAME[k]}, {GROUPS[k].reduce((n, x) => n + x.ids.length, 0)}개 구단, 팀당 {GAMES[k]}경기, 1군 영입 기준 기량 OVR {LEAGUES[k].bar}</span></div>

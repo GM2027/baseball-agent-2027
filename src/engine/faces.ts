@@ -1,6 +1,5 @@
 /**
- * 선수 얼굴 배정. 계약하거나 이적해도 바뀌지 않는다. 32세가 되면 베테랑 사진으로 바꾼다.
- * 아직 만난 적 없는 선수는 해가 바뀔 때 신인 사진에서 20대 사진으로도 바뀐다. 소속 선수와 발굴한 선수는 32세까지 같은 얼굴이다.
+ * 선수 얼굴 배정. 처음 정해진 얼굴은 나이, 계약, 이적과 상관없이 은퇴할 때까지 바뀌지 않는다. 나이대는 처음 배정할 때만 본다.
  */
 import type { GameState, Look, Player } from './types';
 import { ageOf, hash01 } from './util';
@@ -13,19 +12,11 @@ const ids = (k: keyof typeof FACE_COUNT) => Array.from({ length: FACE_COUNT[k] }
 const POOL = { y: ids('y'), t: ids('t'), o: ids('o'), v: ids('v') };
 /** 드래프트된 해와 그다음 첫 시즌 */
 const isRookie = (s: GameState, p: Player) => !!p.draft && p.draft.year >= s.year - 1;
-/** 나이대 전용 사진. 20대는 t(신인 제외), 32세 이상은 o. 방출돼 소속이 없는 프로선수도 포함한다 */
+/** 처음 배정할 때 쓰는 나이대 전용 사진. 20대는 t(신인 제외), 32세 이상은 o. 방출돼 소속이 없는 프로선수도 포함한다 */
 export function ownPool(s: GameState, p: Player): 't' | 'o' | undefined {
   if (p.status !== '프로' && p.status !== '해외' && !(p.status === '무소속' && p.formerTeam)) return;
   const age = ageOf(s, p);
   return age >= 32 ? 'o' : age >= 20 && age <= 29 && !isRookie(s, p) ? 't' : undefined;
-}
-
-/** 사용자가 얼굴을 아는 선수 */
-const known = (p: Player) => p.agencyId === 'me' || p.scout > 0 || !!p.shortlist;
-/** 지금 얼굴을 나이대 사진으로 바꿔야 하는지 */
-function outgrown(s: GameState, p: Player) {
-  const pool = ownPool(s, p);
-  return !!pool && p.faceId![0] !== pool && (pool === 'o' || !known(p));
 }
 
 /** 얼굴이 없는 국내 선수에게 가장 적게 쓰인 얼굴을 준다. 같은 구단 안에서는 되도록 겹치지 않는다. 난수를 소비하지 않는다. */
@@ -33,8 +24,8 @@ export function assignFaces(s: GameState) {
   const used = new Map<string, number>(), team = new Set<string>();
   const mark = (p: Player) => { used.set(p.faceId!, (used.get(p.faceId!) ?? 0) + 1); if (p.teamId) team.add(p.teamId + p.faceId); };
   const all = Object.values(s.players);
-  // 지금은 뺀 얼굴을 쓰던 선수와, 나이대 사진으로 바꿀 선수는 새로 배정받는다
-  for (const p of all) if (p.faceId && (REMOVED_FACES.has(p.faceId) || outgrown(s, p))) delete p.faceId;
+  // 지금은 없는 사진을 쓰던 선수만 새로 배정받는다
+  for (const p of all) if (p.faceId && REMOVED_FACES.has(p.faceId)) delete p.faceId;
   for (const p of all) if (p.faceId && p.status !== '은퇴') mark(p);
   for (const p of all) {
     // 외국인 선수용 얼굴은 아직 없어 기본 실루엣을 쓴다

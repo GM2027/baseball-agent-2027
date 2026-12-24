@@ -13,6 +13,8 @@ import { standings } from './season';
 import { recordFirstPick } from './legacy';
 import { note } from './report';
 import { clubRel } from './relations';
+import { signTrainee } from './negotiation';
+import { DEV_MAX, devCount } from './trainee';
 import { gmOf, remember } from './gm';
 
 export const DRAFT_DAY = '09-13';
@@ -202,7 +204,22 @@ export function runDraft(s: GameState) {
   const one = picks.filter((x) => x.r === 1), jump = picks.filter((x) => x.r <= 3).sort((a, b) => b.ex[0] - b.r - (a.ex[0] - a.r))[0];
   addNews(s, '드래프트', `${s.year} 신인 드래프트, 전체 1순위 ${one[0] ? `${one[0].name}(${teamName(one[0].t)})` : '-'}`, `1라운드: ${one.map((x) => `${x.n}. ${x.name}(${teamName(x.t)})`).join(', ')}.${jump && jump.ex[0] > jump.r ? ` ${teamName(jump.t)}의 ${jump.name} ${jump.r}라운드 지명은 예상을 앞지른 선택으로 꼽힌다.` : ''}`, { teamId: one[0]?.t });
   s.draft = { year: s.year, picks, out: [], rep: r2(s.agency.reputation - rep0), left: [...pool].map((p) => ({ id: p.id, name: p.name, pos: p.pos, from: p.school?.name ?? p.indie ?? '독립리그', ovr: p.ovr, ...(p.agencyId ? { by: p.agencyId } : {}) })) };
+  // 지명이 끝나면 구단마다 지명받지 못한 선수 가운데 둘까지 육성선수로 데려간다. 우리 선수의 진로는 사용자와 선수가 정한다
+  const dev = new Map<Player, string>(), full = devCount(s);
+  for (let k = 0; k < 2; k++) for (const tid of order) {
+    if ((full[tid] ?? 0) >= DEV_MAX) continue;
+    let best: Player | null = null, bv = -1e9;
+    for (const p of pool) {
+      if (p.agencyId === 'me' || p.early === s.year || dev.has(p)) continue;
+      const v = p.pot * 0.58 + p.ovr * 0.55 + want(d[tid], p.pos) * 2.3 + hash01(`${p.id}${tid}dev`) * 5;
+      if (v > bv) { bv = v; best = p; }
+    }
+    if (best) { dev.set(best, tid); full[tid] = (full[tid] ?? 0) + 1; }
+  }
+  if (dev.size) addNews(s, '드래프트', `지명받지 못한 ${dev.size}명, 육성선수로 입단`, `${[...dev].slice(0, 8).map(([p, t]) => `${p.name}(${teamName(t)})`).join(', ')}${dev.size > 8 ? ' 등' : ''}. 육성선수 계약은 1년이며 정식 선수로 전환해야 1군 경기에 나설 수 있다.`);
   for (const p of pool) {
+    const to = dev.get(p);
+    if (to) { signTrainee(s, p, to, s.year + 1); continue; }
     const back = p.early === s.year;
     if (p.agencyId === 'me') s.draft.out.push({ id: p.id, name: p.name, ...(back ? { back: true as const } : {}) });
     if (back) {

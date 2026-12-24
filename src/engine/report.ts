@@ -44,7 +44,7 @@ export function closeReport(s: GameState, year: number): AnnualReport | null {
   for (const d of t.deals) { const k = (kinds[d.k] ??= [0, 0]); k[0]++; k[1] += d.v; }
   const ads = s.ads.filter((a) => a.start.startsWith(`${year}`)), up = [...known].sort((a, b) => b.ovr - b.lastOvr! - (a.ovr - a.lastOvr!) || b.ovr - a.ovr)[0];
   const rate = (p: Player) => { const c = p.career.find((x) => x.year === year); return p.ovr + (c?.awards.length ?? 0) * 3; }, best = [...mine].sort((a, b) => rate(b) - rate(a))[0], line = best?.career.find((x) => x.year === year);
-  const top = [...t.deals].sort((a, b) => b.v - a.v)[0], debut = t.deals.filter((d) => d.k === '신인' || d.k === '입단').map(({ id, name }) => ({ id, name }));
+  const top = [...t.deals].sort((a, b) => b.v - a.v)[0], debut = t.deals.filter((d) => d.k === '신인' || d.k === '입단' || d.k === '육성').map(({ id, name }) => ({ id, name }));
   const r: AnnualReport = {
     year, ...(t.partial ? { partial: true as const } : {}), grade: [t.grade, s.legacy.grade], rep: [t.rep, s.agency.reputation], cash: [t.cash, s.agency.cash], revenue: f.revenue, expense: f.expense, by: f.by,
     fees: FEES.reduce((n, k) => n + (f.by[k] ?? 0), 0), joined: t.joined, left: t.left, renewed: t.renewed, failed: t.failed, kinds, ads: [ads.length, ads.reduce((n, a) => n + a.total, 0)], ...(top ? { top } : {}),

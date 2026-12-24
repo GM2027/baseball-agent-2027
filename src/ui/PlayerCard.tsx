@@ -40,6 +40,7 @@ import { stageText, youthStage } from '../engine/gems';
 import { bodyOf, pitchOf } from '../engine/profile';
 import { board, earlyBlock, earlySeat, eligible, expectAt, expectText, sophomore, toggleEarly } from '../engine/draft';
 import { devOf } from '../engine/trainee';
+import { contractName, kindName, negoName } from '../engine/dealName';
 import { AbroadMark, Nat } from './Flag';
 import { jobless } from '../engine/rehire';
 import { Rehire } from './Rehire';
@@ -103,7 +104,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>거쳐 온 팀</dt><dd>{before.length ? before.map((x, i) => <div key={i} className="was">{x.id ? <Team id={x.id} /> : <span><Indie name={x.name!} /></span>}<span className="sub small num">{x.now ? `${x.from}~현재` : x.from === x.to ? x.to : `${x.from}~${x.to}`}</span></div>) : '없음'}</dd>
-              <dt>계약</dt><dd>{p.contract ? <>{p.contract.trainee || p.contract.prep ? '육성선수' : p.contract.farm ? '하부리그' : p.contract.type} {won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
+              <dt>계약</dt><dd>{p.contract ? <><b>{contractName(p.contract)}</b><br />{won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
               {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
@@ -284,7 +285,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <div className="grow" style={{ minWidth: 200 }}><div className="row"><span className="sub">신뢰도</span><b className="num">{Math.round(p.trust)}</b><span className="sub small">{trustLevel(Math.round(p.trust))}</span></div><div className="bar"><i style={{ width: `${p.trust}%`, background: p.trust >= 65 ? 'var(--good)' : p.trust < 35 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>
         <div><span className="sub small">에이전트 계약</span><br />수수료 {p.agent!.fee}% · {fmtDate(p.agent!.end)}까지</div>
       </div>
-      {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${neg.kind} 협상이 진행 중입니다.` : `지금 ${kind!.kind} 협상을 시작할 수 있습니다.`}</span>
+      {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${negoName(neg, p)} 계약 협상이 진행 중입니다.` : `지금 ${kindName(kind!.kind, p)} 계약 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
       {jobless(p) && <Rehire p={p} ask={ask} />}
       <TermSheet p={p} />

@@ -1,4 +1,5 @@
 /** 올해의 에이전트 시상식과 연간 결산 보고서 */
+import { DEAL, dealName } from '../engine/dealName';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AnnualReport, GalaRow, Honor, Named } from '../engine/types';
 import { won } from '../engine/util';
@@ -107,15 +108,14 @@ function Firm({ r, was }: { r: AnnualReport; was?: AnnualReport }) {
     <div><h3>항목별 수입과 지출</h3><dl className="kv ar-by">{Object.entries(r.by).sort((x, y) => y[1] - x[1]).map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd><Signed v={v} text={won(v)} /></dd></div>)}</dl></div>
   </div>;
 }
-const KIND: Record<string, string> = { 신인: '신인 계약', 연봉: '연봉 계약', 다년: '다년 계약', FA: 'FA 계약', 입단: '입단 계약', 해외: '해외 계약', 옵션: '옵션 행사' };
 function Deals({ r, was }: { r: AnnualReport; was?: AnnualReport }) {
   const g = useGame(), all = (x?: AnnualReport) => x && Object.values(x.kinds).reduce((n, k) => n + k[1], 0), top = r.top, wonRate = (x?: AnnualReport) => (x && x.renewed + x.failed ? Math.round((x.renewed / (x.renewed + x.failed)) * 100) : null);
-  const kinds = Object.keys(KIND).filter((k) => r.kinds[k] || was?.kinds[k]);
+  const kinds = Object.keys(DEAL).filter((k) => r.kinds[k] || was?.kinds[k]);
   return <div className="stack" style={{ gap: 18 }}>
     <div className="ar-pair"><div><span className="sub small">선수가 맺은 계약의 총액</span><b className="num">{won(all(r)!)}</b><span className="sub small">선수가 여러 해에 걸쳐 받는 돈입니다. 우리 수입이 아닙니다.</span></div><div><span className="sub small">회사가 실제로 받은 수수료</span><b className="num gold">{won(r.fees)}</b><span className="sub small">{r.year}년에 입금된 금액만 더했습니다.</span></div></div>
-    <Cmp year={r.year} rows={[['구단 계약 총액', all(r)!, all(was), won], ...kinds.map((k): Row => [KIND[k], r.kinds[k]?.[1] ?? 0, was && (was.kinds[k]?.[1] ?? 0), won, `${r.kinds[k]?.[0] ?? 0}건`]), ['광고 계약 총액', r.ads[1], was?.ads[1], won, `${r.ads[0]}건`], ['실제 수수료 수입', r.fees, was?.fees, won],
+    <Cmp year={r.year} rows={[['구단 계약 총액', all(r)!, all(was), won], ...kinds.map((k): Row => [DEAL[k], r.kinds[k]?.[1] ?? 0, was && (was.kinds[k]?.[1] ?? 0), won, `${r.kinds[k]?.[0] ?? 0}건`]), ['광고 계약 총액', r.ads[1], was?.ads[1], won, `${r.ads[0]}건`], ['실제 수수료 수입', r.fees, was?.fees, won],
       ['신규 영입', r.joined.length, was?.joined.length, (v) => `${v}명`], ['에이전트 계약 종료', r.left.length, was?.left.length, (v) => `${v}명`], ['에이전트 재계약 성공률', wonRate(r), wonRate(was), (v) => `${v}%`, `성공 ${r.renewed}, 실패 ${r.failed}`]]} />
-    {top && <p>시즌 최고액 계약은 {g.players[top.id] ? <PLink p={g.players[top.id]} label={top.name} /> : <b>{top.name}</b>}, {teamName(top.team)} {KIND[top.k] ?? top.k} {top.y}년 <b className="gold num">{won(top.v)}</b>입니다.</p>}
+    {top && <p>시즌 최고액 계약은 {g.players[top.id] ? <PLink p={g.players[top.id]} label={top.name} /> : <b>{top.name}</b>}, {teamName(top.team)} {dealName(top.k)} {top.y}년 <b className="gold num">{won(top.v)}</b>입니다.</p>}
     {r.works && r.works.some((v) => v > 0) && <p>맡은 업무 {r.works[0] + r.works[1] + r.works[2]}건 가운데 <b className="good">{r.works[0]}건을 해결</b>하고 {r.works[1]}건은 부분 해결, {r.works[2]}건은 이루지 못했습니다.{was?.works && ` 지난해에는 ${was.works[0]}건을 해결했습니다.`}</p>}
     <div className="half"><People title="신규 영입" list={r.joined} none="새로 영입한 선수가 없습니다." /><People title="계약 종료" list={r.left} none="떠난 선수가 없습니다." /></div>
   </div>;

@@ -1,4 +1,5 @@
 /** 선수 프로필의 시장 가치: 예상 연봉, FA 총액 범위, 변동 요인, 시즌별 그래프, 유사 계약 사례 */
+import { contractName } from '../engine/dealName';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { MarketPoint, Player } from '../engine/types';
 import { ageOf, dealTotal, won } from '../engine/util';
@@ -25,7 +26,7 @@ export function Market({ p }: { p: Player }) {
       <Chart list={p.mv} />
       {!!why.length && <div className="mk-why"><span className="sub small">가치에 준 영향</span>{why.map((x) => <span key={x.name} className="tag"><b className={x.r > 0 ? 'good' : 'bad'}>{pct(x.r) === '0%' ? (x.r > 0 ? '+1%' : '-1%') : pct(x.r)}</b> {x.name}</span>)}</div>}
       {!!like.length && <details><summary>비슷한 선수의 실제 계약</summary><div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">나이</th><th className="r">OVR</th><th>계약</th></tr></thead><tbody>{like.map((x) => { const c = x.contract!, n = c.endYear - c.startYear + 1; return (
-        <tr key={x.id}><td><PLink p={x} /> <span className="sub small">{x.pos}</span></td><td><Team id={x.teamId} /></td><td className="r">{ageOf(g, x)}</td><td className="r">{x.ovr}</td><td>{c.type} {n > 1 ? `${n}년 총액 ${won(dealTotal(c, n))}` : `연봉 ${won(c.salary)}`}</td></tr>); })}</tbody></table></div></details>}
+        <tr key={x.id}><td><PLink p={x} /> <span className="sub small">{x.pos}</span></td><td><Team id={x.teamId} /></td><td className="r">{ageOf(g, x)}</td><td className="r">{x.ovr}</td><td>{contractName(c)}, {n > 1 ? `${n}년 총액 ${won(dealTotal(c, n))}` : `연봉 ${won(c.salary)}`}</td></tr>); })}</tbody></table></div></details>}
       <p className="sub small">시장이 매긴 추정치이며 실제 계약 금액이나 우리 수입이 아닙니다. 시즌 초, 중반, 종료 때 다시 평가합니다.{p.status === '프로' && left > 0 ? ` FA 자격까지 1군 ${left}시즌 남았습니다.` : ''}</p>
     </section>
   );

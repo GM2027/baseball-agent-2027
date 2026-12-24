@@ -24,6 +24,7 @@ import { askTime, bestTags, leverage, leverBlock, rivalOffer, seekBlock, seekOff
 import { Clubs } from './Desk';
 import { Portrait } from './Portrait';
 import { RookieHead } from './DraftShow';
+import { kindName, negoName } from '../engine/dealName';
 import { negoPic } from '../engine/data/visuals';
 import { jobBlock, JOB_NEGO, useJob as playJob } from '../engine/jobs';
 import { originOf } from '../engine/skill';
@@ -44,17 +45,17 @@ export function Nego() {
     <div className="page">{mob && cur && live.length > 1 && <Tabs label="진행 중인 협상" value={cur.id} onChange={setPick} tabs={live.map((n) => [n.id, g.players[n.playerId].name] as const)} />}<div className={cur && openMarket(cur) ? 'stack' : 'two'}>
       {cur ? <Deal key={cur.id} n={cur} /> : (
         <Panel title="진행 중인 협상"><p>지금은 진행 중인 협상이 없습니다. 협상할 때가 되면 구단의 제안이 자동으로 도착하고 알려 드립니다.</p>
-          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 입단 계약</dt><dd>9월 드래프트 ~ 10월 31일</dd><dt>FA 계약</dt><dd>11월 8일부터</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
+          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 계약</dt><dd>9월 드래프트 지명 ~ 10월 31일</dd><dt>육성선수 계약</dt><dd>지명받지 못한 선수, 구단 제안이나 입단 테스트 뒤 언제든</dd><dt>FA 계약</dt><dd>11월 8일부터</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
       )}
       <div className="stack">
         {!mob && live.length > 1 && <Panel title={`진행 중 ${live.length}건`} flush><ul className="items">{live.map((n) => (
-          <li key={n.id} className="row"><span className="grow b">{g.players[n.playerId].name}</span><span className="tag">{n.kind}</span><span className="sub small nw">{n.deadline ? `${fmtShort(n.deadline)}까지` : `제안 ${n.offers.length}`}</span><button className="btn sm" disabled={n.id === cur?.id} onClick={() => setPick(n.id)}>{n.id === cur?.id ? '보는 중' : '보기'}</button></li>
+          <li key={n.id} className="row"><span className="grow b">{g.players[n.playerId].name}</span><span className="tag">{negoName(n, g.players[n.playerId])}</span><span className="sub small nw">{n.deadline ? `${fmtShort(n.deadline)}까지` : `제안 ${n.offers.length}`}</span><button className="btn sm" disabled={n.id === cur?.id} onClick={() => setPick(n.id)}>{n.id === cur?.id ? '보는 중' : '보기'}</button></li>
         ))}</ul></Panel>}
         {!!ready.length && <Panel title="협상을 시작할 수 있는 선수" flush><ul className="items">{ready.map((p) => (
-          <li key={p.id} className="row"><span className="grow"><PLink p={p} /> <span className="sub">{p.pos}</span></span><span className="tag gold">{availableKind(g, p)!.kind}</span>
+          <li key={p.id} className="row"><span className="grow"><PLink p={p} /> <span className="sub">{p.pos}</span></span><span className="tag gold">{kindName(availableKind(g, p)!.kind, p)}</span>
             <button className="btn sm pri" onClick={() => { const r = act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') setPick(r.id); }}>제안 받기</button></li>
         ))}</ul></Panel>}
-        <Panel title="최근 체결" flush>{past.length ? <ul className="items">{past.map((n) => { const p = g.players[n.playerId]; return <li key={n.id}><div className="hd">{p ? <PLink p={p} /> : <span>-</span>}<span className="tag">{n.kind}</span></div><div className="sub small">{n.log[0]?.date && fmtShort(n.log[0].date)} {n.log[0]?.text}</div></li>; })}</ul> : <Empty>아직 체결한 계약이 없습니다.</Empty>}</Panel>
+        <Panel title="최근 체결" flush>{past.length ? <ul className="items">{past.map((n) => { const p = g.players[n.playerId]; return <li key={n.id}><div className="hd">{p ? <PLink p={p} /> : <span>-</span>}<span className="tag">{negoName(n, p)}</span></div><div className="sub small">{n.log[0]?.date && fmtShort(n.log[0].date)} {n.log[0]?.text}</div></li>; })}</ul> : <Empty>아직 체결한 계약이 없습니다.</Empty>}</Panel>
         {!cur && <Clubs tour="nego" />}
       </div>
     </div></div>
@@ -79,7 +80,7 @@ function Deal({ n }: { n: Negotiation }) {
   const at = o ? step : 0;
   return (
     <section className="panel deal">
-      <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {n.kind} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
+      <header><div className="row"><Portrait p={p} size={44} /><div><h2>{p.name} {negoName(n, p)} 계약</h2><span className="sub small">{n.deadline ? `마감 ${fmtDate(n.deadline)}` : unsignedFa(g, p) ? '미계약 FA. 시즌 중에도 계약할 수 있습니다' : '기한 없음'}</span></div></div><PLink p={p} label="선수 정보" /></header>
       {n.kind === '신인' ? <RookieHead n={n} /> : <SceneBanner pic={negoPic(n)} cls="low"><p className="small">{n.log[0]?.text}</p></SceneBanner>}
       <ol className="dsteps">{STEPS.map((t, i) => <li key={t} aria-current={i === at ? 'step' : undefined} data-done={i < at}><b>{i + 1}</b>{t}</li>)}</ol>
       {at === 0 && n.kind !== '신인' && !!needsOf(g, p).length && <div className="body needbox"><h3>요구 조건</h3><NeedList p={p} list={needsOf(g, p)} /></div>}

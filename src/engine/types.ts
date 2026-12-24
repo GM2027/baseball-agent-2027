@@ -64,7 +64,8 @@ export interface SeasonRecord {
 
 /** 세부 계약 옵션 */
 export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out';
-export type ContractType = '연봉' | 'FA' | '신인' | '다년' | '입단' | '외국인' | '해외';
+/** 신인은 드래프트로 지명된 선수의 첫 계약, 육성은 지명받지 못한 선수의 육성선수 계약, 입단은 그 밖의 정식 계약 */
+export type ContractType = '연봉' | 'FA' | '신인' | '육성' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
   type: ContractType;
   teamId: string;
@@ -275,7 +276,7 @@ export interface Player {
   osBat?: BatLine;
   osPit?: PitLine;
   /** 지명받지 못하고 육성선수로 입단한 기록. 정식 선수가 된 뒤에도 남는다 */
-  entry?: { year: number; teamId: string };
+  entry?: { year: number; teamId: string; /** 입단할 때의 에이전시. 없으면 우리 선수였다 */ by?: string };
   /** 쇼케이스 평가가 관심도에 주는 영향과 지켜본 구단 */
   show?: { y: number; v: number; at: string[] };
   /** 해외 현지 지원을 마지막으로 한 날 */
@@ -586,6 +587,8 @@ export interface Negotiation {
   /** 기간을 바꿀 때 기준으로 삼는 조건. 여러 번 바꿔도 금액이 불어나지 않는다 */
   base?: { years: number; pay: number; ceiling: number; want: number; floor: number; first: number; /** 마지막으로 맞춘 연봉·희망·기간 */ last: string };
   offers: ClubOffer[];
+  /** 육성선수 계약으로 끝난 협상 */
+  dev?: true;
   /** 연봉 협상: 구단의 첫 제안 연봉, 협상 횟수, 보류가 끝나는 날과 보류를 이미 썼는지 */
   talk?: { first: number; n: number; hold?: string; held?: true };
   /** 이전 직업의 협상 방법을 이미 썼는지 (v1.38) */

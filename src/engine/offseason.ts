@@ -169,7 +169,8 @@ export function retireAndRelease(s: GameState) {
   if (names.length) addNews(s, '리그', `${names[0]}${names.length > 1 ? ` 등 ${names.length}명` : ''} 은퇴`, `${names.join(', ')} 선수가 그라운드를 떠난다.`);
 
   for (const t of TEAMS) {
-    const roster = pros(s).filter((p) => p.teamId === t.id && p.nationality === '대한민국');
+    // 육성선수는 등록 선수 정원에 들지 않는다. 남길지는 cutTrainees가 정한다
+    const roster = pros(s).filter((p) => p.teamId === t.id && p.nationality === '대한민국' && !(p.contract?.trainee && p.agencyId !== 'me'));
     const cnt: Record<string, number> = {};
     roster.forEach((p) => { cnt[p.pos] = (cnt[p.pos] ?? 0) + 1; });
     const keep = (p: Player) => { const a = ageOf(s, p); return p.ovr + Math.max(0, p.pot - p.ovr) * (a <= 23 ? 0.85 : a <= 26 ? 0.5 : 0.2) - Math.max(0, a - 30) * 0.6; };
@@ -236,7 +237,7 @@ export function winterMarket(s: GameState) {
       if (chance(s, md >= '01-10' && !fall ? 0.15 : 0.045)) npcSign(s, p, 'FA', next);
       else if (md === '02-01') delete p.faMarket;
     } else if (p.status === '무소속' && (md >= '12-10' || !fall) && chance(s, 0.03)) {
-      const need = TEAMS.some((t) => pros(s).filter((x) => x.teamId === t.id && x.nationality === '대한민국').length < 47);
+      const need = TEAMS.some((t) => pros(s).filter((x) => x.teamId === t.id && x.nationality === '대한민국' && !x.contract?.trainee).length < 47);
       if (need && p.ovr >= 46) npcSign(s, p, '입단', next);
     } else if (p.status === '프로' && p.contract && !p.nextContract && (md >= '12-01' || !fall) && p.contract.endYear < next && (last || chance(s, 0.028))) {
       npcSign(s, p, '연봉', next);

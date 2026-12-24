@@ -18,8 +18,8 @@ const A = ids('a'), sheets = (...n: number[]) => n.flatMap((i) => A.slice(i * 12
 const amPool = (age: number) => AM[age <= 24 ? 0 : age <= 29 ? 1 : 2];
 /** 국적에 맞는 사진 묶음. 대만 선수용 사진은 아직 없다 */
 const kindOf = (p: Player) => (p.nationality === '대한민국' ? 'k' : p.nationality === '일본' ? 'j' : p.nationality === '대만' ? '' : 'a');
-/** 드래프트된 해와 그다음 첫 시즌 */
-const isRookie = (s: GameState, p: Player) => !!p.draft && p.draft.year >= s.year - 1;
+/** 드래프트되거나 육성선수로 입단한 해와 그다음 첫 시즌 */
+const isRookie = (s: GameState, p: Player) => ((p.draft ?? p.entry)?.year ?? 0) >= s.year - 1;
 /** 처음 배정할 때 쓰는 나이대 전용 사진. 20대는 t(신인 제외), 32세 이상은 o. 방출돼 소속이 없는 프로선수도 포함한다 */
 export function ownPool(s: GameState, p: Player): 't' | 'o' | undefined {
   if (p.status !== '프로' && p.status !== '해외' && !(p.status === '무소속' && p.formerTeam)) return;

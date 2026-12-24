@@ -3,11 +3,12 @@
  * 정식 전환은 공개된 능력치와 2군 성적으로 구단이 판단하고, 새 조건은 사용자가 승인해야 확정된다.
  */
 import type { GameState, InboxItem, Player } from './types';
+import { storyRelease } from './story';
 import { MIN_SALARY } from './data/config';
-import { teamName } from './data/teams';
-import { addDays, addNews, addReputation, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, tidy, won } from './util';
+import { TEAMS, teamName } from './data/teams';
+import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, tidy, won } from './util';
 import { marketOvr, marketSalary } from './value';
-import { activeContract, activeNeg, depthOf } from './negotiation';
+import { activeContract, activeNeg, depthOf, signTrainee } from './negotiation';
 import { stageForm, stageText } from './gems';
 import { addClubSat, clubRel } from './relations';
 import { note } from './report';
@@ -24,6 +25,14 @@ export function devOf(s: GameState, p: Player): { year: number; teamId: string }
   return n?.teamId && at ? { year: Number(at.slice(0, 4)), teamId: n.teamId } : null;
 }
 export const TRAINEE_DAYS = 60, ASK_GAP = 30;
+/** 밸런스 설정값: 구단이 함께 데리고 있는 육성선수(우리 선수 제외)의 최대 수 */
+export const DEV_MAX = 5;
+const npcDev = (p: Player) => p.agencyId !== 'me' && isTrainee(p);
+export function devCount(s: GameState): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const p of Object.values(s.players)) if (npcDev(p)) n[p.teamId!] = (n[p.teamId!] ?? 0) + 1;
+  return n;
+}
 const FORM_OK = 0.3;
 
 const gapOf = (s: GameState, p: Player) => marketOvr(p) - depthOf(s, p, p.teamId!).depth;
@@ -66,19 +75,39 @@ export function askConvert(s: GameState, pid: string): Result {
   const miss = convertChecks(s, p).filter((x) => !x.ok).map((x) => x.name);
   return { ok: true, msg: `${josa(teamName(p.teamId), '은/는')} 아직 이르다고 답했습니다. ${miss.length ? `더 보여 줄 것: ${miss.join(', ')}` : '한 달 뒤 다시 요청할 수 있습니다.'}` };
 }
+function formal(p: Player, salary: number) {
+  const c = p.contract!; c.salary = salary; delete c.trainee; delete p.convertAt;
+  if (c.type === '육성') c.type = '입단';
+}
 export function resolveConvert(s: GameState, p: Player, it: InboxItem, opt: string): string {
   if (!isTrainee(p) || !activeContract(s, p)) return '그사이 계약 상태가 바뀌어 제안이 사라졌습니다.';
   if (opt !== 'accept') return '정식 전환 제안을 거절했습니다.';
   const dev = devOf(s, p); if (dev) p.entry = dev;
-  p.contract!.salary = it.amount!; delete p.contract!.trainee; delete p.convertAt;
+  formal(p, it.amount!);
   addTrust(p, 7); addClubSat(p, 6); addReputation(s, 0.5);
   addNews(s, '계약', `${p.name}, ${teamName(p.teamId)} 정식 선수로 전환`, `육성선수로 입단해 정식 선수가 됐다. 연봉은 ${won(it.amount!)}이다.`, { playerId: p.id, teamId: p.teamId!, mine: true, ev: 'contract_success' });
   return `${josa(p.name, '이/가')} 정식 선수가 됐습니다. 이제 1군 경기에 나설 수 있습니다.`;
 }
 
+/** 우리 소속이 아닌 육성선수: 시즌 중에는 같은 기준으로 정식 선수가 되고, 육성선수가 없는 구단은 소속팀 없는 어린 선수를 한 달에 둘까지 데려간다 */
+function othersMonthly(s: GameState, m: number) {
+  if (m >= 3 && m <= 9) for (const p of Object.values(s.players)) {
+    if (!npcDev(p) || p.injury || !activeContract(s, p) || !convertChecks(s, p).every((x) => x.ok) || !chance(s, 0.5)) continue;
+    formal(p, newSalary(s, p));
+    addNews(s, '계약', `${p.name}, ${teamName(p.teamId)} 정식 선수로 전환`, `육성선수로 입단해 정식 선수가 됐다. 연봉은 ${won(p.contract!.salary)}이다.`, { playerId: p.id, teamId: p.teamId! });
+  }
+  if (m > 10) return;
+  const n = devCount(s), clubs = TEAMS.filter((t) => !n[t.id]).slice(0, 2);
+  if (!clubs.length) return;
+  const seen = new Set(s.finds.map((f) => f.pid));
+  // 사용자가 발굴했거나 지켜보는 선수, 드래프트에 다시 나가는 선수는 건드리지 않는다
+  const free = Object.values(s.players).filter((p) => p.status === '무소속' && p.agencyId !== 'me' && p.nationality === '대한민국' && !p.draft && !p.service && !p.career.length && !p.faMarket && !p.retry && !p.promised && !p.shortlist && !seen.has(p.id) && ageOf(s, p) <= 25).sort((a, b) => b.ovr - a.ovr);
+  for (const t of clubs) { const p = free.shift(); if (p) signTrainee(s, p, t.id, m >= 8 ? s.year + 1 : s.year); }
+}
 /** 매달 1일: 기준을 채운 육성선수에게 구단이 먼저 제안하고, 10월에는 방출 대상을 알린다 */
 export function monthlyTrainees(s: GameState) {
   const m = Number(s.date.slice(5, 7));
+  othersMonthly(s, m);
   for (const p of clients(s)) {
     if (!isTrainee(p) || !activeContract(s, p)) continue;
     if (m >= 3 && m <= 9 && !waiting(s, p) && !p.injury && convertChecks(s, p).every((x) => x.ok) && chance(s, 0.5)) offer(s, p);
@@ -104,6 +133,8 @@ function release(s: GameState, p: Player, title: string, body: string) {
 export function cutTrainees(s: GameState) {
   for (const p of clients(s)) if (s.done[`cut:${p.id}:${s.year}`] && isTrainee(p) && p.contract!.endYear === s.year && !p.nextContract)
     release(s, p, `${teamName(p.teamId)}, ${p.name} 방출`, '육성선수 계약을 연장하지 않기로 했다. 선수 화면에서 새 팀을 찾을 수 있다.');
+  // 다른 육성선수도 세 해 안에 자리를 잡지 못하거나 나이가 차면 팀을 떠난다
+  for (const p of Object.values(s.players)) if (npcDev(p) && p.contract!.startYear <= s.year && p.contract!.endYear === s.year && !p.nextContract && (ageOf(s, p) >= 25 || s.year - (p.entry?.year ?? s.year) >= 3 || hash01(`${p.id}${s.year}cut`) < 0.4)) { storyRelease(s, p); toFree(s, p); }
 }
 
 /* ---------- 우리가 요청하는 방출 ---------- */

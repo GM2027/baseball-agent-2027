@@ -1,4 +1,4 @@
-import type { AgentOrigin, Difficulty, GameState } from './types';
+import type { AgentOrigin, Difficulty, GameState, Player } from './types';
 import { ORIGINS, REGIONS } from './founding';
 import { applyRosterPatch, type RosterPatch } from './rosterPatch';
 import { assignFaces } from './faces';
@@ -65,6 +65,13 @@ export function validateNewGame(o: NewGameOptions): string | null {
   return null;
 }
 
+/** 모든 선수가 드래프트로 입단하지는 않는다. 구단마다 둘은 지금 육성선수이고, 정식 선수 일부도 육성선수 출신이다. 난수를 쓰지 않는다 */
+function entries(s: GameState, teamId: string, seed: number) {
+  const h = (p: Player) => hash01(`${seed}${p.id}entry`), list = Object.values(s.players).filter((p) => p.teamId === teamId && p.draft).sort((a, b) => h(a) - h(b));
+  const dev = list.filter((p) => p.ovr < 52 && !p.service && ageOf(s, p) <= 24 && p.pos !== 'C' && p.pos !== 'SS' && p.contract!.endYear >= START_YEAR).slice(0, 2);
+  for (const p of [...dev, ...list.filter((x) => !dev.includes(x) && h(x) > 0.94)]) { p.entry = { year: p.draft!.year, teamId, by: '' }; delete p.draft; }
+  for (const p of dev) p.contract = { ...contract(teamId, '육성', MIN_SALARY, START_YEAR, START_YEAR, `${START_YEAR - 1}-12-15`), trainee: true };
+}
 export function newGame(o: NewGameOptions): GameState {
   const err = validateNewGame(o);
   if (err) throw new Error(err);
@@ -106,6 +113,7 @@ export function newGame(o: NewGameOptions): GameState {
       makeHistory(s, p, START_YEAR);
       s.players[p.id] = p;
     }
+    entries(s, t.id, seed);
   }
   addForeigners(s);
   addAmateurs(s, 90, '고교', 3);

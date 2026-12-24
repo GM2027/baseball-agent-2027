@@ -86,7 +86,7 @@ export function MyPicks({ leave }: { leave?: () => void }) {
     {D.out.map((x) => <li key={x.id} className="row"><div className="grow">{g.players[x.id] ? <PLink p={g.players[x.id]} /> : <b>{x.name}</b>}<div className="sub small">미지명, {fate(g.players[x.id], x.back)}</div></div></li>)}</ul>;
 }
 /** 지명받지 못한 선수의 지금 */
-const fate = (p: ReturnType<typeof useGame>['players'][string] | undefined, back?: boolean) => (!p ? '선수 생활을 마침' : back ? '학교에 남음' : p.school?.level === '대학' ? `${p.school.name} 진학` : p.indie ? `독립리그 ${p.indie}${p.retry ? ' (내년 재도전)' : ''}` : p.teamId ? `${teamName(p.teamId)} 입단` : p.status === '무소속' ? '입단할 구단을 찾는 중' : '진로를 정하는 중');
+const fate = (p: ReturnType<typeof useGame>['players'][string] | undefined, back?: boolean) => (!p ? '선수 생활을 마침' : back ? '학교에 남음' : p.school?.level === '대학' ? `${p.school.name} 진학` : p.indie ? `독립리그 ${p.indie}${p.retry ? ' (내년 재도전)' : ''}` : p.teamId ? `${teamName(p.teamId)} ${p.entry ? '육성선수 ' : ''}입단` : p.status === '무소속' ? '입단할 구단을 찾는 중' : '진로를 정하는 중');
 const VIEWS = [['mine', '내 선수'], ['round', '라운드별'], ['club', '구단별'], ['agency', '에이전시별'], ['left', '미지명']] as const;
 export function Report({ leave }: { leave?: () => void }) {
   const g = useGame(), D = g.draft!, [v, setV] = useState<(typeof VIEWS)[number][0]>('mine'), [r, setR] = useState(1), [t, setT] = useState(D.picks[0]?.t ?? 'SD');

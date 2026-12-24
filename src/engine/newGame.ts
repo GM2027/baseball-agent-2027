@@ -4,7 +4,7 @@ import { applyRosterPatch, type RosterPatch } from './rosterPatch';
 import { assignFaces } from './faces';
 import { SAVE_VERSION } from './types';
 import { MIN_SALARY, OFFICES, START_CASH, START_DATE, START_YEAR } from './data/config';
-import { setClubNames, TEAMS } from './data/teams';
+import { setClubs, TEAMS } from './data/teams';
 import { addDays, addNews, ageOf, chance, gauss, int, pick, range, won } from './util';
 import { INDIE } from './gems';
 import { faYears, marketSalary, targetSalary } from './value';
@@ -40,7 +40,7 @@ export function validateNewGame(o: NewGameOptions): string | null {
 export function newGame(o: NewGameOptions): GameState {
   const err = validateNewGame(o);
   if (err) throw new Error(err);
-  setClubNames();
+  setClubs();
   const now = new Date().toISOString();
   const seed = o.seed ?? Math.floor(Math.random() * 2 ** 31);
   let s = {
@@ -96,7 +96,7 @@ export function newGame(o: NewGameOptions): GameState {
     if (r) { rivalSign(s, p, r.id); p.agent!.since = addDays(START_DATE, -int(s, 30, 700)); p.agent!.end = addDays(START_DATE, int(s, 20, 900)); }
   }
   if (o.roster) s = applyRosterPatch(s, o.roster, { create: true }).state;
-  setClubNames(s.clubNames);
+  setClubs(s);
   const avgPay = TEAMS.reduce((n, t) => n + payroll(s, t.id), 0) / TEAMS.length;
   for (const t of TEAMS) s.teams[t.id].cap = Math.round((Math.max(avgPay, payroll(s, t.id)) * range(s, 1.12, 1.35)) / 1000) * 1000;
   s.schedule = makeSchedule(s, START_YEAR);

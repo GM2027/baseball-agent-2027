@@ -20,7 +20,10 @@ const BASE = TEAMS.map(({ name, short }) => ({ name, short }));
 /** 게임의 원래 구단 이름 */
 export const clubBase = (id: string) => ({ ...BASE[TEAMS.findIndex((t) => t.id === id)] });
 export type ClubNames = Record<string, { name: string; short: string }>;
-/** 지금 여는 게임의 구단 이름을 쓴다. 비우면 원래 이름으로 돌아간다 */
-export function setClubNames(names?: ClubNames) { TEAMS.forEach((t, i) => Object.assign(t, BASE[i], names?.[t.id])); }
+let logos: Record<string, string> = {};
+/** 지금 여는 게임의 구단 이름과 로고를 쓴다. 비우면 원래대로 돌아간다 */
+export function setClubs(s?: { clubNames?: ClubNames; clubLogos?: Record<string, string> }) { TEAMS.forEach((t, i) => Object.assign(t, BASE[i], s?.clubNames?.[t.id])); logos = s?.clubLogos ?? {}; }
+/** 로스터 패치로 바꾼 로고 이미지. 없으면 게임의 원래 로고를 쓴다 */
+export const clubLogo = (id: string): string | undefined => logos[id];
 export const teamName = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.name) || '무소속';
 export const teamShort = (id: string | null | undefined) => (id && (TEAM[id] ?? OVERSEAS[id])?.short) || '무소속';

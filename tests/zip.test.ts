@@ -4,6 +4,8 @@ import { newGame } from '../src/engine/newGame';
 import { applyRosterPatch } from '../src/engine/rosterPatch';
 import { readZip, writeZip } from '../src/save/zip';
 import { makeRosterZip, readRosterZip } from '../src/save/rosterZip';
+import { clubLogo, setClubs } from '../src/engine/data/teams';
+import { fromJson, toJson } from '../src/save/db';
 
 const enc = (t: string) => new TextEncoder().encode(t);
 const buf = (u: Uint8Array) => u.slice().buffer as ArrayBuffer;
@@ -31,6 +33,22 @@ test('압축 ZIP, 하위 폴더, 사진을 읽는다', async () => {
   const z = writeZip([{ name: 'a/roster.json', data: enc(json.replace('"가나다"', '"가나다","photo":"photos/1.png"')) }, { name: 'a/photos/1.png', data: enc('x') }]);
   const r = applyRosterPatch(s, await readRosterZip(buf(z), photo));
   expect(r.state.players[id].photo).toContain('data:image/png');
+});
+test('구단 로고: 파일 이름만으로, 또는 teams에 적어 바꾸고 되돌린다', async () => {
+  const logo = async (b: Blob) => `data:${b.type};base64,${btoa(await b.text())}`, read = (l: [string, string][]) => readRosterZip(buf(writeZip(l.map(([name, t]) => ({ name, data: enc(t) })))), photo, logo), put = (g: typeof s, p: Awaited<ReturnType<typeof read>>) => applyRosterPatch(g, p);
+  const only = put(s, await read([['패치/logos/sd.png', 'A'], ['패치/logos/BT.webp', 'B']]));
+  expect([only.logos, only.clubs, only.updated]).toEqual([2, 0, 0]); expect(only.state.clubLogos).toEqual({ SD: 'data:image/png;base64,QQ==', BT: 'data:image/webp;base64,Qg==' }); expect(s.clubLogos).toBeUndefined();
+  expect(clubLogo('SD')).toBeUndefined(); setClubs(only.state); expect([clubLogo('SD'), clubLogo('SG')]).toEqual(['data:image/png;base64,QQ==', undefined]); setClubs(); expect(clubLogo('SD')).toBeUndefined();
+  expect(fromJson(toJson(only.state), 1).clubLogos).toEqual(only.state.clubLogos);
+  const json = (teams: object[]) => JSON.stringify({ type: 'baseball-agent-roster', teams });
+  const both = put(only.state, await read([['roster.json', json([{ id: 'SD', name: '서울 스타즈', logo: 'img/x.jpg' }, { id: 'BT', logo: '' }])], ['img/x.jpg', 'C']]));
+  expect([both.clubs, both.logos, both.state.clubLogos, both.state.clubNames!.BT.name]).toEqual([1, 2, { SD: 'data:image/jpeg;base64,Qw==' }, '부산 타이탄즈']);
+  expect(put(both.state, await read([['roster.json', json([{ id: 'SD', logo: '' }])]])).state.clubLogos).toBeUndefined();
+  // 로고를 바꾼 게임의 양식을 다시 넣어도 로고는 그대로다
+  expect(applyRosterPatch(both.state, await readRosterZip(buf(makeRosterZip(both.state)), photo)).state.clubLogos).toEqual(both.state.clubLogos);
+  await expect(read([['logos/서울.png', 'A']])).rejects.toThrow('구단 코드'); await expect(read([['roster.json', json([{ id: 'SD', logo: 'logos/none.png' }])]])).rejects.toThrow('로고를 찾을 수 없습니다');
+  for (const bad of ['https://example.com/a.png', 'data:image/svg+xml;base64,AA==']) expect(() => applyRosterPatch(s, { type: 'baseball-agent-roster', teams: [{ id: 'SD', logo: bad }] })).toThrow('로고는');
+  const g = newGame({ agentName: 'Z', agentAge: 30, agencyName: 'Z', difficulty: 'normal', slot: 1, seed: 1, roster: await read([['logos/GP.png', 'A']]) }); expect([Object.keys(g.clubLogos!), clubLogo('GP')]).toEqual([['GP'], 'data:image/png;base64,QQ==']); setClubs();
 });
 test('잘못된 ZIP은 이유를 알려 준다', async () => {
   await expect(readZip(buf(enc('not zip')))).rejects.toThrow('ZIP 파일이 아니거나');

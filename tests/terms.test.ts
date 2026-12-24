@@ -13,7 +13,7 @@ import { offerAd } from '../src/engine/ads';
 import { setSquad } from '../src/engine/season';
 import { jobless } from '../src/engine/rehire';
 import { startRelation } from '../src/engine/relations';
-import { clubBase, setClubNames, TEAM, teamName, TEAMS } from '../src/engine/data/teams';
+import { clubBase, setClubs, TEAM, teamName, TEAMS } from '../src/engine/data/teams';
 import { applyRosterPatch, exportRoster } from '../src/engine/rosterPatch';
 import { makeRosterZip, readRosterZip } from '../src/save/rosterZip';
 import { addDays, addYears } from '../src/engine/util';
@@ -28,7 +28,7 @@ const trainee = (s: GameState) => {
   expect(signDeal(s, n.id, 'SD').ok).toBe(true);
   return p;
 };
-afterEach(() => setClubNames());
+afterEach(() => setClubs());
 
 test('조항은 성공률을 움직이고, 잘못된 조항은 활동력을 쓰지 않고 막는다', () => {
   const s = make(3), p = Object.values(s.players).find((x) => x.status === '아마추어' && !x.agencyId)!, w = wishes(s, p), base = recruitChance(s, p, w.fee, w.years);
@@ -126,9 +126,9 @@ test('로스터 패치로 구단 이름을 바꾸고, 다른 게임에는 영향
   const s = make(19), old = teamName('SD');
   const r = applyRosterPatch(s, { type: 'baseball-agent-roster', teams: [{ id: 'SD', name: '서울 스타즈' }] });
   expect([r.clubs, r.updated, r.state.clubNames!.SD]).toEqual([1, 0, { name: '서울 스타즈', short: '스타즈' }]); expect(teamName('SD')).toBe(old);
-  setClubNames(r.state.clubNames); expect([teamName('SD'), TEAM.SD.short, teamName('SG')]).toEqual(['서울 스타즈', '스타즈', TEAMS[1].name]);
+  setClubs(r.state); expect([teamName('SD'), TEAM.SD.short, teamName('SG')]).toEqual(['서울 스타즈', '스타즈', TEAMS[1].name]);
   const zip = makeRosterZip(r.state), back = await readRosterZip(zip.slice().buffer as ArrayBuffer, async () => ''); expect(back.teams!.find((t) => t.id === 'SD')!.name).toBe('서울 스타즈'); expect(back.teams).toHaveLength(10);
-  setClubNames(s.clubNames); expect(teamName('SD')).toBe(old);
+  setClubs(s); expect(teamName('SD')).toBe(old);
   for (const teams of [[{ id: 'XX', name: '가' }], [{ id: 'SD', name: '' }], [{ id: 'SD', name: '가'.repeat(21) }], [{ id: 'SD', name: '서울 그리즐리스' }]]) expect(() => applyRosterPatch(s, { type: 'baseball-agent-roster', teams })).toThrow();
   // 이름이 없는 이전 양식도 그대로 쓴다
   const { teams: _, ...plain } = exportRoster(s); expect(applyRosterPatch(s, plain).clubs).toBe(0);

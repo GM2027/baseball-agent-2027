@@ -114,7 +114,7 @@ export function Career({ draft: d, setDraft, saves, onClose }: { draft: Draft; s
           </section>
           <section className="cbox">
             <Head n={4} title="추가 설정" sub="건너뛰어도 됩니다." />
-            <div className="field"><span>로스터 패치</span><div className="row">{d.roster ? <><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.roster.file}, 선수 {d.roster.patch.players.length}명</span><button type="button" className="btn" onClick={() => set({ roster: undefined })}>빼기</button></> : <FileButton label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={roster} />}</div></div>
+            <div className="field"><span>로스터 패치</span><div className="row">{d.roster ? <><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.roster.file}, {!!d.roster.patch.teams?.length && `구단 ${d.roster.patch.teams.length}곳, `}선수 {d.roster.patch.players.length}명</span><button type="button" className="btn" onClick={() => set({ roster: undefined })}>빼기</button></> : <FileButton label="패치 ZIP 넣기" accept=".zip,application/zip" onFile={roster} />}</div></div>
             <label className="field"><span>{full ? '저장 슬롯 (빈 슬롯이 없습니다)' : '저장 슬롯'}</span><select value={d.slot} onChange={(e) => set({ slot: Number(e.target.value) })}>{db.SLOTS.map((s) => <option key={s} value={s}>슬롯 {s}: {inSlot(s)?.agency ?? '비어 있음'}</option>)}</select></label>
           </section>
         </div>

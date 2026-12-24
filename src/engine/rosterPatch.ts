@@ -19,34 +19,42 @@ export interface PatchPlayer {
   name?: string; age?: number; nationality?: string; pos?: Position; teamId?: string; hand?: string;
   ratings?: Record<string, number>; pot?: number; salary?: number; endYear?: number; fame?: number; service?: number; photo?: string;
 }
-export interface PatchTeam { id: string; name: string; short?: string }
+/** 이름과 로고는 따로 바꿀 수 있다. logo를 빈 문자열로 적으면 원래 로고로 돌아간다 */
+export interface PatchTeam { id: string; name?: string; short?: string; logo?: string }
 export interface RosterPatch { type: 'baseball-agent-roster'; name?: string; teams?: PatchTeam[]; players: PatchPlayer[] }
 
-/** 구단 이름을 확인해 저장할 형태로 바꾼다. 짧은 이름을 비우면 이름의 마지막 낱말을 쓴다 */
-function clubNames(state: GameState, teams: PatchTeam[]): { names: ClubNames; n: number } {
+/** 구단 이름과 로고를 확인해 저장할 형태로 바꾼다. 짧은 이름을 비우면 이름의 마지막 낱말을 쓴다 */
+function patchClubs(state: GameState, teams: PatchTeam[]): { names: ClubNames; n: number; logos: Record<string, string>; ln: number } {
   const now: ClubNames = Object.fromEntries(TEAMS.map((t) => [t.id, state.clubNames?.[t.id] ?? clubBase(t.id)]));
-  let n = 0;
+  const logos = { ...state.clubLogos };
+  let n = 0, ln = 0;
   teams.forEach((x, i) => {
     const at = `${i + 1}번째 구단`;
     if (!x || !TEAM[x.id]) throw new Error(`${at}: 알 수 없는 구단 코드 ${x?.id ?? ''}`);
-    const name = typeof x.name === 'string' ? x.name.trim().replace(/\s+/g, ' ') : '', short = x.short === undefined ? name.split(' ').at(-1)! : typeof x.short === 'string' ? x.short.trim() : '';
+    if (x.logo !== undefined) {
+      if (typeof x.logo !== 'string' || (x.logo && !/^data:image\/(png|jpeg|webp);base64,/.test(x.logo))) throw new Error(`${at}(${x.id}): 로고는 ZIP의 logos 폴더에 넣은 png, jpg, webp 이미지여야 합니다.`);
+      if ((logos[x.id] ?? '') !== x.logo) ln++;
+      if (x.logo) logos[x.id] = x.logo; else delete logos[x.id];
+    }
+    if (x.name === undefined && x.short === undefined && x.logo !== undefined) return;
+    const name = x.name === undefined && x.short !== undefined ? now[x.id].name : typeof x.name === 'string' ? x.name.trim().replace(/\s+/g, ' ') : '', short = x.short === undefined ? name.split(' ').at(-1)! : typeof x.short === 'string' ? x.short.trim() : '';
     if (!name || name.length > 20) throw new Error(`${at}(${x.id}): 이름은 1~20자여야 합니다.`);
     if (!short || short.length > 10) throw new Error(`${at}(${x.id}): 짧은 이름(short)은 1~10자여야 합니다.`);
     if (now[x.id].name !== name || now[x.id].short !== short) n++;
     now[x.id] = { name, short };
   });
   for (const k of ['name', 'short'] as const) if (new Set(Object.values(now).map((t) => t[k])).size !== TEAMS.length) throw new Error('같은 이름을 쓰는 구단이 있습니다. 구단마다 name과 short를 다르게 적어 주세요.');
-  return { names: now, n };
+  return { names: now, n, logos, ln };
 }
 
 const POS = ['SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 
-export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number; clubs: number } {
+export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?: boolean } = {}): { state: GameState; updated: number; added: number; clubs: number; logos: number } {
   const patch = raw as RosterPatch;
   if (patch?.type !== 'baseball-agent-roster' || !Array.isArray(patch.players ?? []) || !Array.isArray(patch.teams ?? []) || !(patch.players || patch.teams)) throw new Error('로스터 패치 파일이 아닙니다.');
   const s = structuredClone(state);
-  let updated = 0, added = 0, clubs = 0;
-  if (patch.teams?.length) { const r = clubNames(s, patch.teams); clubs = r.n; if (r.n) s.clubNames = r.names; }
+  let updated = 0, added = 0, clubs = 0, logos = 0;
+  if (patch.teams?.length) { const r = patchClubs(s, patch.teams); clubs = r.n; logos = r.ln; if (r.n) s.clubNames = r.names; if (r.ln) { if (Object.keys(r.logos).length) s.clubLogos = r.logos; else delete s.clubLogos; } }
   (patch.players ?? []).forEach((x, i) => {
     const at = `${i + 1}번째 선수${x?.name ? `(${x.name})` : ''}`;
     const num = (v: unknown, lo: number, hi: number, label: string) => {
@@ -114,8 +122,10 @@ export function applyRosterPatch(state: GameState, raw: unknown, opt: { create?:
     refreshValue(s, p);
   });
   assignFaces(s);
-  return { state: s, updated, added, clubs };
+  return { state: s, updated, added, clubs, logos };
 }
+/** 적용 결과에서 구단 부분을 알리는 말 */
+export const clubText = (r: { clubs: number; logos: number }) => [r.clubs && `구단 이름 ${r.clubs}곳`, r.logos && `구단 로고 ${r.logos}곳`].filter(Boolean).join(', ');
 
 /** 비공개 값을 뺀 패치. 편집 모드가 꺼져 있을 때 쓴다. hid는 뺀 값이 있었는지 */
 export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boolean } {

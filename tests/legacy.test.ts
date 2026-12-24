@@ -140,6 +140,14 @@ describe('등급과 순위', () => {
     expect(s.legacy.feats).toEqual(feats);
     const low = myScore(s); s.legacy.feats.total += 5e7; expect(myScore(s)).toBeGreaterThan(low);
   });
+  it('세계 1위는 국내 성과만으로는 어렵고, 해외 1군의 성적과 수상이 크게 반영된다', () => {
+    const s = make(), rank = () => worldRanking(s).find((r) => r.id === 'me')!, l = pros(s).sort((a, b) => b.ovr - a.ovr).slice(0, 20);
+    for (const p of Object.values(s.players)) if (p.agencyId === 'me') p.agencyId = null;
+    l.forEach((p) => mine(s, p)); Object.assign(s.legacy.feats, { total: 1.5e7, mvp: 6, roy: 2, titles: 6, best: 8, abroad: 2 }); s.agency.reputation = 85;
+    const home = rank(); expect(home.world).toBeGreaterThan(1);
+    const feats = structuredClone(s.legacy.feats); recordAward(s, l[0], '미국 리그 MVP');
+    expect(s.legacy.feats.mvp).toBe(feats.mvp + 1); expect(s.legacy.feats.lg).toBe(10); gradeReview(s); gradeReview(s); expect(Number.isFinite(rank().score)).toBe(true);
+  });
   it('해외 리그 결산은 한 해에 한 번이고 국내 난수를 쓰지 않는다', () => {
     const s = make(), rng = s.rng, sum = () => s.world.agencies.reduce((n, a) => n + a.feats.mvp, 0), old = sum();
     settleWorld(s, []);

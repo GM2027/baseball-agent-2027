@@ -32,7 +32,7 @@ export function ensureBase(s: GameState) {
   for (const r of s.rivals) r.base ??= newBase(r.feats);
   for (const a of s.world.agencies) a.base ??= newBase(a.feats);
 }
-const diff = (now: Feats, was?: Feats) => { const o = emptyFeats(); for (const k of Object.keys(o) as (keyof Feats)[]) o[k] = now[k] - (was?.[k] ?? 0); return o; };
+const diff = (now: Feats, was?: Feats) => { const o = emptyFeats(); for (const k of Object.keys(o) as (keyof Feats)[]) o[k] = now[k]! - (was?.[k] ?? 0); return o; };
 
 /** 에이전트의 이름. 회사 id로 정해 두고 바뀌지 않는다 */
 export function agentName(s: GameState, id: string): string {

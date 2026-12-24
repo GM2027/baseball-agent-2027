@@ -7,7 +7,7 @@ import { addNews, ageOf, chance, clamp, clients, gauss, hash01, int, isPitcher, 
 import { agencyDemand } from './value';
 import { feeOf, isPaid } from './finance';
 import { rivalSign } from './recruiting';
-import { emptyFeats, fresh, partsOf, scoreOf, type Parts } from './feats';
+import { emptyFeats, fresh, LEAGUE_W, partsOf, scoreOf, type Parts } from './feats';
 import { GRADES, skillOf } from './legacy';
 import { AREA } from './world';
 import { REGIONS } from './founding';
@@ -142,13 +142,13 @@ export function worldRanking(s: GameState): RankRow[] {
   const stat: Record<string, { n: number; pay: number; skill: number }> = {};
   const add = (id: string, pay: number, skill: number) => { const x = (stat[id] ??= { n: 0, pay: 0, skill: 0 }); x.n++; x.pay += pay; x.skill += skill; };
   for (const p of Object.values(s.players)) if (p.agencyId && p.agencyId !== 'overseas' && p.status !== '은퇴') add(p.agencyId, p.contract && (p.status === '프로' || p.status === '해외') ? p.contract.salary : 0, skillOf(p));
-  for (const x of s.world.stars) add(x.agencyId, x.salary, Math.max(0, x.ovr - 55));
+  for (const x of s.world.stars) add(x.agencyId, x.salary, Math.max(0, x.ovr - 55) * LEAGUE_W[x.league]);
   const rows = [
-    { id: 'me', name: s.agency.name, area: '국내', reputation: s.agency.reputation, specialty: '-', style: '-', feats: s.legacy.feats, worn: s.legacy.worn },
-    ...s.rivals.map((r) => ({ ...r, area: '국내', feats: r.feats ?? emptyFeats() })),
-    ...s.world.agencies.map((a) => ({ ...a, area: AREA[a.league], specialty: '스타', style: '-' })),
-  ].map(({ id, name, area, reputation, specialty, style, feats, worn }) => {
-    const x = stat[id] ?? { n: 0, pay: 0, skill: 0 }, parts = partsOf(fresh(feats, worn), reputation, x.skill);
+    { id: 'me', name: s.agency.name, area: '국내', reputation: s.agency.reputation, specialty: '-', style: '-', feats: s.legacy.feats, worn: s.legacy.worn, w: 1 },
+    ...s.rivals.map((r) => ({ ...r, area: '국내', feats: r.feats ?? emptyFeats(), w: 1 })),
+    ...s.world.agencies.map((a) => ({ ...a, area: AREA[a.league], specialty: '스타', style: '-', w: LEAGUE_W[a.league] })),
+  ].map(({ id, name, area, reputation, specialty, style, feats, worn, w }) => {
+    const x = stat[id] ?? { n: 0, pay: 0, skill: 0 }, parts = partsOf(fresh(feats, worn), reputation, x.skill, w);
     return { id, name, area, reputation, specialty, style, feats, n: x.n, pay: x.pay, parts, score: scoreOf(parts), world: 0, domestic: 0 };
   }).sort((a, b) => b.score - a.score || (a.id === 'me' ? 1 : b.id === 'me' ? -1 : a.id < b.id ? -1 : 1));
   let home = 0;

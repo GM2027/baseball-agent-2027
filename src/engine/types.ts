@@ -385,7 +385,7 @@ export interface RivalAgency {
 }
 
 /** 에이전시의 누적 실적. total은 체결한 구단 계약 총액(만원) */
-export interface Feats { total: number; deals: number; mvp: number; roy: number; titles: number; best: number; nat: number; abroad: number; majors: number }
+export interface Feats { total: number; deals: number; mvp: number; roy: number; titles: number; best: number; nat: number; abroad: number; majors: number; /** 미국·일본 1군 수상에 더 주는 점수 */ lg?: number }
 /** 해외 에이전시와 그 소속 선수 */
 export interface WorldAgency { id: string; name: string; league: 'AMB' | 'JPL'; reputation: number; feats: Feats; base?: YearBase; worn?: Feats }
 export interface WorldStar {

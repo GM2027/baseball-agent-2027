@@ -80,6 +80,8 @@ test('상무와 울산의 이름과 로고를 로스터 패치와 에디터로 �
   expect(() => put([{ id: 'SM', stadium: '구장' }])).toThrow('이름, 색, 로고만'); expect(() => put([{ id: 'SM', name: '울산' }])).toThrow('같은 이름');
   clearPatch(r.state); setClubs(r.state); expect([futName('SM'), clubLogo('SM')]).toEqual(['상무', undefined]);
   const only = await readRosterZip(writeZip([{ name: 'logos/ul.png', data: new Uint8Array([65]) }]).buffer as ArrayBuffer, async () => logo); expect(only.teams).toEqual([{ id: 'UL', logo }]);
+  // futures_assets 폴더의 상무와 울산 로고도 읽고, 그 폴더의 다른 그림은 건너뛴다
+  const fut = await readRosterZip(writeZip(['v4.6/futures_assets/SM.png', 'v4.6/futures_assets/ul.png', 'v4.6/futures_assets/guide.png'].map((name) => ({ name, data: new Uint8Array([65]) }))).buffer as ArrayBuffer, async () => logo); expect(fut.teams).toEqual([{ id: 'SM', logo }, { id: 'UL', logo }]);
   expect(new TextDecoder().decode(makeRosterZip(s))).toBeTruthy();
   applyEdit(s, { t: 'club', id: 'UL', set: { name: '울산 돌핀스', short: '돌핀스', logo } }); setClubs(s); expect([futName('UL'), clubLogo('UL')]).toEqual(['돌핀스', logo]); setClubs();
 });

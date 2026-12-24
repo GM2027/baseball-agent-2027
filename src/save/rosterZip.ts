@@ -17,8 +17,8 @@ export async function readRosterZip(buf: ArrayBuffer, toPhoto: (b: Blob) => Prom
   const files = await readZip(buf);
   const jsons = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
   const mimeOf = (path: string) => MIME[path.split('.').pop()!.toLowerCase()], blob = (f: { data: Uint8Array }, mime: string) => new Blob([f.data as BlobPart], { type: mime });
-  // logos 폴더의 파일 이름이 구단 코드이면 roster.json에 적지 않아도 그 구단의 로고가 된다
-  const marks = files.flatMap((f) => { const m = f.name.match(/(?:^|\/)logos\/([^/]+)\.(png|jpe?g|webp)$/i); return m ? [{ f, id: m[1].toUpperCase() }] : []; });
+  // logos 폴더(퓨처스 전용 구단은 futures_assets 폴더도)의 파일 이름이 구단 코드이면 roster.json에 적지 않아도 그 구단의 로고가 된다
+  const marks = files.flatMap((f) => { const m = f.name.match(/(?:^|\/)(logos|futures_assets)\/([^/]+)\.(png|jpe?g|webp)$/i), id = m?.[2].toUpperCase() ?? ''; return m && (m[1].toLowerCase() === 'logos' || FUT_CLUB[id]) ? [{ f, id }] : []; });
   if (!jsons.length && !marks.length) throw new Error('ZIP 안에 roster.json이나 logos 폴더의 로고가 없습니다.');
   const players: PatchPlayer[] = [], clubs: Record<Group, PatchTeam[]> = { teams: [], overseas: [], indie: [], leagues: [] }, agencies: PatchAgency[] = [], used = new Set<string>();
   for (const f of jsons) {
@@ -76,7 +76,8 @@ export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
     '구단 로고는 logos 폴더에 구단 코드를 이름으로 한 이미지를 넣으면 바뀝니다. 예: logos/SD.png (png, jpg, webp)',
     '해외 구단과 독립리그 구단도 같습니다. 예: logos/AMB-NY.png, logos/IND-PJ.png. 리그 로고는 logos/KPB.png처럼 리그 코드를 씁니다.',
     '정사각형에 배경이 투명한 png를 권합니다. 로고만 바꾸려면 roster.json 없이 logos 폴더만 ZIP으로 묶어도 됩니다.',
-    '원래 로고로 되돌리려면 roster.json에서 그 구단에 "logo": ""를 적습니다.', '',
+    '원래 로고로 되돌리려면 roster.json에서 그 구단에 "logo": ""를 적습니다.',
+    '퓨처스 전용 구단의 로고는 futures_assets/SM.png, futures_assets/UL.png에 넣어도 됩니다.', '',
     '구단 코드: ' + TEAMS.map((t) => `${t.id}=${t.name}`).join(', '),
     '퓨처스 전용 구단 코드(teams에 적습니다. 이름, 짧은 이름, 색, 로고만 바꿀 수 있습니다): ' + FUT_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
     '해외 구단 코드: ' + OVERSEAS_CLUBS.filter((c) => isMajor(c.league)).map((c) => `${c.id}=${c.name}`).join(', '),

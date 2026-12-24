@@ -5,7 +5,7 @@ import { leagueOf } from './data/overseas';
 import { addNews, clients, dealTotal, hash01, nextId, won } from './util';
 import { batScore, pitScore } from './stats';
 import { valueOvr } from './value';
-import { addAward, addDeal, emptyFeats, fresh, partsOf, scoreOf, wearOut } from './feats';
+import { addAward, addDeal, emptyFeats, fresh, LEAGUE_W, partsOf, scoreOf, wearOut } from './feats';
 import { fillWorld, makeWorld } from './world';
 import { note } from './report';
 import { EDGE } from './founding';
@@ -18,7 +18,7 @@ export const GRADES: { name: string; min: number }[] = [
 /** 협상에서 얻는 이점. 신생 단계는 기준이라 이점이 없다 */
 export const gradeEdge = (g: number) => (g ? `요구 수락 확률 +${Math.round(g * EDGE.odds * 100)}%p, 구단 금액 한도 +${(g * EDGE.cap * 100).toFixed(1)}%, 제안 철회 위험 -${Math.round(g * EDGE.walk * 100)}%` : '');
 export const gradeFx = (g: number) => (g ? `${gradeEdge(g)}, 영입 경쟁력 +${g}, 명성 획득 +${g * 3}%` : '없음');
-export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) : 0);
+export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) * (p.status === '해외' ? LEAGUE_W[leagueOf(p.overseas)?.id ?? ''] ?? 1 : 1) : 0);
 export const myParts = (s: GameState) => partsOf(fresh(s.legacy.feats, s.legacy.worn), s.agency.reputation, clients(s).reduce((n, p) => n + skillOf(p), 0));
 export const myScore = (s: GameState) => scoreOf(myParts(s));
 
@@ -137,7 +137,7 @@ export function recordDeal(s: GameState, p: Player, kind: string, total: number,
 /** 하부리그에서 출발한 선수가 1군에 오른 날, 해외 진출로 기록한다 */
 export function recordCallUp(s: GameState, p: Player) { const L = leagueOf(p.overseas)?.id; if (L) add(s.legacy.ids.abroad, p.id); if (L === 'AMB') add(s.legacy.ids.majors, p.id); }
 export function recordAward(s: GameState, p: Player, name: string) {
-  addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name);
+  addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name, true);
   if (p.agencyId !== 'me') return;
   note(s, 'awards', p, name);
   if (name.endsWith('MVP')) add(s.legacy.ids.mvp, p.id); else if (name.endsWith('신인왕')) add(s.legacy.ids.roy, p.id);
@@ -206,7 +206,7 @@ function rivalFeats(s: GameState) {
     // 소속 선수가 지금까지 쌓은 계약과 수상을 회사의 이력으로 본다
     if (p.contract) { f.total += value(p.contract); f.deals++; if (leagueOf(p.contract.teamId)) { f.abroad++; if (leagueOf(p.contract.teamId)!.id === 'AMB') f.majors++; } }
     for (const c of p.career) if (!p.contract || c.year < p.contract.startYear) f.total += c.salary;
-    for (const a of p.awards) addAward(f, a.slice(5));
+    for (const a of p.awards) addAward(f, a.slice(5), true);
   }
 }
 /** key가 같으면 해외 에이전시의 출발점도 같다 */

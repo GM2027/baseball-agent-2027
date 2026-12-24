@@ -68,7 +68,7 @@ export const GROUPS: Record<MajorId, Group[]> = {
     group('AMB', '유니언', '유니언 동부', 'NY BO TO BA TB'), group('AMB', '유니언', '유니언 중부', 'CW CL DE KC MN'), group('AMB', '유니언', '유니언 서부', 'HO SE DA AN SC'),
     group('AMB', '리버티', '리버티 동부', 'AT MI NM PH WA'), group('AMB', '리버티', '리버티 중부', 'CH CI MW PI ST'), group('AMB', '리버티', '리버티 서부', 'LA SD SF AZ CO'),
   ],
-  JPL: [group('JPL', '센트럴', '센트럴 리그', 'TK HS YK HI NG TS'), group('JPL', '퍼시픽', '퍼시픽 리그', 'FK OS SP CB SN SI')],
+  JPL: [group('JPL', '사쿠라', '사쿠라 리그', 'TK HS YK HI NG TS'), group('JPL', '후지', '후지 리그', 'FK OS SP CB SN SI')],
 };
 /** 한 선수를 꾸준히 지켜보는 구단 수. 구단이 많은 리그라고 제안이 몰리지 않게 한다 */
 export const SCOUTS: Record<MajorId, number> = { AMB: 8, JPL: 6 };

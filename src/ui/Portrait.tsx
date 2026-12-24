@@ -31,7 +31,7 @@ export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school
   // 고교, 대학, 독립리그는 팀마다 정해진 유니폼을 입고, 프로에 가면 그 구단 유니폼으로 바뀐다
   const own = p.status === '아마추어' ? p.school?.name : p.status === '무소속' ? p.indie : undefined;
   if (own) return `HS${1 + Math.floor(hash01(own + 'kit768') * SCHOOL_KITS)}`;
-  // 일본 구단은 저마다 유니폼이 한 벌씩 있다. 그 밖의 해외 리그는 리그 공용 유니폼을 입는다
+  // 미국과 일본 구단은 저마다 유니폼이 한 벌씩 있다. 그 밖의 해외 리그는 리그 공용 유니폼을 입는다
   if (!(p.teamId && TEAM[p.teamId]) && p.overseas && KIT_NECK[p.overseas]) return p.overseas;
   const id = p.teamId && TEAM[p.teamId] ? p.teamId : leagueOf(p.overseas)?.id;
   return id ? `${id}-${kit}` : 'FREE';
@@ -72,7 +72,7 @@ export function Wardrobe({ p }: { p: Player }) {
       <Portrait p={p} size={176} look={l} />
       {p.photo ? <p className="sub small">등록한 사진을 표시하고 있습니다. 사진을 삭제하면 구단 유니폼 이미지로 돌아갑니다.</p> : (
         <div className="stack grow" style={{ gap: 9 }}>
-          {/* 국내 구단과 일본 구단은 유니폼이 한 가지라 홈과 원정을 고르지 않는다 */}
+          {/* 국내, 미국, 일본 구단은 유니폼이 한 가지라 홈과 원정을 고르지 않는다 */}
           {kitOf(p, 'home') !== kitOf(p, 'away') && !TEAM[kitOf(p, 'home').split('-')[0]] && <div className="row" role="group" aria-label="유니폼">
             {(['home', 'away'] as const).map((k) => <button key={k} className={`btn sm ${l.kit === k ? 'pri' : ''}`} aria-pressed={l.kit === k} onClick={() => pick({ kit: k })}>{k === 'home' ? '홈' : '원정'}</button>)}
           </div>}

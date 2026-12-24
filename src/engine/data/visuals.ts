@@ -12,6 +12,7 @@ export const EVENT_IMGS = [
   'contract_success', 'negotiation_failed', 'fa_introduction', 'rookie_signing', 'slump_consultation', 'player_release', 'overseas_departure', 'contract_renewal',
   'new_client', 'contract_revision', 'phone_negotiation', 'mega_deal', 'brand_photoshoot', 'fan_signing', 'broadcast_interview', 'merchandise_meeting',
   'legal_consultation', 'press_conference', 'contract_mediation', 'international_meeting', 'family_consultation', 'rehabilitation', 'overseas_arrival', 'retirement_ceremony',
+  'jersey_reveal', 'deal_handshake',
 ] as const;
 export type EventImg = (typeof EVENT_IMGS)[number];
 /** public 폴더 안의 경로. 확장자는 webp */
@@ -51,7 +52,7 @@ export function negoPic(n: Pick<Negotiation, 'kind' | 'status' | 'offers' | 'tal
 }
 /** 계약이 성사된 소식의 그림 */
 export const dealPic = (kind: NegotiationKind, x: { abroad: boolean; big: boolean; moved: boolean; first?: boolean }): EventImg =>
-  (kind === '신인' ? 'rookie_signing' : x.abroad ? (x.moved ? 'overseas_departure' : 'contract_renewal') : x.big ? 'mega_deal' : kind === 'FA' ? (x.moved ? 'fa_introduction' : 'contract_renewal') : kind === '연봉' || kind === '다년' ? 'contract_renewal' : 'contract_success');
+  (kind === '신인' ? 'rookie_signing' : x.abroad ? (x.moved ? 'overseas_departure' : 'contract_renewal') : x.big ? (x.moved ? 'jersey_reveal' : 'mega_deal') : kind === 'FA' ? (x.moved ? 'fa_introduction' : 'contract_renewal') : kind === '연봉' || kind === '다년' ? 'contract_renewal' : 'contract_success');
 
 /* ---------- 분쟁과 언론 ---------- */
 const CASE_OPEN: Partial<Record<CaseKind, EventImg>> = { ad: 'legal_consultation' };
@@ -97,7 +98,7 @@ export const isEvent = (x: unknown): x is EventImg => (EVENT_IMGS as readonly un
 /* ---------- 결과 연출 ---------- */
 export type SceneKind = 'fa' | 'abroad' | 'renew' | 'best' | 'retire' | 'release' | 'fail';
 export const SCENES: Record<SceneKind, { title: string; img: EventImg; calm?: true }> = {
-  fa: { title: 'MEGA DEAL', img: 'mega_deal' }, abroad: { title: '해외 진출 확정', img: 'overseas_departure' }, renew: { title: '장기 계약 체결', img: 'contract_renewal' }, best: { title: '우리 회사의 역대 최고 계약', img: 'contract_success' },
+  fa: { title: 'MEGA DEAL', img: 'jersey_reveal' }, abroad: { title: '해외 진출 확정', img: 'overseas_departure' }, renew: { title: '장기 계약 체결', img: 'deal_handshake' }, best: { title: '우리 회사의 역대 최고 계약', img: 'deal_handshake' },
   retire: { title: '은퇴식', img: 'retirement_ceremony' }, release: { title: '구단에서 방출', img: 'player_release', calm: true }, fail: { title: '협상 결렬', img: 'negotiation_failed', calm: true },
 };
 /** 계약, 은퇴, 방출의 결과 화면을 하나 예약한다. total은 만원, fee는 오늘 받은 수수료 */

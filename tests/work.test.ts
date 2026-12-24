@@ -107,9 +107,9 @@ test('직업별 면담과 협상 방법은 활동력을 쓰고 한 협상에 한
   }
 });
 
-test('그림 41종과 트로피 12종이 모두 있고, 상황에 맞게 연결된다', () => {
+test('그림 43종과 트로피 12종이 모두 있고, 상황에 맞게 연결된다', () => {
   const has = (f: string) => existsSync(`public/${f}.webp`);
-  expect(TASK_IMGS).toHaveLength(12); expect(EVENT_IMGS).toHaveLength(24);
+  expect(TASK_IMGS).toHaveLength(12); expect(EVENT_IMGS).toHaveLength(26);
   for (const k of TASK_IMGS) expect(has(`task/task_${k}`), k).toBe(true); for (const k of EVENT_IMGS) expect(has(`event/${k}`), k).toBe(true);
   for (const k of ['retired_player', 'scout', 'front_office', 'marketing', 'rookie_agent']) expect(has(`career/career_${k}`), k).toBe(true);
   for (const [k] of SLOTS) if (k !== 'brand_award') expect(has(`trophy/${k}`), k).toBe(true); for (const x of SKINS) expect(has(x.img)).toBe(true);

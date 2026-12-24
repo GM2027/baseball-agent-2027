@@ -8,6 +8,7 @@ import { chance, clamp, gauss, int, isPitcher, nextId, pick, range, shuffle, tid
 import { calcOvr, estimateLast } from './value';
 import { emptyBat, emptyPit } from './stats';
 import { quickBat, quickPit } from './sim';
+import { FOREIGN, foreignPay } from './worth';
 
 type Ctx = Pick<GameState, 'rng' | 'seq' | 'year'>;
 
@@ -103,7 +104,17 @@ export function makeForeigner(s: Ctx, teamId: string, pos: Position, date: strin
   p.hadFa = true;
   p.goal = '우승';
   p.agencyId = 'overseas';
-  p.contract = contract(teamId, '외국인', range(s, 60000, 170000), s.year, s.year, date);
+  // 처음 오는 선수는 100만 달러를 넘지 못한다
+  p.contract = contract(teamId, '외국인', Math.min(FOREIGN.first, foreignPay(p, true) * range(s, 0.88, 1.12)), s.year, s.year, date);
+  return p;
+}
+/** 아시아쿼터: 일본과 호주에서 오는 선수. 구단마다 한 명 */
+export function makeAsian(s: Ctx, teamId: string, date: string, japan: (r: { rng: number }) => string): Player {
+  const jp = chance(s, 0.7), pos = pick(s, ['SP', 'RP', 'RP', 'SP', 'RP', 'SS'] as Position[]), p = makePlayer(s, new Set(), { pos, age: int(s, 23, 31), ovr: gauss(s, 67, 3), foreign: true, teamId });
+  if (jp) p.name = japan(s);
+  Object.assign(p, { nationality: jp ? '일본' : '호주', squad: '1군', fame: int(s, 15, 35), hadFa: true, goal: '1군 정착', agencyId: 'overseas' });
+  p.contract = { ...contract(teamId, '외국인', 0, s.year, s.year, date), aq: true };
+  p.contract.salary = Math.min(FOREIGN.asia, tidy(foreignPay(p) * range(s, 0.85, 1.1)));
   return p;
 }
 

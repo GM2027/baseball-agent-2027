@@ -305,6 +305,7 @@ dialog.lg-end { position: fixed; inset: 0; width: 100vw; max-width: none; height
 
 /* 시장 가치 (v1.10) */
 .mk { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); } .mk-top { display: flex; flex-wrap: wrap; gap: 8px 30px; } .mk-top > div { display: grid; } .mk-top b { font-size: 17px; }
+.mk > p { margin: 0; } .mk-deal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 18px; margin: 0; } .mk-deal dt { color: var(--sub); font-size: 13px; } .mk-deal dd { margin: 0; } .mk-log { display: grid; gap: 3px; }
 .mk figure { margin: 0; min-width: 0; } .mk figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; } .mk svg { display: block; touch-action: pan-y; } .mk svg text { fill: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mk .ax { stroke: var(--line); } .mk .hair { stroke: var(--line3); stroke-dasharray: 3 3; } .mk polyline { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; } .mk circle { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
 .mk-num { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 3px 18px; padding-top: 6px; font-size: 13px; } .mk-num > span { display: flex; justify-content: space-between; } .mk-why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .mk-why .tag { color: var(--text); }

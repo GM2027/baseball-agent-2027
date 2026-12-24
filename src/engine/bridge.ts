@@ -13,7 +13,7 @@ import { freeAgain } from './overseas';
 import type { Result } from './recruiting';
 import { addSat } from './relations';
 import { toFree } from './draft';
-import { marketSalary } from './value';
+import { leagueSalary } from './value';
 import { AREA } from './world';
 import { homeLine } from './trip';
 import { addDays, addNews, addReputation, addTrust, addYears, ageOf, clamp, clients, diffDays, fmtShort, gauss, hash01, josa, nextId, tidy, won } from './util';
@@ -25,7 +25,7 @@ export interface ClubView { v: number; need: string; eye: string; budget: string
 export function clubView(s: GameState, p: Player, id: string): ClubView {
   const L = leagueOf(id)!, v = overseasInterest(s, p, id), eye = interestParts(s, p, id).find((x) => x.name === '스카우트 평가')!.v, rich = richness(id), top = v >= MIN_INTEREST;
   const farm = top ? null : FARMS.find((x) => FARM[x].of === L.id && p.ovr >= FARM[x].bar);
-  const pay = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + v / 260) * rich), gap = p.ovr - L.bar;
+  const pay = Math.max(L.min, leagueSalary(s, p, L) * (0.8 + v / 260) * rich), gap = p.ovr - L.bar;
   return {
     v, need: demandText(id, p.pos, s.year), eye: eye > 3 ? '높음' : eye > -2 ? '보통' : '낮음', budget: rich > 1.03 ? '넉넉함' : rich > 0.97 ? '보통' : '빠듯함',
     pay: top ? [tidy(pay * 0.85), tidy(pay)] : [0, 0], plan: top ? (gap >= 4 ? '주전으로 쓸 계획' : gap >= 0 ? '주전 경쟁' : '백업과 번갈아 기용') : farm ? '하부리그에서 육성' : '아직 계획 없음',

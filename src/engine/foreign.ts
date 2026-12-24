@@ -14,7 +14,7 @@ import { assignFaces } from './faces';
 import { japaneseName } from './world';
 import { emptyBat, emptyPit } from './stats';
 import { quickBat, quickPit } from './sim';
-import { marketSalary, valueOvr } from './value';
+import { leagueSalary, valueOvr } from './value';
 
 type Ctx = { rng: number; seq: number; year: number };
 const COUNT: Record<LeagueId, number> = { AMB: 18, JPL: 14, TWL: 0, AUL: 0, MXL: 0 };
@@ -45,7 +45,7 @@ function makeNative(s: Ctx, league: LeagueId, date: string): Player {
     p.career.push(rec);
   }
   const years = int(s, 1, Math.min(3, L.years));
-  p.contract = { type: '해외', teamId: p.overseas, salary: Math.max(L.min, tidy(marketSalary(s, p) * L.mult * range(s, 0.8, 1))), startYear: s.year, endYear: s.year + years - 1, bonus: 0, incentive: 0, signedOn: date };
+  p.contract = { type: '해외', teamId: p.overseas, salary: Math.max(L.min, tidy(leagueSalary(s, p, L) * range(s, 0.8, 1))), startYear: s.year, endYear: s.year + years - 1, bonus: 0, incentive: 0, signedOn: date };
   for (const c of p.career) c.salary = Math.max(L.min, tidy(p.contract.salary * 0.8));
   return p;
 }
@@ -73,6 +73,6 @@ export function nativesYear(s: GameState, retire: (p: Player) => void) {
     if (p.agencyId === 'me') { if ((done && (isMajor(L.id) || age >= 39)) || p.contract.endYear < s.year) { addNews(s, '선수', `${p.name}, 은퇴 선언`, `${age}세로 ${teamName(p.overseas)}에서의 선수 생활을 마무리했다.`, { playerId: p.id, mine: true, ev: 'retirement_ceremony' }); queueScene(s, 'retire', p.id, { team: p.overseas }); retire(p); } continue; }
     if (done || valueOvr(p) < L.level - 9) { delete s.players[p.id]; continue; }
     const y = chance(s, 0.5) ? Math.min(2, L.years) : 1;
-    p.contract = { ...p.contract, type: '해외', salary: Math.max(L.min, tidy(marketSalary(s, p) * L.mult * 0.9)), startYear: s.year + 1, endYear: s.year + y, signedOn: s.date };
+    p.contract = { ...p.contract, type: '해외', salary: Math.max(L.min, tidy(leagueSalary(s, p, L) * 0.9)), startYear: s.year + 1, endYear: s.year + y, signedOn: s.date };
   }
 }

@@ -7,7 +7,7 @@ import { addDays, ageOf, clients } from '../src/engine/util';
 import { annual, bargain, BIG_FA, clubFit, clubRank, consent, createNegotiation, payroll, preference, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, totalOf, updateNegotiations, walkRisk } from '../src/engine/negotiation';
 import { declareFa } from '../src/engine/offseason';
 import { drivers, ensureMarket, expectedSalary, faRange, revalue, similar, yoy } from '../src/engine/market';
-import { marketParts, marketSalary, marketValue } from '../src/engine/value';
+import { marketParts, marketSalary, marketValue, outlookOf } from '../src/engine/value';
 import { addFind, kindOf, opinion, rivalsOnFinds, stageForm, stageText, strengths, watchers, youthStage } from '../src/engine/gems';
 import { startMission } from '../src/engine/recruiting';
 import { startRelation } from '../src/engine/relations';
@@ -35,13 +35,14 @@ test('모든 프로 선수에게 시장 가치가 있고, 평가를 거듭해도
   p.ovr = ovr;
   expect(keep()).toBe(was);
 });
-test('시장 가치와 발굴 보고서는 숨은 성장 데이터가 달라도 같다', () => {
+test('화면에 보이는 요인과 연봉, 발굴 보고서는 숨은 성장 데이터가 달라도 같다. 총액에 주는 영향은 어린 선수에게만 조금 있다', () => {
   const s = make(6);
   play(s, 150);
   for (const p of Object.values(s.players)) {
     const q = { ...p, pot: 99, dev: 1.6, growth: '대기만성' as const };
-    const all = (x: Player) => [marketValue(s, x), marketParts(s, x), drivers(s, x), opinion(s, x), strengths(x), stageText(x), watchers(s, x).map((r) => r.id), kindOf(s, x)];
+    const all = (x: Player) => [marketValue(s, x), marketSalary(s, x), marketParts(s, x), drivers(s, x), opinion(s, x), strengths(x), stageText(x), watchers(s, x).map((r) => r.id), kindOf(s, x)];
     expect(all(q)).toEqual(all(p));
+    const r = outlookOf(s, q, 5) / outlookOf(s, p, 5); if (ageOf(s, p) > 26 || p.status === '아마추어') expect(r).toBe(1); else expect(r).toBeLessThan(1.25);
   }
   expect(JSON.stringify(s.news) + JSON.stringify(s.inbox) + JSON.stringify(s.finds)).not.toMatch(/잠재력|POT|성장 등급/);
 }, 60000);

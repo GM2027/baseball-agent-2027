@@ -78,6 +78,8 @@ export interface Contract {
   /** 시즌별 인센티브 (출전 조건 달성 시) */
   incentive: number;
   signedOn: string;
+  /** 아시아쿼터 계약 */
+  aq?: true;
   /** 시즌별 성적 인센티브 */
   perf?: number;
   /** 계약 뒤에 붙는 1년 옵션 */
@@ -181,6 +183,12 @@ export interface Anniv { y: number; d: string; people: number; pros: number; abr
 
 /** 시장 가치 평가 한 번. k: 0 시즌 초, 1 중반, 2 종료. v: 예상 FA 총액(만원) */
 export interface MarketPoint { y: number; k: 0 | 1 | 2; v: number }
+/** 리그 평균 성적 */
+export interface LgAvg { ops: number; era: number; whip: number; k9: number }
+/** base는 기준이 되는 리그 수준, shift는 그 뒤로 달라진 만큼. 선수층 전체가 좋아져도 몸값이 함께 부풀지 않게 한다. money는 구단들의 남은 예산이 수요에 주는 영향 */
+export interface PayBook { base: number; shift: number; lg: Record<number, LgAvg>; money: number }
+/** 마지막 평가일과 정기 평가 사이의 변동 기록. e는 이번 평가 뒤로 사건이 움직인 폭의 합 */
+export interface WorthLog { on: string; e?: number; log?: { d: string; t: string; r: number }[] }
 /** 고교, 대학, 독립리그에서 보낸 시즌. q는 성적의 수준(0이 보통) */
 export interface YouthRecord { y: number; at: string; ovr: number; t: string; q?: number }
 export type FindKind = '무명 고교' | '대학야구' | '독립리그' | '드래프트 미지명' | '프로 방출' | '장기 미계약' | '2군 저평가';
@@ -352,6 +360,8 @@ export interface Player {
   arc?: string;
   /** 정기 평가한 시장 가치. 지난 해는 시즌 종료 평가만 남긴다 */
   mv?: MarketPoint[];
+  /** 시장 가치 평가일과 변동 사유 (v1.43) */
+  val?: WorthLog;
   youth?: YouthRecord[];
   /** 국제대회 출전 기록 */
   intl?: { y: number; r: string; t: string; mvp?: true }[];
@@ -752,6 +762,8 @@ export interface GameState {
   draft?: DraftLog;
   /** 포지션별 시장 수요. 1이 보통 */
   demand?: Record<string, number>;
+  /** 몸값의 기준: 리그 수준 변화와 해마다의 리그 평균 (v1.43) */
+  pay?: PayBook;
   history: SeasonSummary[];
   honors: Honor[];
   reports: AnnualReport[];

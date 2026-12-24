@@ -107,7 +107,7 @@ test('포스팅: 임의해지 1년이 지나야 신청하고, 결렬되면 다�
 test('FA: 모든 구단과 계약금 있는 다년 계약을 맺고, 다른 구단은 등급에 따라 보상한다. 4시즌 뒤 다시 FA가 된다', () => {
   for (const grade of ['A', 'C'] as FaGrade[]) {
     const s = make(), { p, home } = abroad(s, 'fa', { grade, pay: 50000 }); p.minor = { at: 'JDL' }; finish(s, p); expect([p.faMarket, homeRule(s, p)!.status, clubs(s, p).length]).toEqual([true, '복귀 가능', TEAMS.length]);
-    const to = TEAMS.find((t) => t.id !== home)!.id, n = createNegotiation(s, p, 'FA', 2028); let o = null as ReturnType<typeof makeOffer>; for (let i = 0; i < 30 && !o; i++) { Object.assign(p, { ovr: 84 }); o = makeOffer(s, p, 'FA', to, 1); } expect(o!.bonus).toBeGreaterThan(0); expect(o!.maxYears).toBeGreaterThan(1);
+    const to = TEAMS.find((t) => t.id !== home)!.id, n = createNegotiation(s, p, 'FA', 2028); s.teams[to].cap *= 2; let o = null as ReturnType<typeof makeOffer>; for (let i = 0; i < 30 && !o; i++) { Object.assign(p, { ovr: 84 }); o = makeOffer(s, p, 'FA', to, 1); } expect(o!.bonus).toBeGreaterThan(0); expect(o!.maxYears).toBeGreaterThan(1);
     n.offers = [o!]; n.want = 1; const cash = s.agency.cash, mine = own(s, pros(s).find((x) => x.teamId === to)!), q = compPick(s, p, home, to, grade), size = pros(s).length;
     expect(signDeal(s, n.id, to).ok).toBe(true); expect([p.teamId, p.faService, p.hadFa]).toEqual([to, 0, true]); expect(mine.teamId).toBe(to); expect(s.news.some((x) => x.title.includes('FA 보상'))).toBe(true); expect(pros(s).length).toBeGreaterThanOrEqual(size);
     if (grade === 'C') expect(q).toBeNull(); else if (q) expect([q.teamId, q.contract!.teamId]).toEqual([home, home]);

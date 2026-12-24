@@ -127,10 +127,15 @@ test('기자회견: 질문마다 2~4개의 답이 있고, 결과와 기사는 �
 });
 
 test('오래 돌려도 장부가 겹치지 않고, 저장하고 불러와도 그대로다', () => {
-  const s = make(83); for (let i = 0; i < 5; i++) pro(s, i * 7);
+  // 취재는 활약과 사건에 따라 오므로 두 커리어를 함께 본다
+  let press = 0;
+  for (const seed of [83, 84]) {
+  const s = make(seed); for (let i = 0; i < 5; i++) pro(s, i * 7);
   play(s, 420, (g) => { expect((g.cases ?? []).filter((c) => !c.end).length).toBeLessThanOrEqual(3); expect(new Set((g.press ?? []).filter((y) => !y.end).map((y) => y.pid)).size).toBe((g.press ?? []).filter((y) => !y.end).length); });
-  expect(new Set(s.ledger.map((l) => l.key)).size).toBe(s.ledger.length); expect((s.press ?? []).length).toBeGreaterThan(0);
+  expect(new Set(s.ledger.map((l) => l.key)).size).toBe(s.ledger.length); press += (s.press ?? []).length;
   const r = fromJson(toJson(s), 1); expect([r.cases, r.press, r.agency.media]).toEqual([s.cases, s.press, s.agency.media]);
+  }
+  expect(press).toBeGreaterThan(0);
 }, 60000);
 
 test('미국·일본 1군 42개와 독립리그 4개, 상무와 울산은 모두 로고 그림이 있고, 이름을 바꾸면 그림 대신 엠블럼을 쓴다', () => {

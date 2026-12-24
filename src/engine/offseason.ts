@@ -4,11 +4,13 @@ import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
 import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
 import { RULES, teamName, TEAMS } from './data/teams';
-import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
+import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, hash01, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
 import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { summarize } from './finance';
-import { contract, makeAmateur, makeForeigner, pickGoal } from './playerGen';
+import { contract, makeAmateur, makeAsian, makeForeigner, pickGoal } from './playerGen';
+import { FOREIGN, foreignPay, isAsia } from './worth';
+import { japaneseName } from './world';
 import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
 import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
 import { leave } from './recruiting';
@@ -144,8 +146,10 @@ export function retireAndRelease(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (p.status === '은퇴' || p.status === '아마추어' || p.status === '해외') continue;
     if (p.nationality !== '대한민국') {
-      if (valueOvr(p) < 74 || !chance(s, 0.6)) delete s.players[p.id];
-      else p.contract = contract(p.teamId!, '외국인', p.contract!.salary * range(s, 1, 1.25), s.year + 1, s.year + 1, s.date);
+      const aq = isAsia(p);
+      // 다시 부르는 선수의 연봉은 성적을 따르되 한 번에 크게 오르내리지 않는다
+      if (valueOvr(p) < (aq ? 66 : 74) || !chance(s, 0.6)) delete s.players[p.id];
+      else { const was = p.contract!.salary, pay = clamp(foreignPay(p) * range(s, 0.95, 1.1), was * 0.8, was * 1.45); p.contract = { ...contract(p.teamId!, '외국인', Math.min(aq ? FOREIGN.asia : FOREIGN.again, pay), s.year + 1, s.year + 1, s.date), ...(aq ? { aq: true as const } : {}) }; }
       continue;
     }
     const age = ageOf(s, p);
@@ -201,11 +205,11 @@ export function declareFa(s: GameState, p: Player) {
   p.faMarket = true;
   toFree(s, p);
 }
-/** 리그 평균 연봉이 오르면 이듬해 샐러리캡도 따라 오른다. 한 해에 최대 15%이고 내리지는 않는다 */
+/** 리그 평균 연봉이 오르면 이듬해 샐러리캡도 따라 오른다. 한 해에 최대 5%이고 내리지는 않는다 */
 function raiseCap(s: GameState) {
   const list = Object.values(s.teams), avg = (f: (id: string) => number) => list.reduce((n, t) => n + f(t.id), 0) / list.length;
   const pay = avg((id) => payroll(s, id)), cap = avg((id) => s.teams[id].cap);
-  for (const t of list) t.cap = Math.round(clamp(pay * 1.2 * (t.cap / cap), t.cap, t.cap * 1.15) / 1000) * 1000;
+  for (const t of list) t.cap = Math.round(clamp(pay * 1.2 * (t.cap / cap), t.cap, t.cap * 1.05) / 1000) * 1000;
   const next = avg((id) => s.teams[id].cap);
   if (next > cap * 1.01) addNews(s, '리그', `샐러리캡 ${Math.round((next / cap - 1) * 100)}% 인상`, `리그 평균 연봉 상승에 맞춰 구단별 총연봉 한도를 평균 ${won(Math.round(next / 1000) * 1000)}으로 올렸다.`);
 }
@@ -285,7 +289,7 @@ export function rookieDeadline(s: GameState, open: (pid: string) => unknown) {
 /* ---------- 1월 1일 ---------- */
 export function addForeigners(s: GameState) {
   for (const t of TEAMS) {
-    const cur = pros(s).filter((p) => p.teamId === t.id && p.nationality !== '대한민국');
+    const cur = pros(s).filter((p) => p.teamId === t.id && p.nationality !== '대한민국' && !isAsia(p));
     const sp = cur.filter(isPitcher).length;
     const want: Position[] = [];
     const arms = Math.min(2, Math.ceil((RULES.foreign * 2) / 3));
@@ -293,6 +297,14 @@ export function addForeigners(s: GameState) {
     for (let i = cur.length - sp; i < RULES.foreign - arms; i++) want.push(pick(s, ['1B', 'LF', 'RF', '3B'] as Position[]));
     for (const pos of want) { const p = makeForeigner(s, t.id, pos, s.date); s.players[p.id] = p; }
   }
+  addAsians(s);
+}
+/** 아시아쿼터 자리를 채운다. 난수는 따로 써서 다른 선수의 결과를 바꾸지 않는다 */
+function addAsians(s: GameState) {
+  if (!RULES.foreign) return;
+  const c = { rng: Math.floor(hash01(`${s.rng}asia${s.year}`) * 2 ** 31), seq: s.seq, year: s.year }, has = new Set(pros(s).filter(isAsia).map((p) => p.teamId));
+  for (const t of TEAMS) if (!has.has(t.id)) { const p = makeAsian(c, t.id, s.date, japaneseName); s.players[p.id] = p; }
+  s.seq = c.seq;
 }
 export function addAmateurs(s: GameState, n: number, level: '고교' | '대학', grade: number) {
   const used = new Set(Object.values(s.players).map((p) => p.name));

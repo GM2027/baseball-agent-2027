@@ -8,7 +8,7 @@ import { farmCut, farmOffer, farmPrize, graduating } from './minors';
 import {
   addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, gauss, isPitcher, josa, nextId, range, teamSkill, tidy, weekday, won,
 } from './util';
-import { marketSalary, valueOvr } from './value';
+import { leagueSalary, valueOvr } from './value';
 import { emptyBat, emptyPit, lineText } from './stats';
 import { quickBat, quickPit } from './sim';
 import { feeOf, post } from './finance';
@@ -36,7 +36,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
   if (abroadShut(s, p) || !canMove(p, L)) return null;
   // 1군 자리가 없으면 하부리그 자리를 살핀다
   if (interest < MIN_INTEREST) return farmOffer(s, p, clubId);
-  const ceiling = Math.max(L.min, marketSalary(s, p) * L.mult * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power * (p.agencyId === 'me' ? (1 + (clubRel(s, clubId) - 50) * 0.0007) * tagPay(s, clubId, '해외') : 1);
+  const ceiling = Math.max(L.min, leagueSalary(s, p, L) * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power * (p.agencyId === 'me' ? (1 + (clubRel(s, clubId) - 50) * 0.0007) * tagPay(s, clubId, '해외') : 1);
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
   const total = ceiling * range(s, ...FIRST_OFFER) * years;

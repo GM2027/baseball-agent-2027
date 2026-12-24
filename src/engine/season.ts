@@ -1,4 +1,5 @@
 /** 일정, 1·2군 운영, 성장, 포스트시즌 */
+import { hurtNudge } from './market';
 import type { BatRatings, GameResult, GameState, PitLine, PitRatings, Player, PostSeries, Position } from './types';
 import { FIRST_SQUAD } from './data/config';
 import { RULES, TEAMS, teamName, teamShort } from './data/teams';
@@ -82,6 +83,7 @@ export function injure(s: GameState, p: Player) {
   const { name, days } = rollInjury(s, p);
   p.injury = { name, until: addDays(s.date, days) };
   p.injuries.unshift({ name, from: s.date, days });
+  hurtNudge(s, p, days);
   if (p.injuries.length > 12) p.injuries.length = 12;
   if (p.agencyId === 'me' || (p.ovr >= 76 && (p.status !== '해외' || p.nationality === '대한민국'))) {
     addNews(s, '부상', `${p.name}, ${josa(name, '으로/로')} 이탈`, `${teamName(clubAt(p))} 소속 ${p.pos}. 예상 결장 기간은 ${days}일이다.`, { playerId: p.id, teamId: p.teamId ?? undefined });

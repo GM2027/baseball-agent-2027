@@ -10,7 +10,7 @@ import { teamName } from './data/teams';
 import { recordDeal } from './legacy';
 import { addNews, addTrust, ageOf, dealTotal, josa, nextId, tidy, won } from './util';
 import { era, ops } from './stats';
-import { marketSalary, targetSalary } from './value';
+import { leagueSalary, marketSalary, targetSalary } from './value';
 import { feeOf, post } from './finance';
 import { declareFa } from './offseason';
 import type { Terms } from './negotiation';
@@ -88,9 +88,9 @@ export function payIncentives(s: GameState, p: Player, bat?: BatLine, pit?: PitL
 }
 
 /* ---------- 11월 7일: 옵션 행사 ---------- */
-const wantBack = (s: GameState, p: Player, c: Contract) => { const L = leagueOf(c.teamId); return ageOf(s, p) < 40 && (L ? marketSalary(s, p) * L.mult : c.type === 'FA' ? marketSalary(s, p) : Math.max(targetSalary(s, p), marketSalary(s, p) * 0.75)) >= c.salary * 0.92; };
+const wantBack = (s: GameState, p: Player, c: Contract) => { const L = leagueOf(c.teamId); return ageOf(s, p) < 40 && (L ? leagueSalary(s, p, L) : c.type === 'FA' ? marketSalary(s, p) : Math.max(targetSalary(s, p), marketSalary(s, p) * 0.75)) >= c.salary * 0.92; };
 function ask(s: GameState, p: Player, act: '선수' | '상호' | 'out') {
-  const c = p.contract!, club = teamName(c.teamId), now = tidy(marketSalary(s, p) * (leagueOf(c.teamId)?.mult ?? 1)), left = c.endYear - s.year;
+  const c = p.contract!, club = teamName(c.teamId), now = tidy(leagueOf(c.teamId) ? leagueSalary(s, p, leagueOf(c.teamId)!) : marketSalary(s, p)), left = c.endYear - s.year;
   s.inbox.unshift({
     id: nextId(s, 'i'), type: 'option', blocking: true, date: s.date, playerId: p.id, data: { act }, title: act === 'out' ? `${p.name}, 옵트아웃 결정` : `${p.name}, ${OPT_NAME[act]} 결정`,
     body: act === 'out' ? `${club}과의 계약이 ${left}년, 연봉 ${won(c.salary)}씩 남아 있습니다. 옵트아웃하면 남은 계약을 포기하고 자유 계약 시장에 나갑니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.` : `${josa(club, '과/와')} ${s.year + 1}년에도 연봉 ${won(c.salary)}에 뛸 수 있습니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.`,

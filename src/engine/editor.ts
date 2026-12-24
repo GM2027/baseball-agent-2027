@@ -28,7 +28,7 @@ import { fillRivals, rivalFee } from './rivals';
 import { clearPatch, dropPlayer, patchInto, type PatchPlayer, type PatchTeam, type RosterPatch } from './rosterPatch';
 import { GAME_COUNTS, makeSchedule, openingDay } from './season';
 import { addDays, ageOf, clamp, clients, clubOf, diffDays, isPitcher, nextId, onDuty, tidy, won } from './util';
-import { calcOvr, faLeft, faNeed, marketSalary, marketValue, ratingKeys } from './value';
+import { calcOvr, faLeft, faNeed, leagueSalary, marketSalary, marketValue, ratingKeys } from './value';
 
 export type Duty = '없음' | '복무 중' | '군필';
 export interface PlayerSet {
@@ -176,7 +176,7 @@ function move(s: GameState, p: Player, to: string, salary?: number, endYear?: nu
     closeLine(s, p);
     if (home || L) {
       keepTeam(s, p);
-      const y = s.year, abroad = !!L, pay = L ? Math.max(L.min, tidy(marketSalary(s, p) * L.mult)) : Math.max(MIN_SALARY, tidy(marketSalary(s, p) * (p.service >= 8 ? 1 : 0.4)));
+      const y = s.year, abroad = !!L, pay = L ? Math.max(L.min, tidy(leagueSalary(s, p, L))) : Math.max(MIN_SALARY, tidy(marketSalary(s, p) * (p.service >= 8 ? 1 : 0.4)));
       p.contract = contract(to, abroad ? '해외' : p.nationality === '대한민국' ? '입단' : '외국인', pay, y, y, s.date);
       p.nextContract = null; p.squad = '2군';
       if (L) { startAdapt(p, L.id); p.status = '해외'; p.overseas = to; p.teamId = null; if (old) p.homeTeam = old; } else { p.status = '프로'; p.teamId = to; delete p.overseas; delete p.homeTeam; }

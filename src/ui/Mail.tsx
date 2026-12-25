@@ -5,6 +5,7 @@ import { adTerms, COND, payPlan } from '../engine/ads';
 import { openAd } from './Ads';
 import { inboxPic } from '../engine/data/visuals';
 import { SceneBanner } from './Art';
+import { BatchButton } from './Batch';
 import { byRank, Due, openWork, RowBody, rowsOf, urgent, type Row } from './Desk';
 import { resolveInbox } from '../engine/advance';
 import { BOXES, boxOf, confirmNotices, isPlain, markSeen, unread, type Box } from '../engine/mail';
@@ -43,13 +44,6 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
 }
 const State = ({ g, it }: { g: GameState; it: InboxItem }) => (it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.data?.hi ? <span className="tag gold">중요</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null);
 const AdNote = ({ it }: { it: InboxItem }) => (it.type === 'sponsor' && it.data?.pays ? <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]} {adTerms(it.data)}</p> : null);
-/** 광고 제안을 한꺼번에 승인한다 */
-function AllAds() {
-  const ads = useGame().inbox.filter((i) => i.type === 'sponsor');
-  if (ads.length < 2) return null;
-  return <button className="btn sm" onClick={() => act((s) => { let n = 0; for (const a of ads) if (resolveInbox(s, a.id, 'accept').ok) n++; return { ok: n > 0, msg: `광고 계약 ${n}건을 승인했습니다.${n < ads.length ? ' 한 선수가 맡을 수 있는 광고 수를 넘은 제안은 남겨 두었습니다.' : ''}` }; })}>광고 {ads.length}건 모두 승인</button>;
-}
-
 const FIRST = 7;
 const KIND: Partial<Record<InboxItem['type'], string>> = { request: '선수 요청', event: '상담·초청', sponsor: '광고 제안', option: '옵션', convert: '정식 전환', faDeclare: 'FA 신청', agentExpiry: '재계약', path: '진로', notice: '새 소식' };
 /** 수신함의 할 일도 업무와 같은 줄로 보여 준다 */
@@ -64,7 +58,7 @@ export function Todo({ open, scout }: { open: Go; scout: () => void }) {
   const on = at === undefined ? list.find((r) => r.it?.blocking)?.id : at;
   const click = (r: Row & { it?: InboxItem }) => { if (!r.it) { if (r.n) go('nego'); else openWork(r.id); } else if (r.it.type === 'sponsor' && r.it.data?.pays) openAd(r.id); else setAt(on === r.id ? null : r.id); };
   return (
-    <Panel title="처리할 일" tour="inbox" extra={<div className="row"><AllAds />{list.length > 0 && <span className="count">{list.length}</span>}<button className="btn sm" onClick={() => openWork(null)}>업무 센터</button></div>} flush>
+    <Panel title="처리할 일" tour="inbox" extra={<div className="row"><BatchButton />{list.length > 0 && <span className="count">{list.length}</span>}<button className="btn sm" onClick={() => openWork(null)}>업무 센터</button></div>} flush>
       {list.length ? <ul className="wlist">{list.slice(0, n).map((r) => <li key={r.id} data-open={on === r.id}>
         <button className="mrow wrow" aria-expanded={r.it ? on === r.id : undefined} data-new={!!r.fresh || (!!r.it && !r.it.seen)} onClick={() => click(r)}><RowBody g={g} r={r} /></button>
         {r.it && on === r.id && <div className="wopen"><p>{r.it.body}</p><AdNote it={r.it} /><Actions it={r.it} open={open} scout={scout} ask={setAsk} /></div>}
@@ -91,7 +85,7 @@ export function MailBox({ open, scout }: { open: Go; scout: () => void }) {
   useEffect(() => { if (fresh) act((s) => { markSeen(s, fresh); }, { silent: true }); }, [fresh]);
   const pick = (k: Box) => { setBox(k); setId(null); };
   const row = (x: Item) => <li key={x.id}><button className="mrow" aria-current={it?.id === x.id} data-new={!isMail(x) && !x.seen} onClick={() => setId(x.id)}><Face g={g} it={x} size={38} /><span className="mtxt"><small><b>{fromOf(g, x)}</b><i>{fmtShort(x.date)}</i></small><span>{x.title}</span><em>{isMail(x) ? x.how : x.body}</em></span>{!isMail(x) && x.blocking && <span className="tag gold">승인 필요</span>}</button></li>;
-  return <Panel title="수신함" extra={<div className="row"><AllAds />{plain > 1 && <button className="btn sm" onClick={() => act((s) => ({ ok: true, msg: `알림 ${confirmNotices(s)}건을 확인했습니다.` }))}>알림 {plain}건 모두 확인</button>}<span className="sub small">안 읽음 {unread(g)}건</span></div>} flush>
+  return <Panel title="수신함" extra={<div className="row"><BatchButton />{plain > 1 && <button className="btn sm" onClick={() => act((s) => ({ ok: true, msg: `알림 ${confirmNotices(s)}건을 확인했습니다.` }))}>알림 {plain}건 모두 확인</button>}<span className="sub small">안 읽음 {unread(g)}건</span></div>} flush>
     <div className="mail" data-open={mob && !!it}>
       <div className="mlist"><div className="mbox" role="group" aria-label="분류">{BOXES.map(([k, t]) => { const n = k === 'done' ? 0 : inBox(k).length; return <button key={k} aria-pressed={box === k} onClick={() => pick(k)}>{t}{n > 0 && <span className="num">{n}</span>}</button>; })}</div>
         {list.length ? <ul>{list.map(row)}</ul> : <Empty>{box === 'done' ? '처리한 일이 아직 없습니다.' : '이 분류에 온 소식이 없습니다.'}</Empty>}</div>

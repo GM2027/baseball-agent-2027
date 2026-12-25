@@ -45,6 +45,7 @@ import { ensureMarket, revalue, setDemand } from './market';
 import { scoutWeek, scoutYear } from './clubScouts';
 import { answerFa, approveFa, faDay, faOffers } from './fa';
 import { finishMissions, leave, recruitScope, type Result } from './recruiting';
+import { finishProbes } from './probe';
 import { rehireDay } from './rehire';
 import { buzz, checkLegacy, GRADES, recordSeason } from './legacy';
 import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
@@ -206,6 +207,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (fresh) { stop = true; why.push('새 계약 제안이 도착했습니다'); }
   rivalsDaily(s);
   if (finishMissions(s)) { stop = true; why.push('스카우팅 결과가 나왔습니다'); }
+  if (finishProbes(s)) { stop = true; why.push('POT 조사 결과가 나왔습니다'); }
   if (agentContracts(s)) stop = true;
   checkPromises(s);
   checkVows(s);

@@ -196,7 +196,7 @@ export function estimate(s: Clock & { date?: string }, p: Player): number {
   return tidy(marketSalary(s, p) * n * outlookOf(s, p, n) * merit * free);
 }
 
-/** 화면에 보여 줄 잠재력. 우리와 에이전트 계약을 맺은 동안에만 알 수 있고, 다른 선수는 null이다 */
+/** 화면에 보여 줄 잠재력. 우리와 에이전트 계약을 맺은 동안에만 알 수 있고, 다른 선수는 null이다. 계약 전의 선수는 POT 조사(probe.ts의 lookOf)로 알아낸다 */
 export const potOf = (p: Player): number | null => (p.agencyId === 'me' && p.status !== '은퇴' ? Math.round(Math.max(p.pot, p.ovr)) : null);
 /** 세부 능력치와 성격까지 아는 선수인지. OVR은 누구나 볼 수 있고, 잠재력(pot)은 소속 선수만 potOf로 보여 준다. */
 export const known = (p: Player, year: number) => p.agencyId === 'me' || p.scout >= 40 || (p.status !== '아마추어' && p.service > 0 && year - p.birthYear >= 30);

@@ -367,6 +367,8 @@ export interface Player {
   releaseAt?: string;
   /** 스카우팅 정확도 0~100 */
   scout: number;
+  /** POT 조사 결과(v1.48). n은 마친 단계, lo~hi는 그때 알아낸 범위 */
+  probe?: { n: 1 | 2 | 3; lo: number; hi: number; y: number; d: string };
   favKnown: boolean;
   photo?: string;
   /** 에디터로 정한 등번호 */
@@ -787,6 +789,8 @@ export interface GameState {
   missions: ScoutMission[];
   /** 마지막으로 스카우팅을 시작한 날. 한 달 뒤에 다시 할 수 있다 */
   scouted?: string;
+  /** 진행 중인 POT 조사 */
+  probes?: { pid: string; n: 1 | 2 | 3; due: string }[];
   /** 이벤트 기록: 마지막 날짜, 회사 일의 마지막 날짜, 이어질 일 */
   events?: { at: Record<string, string>; due: { e: string; pid: string; on: string }[]; firm?: string };
   finds: Find[];

@@ -1,3 +1,4 @@
+import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
 import { farmStatus, graduating } from '../engine/minors';
 import { directBlock, openDirect } from '../engine/overseas';
@@ -90,7 +91,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
                 {potOf(p) !== null && <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{potOf(p)}</b></div>}
                 <div><div className="sub small">지난해 말 대비</div><b style={{ fontSize: 22 }}><Delta p={p} /></b></div>
               </div>
-              {!mine && p.status !== '은퇴' && <p className="sub small">잠재력(POT)은 우리와 계약하면 볼 수 있습니다.</p>}
+              <ProbeBox p={p} />
               {open ? ratingKeys(p).map(([k, label]) => {
                 const raw = Math.round((p.ratings as unknown as Record<string, number>)[k]);
                 return <div key={k} className="rate"><span className="sub">{label}</span><span className="bar"><i style={{ width: `${raw}%` }} /></span><span className="num r">{raw}</span></div>;
@@ -266,7 +267,7 @@ function Terms({ p, renew }: { p: Player; renew?: boolean }) {
   return (
     <div className="stack">
       <dl className="kv" style={{ maxWidth: 380 }}>
-        {!stop && <><dt>{renew ? '재계약 난이도' : '영입 난이도'}</dt><dd className="b"><Level odds={prob} /></dd></>}
+        {!renew && <><dt>POT 조사</dt><dd><LookTag p={p} /></dd></>}{!stop && <><dt>{renew ? '재계약 난이도' : '영입 난이도'}</dt><dd className="b"><Level odds={prob} /></dd></>}
         <dt>선수의 요구</dt><dd>수수료 {w.fee}% 이하, {w.years}년</dd>
         {!renew && minor(p) && <><dt>보호자 동의</dt><dd>필요 <span className="sub small">{p.tie ? '만난 적이 있어 받기 쉽습니다' : '먼저 만나면 받기 쉽습니다'}</span></dd></>}
         <dt>중요하게 보는 것</dt><dd>{p.priority}</dd>

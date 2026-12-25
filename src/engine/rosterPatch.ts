@@ -235,7 +235,7 @@ export function patchInto(s: GameState, raw: unknown, opt: { create?: boolean } 
       if (p.lastOvr !== undefined) p.lastOvr += p.ovr - was;
       delete p.yr;
     }
-    p.pot = clamp(x.pot ?? p.pot, p.ovr, 99);
+    p.pot = clamp(x.pot ?? p.pot, p.ovr, 99); if (x.pot !== undefined || x.ovr !== undefined || x.ratings) delete p.probe;
     if (x.teamId && p.status === '프로') { p.teamId = x.teamId; if (p.contract) p.contract.teamId = x.teamId; }
     if (p.contract) {
       if (x.salary !== undefined) p.contract.salary = Math.round(x.salary);

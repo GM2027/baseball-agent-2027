@@ -86,7 +86,7 @@ function settleOvr(p: Player, was: number, pot = p.pot) {
   // 편집으로 바뀐 만큼은 성장으로 보이지 않게 한다
   if (p.lastOvr !== undefined) p.lastOvr += p.ovr - was;
   delete p.yr;
-  p.pot = clamp(pot, p.ovr, 99);
+  p.pot = clamp(pot, p.ovr, 99); delete p.probe;
 }
 
 function setPlayer(s: GameState, p: Player, x: PlayerSet) {
@@ -120,7 +120,7 @@ function setPlayer(s: GameState, p: Player, x: PlayerSet) {
   }
   if (x.ovr !== undefined) aimOvr(p, x.ovr);
   if (x.ratings || x.ovr !== undefined) settleOvr(p, p.ovr, Math.max(pot, p.pot));
-  if (x.pot !== undefined) p.pot = clamp(Math.round(x.pot), p.ovr, 99);
+  if (x.pot !== undefined) { p.pot = clamp(Math.round(x.pot), p.ovr, 99); delete p.probe; }
   if (x.fame !== undefined) p.fame = Math.round(x.fame);
   if (x.service !== undefined) { p.service = Math.round(x.service); p.faService = Math.min(p.service, faNeed(p)); }
   if (x.faLeft !== undefined) { num(x.faLeft, 0, faNeed(p), 'FA까지 남은 시즌'); p.faService = faNeed(p) - Math.round(x.faLeft); }

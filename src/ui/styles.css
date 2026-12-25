@@ -588,3 +588,7 @@ dialog.lg-up.show { width: min(960px, calc(100vw - 24px)); max-height: calc(100d
   .rectab td, .rectab .sum td { display: grid; padding: 0; border: 0; background: none; position: static; } .rectab td.r { text-align: center; font-weight: 700; font-size: 15px; } .rectab td[data-l]::before { content: attr(data-l); color: var(--sub); font-size: 11.5px; font-weight: 400; } .rectab td.yr { display: block; grid-column: 1 / 4; } .rectab tr td:first-child { position: static; background: none; } .rectab td.tm { justify-content: end; grid-column: 4 / -1; } .rectab .sum td.yr { grid-column: 1 / -1; } .rectab .sum td.tm, .rectab td.none { display: none; }
   .rectab[data-all=false] td.x { display: none; } .rfoot .rall { display: inline-flex; margin-left: auto; min-height: 38px; }
 }
+/* POT 조사 */
+.probe { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.probe-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.probe-steps li { display: grid; gap: 1px; padding-top: 6px; border-top: 3px solid var(--line); font-size: 12px; } .probe-steps li[data-on=true] { border-color: var(--gold); } .probe-steps li[data-now=true] { border-top-style: dashed; border-color: var(--gold); }

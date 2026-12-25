@@ -134,7 +134,7 @@ export function Undrafted() {
   const g = useGame(), [later, setLater] = useState(false), it = g.inbox.find((i) => i.type === 'path'), p = it && g.players[it.playerId!];
   if (!it || !p || later || g.gameOver) return null;
   return <Stage key={it.id} label="미지명 선수의 진로" onClose={() => setLater(true)}><Shot scene="undrafted" />
-    <div className="dft-body dft-left"><div className="dft-low" data-me><div className="dft-row dft-man a1"><Portrait p={p} size={104} /><div><small className="sub">드래프트 미지명</small><b className="dft-name">{p.name}</b><span>{p.pos} · OVR {p.ovr}{p.school && ` · ${p.school.name}`}</span></div></div>
+    <div className="dft-body dft-left"><div className="dft-low" data-me><div className="dft-row dft-man a1"><Portrait p={p} size={104} /><div><small className="sub">{it.data?.refused ? '신인 계약 결렬' : '드래프트 미지명'}</small><b className="dft-name">{p.name}</b><span>{p.pos} · OVR {p.ovr}{p.school && ` · ${p.school.name}`}</span></div></div>
       <p className="a2">{it.body}</p><div className="dft-ways a3">{it.options.map((o) => <button key={o.id} data-wish={o.primary} onClick={() => act((s) => resolveInbox(s, it.id, o.id))}><b>{o.label}</b><span>{o.hint}</span>{o.primary && <em>선수의 생각</em>}</button>)}</div></div></div>
     <div className="dft-foot"><button className="btn" onClick={() => setLater(true)}>나중에 결정</button></div>
   </Stage>;

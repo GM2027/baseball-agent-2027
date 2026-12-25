@@ -212,17 +212,20 @@ export function runDraft(s: GameState) {
   s.draft = { year: s.year, picks, out: [], rep: r2(s.agency.reputation - rep0), left: [...pool].map((p) => ({ id: p.id, name: p.name, pos: p.pos, from: fromOf(p), ovr: p.ovr, ...(p.agencyId ? { by: p.agencyId } : {}) })) };
   // 지명이 끝나면 구단마다 지명받지 못한 선수 가운데 둘까지 육성선수로 데려간다. 우리 선수의 진로는 사용자와 선수가 정한다
   const dev = new Map<Player, string>(), full = devCount(s);
+  // 고교생 가운데 일부는 육성선수 제안보다 대학(30%)이나 독립리그(15%)를 먼저 택한다
+  const way = (p: Player) => { const x = p.school?.level === '고교' ? hash01(`${p.id}${s.year}way`) : 1; return x < 0.3 ? 'college' : x < 0.45 ? 'indie' : null; };
   for (let k = 0; k < 2; k++) for (const tid of order) {
     if ((full[tid] ?? 0) >= DEV_MAX) continue;
     let best: Player | null = null, bv = -1e9;
     for (const p of pool) {
-      if (p.agencyId === 'me' || p.early === s.year || dev.has(p)) continue;
+      if (p.agencyId === 'me' || p.early === s.year || dev.has(p) || way(p)) continue;
       const v = seen[tid].get(p.id)! * 0.58 + p.ovr * 0.55 + want(d[tid], p.pos) * 2.3 + hash01(`${p.id}${tid}dev`) * 5;
       if (v > bv) { bv = v; best = p; }
     }
     if (best) { dev.set(best, tid); full[tid] = (full[tid] ?? 0) + 1; }
   }
   if (dev.size) addNews(s, '드래프트', `지명받지 못한 ${dev.size}명, 육성선수로 입단`, `${[...dev].slice(0, 8).map(([p, t]) => `${p.name}(${teamName(t)})`).join(', ')}${dev.size > 8 ? ' 등' : ''}. 육성선수 계약은 1년이며 정식 선수로 전환해야 1군 경기에 나설 수 있다.`);
+  const went = [0, 0];
   for (const p of pool) {
     // 드래프트에 다시 나와 지명받지 못하면 입단을 거부한 기록은 사라지고, 해외파는 드래프트 의무를 마친다
     delete p.turned; const os = p.status === '무소속' && !!p.trip && !p.trip.back; if (os) p.trip!.free = true;
@@ -239,10 +242,15 @@ export function runDraft(s: GameState) {
       delete p.retry;
       if (p.agencyId === 'me') addNews(s, '드래프트', `${p.name}, 드래프트 재도전 실패`, os ? '해외에서 돌아와 드래프트에 나섰지만 이름이 불리지 않았다. 의무를 마쳐 이제 국내 구단과 육성선수나 입단 계약을 맺을 수 있다.' : `독립리그 ${p.indie ?? ''}에 남아 구단의 입단 제안을 기다린다.`, { playerId: p.id });
     } else if (p.agencyId === 'me') askPath(s, p);
-    else if (p.school?.level === '고교' && chance(s, 0.5)) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; }
-    else if (p.pot >= 62 && chance(s, 0.5)) toFree(s, p);
-    else delete s.players[p.id];
+    else {
+      // 고교생은 모두 대학이나 독립리그로 간다. 독립리그 선수의 절반은 내년 드래프트에 다시 나온다
+      const hs = p.school?.level === '고교', w = way(p);
+      if (hs && (w ? w === 'college' : chance(s, 0.6))) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; went[0]++; }
+      else if (hs || (p.pot >= 62 && chance(s, 0.5))) { toFree(s, p); p.indie = pick(s, INDIE); if (hash01(`${p.id}${s.year}again`) < 0.5) p.retry = s.year + 1; if (hs) went[1]++; }
+      else delete s.players[p.id];
+    }
   }
+  if (went[0] + went[1]) addNews(s, '드래프트', `지명받지 못한 고교생, 대학과 독립리그로`, `${went[0]}명이 대학에 진학하고 ${went[1]}명이 독립리그에 입단한다. 대학에 간 선수는 4학년에, 독립리그 선수 일부는 내년에 다시 드래프트에 나온다.`);
 }
 /** 드래프트 전까지 해외 구단과 계약하지 않으면 국내 드래프트에 나간다 */
 export function endDirect(s: GameState, n: Negotiation) {
@@ -260,33 +268,36 @@ export function toFree(s: GameState, p: Player) {
 /* ---------- 미지명 선수의 진로 ---------- */
 type Path = 'college' | 'indie' | 'test' | 'stay';
 const PATH: Record<Path, { label: string; hint: string }> = {
-  college: { label: '대학 진학', hint: '4년 뒤 다시 드래프트에 나갑니다' },
+  college: { label: '대학 진학', hint: '4학년에 다시 드래프트에 나갑니다' },
+  stay: { label: '독립리그 입단', hint: '경기에 뛰며 프로 구단의 입단 제안을 기다립니다' },
+  indie: { label: '독립리그에서 드래프트 재도전', hint: '내년 신인 드래프트에 다시 나갑니다' },
   test: { label: '육성선수 입단 도전', hint: '육성 계약을 줄 구단을 찾습니다' },
-  stay: { label: '독립리그 진출', hint: '경기에 뛰며 구단의 입단 제안을 기다립니다' },
-  indie: { label: '다음 드래프트 재도전', hint: '독립리그에서 준비해 내년 드래프트에 다시 나갑니다' },
 };
-function askPath(s: GameState, p: Player) {
-  const hs = p.school?.level === '고교', ways: Path[] = [...(hs ? ['college' as const] : []), 'test', 'stay', 'indie'];
-  const wish: Path = p.personality === '야심' || p.personality === '다혈질' ? 'test' : hs && (p.personality === '신중' || p.personality === '성실' || p.ovr < 42) ? 'college' : 'indie';
+/** 소속 선수의 진로를 묻는다. 신인 계약이 결렬된 고교생(refused)은 대학이나 독립리그 가운데 고른다 */
+export function askPath(s: GameState, p: Player, refused = false) {
+  const hs = p.school?.level === '고교', ways: Path[] = refused ? ['college', 'indie'] : [...(hs ? ['college' as const] : []), 'stay', 'indie', 'test'];
+  const calm = p.personality === '신중' || p.personality === '성실' || p.ovr < 42, bold = p.personality === '야심' || p.personality === '다혈질';
+  const wish: Path = bold && !refused ? 'test' : hs && calm ? 'college' : 'indie';
+  const college = pick(s, COLLEGES), club = pick(s, INDIE), at = (id: Path) => (id === 'college' ? `${college}. ` : id === 'test' ? '' : `${club}. `);
   s.inbox.unshift({
-    id: nextId(s, 'i'), type: 'path', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, 드래프트 미지명`, data: { wish },
-    body: `아쉽게 이름이 불리지 않았습니다. 선수는 ${josa(PATH[wish].label, '을/를')} 먼저 생각하고 있습니다. 다른 길을 권할 수 있지만 마지막 결정은 선수가 합니다.`,
-    options: ways.map((id) => ({ id, ...PATH[id], ...(id === wish ? { primary: true } : {}) })),
+    id: nextId(s, 'i'), type: 'path', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, ${refused ? '신인 계약 결렬 뒤 진로' : '드래프트 미지명'}`, data: { wish, college, club, ...(refused ? { refused: 1 } : {}) },
+    body: `${refused ? '지명 구단과 계약하지 않았습니다.' : '아쉽게 이름이 불리지 않았습니다.'} 어디로 갈지 정해 주세요. 선수는 ${josa(PATH[wish].label, '을/를')} 먼저 생각하고 있으며, 다른 길을 고르면 신뢰도가 조금 내려갑니다.`,
+    options: ways.map((id) => ({ id, label: PATH[id].label, hint: at(id) + PATH[id].hint, ...(id === wish ? { primary: true } : {}) })),
   });
 }
+/** 고른 길로 간다. 사용자가 고른 대로 정해진다 */
 export function resolvePath(s: GameState, it: InboxItem, opt: string): string {
-  const p = s.players[it.playerId!], wish = it.data!.wish as Path;
-  // 신뢰가 얕으면 권유를 따르지 않는다
-  const own = opt !== wish && chance(s, clamp((62 - p.trust) / 60, 0.05, 0.7)), go = own ? wish : (opt as Path);
-  if (go === 'college') { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else {
+  const p = s.players[it.playerId!], go = opt as Path, club = String(it.data?.club ?? '');
+  if (go === 'college') { keepTeam(s, p); p.school = { name: String(it.data?.college ?? '') || pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else {
     toFree(s, p);
-    if (go === 'indie' || go === 'stay') p.indie = pick(s, INDIE);
+    // 그사이 로스터 패치로 구단 이름이 바뀌었으면 지금 있는 구단에서 고른다
+    if (go !== 'test') p.indie = INDIE.includes(club) ? club : pick(s, INDIE);
     if (go === 'indie') p.retry = s.year + 1;
   }
-  addTrust(p, go === wish && !own ? 3 : own ? -2 : 0);
+  addTrust(p, go === it.data?.wish ? 3 : -2);
   const text = go === 'college' ? `${josa(p.school!.name, '으로/로')} 진학해 다음 기회를 준비합니다.` : go === 'indie' ? `독립리그 ${p.indie}에서 뛰며 내년 드래프트에 다시 도전합니다.` : go === 'stay' ? `독립리그 ${p.indie}에서 뛰며 구단의 입단 제안을 기다립니다.` : '계약 협상에서 입단 테스트를 볼 구단을 찾습니다.';
-  addNews(s, '드래프트', `${p.name}, 미지명 뒤 새 출발`, text, { playerId: p.id });
-  return `${own ? `${josa(p.name, '은/는')} 조언 대신 자기 뜻을 따랐습니다. ` : ''}${text}`;
+  addNews(s, '드래프트', `${p.name}, ${it.data?.refused ? '신인 계약 결렬' : '미지명'} 뒤 새 출발`, text, { playerId: p.id });
+  return text;
 }
 
 /** 입단식을 마치면 언론 기사가 나간다 */

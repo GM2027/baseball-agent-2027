@@ -22,7 +22,7 @@ import { payIncentives } from './options';
 import { fillNatives } from './foreign';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
-import { MIN_POS, toFree } from './draft';
+import { askPath, MIN_POS, toFree } from './draft';
 import { closeReport, note, openYear } from './report';
 import { holdGala } from './gala';
 import { hitGoal } from './goals';
@@ -125,13 +125,13 @@ export function signRookies(s: GameState) {
 }
 /** 지명 구단과 계약하지 않은 선수 처리 */
 export function refuseRookie(s: GameState, p: Player) {
-  const hs = p.school?.level === '고교', early = !!p.early && p.school?.level === '대학';
+  const hs = p.school?.level === '고교', early = !!p.early && p.school?.level === '대학', ask = hs && p.agencyId === 'me';
   delete p.draft; delete p.early; p.turned = s.year;
   // 얼리 드래프트로 나온 선수는 다니던 학교로 돌아간다
-  if (early) void 0; else if (hs) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
+  if (early) void 0; else if (ask) askPath(s, p, true); else if (hs) { keepTeam(s, p); p.school = { name: pick(s, COLLEGES), level: '대학', grade: 0 }; p.college = true; } else toFree(s, p);
   s.negotiations.forEach((n) => { if (n.playerId === p.id && n.status === '진행') n.status = '종료'; });
   addTrust(p, -8);
-  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id, ev: 'negotiation_failed' });
+  addNews(s, '드래프트', `${p.name}, 신인 계약 결렬`, early ? '학교에 남아 4학년에 다시 드래프트에 나간다.' : ask ? '대학 진학과 독립리그 입단을 놓고 진로를 정한다.' : hs ? '대학에 진학해 다시 드래프트를 준비한다.' : '무소속으로 남아 새 팀을 찾는다.', { playerId: p.id, ev: 'negotiation_failed' });
 }
 
 /* ---------- 11월 6일: 은퇴와 방출 ---------- */

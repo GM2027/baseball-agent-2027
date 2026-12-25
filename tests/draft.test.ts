@@ -3,7 +3,8 @@ import { expect, test } from 'vitest';
 import { newGame } from '../src/engine/newGame';
 import type { GameState, Player } from '../src/engine/types';
 import { nextDay, resolveInbox } from '../src/engine/advance';
-import { board, closeJoin, clubPlans, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
+import { refuseRookie } from '../src/engine/offseason';
+import { askPath, board, closeJoin, clubPlans, draftScore, eligible, expectAt, expectText, resolvePath, runDraft, toFree } from '../src/engine/draft';
 import { RULES_BASE } from '../src/engine/data/teams';
 import { recruitFactors, wishes } from '../src/engine/recruiting';
 import { activeNeg, holdBlock, holdTalk, openNegotiation, signDeal } from '../src/engine/negotiation';
@@ -76,9 +77,22 @@ test('미지명: 선수가 진로를 정하고, 독립리그에서 뛰다 다음
   runDraft(s);
   expect(p.draft).toMatchObject({ year: 2028, by: 'me' }); expect([p.status, p.retry, p.indie]).toEqual(['아마추어', undefined, undefined]);
   const n = activeNeg(s, p.id) ?? openNegotiation(s, p.id); expect(typeof n !== 'string' && n.kind).toBe('신인');
-  // 권유를 따를지는 선수가 정한다. 신뢰가 낮으면 자기 뜻을 따르기도 한다
-  let own = 0; for (let i = 0; i < 40; i++) { const t = make(100), q = sign(t, Object.values(t.players).find((x) => eligible(x) && x.school!.level === '고교')!); t.rng = i * 977; q.trust = 10; const msg = resolvePath(t, { id: 'x', type: 'path', title: '', body: '', date: t.date, blocking: true, playerId: q.id, data: { wish: 'test' }, options: [] }, 'college'); if (msg.includes('자기 뜻')) { own++; expect(q.status).toBe('무소속'); } else expect(q.school!.level).toBe('대학'); if (i > 12 && own) break; }
-  expect(own).toBeGreaterThan(0);
+  // 신뢰가 낮아도 고른 길로 가고, 화면에서 본 학교와 구단으로 간다. 이름이 없는 예전 안내도 처리한다
+  for (const opt of ['college', 'indie', 'stay'] as const) for (const legacy of [false, true]) {
+    const t = make(100), q = sign(t, Object.values(t.players).find((v) => eligible(v) && v.school!.level === '고교')!); q.trust = 10; askPath(t, q);
+    const it = t.inbox.find((i) => i.type === 'path')!, { college, club } = it.data!; if (legacy) it.data = { wish: 'test' };
+    expect(it.options.find((v) => v.id === opt)!.hint).toContain(opt === 'college' ? college : club); resolvePath(t, it, opt);
+    if (opt === 'college') { expect(q.school!.level).toBe('대학'); if (!legacy) expect(q.school!.name).toBe(college); } else { expect([q.status, q.school, q.retry]).toEqual(['무소속', undefined, opt === 'indie' ? t.year + 1 : undefined]); expect(q.indie).toBeTruthy(); if (!legacy) expect(q.indie).toBe(club); }
+  }
+}, 30000);
+
+test('신인 계약이 결렬된 고교생도 대학과 독립리그 가운데 고르고, 다른 미지명 선수는 대학과 독립리그로 나뉜다', () => {
+  const s = make(15); until(s, '2027-09-12'); const top = sign(s, board(s).find((p) => p.school?.level === '고교')!), kids = Object.values(s.players).filter((p) => eligible(p) && p.school!.level === '고교' && p.agencyId !== 'me');
+  runDraft(s); expect(top.draft).toBeTruthy();
+  const left = kids.filter((p) => !p.draft && s.players[p.id] && !p.entry), college = left.filter((p) => p.school?.level === '대학'), ind = left.filter((p) => p.status === '무소속');
+  expect(college.length).toBeGreaterThan(0); expect(ind.length).toBeGreaterThan(0); expect(ind.every((p) => p.indie)).toBe(true);
+  refuseRookie(s, top); const it = s.inbox.find((i) => i.type === 'path' && i.playerId === top.id)!; expect([it.blocking, it.options.map((x) => x.id)]).toEqual([true, ['college', 'indie']]); expect(top.school!.level).toBe('고교');
+  expect(resolveInbox(s, it.id, 'indie').ok).toBe(true); expect([top.status, top.retry, !!top.indie]).toEqual(['무소속', 2028, true]);
 }, 30000);
 
 test('보호자 동의, 신체와 구종, 이전 저장', () => {

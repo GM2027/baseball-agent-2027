@@ -125,6 +125,7 @@ describe('사용자 승인 원칙', () => {
     advance(s, 'month');
     expect(s.date).toBe('2027-03-01');
     const p = own(s, (x) => x.status === '프로' && x.contract?.endYear === 2027 && x.nationality === '대한민국' && x.faService < 3);
+    p.duty = { done: true }; // 입대하면 협상이 열리지 않는다
     while (s.date < '2027-12-01') { decide(s); advance(s, 'month'); }
     // 연봉 협상은 자동으로 열리지만 승인 전에는 계약이 바뀌지 않는다
     if (p.status === '프로') { expect(activeNeg(s, p.id)?.kind).toBe('연봉'); expect(p.nextContract).toBeNull(); expect(p.contract!.endYear).toBe(2027); }

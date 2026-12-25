@@ -47,7 +47,7 @@ export function setPay(s: GameState, k: 0 | 1 | 2) {
 export function setDemand(s: GameState) {
   const by: Record<string, Record<string, number[]>> = {}, supply: Record<string, number> = {};
   for (const p of Object.values(s.players)) {
-    if (p.status === '프로' && p.teamId) ((by[p.pos] ??= {})[p.teamId] ??= []).push(p.ovr);
+    if (p.status === '프로' && p.teamId && !p.duty?.until) ((by[p.pos] ??= {})[p.teamId] ??= []).push(p.ovr);
     if (p.status === '무소속' && p.ovr >= 58) supply[p.pos] = (supply[p.pos] ?? 0) + 1;
   }
   const level = Object.fromEntries(POS.map((pos) => {

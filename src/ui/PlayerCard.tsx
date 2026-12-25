@@ -1,5 +1,6 @@
 import { holdText } from '../engine/hold';
 import { cupDef } from '../engine/intl';
+import { dutyText, nextGo, planBlock, setPlan, smView } from '../engine/duty';
 import { applyFa, faAsked, faBlock } from '../engine/fa';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
@@ -77,7 +78,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) ? <span className="tag gold">{p.duty.sm ? '상무' : '군 복무'}</span> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
         </div>
         {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
@@ -125,7 +126,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               {dev && <><dt>드래프트</dt><dd>지명받지 못함<br /><b>육성선수로 입단</b><br /><span className="sub small">{dev.year}년 {teamName(dev.teamId)}{p.status === '프로' && !p.contract?.trainee && ', 지금은 정식 선수'}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
-              {p.duty && <><dt>군 복무</dt><dd>{p.duty.until ? `${fmtShort(p.duty.until)} 전역` : p.duty.medal ? `병역 특례 (${p.duty.medal})` : '군필'}</dd></>}
+              {p.status !== '아마추어' && dutyText(g, p) && <><dt>병역</dt><dd>{dutyText(g, p)}</dd></>}
               {p.injury && <><dt>부상</dt><dd className="bad">{fmtShort(p.injury.until)} 복귀 예정</dd></>}
             </dl>
           </div>
@@ -163,6 +164,18 @@ function FaApply({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   return <div className="row"><div className="grow"><b>FA 신청</b> {on && <span className="tag gold">신청함</span>}<div className="sub small">{on ? '11월 10일에 승인되고 11월 11일부터 모든 구단과 협상합니다. 승인 전날까지 취소할 수 있습니다.' : '자격을 채우고 구단 계약이 끝나는 해에 11월 9일까지 신청합니다. 활동력은 들지 않습니다.'}</div></div>
     {on ? <button className="btn sm" onClick={() => act((s) => applyFa(s, p.id, false))}>신청 취소</button>
       : <button className="btn sm" disabled={!!why} onClick={() => ask({ title: `${p.name}의 FA를 신청할까요?`, body: '11월 10일에 승인되면 원소속구단을 떠나 모든 구단과 협상합니다. 원소속구단과 다시 계약할 수도 있습니다. 그 전에 구단과 다음 시즌 계약을 맺으면 신청은 효력이 없습니다.', yes: 'FA 신청', run: () => { act((s) => applyFa(s, p.id, true)); } })}>{why ?? 'FA 신청'}</button>}</div>;
+}
+/** 병역 칸. 상무 지원과 현역 입대는 12월 1일 전까지 취소할 수 있다 */
+function Duty({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
+  const g = useGame(), t = dutyText(g, p);
+  if (!t || p.status === '아마추어' || p.duty?.done || /^군필/.test(t)) return null;
+  if (p.duty?.until) return <div className="row"><div className="grow"><b>병역</b> <span className="tag gold">{p.duty.sm ? '상무' : '현역'}</span><div className="sub small">{t}. 그때까지 연봉과 수수료가 들어오지 않고, {p.contract ? `구단 계약은 전역 뒤 ${p.contract.endYear}년까지 이어집니다.` : '새 구단과 협상할 수 없습니다.'}</div></div></div>;
+  const sm = planBlock(g, p, 'SM'), army = planBlock(g, p, 'army');
+  const rule = p.status === '프로' ? '구단 계약은 멈췄다가 전역 뒤 이어지고, 올해 끝나는 계약은 같은 연봉으로 전역하는 해까지 이어집니다. ' : '전역할 때까지 새 구단과 협상할 수 없습니다. ';
+  return <div className="row"><div className="grow"><b>병역</b> {p.mil && <span className="tag gold">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원함' : '현역 입대 예정'}</span>}<div className="sub small">{t}. {p.mil ? '입대 전날까지 취소할 수 있습니다.' : sm ? '' : `상무 합격 전망 ${smView(g, p)}.`}</div></div>
+    {p.mil ? <button className="btn sm" onClick={() => act((s) => setPlan(s, p.id, null))}>신청 취소</button> : <>
+      <button className="btn sm" disabled={!!sm} onClick={() => ask({ title: `${p.name}, 상무에 지원할까요?`, body: `11월 20일에 결과가 나오고, 합격하면 ${nextGo(g)}에 입대해 18개월 동안 퓨처스리그에서 뛰며 실력을 이어 갑니다. 복무하는 동안 연봉과 수수료가 없습니다. ${rule}진행 중인 협상은 입대하는 날 끝납니다.`, yes: '상무 지원', run: () => { act((s) => setPlan(s, p.id, 'SM')); } })}>{sm ? `상무: ${sm}` : '상무 지원'}</button>
+      <button className="btn sm" disabled={!!army} onClick={() => ask({ title: `${p.name}, 현역으로 입대할까요?`, body: `${nextGo(g)}에 입대해 18개월 동안 복무합니다. 경기에 나서지 못해 실력이 거의 늘지 않고, 연봉과 수수료도 없습니다. ${rule}진행 중인 협상은 입대하는 날 끝납니다.`, yes: '현역 입대', run: () => { act((s) => setPlan(s, p.id, 'army')); } })}>{army ? `현역: ${army}` : '현역 입대'}</button></>}</div>;
 }
 /** 관계 수치. 소속 선수만 가진다 */
 function Bond({ p }: { p: Player }) {
@@ -215,14 +228,14 @@ function Seasons({ p }: { p: Player }) {
   const g = useGame(), pit = isPitcher(p), [at, setAt] = useState<Level | '전체'>('전체'), [all, setAll] = useState(false);
   const rows: RecRow[] = [], add = (key: string, y: number, lv: Level, team: string | null, line?: Line, ovr?: number, now?: boolean) => { if (line) rows.push({ key, y, at: lv, team, line, ovr, now }); };
   add('c', g.year, '1군', p.teamId, pit ? p.pit : p.bat, p.ovr, true);
-  if (p.status === '프로') add('cm', g.year, '2군', p.teamId, pit ? p.minorPit : p.minorBat, p.bat || p.pit ? undefined : p.ovr, true);
+  if (p.status === '프로') add('cm', g.year, '2군', p.duty?.sm && p.duty.until ? 'SM' : p.teamId, pit ? p.minorPit : p.minorBat, p.bat || p.pit ? undefined : p.ovr, true);
   add('ps', g.year, '포스트시즌', p.teamId, pit ? p.psPit : p.psBat, undefined, true);
   if (p.status === '해외' && p.overseas) add('of', g.year, '하부리그', clubAt(p), pit ? p.minorPit : p.minorBat, p.osBat || p.osPit ? undefined : p.ovr, true);
   add('os', g.year, '해외', p.overseas ?? null, pit ? p.osPit : p.osBat, p.ovr, true);
   [...p.career].reverse().forEach((c) => {
     add(`${c.year}o`, c.year, '해외', c.overseas ?? null, pit ? c.osPit : c.osBat, c.ovr);
     add(`${c.year}`, c.year, '1군', c.teamId, pit ? c.pit : c.bat, c.ovr);
-    add(`${c.year}m`, c.year, c.overseas ? '하부리그' : '2군', c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.teamId, pit ? c.minorPit : c.minorBat, !c.osBat && !c.osPit && !c.bat && !c.pit ? c.ovr : undefined);
+    add(`${c.year}m`, c.year, c.overseas ? '하부리그' : '2군', c.overseas ? (c.farm ? farmClub(c.overseas, c.farm).id : c.overseas) : c.mil === 'SM' ? 'SM' : c.teamId, pit ? c.minorPit : c.minorBat, !c.osBat && !c.osPit && !c.bat && !c.pit ? c.ovr : undefined);
   });
   if (!rows.length) return <p className="sub">아직 프로 기록이 없습니다.</p>;
   const levels = (['1군', '해외', '2군', '하부리그', '포스트시즌'] as Level[]).filter((x) => rows.some((r) => r.at === x)), cur = at !== '전체' && levels.includes(at) ? at : '전체', list = cur === '전체' ? rows : rows.filter((r) => r.at === cur);
@@ -350,6 +363,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
       <FaApply p={p} ask={ask} />
+      <Duty p={p} ask={ask} />
       <AidDesk p={p} />
       <Ads p={p} ask={ask} />
       <Studio p={p} ask={ask} />

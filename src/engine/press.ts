@@ -63,7 +63,7 @@ export function dailyPress(s: GameState): string[] {
 /** 월요일: 진행 중인 일에 대한 언론의 추측. 추측이라고 분명히 적는다 */
 export function weeklyPress(s: GameState) {
   for (const p of clients(s)) {
-    if (p.fame < 15 || hash01(`${p.id}${s.date}press`) > 0.12) continue;
+    if (p.fame < 15 || p.duty?.until || hash01(`${p.id}${s.date}press`) > 0.12) continue;
     const n = s.negotiations.find((x) => x.playerId === p.id && x.status === '진행'), home = n?.offers.filter((o) => !leagueOf(o.teamId)).length ?? 0, away = n?.offers.some((o) => leagueOf(o.teamId));
     if (n?.kind === 'FA' && home >= 2) add(s, p, 'fa', { b: '언론의 추측', t: `${p.name}, 여러 구단이 관심을 보인다는 보도`, x: '구단 이름과 금액은 확인되지 않은 추측입니다. 실제 제안은 계약 협상 화면에 있습니다.' });
     else if (n && away) add(s, p, 'abroad', { b: '언론의 추측', t: `${p.name}, 해외로 떠날 수 있다는 보도`, x: '해외 구단과 이야기하고 있지만 정해진 계약은 없습니다.' });

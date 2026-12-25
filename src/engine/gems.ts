@@ -53,7 +53,7 @@ export const closeAll = (s: GameState, status: '아마추어' | '무소속') => 
 /** 3월 20일: 팀을 찾지 못한 선수는 계약 없이 독립리그 경기에 나서며 기회를 기다린다 */
 export function joinIndie(s: GameState) {
   for (const p of Object.values(s.players)) {
-    if (p.status !== '무소속' || p.faMarket || p.indie || !local(p) || ageOf(s, p) > 32) continue;
+    if (p.status !== '무소속' || p.faMarket || p.indie || p.duty?.until || !local(p) || ageOf(s, p) > 32) continue;
     p.indie = pick(s, INDIE);
     if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, 독립리그 ${p.indie}에서 출전`, '구단 계약 없이 경기에 나서며 프로 구단의 제안을 기다린다.', { playerId: p.id });
   }

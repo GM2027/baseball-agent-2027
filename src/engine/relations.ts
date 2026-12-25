@@ -77,6 +77,8 @@ export function monthlyRelations(s: GameState) {
   const m = Number(s.date.slice(5, 7));
   for (const p of clients(s)) {
     if (!p.rel) startRelation(s, p);
+    // 복무하는 동안에는 구단에 대한 마음이 달라지지 않는다
+    if (p.duty?.until) continue;
     const r = p.rel!;
     r.deal = r1(r.deal + (dealAim(s, p) - r.deal) * 0.2);
     if (m >= 5 && m <= 10 && p.status === '프로') r.club = r1(r.club + (clubAim(s, p) - r.club) * 0.22);

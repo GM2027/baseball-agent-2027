@@ -21,6 +21,7 @@ import { recordAward } from './legacy';
 import { settleWorld } from './world';
 import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness, scouting } from './interest';
 import { isNative } from './foreign';
+import { served } from './intl';
 import { payIncentives, playMet } from './options';
 import { exitCase } from './cases';
 import { addClubRel, clubRel } from './relations';
@@ -58,11 +59,15 @@ export function outlook(s: GameState, p: Player): { league: LeagueId; name: stri
   });
 }
 
+/** 병역을 마치지 않은 선수가 해외로 떠날 수 없는 나이. 병역 제도의 마감과 같다 */
+const MIL_LAST = 28;
 /** 포스팅을 신청할 수 없는 이유 */
 export function postingBlock(s: GameState, p: Player): string | null {
   const md = s.date.slice(5);
   if (p.status !== '프로' || p.nationality !== '대한민국') return '국내 구단 소속 선수만 가능';
   if (abroadShut(s, p)) return ABROAD_FROM;
+  if (p.duty?.until) return '군 복무 중';
+  if (ageOf(s, p) >= MIL_LAST && !served(s, p)) return '병역을 마친 뒤 가능';
   if (p.service < POSTING_SEASONS) return `1군 ${POSTING_SEASONS - p.service}시즌 더 필요`;
   if (md < '11-10' || md > '12-15') return '11월 10일~12월 15일에 가능';
   if (!p.contract || p.contract.startYear > s.year || p.nextContract) return '다음 시즌 계약을 이미 체결함';
@@ -142,7 +147,7 @@ export function postingNotice(s: GameState) {
 /** 정상급 NPC 선수의 해외 진출 */
 export function npcExodus(s: GameState) {
   for (const p of Object.values(s.players)) {
-    if (p.agencyId === 'me' || p.nationality !== '대한민국' || ageOf(s, p) > 32) continue;
+    if (p.agencyId === 'me' || p.nationality !== '대한민국' || ageOf(s, p) > 32 || p.duty?.until) continue;
     // 영입 기준에 가까운 선수만 도전한다. 실제 계약은 구단의 관심도와 제안 확률이 정한다
     const v = valueOvr(p), bar = LEAGUES.JPL.bar;
     const fa = p.status === '무소속' && p.faMarket && v >= bar - 3 && chance(s, 0.4);

@@ -85,7 +85,7 @@ const showing = (s: GameState, p: Player) => marketOvr(p) + clamp(stageForm(p) ?
 function testResult(s: GameState, p: Player) {
   const t = p.job!.test!.t, d = depthOf(s, p, t), v = showing(s, p), club = teamName(t);
   delete p.job!.test;
-  const roster = Object.values(s.players).filter((x) => x.teamId === t && x.status === '프로').length, full = roster >= 66;
+  const roster = Object.values(s.players).filter((x) => x.teamId === t && x.status === '프로' && !x.duty?.until).length, full = roster >= 66;
   const kind = full || signBlock(s, p, t) ? 'no' : v >= d.depth + 3 ? 'pro' : v >= d.depth - (ageOf(s, p) <= 27 ? 7 : 4) ? 'dev' : 'no';
   let body: string;
   if (kind === 'no') { body = full ? `${josa(club, '은/는')} 기량은 인정했지만 남은 자리가 없다고 합니다.` : `${club}의 기준에 조금 못 미쳤습니다. 다른 구단이나 독립리그에서 다시 도전할 수 있습니다.`; addTrust(p, -1); } else {

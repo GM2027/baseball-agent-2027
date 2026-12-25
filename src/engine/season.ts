@@ -93,7 +93,6 @@ export function injure(s: GameState, p: Player) {
 }
 export function recover(s: GameState) {
   for (const p of Object.values(s.players)) {
-    if (p.duty?.until && p.duty.until <= s.date) { p.duty = { done: true }; if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, 군 복무를 마치고 복귀`, '훈련과 경기 출전이 가능한 상태로 돌아왔다.', { playerId: p.id }); }
     if (!p.injury || p.injury.until > s.date) continue;
     const care = p.injuries[0]?.care, long = (p.injuries[0]?.days ?? 0) >= 150;
     if (long) {
@@ -153,7 +152,7 @@ function decide(s: GameState, p: Player, l: PitLine, er: number) {
 const FUT = at(ENV.FUT, 52);
 function minorDay(s: GameState) {
   for (const p of Object.values(s.players)) {
-    if (p.squad !== '2군' || !canPlay(s, p)) continue;
+    if (p.squad !== '2군' || (!canPlay(s, p) && !(p.duty?.sm && p.duty.until && !p.injury))) continue;
     if (p.pos === 'SP') {
       if (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 6) { const l = (p.minorPit ??= emptyPit()), er = l.er; quickPit(s, p.ratings as PitRatings, p.form, 15, 1, 1, FUT, l, swingOf(p, s.year)); decide(s, p, l, l.er - er); p.lastPitch = s.date; }
     } else if (p.pos === 'RP') {
@@ -188,9 +187,11 @@ function ageing(p: Player, year: number, age: number) {
   const drop = age <= 30 ? 0.7 : age <= 33 ? 0.1 + (age - 30) * 0.3 : 1.5 + (age - 33) * 0.35;
   return luck - drop * (p.growth === '조숙' ? 1.25 : p.growth === '대기만성' ? 0.75 : 1);
 }
+const idle = (p: Player) => !!p.duty?.until && !p.duty.sm;
 /** 한 해의 성장을 정한 폭 안에 맞춘다. OVR은 능력치의 가중 평균이라 모든 능력치를 같은 만큼 옮긴다 */
 function yearlyRange(s: GameState, p: Player, r: Record<string, number>, age: number, month: number) {
-  if (p.yr?.y !== s.year) p.yr = { y: s.year, v: p.ovr, ...growRange(p, s.year) };
+  // 현역으로 복무하는 해에는 훈련을 할 수 없어 거의 자라지 않는다. 상무에서는 2군과 같이 자란다
+  if (p.yr?.y !== s.year) p.yr = { y: s.year, v: p.ovr, ...(idle(p) ? { lo: -2, hi: 1 } : growRange(p, s.year)) };
   // 이전 버전에서 시작한 해는 그때의 폭으로 마친다
   const lo = p.yr.lo ?? (age <= 30 ? 1 : -99), hi = p.yr.hi ?? 5;
   const move = (to: number, up: boolean) => {
@@ -218,7 +219,7 @@ export function monthlyGrowth(s: GameState) {
       const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
       // 어린 선수는 2군에서도 자라지만, 24세부터는 1군 경험이 필요하다
       const chanceF = p.status !== '프로' ? 1 : p.squad === '1군' ? 1.1 : age <= 23 ? 1 : 0.8;
-      delta = Math.max(0, p.pot - p.ovr) * 0.024 * p.dev * g * (p.injury ? 0.3 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
+      delta = Math.max(0, p.pot - p.ovr) * 0.024 * p.dev * g * (p.injury ? 0.3 : 1) * (idle(p) ? 0.1 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
     }
     if (age >= 28) { const a = ageing(p, s.year, age) / 9; delta += (a < 0 ? a * (p.injury ? 1.2 : 1) * (2 - play) : a * play) * range(s, 0, 2); }
     const r = p.ratings as unknown as Record<string, number>;

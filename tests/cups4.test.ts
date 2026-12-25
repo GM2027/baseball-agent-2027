@@ -17,7 +17,7 @@ import type { CupKey, GameState } from '../src/engine/types';
 const make = (k: CupKey, seed = 5) => {
   const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }), y = { nx: 2027, og: 2028, ag: 2030 }[k], n = y - s.year;
   // 나이와 계약을 대회가 열리는 해에 맞춘다
-  s.year = y; for (const p of Object.values(s.players)) { p.birthYear += n; if (p.contract) { p.contract.startYear += n; p.contract.endYear += n; } }
+  s.year = y; for (const p of Object.values(s.players)) { p.birthYear += n; delete p.duty; if (p.contract) { p.contract.startYear += n; p.contract.endYear += n; } }
   return s;
 };
 const day = (s: GameState, md: string) => { s.date = `${s.year}-${md}`; return intlDay(s); };

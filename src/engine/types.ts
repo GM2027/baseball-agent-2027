@@ -55,6 +55,8 @@ export interface SeasonRecord {
   minorPit?: PitLine;
   /** 해외 구단에서 뛴 시즌 */
   overseas?: string;
+  /** 시즌을 군 복무로 보낸 해. SM이면 2군 성적은 상무에서 낸 것이다 */
+  mil?: 'SM' | 'army';
   /** 해외 하부리그에서 시즌을 마친 단계. 그 성적은 minorBat, minorPit에 있다 */
   farm?: FarmId;
   osBat?: BatLine;
@@ -143,7 +145,7 @@ export interface Relation {
   farewell?: number; keepOn?: number;
 }
 export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client' | 'after';
-export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move' | 'raid' | 'cup';
+export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move' | 'raid' | 'cup' | 'duty';
 
 /** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
 export type NeedKey = 'pay' | 'fee' | 'long' | 'play' | 'pos' | 'metro' | 'local' | 'win' | 'abroad' | 'pro' | 'care' | 'ad' | 'family' | 'stay';
@@ -375,9 +377,10 @@ export interface Player {
   photo?: string;
   /** 에디터로 정한 등번호 */
   no?: number;
-  /** 에디터로 정한 군 복무. until까지는 경기에 나서지 않고 연봉도 받지 않는다 */
-  /** medal은 병역 특례를 받은 대회 */
-  duty?: { until?: string; done?: true; medal?: string };
+  /** 병역. until까지는 경기에 나서지 않고 연봉도 받지 않는다. sm은 상무, medal은 특례를 받은 대회, wait는 해외 활동이나 FA로 미룬 상태 */
+  duty?: { from?: string; until?: string; done?: true; medal?: string; sm?: true; wait?: true };
+  /** 입대 신청: 상무 지원, 상무 합격, 현역 */
+  mil?: 'SM' | 'in' | 'army';
   /** 시즌 중 국가대표로 소집된 마지막 날. 이날까지 구단 경기에 나오지 않는다 */
   called?: string;
   /** 로스터 ZIP이나 에디터로 직접 넣은 선수 */
@@ -794,6 +797,8 @@ export interface GameState {
   news: NewsItem[];
   ledger: LedgerEntry[];
   missions: ScoutMission[];
+  /** 병역 제도: 시작한 해, 상무의 지난 합격선과 합격자 */
+  mil?: { from: number; cut?: Record<'p' | 'c' | 'f', number>; pass?: { y: number; ids: string[] } };
   /** 마지막으로 스카우팅을 시작한 날. 한 달 뒤에 다시 할 수 있다 */
   scouted?: string;
   /** 진행 중인 POT 조사 */

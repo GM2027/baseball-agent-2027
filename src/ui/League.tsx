@@ -8,6 +8,7 @@ import { fmtDate, fmtShort, josa, WEEK, weekday } from '../engine/util';
 import { avg, era, ip, ops, rate3, whip } from '../engine/stats';
 import { phase } from '../engine/advance';
 import { standings } from '../engine/season';
+import { smMen } from '../engine/duty';
 import { DIVISIONS, futColor, futName, futStandings, type Side } from '../engine/futures';
 import { Logo, Empty, Panel, PLink, Team, useSort } from './parts';
 import { Cup, cupOf } from './Art';
@@ -23,10 +24,17 @@ export function Futures() {
   const g = useGame();
   return <><div className="futs">{(Object.keys(DIVISIONS) as Side[]).map((side) => <Panel key={side} title={`${g.year} ${HOME.FUT} ${side}`} flush><div className="scroll fit"><table><thead><tr><th className="r">순위</th><th>팀</th><th className="r hm">경기</th><th className="r">승</th><th className="r">패</th><th className="r">무</th><th className="r">승률</th><th className="r">승차</th><th className="r hm">득점</th><th className="r hm">실점</th><th className="r hm">연속</th></tr></thead>
     <tbody>{futStandings(g, side).map((t) => <tr key={t.id}><td className="r">{t.rank}</td><td><FutTeam id={t.id} /></td><td className="r hm">{t.w + t.l + t.t}</td><td className="r">{t.w}</td><td className="r">{t.l}</td><td className="r">{t.t}</td><td className="r b">{rate3(t.pct)}</td><td className="r">{t.gb || '-'}</td><td className="r hm">{t.rs}</td><td className="r hm">{t.ra}</td><td className="r hm">{t.streak ? `${Math.abs(t.streak)}${t.streak > 0 ? '승' : '패'}` : '-'}</td></tr>)}</tbody></table></div></Panel>)}</div>
-    <p className="sub small">각 구단 2군과 퓨처스 전용 팀인 {josa(FUT_CLUBS.map((c) => c.name).join(', '), '이/가')} 화요일부터 토요일까지 경기합니다. 2군 선수들의 능력치와 컨디션이 결과를 정합니다.</p><FutPast /></>;
+    <p className="sub small">각 구단 2군과 퓨처스 전용 팀인 {josa(FUT_CLUBS.map((c) => c.name).join(', '), '이/가')} 화요일부터 토요일까지 경기합니다. 2군 선수들의 능력치와 컨디션이 결과를 정합니다. 상무에서는 입대한 프로 선수들이 뜁니다.</p><SmTeam /><FutPast /></>;
 }
 const FutTeam = ({ id }: { id: string }) => (TEAMS.some((x) => x.id === id) || clubLogo(id) || hasCrest(id) ? <Team id={id} /> : <span className="team"><i style={{ background: futColor(id), margin: '0 7px' }} />{futName(id)}</span>);
 const Who = ({ x }: { x: FutName }) => { const p = useGame().players[x.pid]; return p ? <PLink p={p} /> : <span>{x.name}</span>; };
+/** 상무에서 복무 중인 선수 */
+function SmTeam() {
+  const g = useGame(), l = smMen(g);
+  if (!l.length) return null;
+  return <Panel title={`${teamShort('SM')} 선수단`} extra={<span className="sub small">{l.length}명</span>} flush><div className="scroll fit"><table><thead><tr><th>선수</th><th>원소속</th><th className="r">OVR</th><th className="r">성적</th><th className="r">전역</th></tr></thead>
+    <tbody>{l.slice(0, 40).map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={p.teamId} /></td><td className="r b">{p.ovr}</td><td className="r">{p.minorPit ? `ERA ${era(p.minorPit).toFixed(2)}` : p.minorBat ? rate3(avg(p.minorBat)) : '-'}</td><td className="r nw">{p.duty!.until!.slice(2).replace(/-/g, '.')}</td></tr>)}</tbody></table></div></Panel>;
+}
 function FutPast() {
   const g = useGame(), list = (g.futLog ?? []).filter((x) => x.win);
   return <Panel title={`${HOME.FUT} 역대 기록`}>{list.length ? <ul className="items">{list.map((x) => <li key={x.y} className="fyr"><b className="num">{x.y}</b><div className="grow"><div className="fwin">{x.win!.map((w, i) => <span key={w.id}><span className="sub small">{i ? '남부' : '북부'} 우승</span> <FutTeam id={w.id} /> <span className="sub small num">{w.w}승 {w.l}패 {w.t}무</span></span>)}</div>

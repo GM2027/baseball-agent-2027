@@ -12,6 +12,7 @@ import { OLD_NAMES, leagueOf } from '../engine/data/overseas';
 import { ensureBase } from '../engine/gala';
 import { ensureTally } from '../engine/report';
 import { ensureTrips } from '../engine/trip';
+import { ensureDuty } from '../engine/duty';
 import { ensureFa } from '../engine/fa';
 import { ensureScouts } from '../engine/clubScouts';
 import { dropLetters, ensureLegacy } from '../engine/legacy';
@@ -118,5 +119,6 @@ export function upgrade(input: unknown): GameState {
   ensureTrips(g);
   ensureFa(g);
   ensureScouts(g);
+  ensureDuty(g);
   return g;
 }

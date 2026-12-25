@@ -40,6 +40,7 @@ import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
 import { CUPS, intlDay } from './intl';
+import { discharge, dutyDay, MIL } from './duty';
 import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { scoutWeek, scoutYear } from './clubScouts';
@@ -70,7 +71,8 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-10`, name: 'FA 승인 발표, 해외 포스팅 신청 시작' },
     { date: `${y}-11-11`, name: 'FA 시장 개장' },
     ...CUPS.filter((d) => d.on(y)).flatMap((d) => [...(d.pick ? [{ date: `${y}-${d.pick}`, name: `${d.name} 대표 발표` }] : []), { date: `${y}-${d.days[0]}`, name: `${d.name} 개막` }]),
-    { date: `${y}-12-01`, name: '연봉 협상 시작' },
+    { date: `${y}-${MIL.pick}`, name: '상무 합격자 발표' },
+    { date: `${y}-12-01`, name: '연봉 협상 시작, 군 입대' },
     { date: `${y + 1}-01-01`, name: '새해' },
     { date: `${y + 1}-01-31`, name: '연봉 협상 마감' },
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -131,6 +133,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   const why: string[] = [];
 
   if (md === '01-01') { rollover(s); scoutYear(s); rivalsYearly(s); yearlyArcs(s); reviewGoals(s); stop = true; }
+  discharge(s);
   recover(s);
   expireInbox(s);
 
@@ -194,6 +197,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '03-25') springCall(s);
   if (md === '11-20') protect(s);
   if (md === '11-25') npcExodus(s);
+  dutyDay(s);
   winterMarket(s);
   rehireDay(s);
   if (md === '01-31' || (md.endsWith('-01') && md >= '03-01' && md < '11-01')) salaryDeadline(s, openNeg);

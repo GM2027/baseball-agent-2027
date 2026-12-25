@@ -54,7 +54,7 @@ function pickCompany(s: GameState, list: Company[], pull: number): Company {
 /** 새 광고 제안. 조건에 맞는 기업이 없으면 false */
 export function offerAd(s: GameState, p: Player): boolean {
   const pull = adPull(s, p), live = liveAds(s, p.id);
-  if (live.length >= MAX_ADS || live.some((a) => a.only) || (p.status !== '프로' && p.status !== '해외') || s.inbox.some((i) => i.type === 'sponsor' && i.playerId === p.id)) return false;
+  if (live.length >= MAX_ADS || live.some((a) => a.only) || (p.status !== '프로' && p.status !== '해외') || p.duty?.until || s.inbox.some((i) => i.type === 'sponsor' && i.playerId === p.id)) return false;
   const busy = new Set(live.map((a) => companyOf(a.name)?.field));
   const list = SPONSORS.filter((c) => !busy.has(c.field) && pull >= needOf(c));
   if (!list.length) return false;

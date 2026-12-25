@@ -45,6 +45,7 @@ export const FAN_KINDS = Object.keys(FANS) as FanKind[];
 /** 한 선수가 다시 활동하기까지 걸리는 날 */
 export const FAN_GAP = 45;
 export function fanBlock(s: GameState, p: Player): string | null {
+  if (onDuty(s, p)) return '군 복무 중';
   if (p.agencyId !== 'me' || (p.status !== '프로' && p.status !== '해외')) return '프로 선수만 가능';
   if (s.plans?.some((x) => x.pid === p.id)) return '예정된 활동 있음';
   if (p.fanAt && diffDays(p.fanAt, s.date) < FAN_GAP) return `${fmtShort(addDays(p.fanAt, FAN_GAP))}부터`;
@@ -93,6 +94,7 @@ export const BRAND_KINDS = Object.keys(BRANDS) as BrandKind[];
 /** 한 달 판매로 선수에게 가는 돈의 예상 */
 export const brandPay = (p: Player, k: BrandKind) => tidy(14 * Math.exp(p.fame * 0.05) * BRANDS[k].size);
 export function brandBlock(s: GameState, p: Player, k: BrandKind): string | null {
+  if (onDuty(s, p)) return '군 복무 중';
   if (p.agencyId !== 'me' || (p.status !== '프로' && p.status !== '해외')) return '프로 선수만 가능';
   if (p.brand) return '이미 판매 중';
   if (p.fame < BRANDS[k].need) return `인지도 ${BRANDS[k].need} 필요`;

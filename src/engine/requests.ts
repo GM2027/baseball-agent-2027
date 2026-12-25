@@ -12,6 +12,7 @@ import { calcOvr, valueOvr } from './value';
 import { era, ops } from './stats';
 import { married } from './needs';
 import { cupDef, INTL, served, skipIntl } from './intl';
+import { dutyText, MIL, planBlock, setPlan, smView } from './duty';
 import { canPay, post } from './finance';
 import { effect } from './founding';
 import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
@@ -41,13 +42,14 @@ function fx(s: GameState, p: Player, text: string, f: Fx): string {
   return `${text}${list.length ? ` (${list.join(', ')})` : ''}`;
 }
 const pull = (s: GameState, p: Player) => (clubRel(s, p.teamId) - 50) / 160 + s.agency.reputation / 400 + effect.club(s) + teamSkill(s) / 700;
-const active = (s: GameState, p: Player) => p.status === '프로' && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+const active = (s: GameState, p: Player) => p.status === '프로' && !p.duty?.until && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 const md = (s: GameState) => s.date.slice(5);
 const left = (s: GameState, p: Player) => diffDays(s.date, p.agent!.end);
 const rival = (s: GameState, d: Data) => s.rivals.find((r) => r.id === d.rid);
 
 /** 전력과 포지션이 비슷한 다른 구단의 선수. 두 구단 모두 선수 수가 변하지 않는다 */
 export function tradePartner(s: GameState, p: Player): Player | null {
+  if (p.duty?.until) return null;
   const list = Object.values(s.players).filter((q) => q.teamId && q.teamId !== p.teamId && q.agencyId !== 'me' && active(s, q) && q.nationality === '대한민국' && !q.nextContract && !q.injury
     && q.pos === p.pos && Math.abs(valueOvr(q) - valueOvr(p)) <= 3.5 && Math.abs(ageOf(s, q) - ageOf(s, p)) <= 6);
   if (!list.length) return null;
@@ -197,6 +199,15 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     options: {
       join: { label: '참가를 권한다', hint: '이름을 알리고, 메달이 걸린 대회라면 병역 특례도 노릴 수 있습니다', run: (s, p) => fx(s, p, '태극마크를 달기로 했습니다.', { trust: by(p, { 신중: 1, 야심: 4 }, 2), fame: 2, club: -1 }) },
       rest: { label: '휴식을 권한다', hint: '대표팀에서 빠집니다. 병역을 마치지 않은 선수는 특례 기회를 놓쳐 크게 아쉬워합니다', run: (s, p, d) => { const c = cupDef({ k: (d.k ?? 'og') as CupKey }); skipIntl(s, p, c.k); return fx(s, p, '정중히 양해를 구하고 대표팀에서 빠지기로 했습니다.', { trust: c.free && !served(s, p) ? -7 : by(p, { 야심: -4, 다혈질: -3, 신중: 2 }, -1), club: 3, rel: 2 }); } },
+    },
+  },
+  duty: {
+    every: 9999, odds: 0, title: (p) => `${p.name}, 병역 상담`, when: () => null,
+    body: (s, p) => { const age = ageOf(s, p), sm = planBlock(s, p, 'SM'); return `${age}세, ${dutyText(s, p)}입니다. ${sm ? '' : `상무 합격 전망은 '${smView(s, p)}'입니다. ${age === MIL.smAge ? '상무에 지원할 수 있는 마지막 해입니다. ' : ''}`}${age >= MIL.last ? '올해 12월 1일에는 반드시 입대해야 합니다. ' : ''}입대하면 18개월 동안 연봉과 수수료가 없고, 구단 계약은 멈췄다가 전역 뒤 이어집니다. 올해 끝나는 계약은 같은 연봉으로 전역하는 해까지 이어집니다.`; },
+    options: {
+      sm: { label: '상무에 지원한다', hint: '11월 20일 발표, 12월 1일 입대. 퓨처스리그에서 뛰며 실력을 이어 갑니다', can: (s, p) => !planBlock(s, p, 'SM'), run: (s, p) => { const r = setPlan(s, p.id, 'SM'); return r.ok ? fx(s, p, r.msg, { trust: 1 }) : { no: r.msg }; } },
+      army: { label: '현역으로 입대한다', hint: '12월 1일 입대. 경기에 나서지 못해 실력이 늘지 않지만 일찍 마칠 수 있습니다', can: (s, p) => !planBlock(s, p, 'army'), run: (s, p) => { const r = setPlan(s, p.id, 'army'); return r.ok ? fx(s, p, r.msg, { trust: by(p, { 신중: 1, 야심: -2 }, 0) }) : { no: r.msg }; } },
+      later: { label: '한 해 더 미룬다', hint: '올림픽이나 아시안게임 메달로 특례를 노릴 수 있습니다. 28세가 되는 해에는 입대해야 합니다', can: (s, p) => ageOf(s, p) < MIL.last, run: (s, p) => fx(s, p, '내년 가을에 다시 이야기하기로 했습니다.', { trust: by(p, { 야심: 1, 신중: -1 }, 0) }) },
     },
   },
   ad: {
@@ -385,10 +396,13 @@ export function weeklyRequests(s: GameState) {
   for (const p of shuffle(s, mine)) {
     if (n >= max) break;
     if (!p.rel || s.inbox.some((i) => i.type === 'request' && i.playerId === p.id)) continue;
+    const army = !!p.duty?.until;
     const a = p.rel.asked, last = Object.entries(a).filter(([k]) => k !== 'rehabOf').map(([, d]) => d).sort().at(-1);
     const open = requestsOf(s).length;
     const list = ORDER.filter((k) => {
       const K = REQUESTS[k];
+      // 복무 중에는 에이전트 계약에 관한 일만 상의한다
+      if (army && k !== 'crisis' && k !== 'doubt' && k !== 'poach' && k !== 'raid') return false;
       if (!K.urgent && (open >= 4 || (last && diffDays(last, s.date) < REQUEST_GAP))) return false;
       return !(a[k] && diffDays(a[k], s.date) < K.every);
     }).sort((x, y) => Number(!!REQUESTS[y].urgent) - Number(!!REQUESTS[x].urgent));

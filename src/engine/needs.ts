@@ -133,7 +133,7 @@ export function clubPull(s: GameState, p: Player, teamId: string): number {
 
 /* ---------- 지금 상황: 소속 선수의 프로필과 신뢰도 ---------- */
 export function nowNeeds(s: GameState, p: Player): Checked[] {
-  const c = p.contract, on = !!c && c.startYear <= s.year && c.endYear >= s.year, home = p.status === '프로', share = home && games(s, p.teamId) >= 25 && !p.injury ? playShare(s, p) : null;
+  const c = p.contract, on = !!c && c.startYear <= s.year && c.endYear >= s.year, home = p.status === '프로', share = home && games(s, p.teamId) >= 25 && !p.injury && !p.duty?.until ? playShare(s, p) : null;
   return needsOf(s, p).map((x) => {
     const r = (ok: boolean | null, why = ''): Checked => ({ ...x, ok, why });
     switch (x.k) {

@@ -131,7 +131,7 @@ export function weeklyEvents(s: GameState) {
   const mine = clients(s); if (!mine.length || !chance(s, Math.min(0.6, 0.22 + mine.length * 0.035))) return;
   for (const p of shuffle(s, mine)) {
     const asked = Object.entries(p.rel?.asked ?? {}).filter(([k]) => k !== 'rehabOf').map(([, d]) => d).sort().at(-1);
-    if (!fresh(s, p.id, PLAYER_GAP) || (asked && diffDays(asked, s.date) < 28) || s.inbox.some((i) => i.playerId === p.id && (i.type === 'request' || i.type === 'event')) || x.due.some((d) => d.pid === p.id)) continue;
+    if (p.duty?.until || !fresh(s, p.id, PLAYER_GAP) || (asked && diffDays(asked, s.date) < 28) || s.inbox.some((i) => i.playerId === p.id && (i.type === 'request' || i.type === 'event')) || x.due.some((d) => d.pid === p.id)) continue;
     const c = ctxOf(s, p), l = PLAYER_EVENTS.filter((ev) => !ev.chain && fresh(s, `${p.id}|${ev.id}`, ev.every) && ev.when(c));
     if (l.length) { pushPlayer(s, p, draw(s, l).id); return; }
   }

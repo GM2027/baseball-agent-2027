@@ -66,7 +66,7 @@ export function weeklyWorks(s: GameState): string | null {
   }
   if (!chance(s, Math.min(0.8, 0.28 + mine.length * 0.04))) return null;
   for (const p of shuffle(s, mine)) {
-    if (!p.rel || p.status === '은퇴' || !fresh(s, `${p.id}|w`, WORK.gap) || openWorks(s).some((w) => w.pid === p.id) || s.workDue?.some((d) => d.pid === p.id) || s.inbox.some((i) => i.playerId === p.id && (i.type === 'request' || i.type === 'event'))) continue;
+    if (!p.rel || p.status === '은퇴' || p.duty?.until || !fresh(s, `${p.id}|w`, WORK.gap) || openWorks(s).some((w) => w.pid === p.id) || s.workDue?.some((d) => d.pid === p.id) || s.inbox.some((i) => i.playerId === p.id && (i.type === 'request' || i.type === 'event'))) continue;
     const c = ctxOf(s, p), l = WORKS.filter((w) => { const t = w.twin && p.rel!.asked[w.twin]; return !w.chain && !w.firm && fresh(s, `${p.id}|w:${w.id}`, w.every ?? WORK.every) && !(t && diffDays(t, s.date) < 150) && w.when(c, s, p); });
     if (!l.length) continue;
     const w = addWork(s, p, draw(s, l).id)!;

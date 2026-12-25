@@ -56,7 +56,7 @@ export function availableKind(s: GameState, p: Player): { kind: NegotiationKind;
   const md = s.date.slice(5);
   // 해외 현지 선수는 계약이 끝나면 해외 구단하고만 협상한다
   if (p.status === '해외' && p.agencyId === 'me' && isNative(p) && p.contract && (p.contract.endYear < s.year || (p.contract.endYear === s.year && md >= '11-08'))) return { kind: '해외', startYear: md >= '08-01' ? s.year + 1 : s.year };
-  if (p.status === '은퇴' || p.status === '해외' || p.nationality !== '대한민국') return null;
+  if (p.status === '은퇴' || p.status === '해외' || p.nationality !== '대한민국' || p.duty?.until) return null;
   if (p.status === '아마추어') {
     return p.draft?.year === s.year && !p.contract ? { kind: '신인', startYear: s.year + 1 } : null;
   }
@@ -78,7 +78,7 @@ export const activeNeg = (s: GameState, pid: string) => s.negotiations.find((n) 
 export function payroll(s: GameState, teamId: string, year = s.year): number {
   let sum = 0;
   for (const p of Object.values(s.players)) {
-    if (p.teamId !== teamId || p.status !== '프로' || p.nationality !== '대한민국') continue;
+    if (p.teamId !== teamId || p.status !== '프로' || p.nationality !== '대한민국' || p.duty?.until) continue;
     const c = p.nextContract && p.nextContract.startYear <= year ? p.nextContract : p.contract;
     if (c) sum += c.salary + c.bonus / Math.max(1, c.endYear - c.startYear + 1);
   }
@@ -88,7 +88,7 @@ export function payroll(s: GameState, teamId: string, year = s.year): number {
 /** 같은 포지션에서 주전과 백업을 가르는 실력 */
 export function depthOf(s: GameState, p: Player, teamId: string): { starter: number; depth: number } {
   const same = Object.values(s.players)
-    .filter((x) => x.teamId === teamId && x.status === '프로' && x.pos === p.pos && x.id !== p.id && x.nationality === '대한민국')
+    .filter((x) => x.teamId === teamId && x.status === '프로' && x.pos === p.pos && x.id !== p.id && x.nationality === '대한민국' && !x.duty?.until)
     .map((x) => x.ovr).sort((a, b) => b - a);
   return { starter: same[p.pos === 'SP' ? 2 : p.pos === 'RP' ? 3 : 0] ?? 50, depth: same[p.pos === 'SP' ? 6 : p.pos === 'RP' ? 9 : 2] ?? 40 };
 }

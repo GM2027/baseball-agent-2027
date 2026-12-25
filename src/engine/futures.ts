@@ -24,7 +24,10 @@ function powers(s: GameState): Record<string, { bat: number; pit: number }> {
   const out: Record<string, { bat: number; pit: number }> = {};
   for (const id in by) out[id] = { bat: mean(by[id].bat, 9), pit: mean(by[id].pit, 8) };
   const all = Object.values(out), bat = all.reduce((n, x) => n + x.bat, 0) / all.length, pit = all.reduce((n, x) => n + x.pit, 0) / all.length;
+  // 상무는 입대한 선수들의 실력이 전력이 된다. 아직 선수가 모자라면 추정값을 쓴다
+  const sm = Object.values(s.players).filter((p) => p.duty?.sm && p.duty.until && !p.injury), v = (l: Player[]) => l.map((p) => p.ovr + p.form * 0.4), arms = v(sm.filter(isPitcher)), men = v(sm.filter((p) => !isPitcher(p)));
   for (const id in ONLY) { const v = ONLY[id] + (hash01(`${s.id}${id}${s.year}`) - 0.5) * 3; out[id] = { bat: bat + v, pit: pit + v }; }
+  if (men.length >= 9 && arms.length >= 8) out.SM = { bat: clamp(mean(men, 9), bat - 3, bat + 6), pit: clamp(mean(arms, 8), pit - 3, pit + 6) };
   return out;
 }
 /** k번째 경기일의 대진. 같은 리그 안에서 다섯 번 돌고 나면 하루는 두 리그가 만난다 */
@@ -48,7 +51,7 @@ export function playFutures(s: GameState, open: string) {
   for (const [h, a] of futPairs(k)) {
     const u = (x: string) => hash01(`${s.id}${s.date}${h}${a}${x}`);
     if (u('rain') < 0.07) continue;
-    const mu = (x: string, y: string) => clamp(5 * Math.exp((pw[x].bat - pw[y].pit - (pw.SM.bat - pw.SM.pit)) / 24), 1.5, 12);
+    const mu = (x: string, y: string) => clamp(5 * Math.exp((pw[x].bat - pw[y].pit - (pw.UL.bat - pw.UL.pit)) / 24), 1.5, 12);
     const hs = runs(mu(h, a) * 1.04, u('h')), as = runs(mu(a, h), u('a')), H = (f[h] ??= empty()), A = (f[a] ??= empty());
     H.rs += hs; H.ra += as; A.rs += as; A.ra += hs;
     if (hs === as) { H.t++; A.t++; continue; }
@@ -79,7 +82,7 @@ function yearLog(s: GameState): FutYear {
   if (l[0]?.y !== s.year) { l.unshift({ y: s.year }); if (l.length > 40) l.length = 40; }
   return l[0];
 }
-const nameOf = (p: Player, t?: string): FutName => ({ pid: p.id, name: p.name, team: p.teamId!, pos: p.pos, ...(t ? { t } : {}) });
+const nameOf = (p: Player, t?: string): FutName => ({ pid: p.id, name: p.name, team: p.duty?.sm && p.duty.until ? 'SM' : p.teamId!, pos: p.pos, ...(t ? { t } : {}) });
 function titles(s: GameState): NonNullable<FutYear['best']> {
   const pros = Object.values(s.players).filter((p) => p.status === '프로' && p.teamId), bat = pros.filter((p) => (p.minorBat?.pa ?? 0) >= 200), pit = pros.filter((p) => (p.minorPit?.outs ?? 0) >= 210);
   const top = (l: Player[], v: (p: Player) => number) => [...l].sort((a, b) => v(b) - v(a) || (a.id < b.id ? -1 : 1))[0], out: NonNullable<FutYear['best']> = [];

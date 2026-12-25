@@ -4,6 +4,7 @@
  * 관심이 높아도 제안을 보장하지 않으며, 제안은 협상 시장에서만 나온다.
  */
 import type { GameState, Player } from './types';
+import { served } from './intl';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS, OVERSEAS_CLUBS, SCOUTS, type OverseasLeague } from './data/overseas';
 import { teamName } from './data/teams';
 import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } from './util';
@@ -62,7 +63,7 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
     { name: '나이', v: L.posting ? (age <= 26 ? 2 : 0) - Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
     { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },
     { name: '국가대표와 수상', v: Math.min(8, nat * 2 + titles * 2) },
-    ...(p.duty?.done ? [{ name: '병역 해결', v: 3 }] : []),
+    ...(p.nationality !== '대한민국' ? [] : p.duty?.medal ? [{ name: '병역 특례', v: 3 }] : served(s, p) ? [] : [{ name: '병역 미필', v: -2 }]),
     { name: '부상 이력', v: -Math.min(12, hurt / 20) },
     { name: '적응 가능성', v: (p.career.some((c) => c.overseas) ? 6 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },
     { name: `${p.pos} 수요`, v: (demand(clubId, p.pos, s.year) - 0.5) * 16 },
@@ -83,7 +84,7 @@ export function overseasInterest(s: GameState, p: Player, clubId: string): numbe
 
 /* ---------- 소속 선수의 관심 단계 기록 ---------- */
 const reach = (s: GameState, p: Player) => (abroadShut(s, p) ? [] : OVERSEAS_CLUBS).filter((c) => canMove(p, LEAGUES[c.league]) && scouting(p, c.id)).map((c) => ({ id: c.id, v: overseasInterest(s, p, c.id) }));
-const watchable = (p: Player) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속');
+const watchable = (p: Player) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속') && !p.duty?.until;
 export interface Watcher { id: string; stage: number; v: number }
 /** 관심을 보이는 구단. 소속 선수는 매달 갱신한 단계를, 다른 선수는 지금 평가를 보여 준다 */
 export function watchersOf(s: GameState, p: Player): Watcher[] {

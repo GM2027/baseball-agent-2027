@@ -57,7 +57,7 @@ const power = (s: GameState, t: Intl, n: string) => (cupDef(t).power[n] ?? 75) +
 
 /* ---------- 대표 선발 ---------- */
 const SQUAD: [string[], number][] = [[['SP'], 5], [['RP'], 7], [['C'], 2], [['1B'], 1], [['2B'], 2], [['3B'], 1], [['SS'], 2], [['LF', 'CF', 'RF'], 4]];
-/** 병역을 마쳤거나 특례를 받았는지. 스물아홉 살부터는 더 미룰 수 없으므로 이미 마친 것으로 본다 */
+/** 병역을 마쳤거나 특례를 받았는지. 병역 제도가 생기기 전부터 있던 스물아홉 살 이상은 이미 마친 것으로 본다 */
 export const served = (s: GameState, p: Player) => !!p.duty?.done || (!p.duty && ageOf(s, p) >= 29);
 /** 규정에 맞는 선수를 포지션별로 고른다. 한 구단에서 세 명까지, 실력이 비슷하면 병역을 마치지 않은 선수가 먼저다. keep은 이미 뽑힌 선수 */
 function choose(s: GameState, d: CupDef, keep: Player[] = []): Player[] {
@@ -168,7 +168,7 @@ function freeDuty(s: GameState, t: Intl, d: CupDef, r: string) {
   const rank = ['금메달', '은메달', '동메달'].indexOf(r) + 1; if (!d.free || !rank || rank > d.free) return;
   const l = t.squad!.flatMap((id) => s.players[id] ?? []).filter((p) => p.status !== '은퇴' && !served(s, p)); if (!l.length) return;
   t.free = l.map((p) => p.id);
-  for (const p of l) p.duty = { done: true, medal: `${t.y} ${d.name} ${r}` };
+  for (const p of l) { if (p.duty?.until) delete p.yr; p.duty = { done: true, medal: `${t.y} ${d.name} ${r}` }; delete p.mil; }
   addNews(s, '리그', `${d.name} ${r}, 대표 선수 ${l.length}명 병역 특례`, `${best(l).slice(0, 8).map((p) => p.name).join(', ')}${l.length > 8 ? ' 등' : ''}. 공백 없이 선수 생활을 이어 갈 수 있게 됐다.`);
   for (const p of l) if (p.agencyId === 'me') {
     addTrust(p, 4);

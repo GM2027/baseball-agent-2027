@@ -46,7 +46,7 @@ export function monthlyClients(s: GameState) {
     // 신뢰도는 전담팀 수준에 맞는 값으로 천천히 움직인다
     const calm = 50 + team * 0.2 + (p.personality === '의리' ? 5 : 0);
     addTrust(p, p.trust > calm ? -Math.min(3, (p.trust - calm) * 0.1) * effect.decay(s) : 0.8);
-    const season = m >= 5 && m <= 10 && p.status === '프로' && !p.injury;
+    const season = m >= 5 && m <= 10 && p.status === '프로' && !p.injury && !p.duty?.until;
     if (season && p.squad === '2군' && p.ovr >= 54 && !(p.favorUntil && p.favorUntil >= s.date)) {
       // 1군에 어울리는 실력인데 2군에 있으면 구단에 출전 기회를 요청한다
       if (chance(s, clamp(0.3 + s.agency.reputation / 220 + team / 400 + (p.ovr - 55) * 0.012 + effect.club(s) + (clubRel(s, p.teamId) - 50) / 250, 0.15, 0.85))) {

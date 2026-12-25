@@ -16,7 +16,7 @@ export interface BatchItem { id: string; kind: BatchKind; title: string; who?: s
 export interface BatchSkip { id: string; title: string }
 
 /** 계약 유지, 이적, 은퇴가 걸린 상담 */
-const ALONE = new Set(['trade', 'retire', 'crisis', 'raid', 'poach', 'doubt', 'after']);
+const ALONE = new Set(['trade', 'retire', 'crisis', 'raid', 'poach', 'doubt', 'duty', 'after']);
 /** 되돌리기 어려운 답은 한 건씩 볼 때만 고를 수 있다 */
 const SOLO = new Set(['salary:fee', 'move:go']);
 /** 돈이나 활동력이 드는 답인지. 선택지의 안내 문구에는 비용이 항상 적혀 있다 */

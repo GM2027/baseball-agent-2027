@@ -91,7 +91,7 @@ export function settleSeason(s: GameState) {
     // 기록 보관 (연 1회)
     if (c && c.startYear <= s.year) {
       p.career.push({
-        year: s.year, ovr: p.ovr, teamId: p.teamId, regDays: p.regDays, salary: c.salary, awards: p.seasonAwards,
+        year: s.year, ovr: p.ovr, teamId: p.teamId, regDays: p.regDays, salary: p.duty?.until ? 0 : c.salary, awards: p.seasonAwards, ...(p.duty?.until ? { mil: p.duty.sm ? 'SM' as const : 'army' as const } : {}),
         ...(p.bat ? { bat: p.bat } : {}), ...(p.pit ? { pit: p.pit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
       });
       storySeason(s, p);
@@ -145,7 +145,7 @@ export function retireAndRelease(s: GameState) {
   s.done[`retire:${s.year}`] = true;
   const names: string[] = [];
   for (const p of Object.values(s.players)) {
-    if (p.status === '은퇴' || p.status === '아마추어' || p.status === '해외') continue;
+    if (p.status === '은퇴' || p.status === '아마추어' || p.status === '해외' || p.duty?.until) continue;
     if (p.nationality !== '대한민국') {
       const aq = isAsia(p);
       // 다시 부르는 선수의 연봉은 성적을 따르되 한 번에 크게 오르내리지 않는다
@@ -178,7 +178,7 @@ export function retireAndRelease(s: GameState) {
 
   for (const t of TEAMS) {
     // 육성선수는 등록 선수 정원에 들지 않는다. 남길지는 cutTrainees가 정한다
-    const roster = pros(s).filter((p) => p.teamId === t.id && p.nationality === '대한민국' && !(p.contract?.trainee && p.agencyId !== 'me'));
+    const roster = pros(s).filter((p) => p.teamId === t.id && p.nationality === '대한민국' && !p.duty?.until && !(p.contract?.trainee && p.agencyId !== 'me'));
     const cnt: Record<string, number> = {};
     roster.forEach((p) => { cnt[p.pos] = (cnt[p.pos] ?? 0) + 1; });
     const keep = (p: Player) => { const a = ageOf(s, p); return p.ovr + Math.max(0, p.pot - p.ovr) * (a <= 23 ? 0.85 : a <= 26 ? 0.5 : 0.2) - Math.max(0, a - 30) * 0.6; };
@@ -233,13 +233,13 @@ export function winterMarket(s: GameState) {
   const next = fall ? s.year + 1 : s.year;
   const last = md === '01-31';
   for (const p of Object.values(s.players)) {
-    if (p.agencyId === 'me' || p.nationality !== '대한민국') continue;
+    if (p.agencyId === 'me' || p.nationality !== '대한민국' || p.duty?.until) continue;
     if (p.status === '무소속' && p.faMarket) {
       // 원하는 구단이 거의 없는 선수는 해를 넘기고, 끝내 계약하지 못하기도 한다
       if (chance(s, (md >= '01-10' && !fall ? 0.15 : 0.045) * ((faEntry(s, p.id)?.eye?.length ?? 2) < 2 ? 0.4 : 1))) npcSign(s, p, 'FA', next);
       else if (md === '02-01') delete p.faMarket;
     } else if (p.status === '무소속' && (md >= '12-10' || !fall) && chance(s, 0.03)) {
-      const need = TEAMS.some((t) => pros(s).filter((x) => x.teamId === t.id && x.nationality === '대한민국' && !x.contract?.trainee).length < 47);
+      const need = TEAMS.some((t) => pros(s).filter((x) => x.teamId === t.id && x.nationality === '대한민국' && !x.duty?.until && !x.contract?.trainee).length < 47);
       if (need && p.ovr >= 46) npcSign(s, p, '입단', next);
     } else if (p.status === '프로' && p.contract && !p.nextContract && (md >= '12-01' || !fall) && p.contract.endYear < next && (last || chance(s, 0.028))) {
       npcSign(s, p, '연봉', next);

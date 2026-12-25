@@ -60,7 +60,7 @@ export const FREE = 'free';
 export const placeName = (id: string) => (id === FREE ? '무소속' : INDIE_IDS.includes(id) ? INDIE[INDIE_IDS.indexOf(id)] : teamName(id));
 /** 지금 소속을 이동 대상 코드로 나타낸다. 학생이면 빈 문자열 */
 export const placeOf = (p: Player) => clubOf(p) ?? (p.status === '무소속' ? indieId(p.indie) ?? FREE : '');
-export const dutyOf = (s: { date: string }, p: Player): Duty => (onDuty(s, p) ? '복무 중' : p.duty ? '군필' : '없음');
+export const dutyOf = (s: { date: string }, p: Player): Duty => (onDuty(s, p) ? '복무 중' : p.duty?.done ? '군필' : '없음');
 const DUTY_DAYS = 548;
 
 const fail = (m: string): never => { throw new Error(m); };
@@ -140,6 +140,7 @@ function setPlayer(s: GameState, p: Player, x: PlayerSet) {
   else if (x.injury) { const name = word(x.injury.name, 20, '부상 이름'), days = Math.round(x.injury.days); num(days, 1, 500, '결장 일수'); p.injury = { name, until: addDays(s.date, days) }; p.injuries = [{ name, from: s.date, days }, ...p.injuries].slice(0, 12); }
   if (x.duty !== undefined && x.duty !== dutyOf(s, p)) {
     if (x.duty === '복무 중' && (p.status !== '프로' || p.nationality !== '대한민국')) fail(`${p.name}: 국내 구단의 한국 선수만 군 복무를 시작할 수 있습니다.`);
+    delete p.mil;
     if (x.duty === '없음') delete p.duty; else p.duty = x.duty === '군필' ? { done: true } : { until: addDays(s.date, DUTY_DAYS) };
     if (x.duty === '복무 중') p.squad = '2군';
   }

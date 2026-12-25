@@ -97,6 +97,8 @@ export function signBlock(s: GameState, p: Player, teamId: string): string | nul
   if (r.draft) return '신인 드래프트 참가 필요';
   return teamId !== r.holder ? `${teamName(r.holder)}의 보류권` : p.agencyId === 'me' && !r.t.req ? '임의해지 복귀 신청 필요' : null;
 }
+/** 아마추어에서 해외로 바로 나가 아직 도전을 이어 가는 선수 */
+export const pioneer = (p: Player) => !!p.trip && !p.trip.back && !p.trip.free && p.trip.go !== 'home' && (p.trip.k === 'direct' || p.trip.k === 'undrafted');
 export const canSign = (s: GameState, p: Player, teamId: string) => !signBlock(s, p, teamId);
 /** 계약금 없이 최저 연봉으로만 첫 계약을 맺는 선수 */
 export const capped = (p: Player) => p.trip?.k === 'direct' && !p.trip.back && p.status !== '해외';

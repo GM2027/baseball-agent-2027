@@ -7,15 +7,18 @@ import type { CupKey, GameState, InboxItem, Personality, Player, Position, Reque
 import { FEE_MIN } from './data/config';
 import { partFee } from './agentTerms';
 import { teamName } from './data/teams';
-import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, josa, nextId, pick, shuffle, teamSkill, won } from './util';
+import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, isPitcher, josa, nextId, pick, shuffle, teamSkill, won } from './util';
 import { calcOvr, valueOvr } from './value';
 import { era, ops } from './stats';
 import { married } from './needs';
 import { cupDef, INTL, served, skipIntl } from './intl';
+import { ARM, ARM_WHY, type ArmRole, armRole, newArm, setArm } from './arms';
+import { gripes, gripeText, isRookie, soothe } from './restless';
+import { landLine, landOrder } from './taste';
 import { dutyText, MIL, planBlock, setPlan, smView } from './duty';
 import { canPay, post } from './finance';
 import { effect } from './founding';
-import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
+import { addClubRel, addClubSat, addDealSat, addSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
 import { activeNeg, availableKind, openNegotiation, roleOf } from './negotiation';
 import { outlook, POSTING_SEASONS } from './overseas';
 import { leave, recruitChance, rivalSign, wishes, type Result } from './recruiting';
@@ -45,6 +48,19 @@ const pull = (s: GameState, p: Player) => (clubRel(s, p.teamId) - 50) / 160 + s.
 const active = (s: GameState, p: Player) => p.status === '프로' && !p.duty?.until && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 const md = (s: GameState) => s.date.slice(5);
 const left = (s: GameState, p: Player) => diffDays(s.date, p.agent!.end);
+/** 트레이드할 수 있는 때 */
+const tradeTime = (s: GameState) => md(s) <= '07-25' || md(s) >= '11-15';
+/** 이적을 원하는 선수와 이적 상담을 시작할 수 없는 까닭 */
+export function transferBlock(s: GameState, p: Player): string | null {
+  const last = p.rel?.asked.transfer;
+  return p.agencyId !== 'me' || !p.rel?.want ? '이적을 원하는 선수만 가능' : !active(s, p) || p.nextContract ? '구단 계약 기간이 아님' : p.injury ? '부상에서 돌아온 뒤 가능' : !tradeTime(s) ? '11월 15일~7월 25일에 가능' : s.inbox.some((i) => i.type === 'request' && i.playerId === p.id) ? '답을 기다리는 상담 있음' : last && diffDays(last, s.date) < 30 ? `${fmtShort(addDays(last, 30))}부터` : null;
+}
+/** 이적 상담을 먼저 연다. 이적은 상대 구단이 나타난 뒤 다시 승인해야 이뤄진다 */
+export function openTransfer(s: GameState, pid: string): Result {
+  const p = s.players[pid], b = p ? transferBlock(s, p) : '선수를 찾을 수 없습니다.'; if (b) return { ok: false, msg: b };
+  p.rel!.asked.transfer = s.date; push(s, p, 'transfer', {});
+  return { ok: true, msg: '처리할 일에 이적 상담이 올라왔습니다.' };
+}
 const rival = (s: GameState, d: Data) => s.rivals.find((r) => r.id === d.rid);
 
 /** 전력과 포지션이 비슷한 다른 구단의 선수. 두 구단 모두 선수 수가 변하지 않는다 */
@@ -127,9 +143,9 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     },
   },
   transfer: {
-    every: 260, odds: 0.3, title: (p) => `${p.name}, 이적 희망`,
-    when: (s, p) => (active(s, p) && !p.nextContract && !p.injury && relOf(p).club < 26 && (md(s) <= '07-25' || md(s) >= '11-15') ? {} : null),
-    body: (_s, p) => `${teamName(p.teamId)}에서는 더 뛰기 어렵다고 말합니다.`,
+    every: 150, odds: 0.5, title: (p) => `${p.name}, 이적 희망`,
+    when: (s, p) => (active(s, p) && !p.nextContract && !p.injury && relOf(p).exit !== p.teamId && (relOf(p).want || (relOf(p).club < 26 && !isRookie(s, p))) && tradeTime(s) ? {} : null),
+    body: (s, p) => `${josa(teamName(p.teamId), '을/를')} 떠나고 싶다고 말합니다. ${gripes(s, p).length ? `쌓인 불만은 ${gripeText(s, p)}입니다.` : '새로운 환경에서 뛰고 싶어 합니다.'} 이대로 두면 신뢰도가 조금씩 떨어집니다.`,
     options: {
       trade: { label: '구단에 트레이드를 요청', hint: '상대 구단이 나타나면 한 번 더 승인을 받습니다', run: (s, p) => {
         const q = chance(s, clamp(0.45 + pull(s, p), 0.2, 0.85)) ? tradePartner(s, p) : null;
@@ -137,8 +153,16 @@ export const REQUESTS: Record<RequestKind, Kind> = {
         push(s, p, 'trade', { qid: q.id, to: q.teamId! });
         return fx(s, p, `${josa(teamName(q.teamId), '이/가')} 관심을 보였습니다. 알림함에서 이적을 승인하거나 취소하세요.`, { trust: 3, rel: -3 });
       } },
-      stay: { label: '남도록 설득', hint: '정이 많거나 신중한 선수에게 통합니다', run: (s, p) => fx(s, p, '조금 더 지켜보기로 했습니다.', { trust: by(p, { 의리: 2, 신중: 1, 야심: -6, 다혈질: -6 }, -3), club: by(p, { 의리: 14, 신중: 11 }, 7), rel: 2 }) },
-      exit: { label: '계약이 끝나면 새 팀을 찾기로 약속', hint: '앞으로 현 구단과의 재계약을 꺼립니다', run: (s, p) => { relOf(p); p.rel!.exit = p.teamId!; return fx(s, p, '계약을 마친 뒤 새 팀을 찾기로 했습니다.', { trust: 4, club: 3 }); } },
+      fix: { label: '불만부터 풀어 본다', hint: '활동력 1. 구단과 만나 출전, 대우 문제를 이야기합니다. 구단과의 관계에 달려 있습니다', run: (s, p) => {
+        if (s.agency.ap < 1) return { no: '활동력 1이 필요합니다. 월요일에 회복됩니다.' };
+        s.agency.ap--; const l = gripes(s, p);
+        if (!chance(s, clamp(0.5 + pull(s, p), 0.25, 0.88))) return fx(s, p, '구단에서 뚜렷한 답을 얻지 못했습니다.', { trust: 1, rel: -1 });
+        if (l.includes('play')) { p.favorUntil = addDays(s.date, 45); addSat(p, 'play', 10); }
+        soothe(p, 6);
+        return fx(s, p, `구단이 ${l.includes('play') ? '출전 기회를 더 주기로 하고 ' : ''}선수의 이야기를 받아들였습니다.`, { trust: 3, club: 8, ...(l.includes('deal') ? { deal: 8 } : {}), rel: 1 });
+      } },
+      stay: { label: '남도록 설득', hint: '정이 많거나 신중한 선수에게 통합니다', run: (s, p) => (soothe(p, by(p, { 의리: 7, 신중: 5, 야심: 1, 다혈질: 1 }, 3)), fx)(s, p, '조금 더 지켜보기로 했습니다.', { trust: by(p, { 의리: 2, 신중: 1, 야심: -6, 다혈질: -6 }, -3), club: by(p, { 의리: 14, 신중: 11 }, 7), rel: 2 }) },
+      exit: { label: '계약이 끝나면 새 팀을 찾기로 약속', hint: '앞으로 현 구단과의 재계약을 꺼립니다', run: (s, p) => { relOf(p); p.rel!.exit = p.teamId!; soothe(p, 3); return fx(s, p, '계약을 마친 뒤 새 팀을 찾기로 했습니다.', { trust: 4, club: 3 }); } },
     },
   },
   trade: {
@@ -151,7 +175,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
         const to = q.teamId!;
         for (const [x, t] of [[p, to], [q, from!]] as const) { keepTeam(s, x); x.teamId = t; x.contract!.teamId = t; }
         s.negotiations.forEach((n) => { if ((n.playerId === p.id || n.playerId === q.id) && n.status === '진행') n.status = '종료'; });
-        delete p.favorUntil; delete p.rel!.exit;
+        delete p.favorUntil; delete p.rel!.exit; delete p.rel!.want; delete p.rel!.woe; p.rel!.play = 50; p.rel!.at = to;
         p.rel!.club = p.favTeams.includes(to) ? 66 : 56;
         addNews(s, '계약', `${p.name}, 트레이드로 ${teamName(to)}행`, `${josa(teamName(from), '은/는')} ${josa(q.name, '을/를')} 받았다.`, { playerId: p.id, teamId: to, mine: true, ev: 'fa_introduction' });
         return fx(s, p, `${josa(teamName(to), '으로/로')} 이적했습니다.`, { trust: 5, rep: 0.4 });
@@ -161,8 +185,8 @@ export const REQUESTS: Record<RequestKind, Kind> = {
   },
   abroad: {
     every: 330, odds: 0.45, title: (p) => `${p.name}, 해외 진출 희망`,
-    when: (s, p) => (active(s, p) && !p.nextContract && ageOf(s, p) <= 32 && md(s) >= '10-05' && md(s) <= '11-08' && p.service + (p.regDays >= 145 ? 1 : 0) >= POSTING_SEASONS && p.personality !== '의리' && outlook(s, p).some((o) => o.clubs > 0) ? {} : null),
-    body: (s, p) => `더 큰 무대에서 뛰고 싶어 합니다. ${outlook(s, p).filter((o) => o.clubs).map((o) => `${o.name} 구단의 관심 ${o.label}`).join(', ')}.`,
+    when: (s, p) => (active(s, p) && !p.nextContract && ageOf(s, p) <= 32 && md(s) >= '10-05' && md(s) <= '11-08' && p.service + (p.regDays >= 145 ? 1 : 0) >= POSTING_SEASONS && landOrder(s, p)[0] !== 'KR' && outlook(s, p).some((o) => o.clubs > 0) ? {} : null),
+    body: (s, p) => `더 큰 무대에서 뛰고 싶어 합니다. ${landLine(s, p)}. ${outlook(s, p).filter((o) => o.clubs).map((o) => `${o.name} 구단의 관심 ${o.label}`).join(', ')}.`,
     options: {
       support: { label: '올겨울 포스팅을 약속', hint: '12월 15일까지 신청하지 않으면 신뢰를 크게 잃습니다', run: (s, p) => { relOf(p); p.rel!.promise = { kind: 'abroad', by: `${s.year}-12-15`, base: 0 }; return fx(s, p, '11월 10일부터 선수 화면의 계약 관리에서 포스팅을 신청할 수 있습니다.', { trust: 5, rel: -2 }); } },
       delay: { label: '1년 더 준비하자', hint: '구단은 반기지만 야심 있는 선수는 실망합니다', run: (s, p) => fx(s, p, '내년에 다시 이야기하기로 했습니다.', { trust: by(p, { 야심: -7, 다혈질: -4, 신중: 1, 성실: 0 }, -2), rel: 2 }) },
@@ -343,11 +367,20 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     },
   },
   move: {
-    every: 700, odds: 0.12, title: (p) => `${p.name}, 포지션 변경 고민`,
-    when: (s, p) => { if (!active(s, p) || p.injury || p.nextContract || p.pos === 'SP' || p.pos === 'RP' || ageOf(s, p) < 23 || ageOf(s, p) > 33 || (md(s) > '03-10' && md(s) < '11-05')) return null; const to = newSpot(s, p); return to ? { to } : null; },
-    body: (_s, p, d) => `${teamName(p.teamId)}에는 같은 자리에 좋은 선수가 많습니다. ${p.pos} 대신 ${d.to ?? '다른'} 자리를 맡으면 기회가 늘 수 있습니다.`,
+    every: 700, odds: 0.12, title: (p) => (isPitcher(p) ? `${p.name}, 투수 보직 변경 제안` : `${p.name}, 포지션 변경 고민`),
+    when: (s, p) => {
+      if (isPitcher(p)) { if (!active(s, p) || p.injury || p.nextContract) return null; const off = md(s) <= '03-10' || md(s) >= '11-05', to = newArm(s, p); return to && (off || (to === 'CL' && md(s) <= '08-31')) ? { to } : null; }
+      if (!active(s, p) || p.injury || p.nextContract || ageOf(s, p) < 23 || ageOf(s, p) > 33 || (md(s) > '03-10' && md(s) < '11-05')) return null; const to = newSpot(s, p); return to ? { to } : null; },
+    body: (_s, p, d) => isPitcher(p) ? `${josa(teamName(p.teamId), '이/가')} 보직 변경을 제안했습니다. ${ARM[armRole(p)]} 대신 ${josa(ARM[d.to as ArmRole] ?? '다른 보직', '을/를')} 맡는 내용입니다. ${ARM_WHY[d.to as ArmRole] ?? ''}` : `${teamName(p.teamId)}에는 같은 자리에 좋은 선수가 많습니다. ${p.pos} 대신 ${d.to ?? '다른'} 자리를 맡으면 기회가 늘 수 있습니다.`,
     options: {
-      go: { label: '구단에 포지션 변경을 제안', hint: '받아들이면 바로 바뀝니다. 새 자리에 적응하느라 수비 능력이 조금 떨어집니다', run: (s, p, d) => {
+      go: { label: '새 자리에 도전', hint: '야수는 구단이 받아들이면 바뀌고 수비 능력이 조금 떨어집니다. 투수는 승인하면 바로 바뀌고 선발은 정신력, 불펜은 체력이 조금 떨어집니다', run: (s, p, d) => {
+        if (isPitcher(p)) {
+          const arm = d.to as ArmRole;
+          if (!ARM[arm] || !active(s, p) || armRole(p) === arm) return fx(s, p, '그사이 팀 사정이 바뀌어 없던 일이 됐습니다.', {});
+          const old = ARM[armRole(p)]; setArm(p, arm);
+          addNews(s, '선수', `${p.name}, ${arm === 'CL' ? '마무리 낙점' : `${ARM[arm]} 전환`}`, `${josa(teamName(p.teamId), '과/와')} 논의해 ${old}에서 보직을 바꾸고 새 역할을 준비한다.`, { playerId: p.id });
+          return fx(s, p, arm === 'CL' ? '마무리를 맡기로 했습니다. 부진하면 다른 투수에게 자리를 내줄 수 있습니다.' : `${ARM[arm]} 투수로 옮겼습니다. 새 보직에서 OVR은 ${p.ovr}입니다.`, { trust: 3, club: 4 });
+        }
         const to = d.to as Position | undefined;
         if (!to || !NEAR[p.pos]?.includes(to) || !active(s, p)) return fx(s, p, '그사이 팀 사정이 바뀌어 없던 일이 됐습니다.', {});
         if (!chance(s, clamp(0.65 + pull(s, p), 0.35, 0.92))) return fx(s, p, '구단은 지금 자리에서 경쟁하기를 바랍니다.', { trust: 1, club: -2 });

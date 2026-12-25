@@ -25,10 +25,10 @@ describe('병역', () => {
     expect(n).toBeGreaterThan(0); expect(n).toBeLessThan(l.length);
   });
   it('지원과 취소, 상무 합격, 입대, 복무, 전역까지 이어진다', () => {
-    const s = fresh(), pool = men(s, (p) => unserved(s, p) && ageOf(s, p) <= 25 && !!p.contract && !p.contract.trainee).sort((a, b) => b.ovr - a.ovr), [a, b, c] = pool;
+    const s = fresh(), pool = men(s, (p) => unserved(s, p) && ageOf(s, p) <= 25 && !!p.contract && !p.contract.trainee).sort((a, b) => b.ovr - a.ovr), a = pool[4], b = pool[14], c = pool[15]; // 국제대회 특례로 일찍 전역하지 않도록 대표팀급은 피한다
     for (const p of [a, b, c]) { mine(s, p); p.contract!.endYear = 2029; p.contract!.startYear = 2027; }
     b.contract!.endYear = 2027;
-    to(s, '2027-10-20');
+    to(s, '2027-10-20'); if (b.agencyId !== 'me') mine(s, b); // 그사이 다른 회사로 옮겼으면 다시 데려온다
     expect(s.inbox.some((i) => i.data?.kind === 'duty' && i.playerId === a.id) || ageOf(s, a) < 22).toBe(true);
     expect(setPlan(s, a.id, 'SM').ok).toBe(true); expect(setPlan(s, a.id, null).ok).toBe(true); expect(a.mil).toBeUndefined();
     expect(setPlan(s, a.id, 'SM').ok).toBe(true); expect(setPlan(s, b.id, 'army').ok).toBe(true);
@@ -55,7 +55,7 @@ describe('병역', () => {
     const s = fresh(11), [a, b] = men(s, (p) => !!p.contract && !p.contract.trainee && p.pos === 'RP');
     for (const p of [a, b]) { p.birthYear = 1999; delete p.duty; mine(s, p); p.contract!.startYear = 2027; p.contract!.endYear = 2029; }
     expect(planBlock(s, a, 'SM')).toMatch(/27세/);
-    to(s, '2027-11-25'); b.duty = { done: true, medal: '2027 시험 금메달' };
+    to(s, '2027-11-25'); if (a.agencyId !== 'me') mine(s, a); b.duty = { done: true, medal: '2027 시험 금메달' };
     to(s, '2027-12-02');
     expect(serving(a)).toBe(true); expect(serving(b)).toBe(false);
   });

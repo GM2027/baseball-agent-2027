@@ -174,11 +174,16 @@ export function refreshOvr(s: GameState, p: Player) {
 export const GROW: [number, number, number][] = [[21, 2, 5], [24, 1, 4], [27, 0, 3], [30, -1, 2], [33, -2, 1], [99, -4, 0]];
 /** 크게 성장하는 해. 30세까지 해마다 선수의 3% */
 export const LEAP = { odds: 0.03, age: 30, lo: 6, hi: 7, top: 88 };
+/** 잠재력에 따른 성장 폭의 차이: [최소에 더할 값, 최대에 더할 값] */
+export const FAST = { pot: 78, gap: 10, add: [1, 2] as const, big: 16, top: [2, 2] as const, pace: 1.25 }, SLOW = { gap: 4, add: [-1, -1] as const };
 export function growRange(p: Player, year: number): { lo: number; hi: number } {
   const age = year - p.birthYear;
   if (age <= LEAP.age && p.ovr <= LEAP.top && hash01(`${p.id}${p.name}${year}leap`) < LEAP.odds) return { lo: LEAP.lo, hi: LEAP.hi };
-  const [, lo, hi] = GROW.find(([a]) => age <= a)!;
-  return { lo, hi };
+  const [, lo, hi] = GROW.find(([a]) => age <= a)!, gap = p.pot - p.ovr;
+  if (age > 30) return { lo, hi };
+  // 잠재력이 높고 많이 남은 선수는 더 빠르게, 잠재력에 거의 닿은 선수는 더 느리게 자란다. 한 해 5를 넘지 않는다
+  const [a, b] = p.pot >= FAST.pot && gap >= FAST.gap ? (gap >= FAST.big ? FAST.top : FAST.add) : gap <= SLOW.gap ? SLOW.add : [0, 0];
+  return { lo: lo + a, hi: Math.min(5, hi + b) };
 }
 /** 28세부터는 자라는 힘보다 떨어지는 힘이 커진다. 해마다 몸 상태가 달라 반등하는 해도 있다(한 해에 바뀌는 OVR) */
 function ageing(p: Player, year: number, age: number) {
@@ -219,7 +224,7 @@ export function monthlyGrowth(s: GameState) {
       const g = p.growth === '조숙' ? (age <= 22 ? 1.3 : 0.6) : p.growth === '대기만성' ? (age <= 22 ? 0.6 : 1.35) : 1;
       // 어린 선수는 2군에서도 자라지만, 24세부터는 1군 경험이 필요하다
       const chanceF = p.status !== '프로' ? 1 : p.squad === '1군' ? 1.1 : age <= 23 ? 1 : 0.8;
-      delta = Math.max(0, p.pot - p.ovr) * 0.024 * p.dev * g * (p.injury ? 0.3 : 1) * (idle(p) ? 0.1 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
+      delta = Math.max(0, p.pot - p.ovr) * 0.024 * (p.pot >= FAST.pot && p.pot - p.ovr >= FAST.gap ? FAST.pace : 1) * p.dev * g * (p.injury ? 0.3 : 1) * (idle(p) ? 0.1 : 1) * chanceF * play * (p.personality === '성실' ? 1.1 : 1) * (1 + ((s.teams[p.teamId!]?.grow ?? 50) - 50) * 0.004) * range(s, 0.3, 1.7);
     }
     if (age >= 28) { const a = ageing(p, s.year, age) / 9; delta += (a < 0 ? a * (p.injury ? 1.2 : 1) * (2 - play) : a * play) * range(s, 0, 2); }
     const r = p.ratings as unknown as Record<string, number>;

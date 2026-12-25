@@ -49,7 +49,7 @@ import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { finishProbes } from './probe';
 import { rehireDay } from './rehire';
 import { buzz, checkLegacy, GRADES, recordSeason } from './legacy';
-import { annual, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
+import { annual, clubLong, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
 export const maxAp = (s: GameState) => BASE_AP + s.agency.office * 4;
 
@@ -202,7 +202,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   rehireDay(s);
   if (md === '01-31' || (md.endsWith('-01') && md >= '03-01' && md < '11-01')) salaryDeadline(s, openNeg);
 
-  let fresh = openDue(s);
+  let fresh = openDue(s); if (clubLong(s)) fresh = true;
   // 첫 제안이거나 지금까지보다 좋은 제안일 때만 멈춘다
   const top = (n: Negotiation) => (n.status === '진행' ? Math.max(0, ...n.offers.map(annual)) : 0);
   const best = new Map(s.negotiations.map((n) => [n.id, top(n)]));

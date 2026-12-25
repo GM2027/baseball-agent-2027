@@ -13,11 +13,11 @@ import { activeNeg, annual, availableKind, clubInterest, clubRoom, createNegotia
 import { addClubRel, addSat, clubRel } from './relations';
 import type { Result } from './recruiting';
 import { addDays, addNews, addTrust, ageOf, chance, clamp, clients, diffDays, fmtDate, fmtShort, josa, nextId, won } from './util';
-import { APPLY, COMP, compOf, DRAFT, draftReady, homeEdge, homeRule, TRIPS, tripOf } from './trip';
+import { APPLY, COMP, compOf, DRAFT, draftReady, homeEdge, homeRule, pioneer, TRIPS, tripOf } from './trip';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 /** 밸런스 설정값: 의뢰가 오는 날, 다시 상의할 수 있는 간격, 결렬 뒤 다시 협상·보류권 포기를 요청하는 간격, 관심 구단 기준 */
-export const HOME = { ask: ['08-05', '09-05', '10-05'], again: 60, retry: 14, waive: 14, floor: 32 };
+export const HOME = { ask: ['08-05', '09-05', '10-05'], again: 60, retry: 14, waive: 14, floor: 32, /** 해외로 바로 나간 선수가 도전을 이어 가는 시즌 수와 나이 */ stay: 4, young: 24, /** 계약이 끝난 뒤 해외 재계약을 먼저 찾는 날수 */ seek: 130 };
 export type HomeStage = '신규 의뢰' | '자격 검토' | '구단 조사' | '결정 대기' | '계약 만료 대기' | '유예기간 대기' | '복귀 신청' | '원소속 협상' | '협상 결렬' | '드래프트 신청' | '드래프트 대기' | '구단 협상' | '복귀 완료' | '해외 잔류' | '종료';
 export const HOME_STEPS = ['의사 확인', '자격 검토', '구단 조사', '복귀 결정', '신분 절차', '계약 협상', '완료'];
 const AT: Record<HomeStage, number> = { '신규 의뢰': 0, '자격 검토': 1, '구단 조사': 2, '결정 대기': 3, '계약 만료 대기': 4, '유예기간 대기': 4, '복귀 신청': 4, '드래프트 신청': 4, '드래프트 대기': 4, '원소속 협상': 5, '협상 결렬': 5, '구단 협상': 5, '복귀 완료': 6, '해외 잔류': 6, 종료: 6 };
@@ -31,6 +31,9 @@ const abroadKr = (p: Player) => p.status === '해외' && p.nationality === '대�
 export function wishOf(s: GameState, p: Player): { v: number; why: string[] } {
   const why: string[] = [], age = ageOf(s, p), a = p.adapt?.v ?? 60, t = tripOf(s, p); let v = 0.22;
   const add = (ok: boolean, n: number, text: string) => { if (ok) { v += n; why.push(text); } };
+  // 아마추어에서 바로 나간 선수는 몇 해 동안 낯선 생활과 하부리그를 견디며 도전한다. 처음의 낮은 적응도는 복귀 이유가 되지 않는다
+  const years = new Set(p.career.filter((c) => c.overseas).map((c) => c.year)).size, early = !!t && (t.k === 'direct' || t.k === 'undrafted') && !t.free && t.go !== 'home' && (years < HOME.stay || age < HOME.young);
+  if (early) { if (years >= 2 && a < 30) return { v: 0.45, why: ['여러 해가 지나도 적응하기 어려운 현지 생활'] }; return { v: 0.1, why: ['해외 무대에 대한 도전 의지'] }; }
   add(age >= 31, 0.2, '선수 생활 후반을 국내에서 보내고 싶은 마음'); add(a < 45, 0.22, '현지 생활의 어려움'); add(a >= 75, -0.12, '익숙해진 현지 생활');
   add(!!p.minor?.at && age >= 25, 0.2, '길어지는 하부리그 생활'); add(!p.minor?.at && age <= 30, -0.12, '1군에서 더 뛰고 싶은 마음'); add((p.contract?.endYear ?? 0) <= s.year, 0.1, '올해 끝나는 계약');
   add(p.personality === '의리', 0.15, '국내 팬과 가족에 대한 애정'); add(p.personality === '야심', -0.15, '해외 무대에 대한 도전 의지'); add(!!p.overseas && p.rel?.exit === p.overseas, 0.15, '현 구단에 대한 불만');
@@ -220,6 +223,8 @@ export function homeDay(s: GameState): string[] {
       continue;
     }
     // 해외 계약이 끝난 선수는 복귀든 다른 해외 구단이든 길을 찾아야 한다
+    // 해외로 바로 나간 젊은 선수는 해외에서 다음 팀을 먼저 찾는다
+    if (!c && pioneer(p) && ageOf(s, p) <= 26 && p.trip!.end && diffDays(p.trip!.end, s.date) < HOME.seek) continue;
     if (!c) { c = make(s, p, '계약 만료 대기', `해외 계약이 끝났습니다. ${TRIPS[tripOf(s, p)!.k].rule}`, '해외 계약 종료'); out.push(`국내 복귀 절차: ${p.name}`); }
     const r = homeRule(s, p)!, n = activeNeg(s, p.id), st = homeStage(s, c);
     if (st === '원소속 협상') {

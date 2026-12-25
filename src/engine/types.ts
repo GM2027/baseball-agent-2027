@@ -135,6 +135,8 @@ export interface Relation {
   promise?: { kind: 'raise' | 'abroad'; by: string; base: number };
   /** 계약이 끝나면 떠나고 싶은 구단 */
   exit?: string;
+  /** 쌓인 불만, 이적을 원하기 시작한 날, 불만을 세고 있는 구단 (v1.55) */
+  woe?: number; want?: string; at?: string;
   /** 마음에 둔 다른 에이전시. 우리와의 계약이 끝나야 옮긴다 */
   suitor?: { agencyId: string; fee: number };
   /** 계약 기간 중에 접근한 다른 에이전시. by에 결정하고, held는 우리가 붙잡아 낮춘 가능성 (v1.38) */
@@ -253,6 +255,8 @@ export interface HomeCase {
 }
 
 export interface Player {
+  /** 마무리를 맡은 구단. 팀을 옮기면 효력이 없다 (v1.55) */
+  closer?: string;
   id: string;
   name: string;
   birthYear: number;
@@ -357,7 +361,7 @@ export interface Player {
   injury: Injury | null;
   injuries: InjuryRecord[];
   /** 마지막 등판일과 그때 어깨에 쌓인 피로(공 개수) */
-  arm?: { d: string; v: number };
+  arm?: { d: string; v: number; n?: number };
   lastPitch?: string;
   /** 경기력 기복 -5~5 */
   form: number;

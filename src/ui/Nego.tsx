@@ -8,6 +8,7 @@ import { feeOf } from '../engine/finance';
 import { bonusFeeOf } from '../engine/agentTerms';
 import { inCurrency, leagueOf } from '../engine/data/overseas';
 import { farmTitle, offerClub } from '../engine/data/farm';
+import { landText } from '../engine/taste';
 import { allowed, OPT_HINT, OPT_NAME, optionText, outAfter, PERF_RULE, PLAY_RULE, withPlan, type Extra, type Plan } from '../engine/options';
 import { lineText } from '../engine/stats';
 import { marketValue } from '../engine/value';
@@ -134,6 +135,7 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
       <div className="body facts">
         <div><span className="sub small">선수 희망 연평균</span><b className="num gold">{won(n.want)}</b></div>
         <div><span className="sub small">희망 기간</span><b>{n.wantYears}년</b></div>
+        {(n.kind === 'FA' || n.kind === '해외' || n.kind === '입단') && p.nationality === '대한민국' && <div><span className="sub small">선호 리그</span><b>{landText(g, p)}</b></div>}
         <div><span className="sub small">제안한 구단</span><b>{list.length}곳</b></div>
         <div><span className="sub small">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div>
       </div>

@@ -21,6 +21,8 @@ import { recordAward } from './legacy';
 import { settleWorld } from './world';
 import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness, scouting } from './interest';
 import { isNative } from './foreign';
+import { awayWish, landLine } from './taste';
+import { pioneer } from './trip';
 import { served } from './intl';
 import { payIncentives, playMet } from './options';
 import { exitCase } from './cases';
@@ -98,7 +100,7 @@ export function requestPosting(s: GameState, pid: string): Result {
   const n = createNegotiation(s, p, '해외', s.year + 1);
   addTrust(p, hasNeed(s, p, 'abroad') ? 7 : 4);
   addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id, ev: 'international_meeting' });
-  return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건.` };
+  return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건${n.offers.some((o) => o.farm) ? '(하부리그 계약 포함)' : ''}. 선수는 ${landLine(s, p)}.` };
 }
 
 /* ---------- 고교·대학 선수의 해외 직행: 6월 1일부터 드래프트 전날까지 ---------- */
@@ -121,13 +123,13 @@ export function openDirect(s: GameState, pid: string): Result {
 export function directNotice(s: GameState) {
   for (const p of clients(s).filter((x) => graduating(x) && !abroadShut(s, x))) s.inbox.unshift({
     id: nextId(s, 'i'), type: 'notice', blocking: false, date: s.date, expires: `${s.year}-${DIRECT_END}`, playerId: p.id, title: `${p.name}, 해외 직행 협상 가능`,
-    body: '국내 드래프트 대신 미국과 일본의 하부리그 구단과 바로 계약할 수 있습니다. 9월 12일까지 선수 화면의 계약 관리에서 알아보세요. 계약하지 않으면 드래프트에 그대로 나갑니다.',
+    body: `선수는 ${landLine(s, p)}. 국내 드래프트 대신 미국과 일본의 하부리그 구단과 바로 계약할 수 있습니다. 9월 12일까지 선수 화면의 계약 관리에서 알아보세요. 계약하지 않으면 드래프트에 그대로 나갑니다.`,
     options: [{ id: 'open', label: '선수 화면 열기', primary: true }, { id: 'ok', label: '확인' }],
   });
 }
 /** 8월 20일: 다른 졸업반 선수 가운데 드물게 해외로 바로 가는 선수가 나온다 */
 export function directOthers(s: GameState) {
-  for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.nationality === '대한민국' && graduating(p) && chance(s, 0.12)) npcOverseas(s, p, '해외');
+  for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.nationality === '대한민국' && graduating(p) && chance(s, 0.12 * awayWish(s, p) ** 2)) npcOverseas(s, p, '해외');
 }
 
 /** 11월 10일: 포스팅이 가능한 소속 선수 안내 */
@@ -150,12 +152,12 @@ export function npcExodus(s: GameState) {
     if (p.agencyId === 'me' || p.nationality !== '대한민국' || ageOf(s, p) > 32 || p.duty?.until) continue;
     // 영입 기준에 가까운 선수만 도전한다. 실제 계약은 구단의 관심도와 제안 확률이 정한다
     const v = valueOvr(p), bar = LEAGUES.JPL.bar;
-    const fa = p.status === '무소속' && p.faMarket && v >= bar - 3 && chance(s, 0.4);
-    const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= bar - 1 && chance(s, 0.25);
+    const fa = p.status === '무소속' && p.faMarket && v >= bar - 3 && chance(s, 0.4 * awayWish(s, p));
+    const posted = p.status === '프로' && p.service >= POSTING_SEASONS && !p.nextContract && !!p.contract && p.contract.startYear <= s.year && v >= bar - 1 && chance(s, 0.25 * awayWish(s, p));
     // 자리를 잃은 선수도 해외에서 새 기회를 찾는다
     const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= bar - 5 && chance(s, 0.3);
     // 지명받지 못했거나 방출된 젊은 선수는 하부리그에 도전한다
-    const young = p.status === '무소속' && !p.faMarket && ageOf(s, p) <= 23 && chance(s, 0.12);
+    const young = p.status === '무소속' && !p.faMarket && ageOf(s, p) <= 26 && (pioneer(p) ? chance(s, 0.75) : ageOf(s, p) <= 23 && chance(s, 0.12));
     if (fa || posted || again || young) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
   }
 }

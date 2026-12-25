@@ -18,7 +18,7 @@ import { kitOf } from '../src/ui/Portrait';
 import { refuseRookie } from '../src/engine/offseason';
 import { toFree } from '../src/engine/draft';
 import { createNegotiation, signDeal } from '../src/engine/negotiation';
-import { GROW, growRange, LEAP, monthlyGrowth } from '../src/engine/season';
+import { FAST, SLOW, GROW, growRange, LEAP, monthlyGrowth } from '../src/engine/season';
 
 const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed });
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
@@ -125,12 +125,13 @@ test('한 해의 성장: 나이마다 정한 폭 안에서만 바뀌고, 드물�
   for (const y of [2027, 2028, 2029]) {
     s.year = y;
     const range = new Map(Object.values(s.players).map((p) => [p.id, growRange(p, y)]));
-    const was = new Map(Object.values(s.players).map((p) => [p.id, p.ovr]));
+    const was = new Map(Object.values(s.players).map((p) => [p.id, p.ovr])), pot = new Map(Object.values(s.players).map((p) => [p.id, p.pot]));
     for (let m = 2; m <= 10; m++) { s.date = `${y}-${String(m).padStart(2, '0')}-01`; monthlyGrowth(s); }
     for (const p of Object.values(s.players)) {
       const d = p.ovr - was.get(p.id)!;
       const { lo, hi } = range.get(p.id)!, row = GROW.find(([a]) => ageOf(s, p) <= a)!;
-      if (hi === LEAP.hi) leap++; else expect([lo, hi]).toEqual(row.slice(1));
+      const g = pot.get(p.id)! - was.get(p.id)!, high = pot.get(p.id)! >= FAST.pot && g >= FAST.gap, [a, b] = ageOf(s, p) > 30 ? [0, 0] : high ? (g >= FAST.big ? FAST.top : FAST.add) : g <= SLOW.gap ? SLOW.add : [0, 0];
+      if (hi === LEAP.hi) leap++; else expect([lo, hi]).toEqual([row[1] + a, Math.min(5, row[2] + b)]);
       if (ageOf(s, p) <= LEAP.age) all++;
       expect(d).toBeLessThanOrEqual(hi);
       if (was.get(p.id)! < 90) expect(d).toBeGreaterThanOrEqual(lo);

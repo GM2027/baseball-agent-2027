@@ -99,6 +99,8 @@ export function hotCold(p: Player): number {
 /** 기용 평가: 능력 + 컨디션 + 올해 성적 + 구단 면담으로 얻은 가산 */
 export const usage = (s: { date: string }, p: Player) => p.ovr + p.form + hotCold(p) + (p.favorUntil && p.favorUntil >= s.date ? 5 : 0);
 /** 어깨에 남은 피로. 던진 공에서 쉰 날만큼 빠진다 */
+/** 어제까지 며칠을 이어서 던졌는지. 사흘을 이어 던진 불펜 투수는 다음 날 쉰다 */
+const rowOf = (s: { date: string }, p: Player) => (p.arm && diffDays(p.arm.d, s.date) === 1 ? p.arm.n ?? 1 : 0);
 export const armOf = (s: { date: string }, p: Player) => (p.arm ? Math.max(0, p.arm.v - Math.max(0, diffDays(p.arm.d, s.date)) * (p.pos === 'SP' ? SIM.spRecover : SIM.rpRecover)) : 0);
 
 function posFit(p: Player, pos: Position) {
@@ -167,8 +169,8 @@ function makeSide(s: GameState, teamId: string, roster: Player[], m: Mid): Side 
   const line = buildLineup(s, bats);
   const starter = pickStarter(s, arms);
   // 불펜은 실력 순서가 곧 역할이다: 마무리, 셋업맨, 필승조, 추격조. 맡아 온 역할은 쉽게 바뀌지 않는다
-  const tm = s.teams[teamId], played = tm ? tm.w + tm.l + tm.t : 0, trust = (p: Player) => p.ovr + hotCold(p) + Math.min(4, (p.pit?.sv ?? 0) * 0.4) + Math.min(2, (p.pit?.hld ?? 0) * 0.15);
-  const pen = arms.filter((p) => p !== starter && p.pos === 'RP').sort((a, b) => trust(b) - trust(a)).map((p, i) => ({ p, rank: i, busy: armOf(s, p) > (i ? SIM.rpBusy : SIM.closerBusy) ? 12 + armOf(s, p) : (p.pit?.g ?? 0) > 8 && p.pit!.g > played * 0.5 ? 20 : 0 }));
+  const tm = s.teams[teamId], played = tm ? tm.w + tm.l + tm.t : 0, trust = (p: Player) => p.ovr + (p.closer === teamId ? 6 : 0) + hotCold(p) + Math.min(4, (p.pit?.sv ?? 0) * 0.4) + Math.min(2, (p.pit?.hld ?? 0) * 0.15);
+  const pen = arms.filter((p) => p !== starter && p.pos === 'RP').sort((a, b) => trust(b) - trust(a)).map((p, i) => ({ p, rank: i, busy: (rowOf(s, p) >= 3 ? 60 : 0) + (armOf(s, p) > (i ? SIM.rpBusy : SIM.closerBusy) ? 12 + armOf(s, p) : (p.pit?.g ?? 0) > 8 && p.pit!.g > played * 0.5 ? 20 : 0) }));
   arms.filter((p) => p !== starter && p.pos === 'SP' && (!p.lastPitch || diffDays(p.lastPitch, s.date) >= 4)).forEach((p) => pen.push({ p, rank: 9, busy: 0 }));
   const def = line.filter((x) => x.pos !== 'DH').reduce((n, x) => n + (x.p.ratings as BatRatings).defense, 0) / 8;
   const cur = stint(s, m, starter, true, 0);
@@ -367,7 +369,7 @@ export function playGame(s: GameState, g: GameResult, roster: Player[], key: Key
       x.line.g = 1; if (x.start) x.line.gs = 1;
       if (key === 'cur') addTo((x.p.pit ??= emptyPit()), x.line); else addTo((x.p.psPit ??= emptyPit()), x.line);
       // 구원 등판은 몸을 푸는 것도 셈한다. 공이 적어도 사흘 이어 던지면 쉬게 된다
-      x.p.arm = { d: s.date, v: Math.round(armOf(s, x.p) + (x.start ? x.np : Math.max(17, x.np + 5))) };
+      x.p.arm = { d: s.date, v: Math.round(armOf(s, x.p) + (x.start ? x.np : Math.max(17, x.np + 5))), n: rowOf(s, x.p) + 1 };
       x.p.lastPitch = s.date;
       const dec = x.line.w ? ' 승리' : x.line.l ? ' 패전' : x.line.sv ? ' 세이브' : x.line.hld ? ' 홀드' : '';
       note(s, x.p, g, side === home ? g.a : g.h, `${ip(x.line.outs)}이닝 ${x.line.r}실점 ${x.line.so}탈삼진${dec}`);

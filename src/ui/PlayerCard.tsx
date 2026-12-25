@@ -4,7 +4,11 @@ import { dutyText, nextGo, planBlock, setPlan, smView } from '../engine/duty';
 import { applyFa, faAsked, faBlock } from '../engine/fa';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
-import { farmStatus, graduating } from '../engine/minors';
+import { farmHope, farmStatus, graduating } from '../engine/minors';
+import { mood } from '../engine/restless';
+import { ARM, armRole } from '../engine/arms';
+import { openTransfer, transferBlock } from '../engine/requests';
+import { landLine, landText } from '../engine/taste';
 import { directBlock, openDirect } from '../engine/overseas';
 import { useState } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
@@ -20,7 +24,7 @@ import { JOB_MEET } from '../engine/jobs';
 import { originOf } from '../engine/skill';
 import { raidRisk, riskName } from '../engine/raid';
 import { JobMark } from './Job';
-import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
+import { activeNeg, availableKind, clubYears, longBlock, openNegotiation } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { inCurrency, isMajor, leagueOf, LEAGUES } from '../engine/data/overseas';
@@ -78,7 +82,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) ? <span className="tag gold">{p.duty.sm ? '상무' : '군 복무'}</span> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) ? <span className="tag gold">{p.duty.sm ? '상무' : '군 복무'}</span> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{mine && p.rel?.want && <span className="tag bad">이적 희망</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
         </div>
         {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
@@ -114,7 +118,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>거쳐 온 팀</dt><dd>{before.length ? before.map((x, i) => <div key={i} className="was">{x.id ? <Team id={x.id} /> : <span><Indie name={x.name!} /></span>}<span className="sub small num">{x.now ? `${x.from}~현재` : x.from === x.to ? x.to : `${x.from}~${x.to}`}</span></div>) : '없음'}</dd>
               <dt>구단 계약</dt><dd>{p.contract ? <><b>{contractName(p.contract)}</b><br />{won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 원소속구단과 협상)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
-              {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
+              {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}{!isNative(p) && farmHope(g, p) && <><br /><b className="small">{farmHope(g, p)}</b></>}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd><dt>보류권</dt><dd>{p.teamId ? <Team id={p.teamId} /> : '없음'}</dd></>}
@@ -123,6 +127,8 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
               {p.after ? <><dt>은퇴 후</dt><dd>{p.after.k}<br /><span className="sub small">{p.after.y}년부터{p.after.t && `, ${teamName(p.after.t)}`}</span></dd></> : <><dt>커리어 목표</dt><dd>{open ? p.goal : '미확인'}</dd></>}
               {!!p.favTeams.length && <><dt>희망 구단</dt><dd>{p.favKnown ? p.favTeams.map(teamShort).join(', ') : mine ? '면담으로 확인' : '미확인'}</dd></>}
+              {isPitcher(p) && p.status === '프로' && <><dt>보직</dt><dd>{ARM[armRole(p)]} 투수</dd></>}
+              {p.nationality === '대한민국' && p.status !== '은퇴' && !isNative(p) && <><dt>선호 리그</dt><dd>{mine || open ? landText(g, p) : '미확인'}</dd></>}
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               {dev && <><dt>드래프트</dt><dd>지명받지 못함<br /><b>육성선수로 입단</b><br /><span className="sub small">{dev.year}년 {teamName(dev.teamId)}{p.status === '프로' && !p.contract?.trainee && ', 지금은 정식 선수'}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
@@ -165,6 +171,13 @@ function FaApply({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
     {on ? <button className="btn sm" onClick={() => act((s) => applyFa(s, p.id, false))}>신청 취소</button>
       : <button className="btn sm" disabled={!!why} onClick={() => ask({ title: `${p.name}의 FA를 신청할까요?`, body: '11월 10일에 승인되면 원소속구단을 떠나 모든 구단과 협상합니다. 원소속구단과 다시 계약할 수도 있습니다. 그 전에 구단과 다음 시즌 계약을 맺으면 신청은 효력이 없습니다.', yes: 'FA 신청', run: () => { act((s) => applyFa(s, p.id, true)); } })}>{why ?? 'FA 신청'}</button>}</div>;
 }
+/** 비FA 다년계약 칸. 누르면 협상만 열리고 계약은 협상 화면에서 승인한다 */
+function LongDeal({ p, go }: { p: Player; go: () => void }) {
+  const g = useGame(); if (p.status !== '프로' || p.nationality !== '대한민국' || !p.contract || !p.teamId) return null;
+  const why = longBlock(g, p), max = clubYears(g, p, p.teamId), neg = activeNeg(g, p.id);
+  return <div className="row"><div className="grow"><b>비FA 다년계약</b>{p.contract.type === '다년' && <> <span className="tag gold">{p.contract.endYear}년까지</span></>}<div className="sub small">FA가 되기 전에 원소속구단과 여러 해 계약을 맺습니다. {max > 1 ? `구단은 최대 ${max}년을 생각합니다. ` : ''}계약 마지막 해 2~10월에 논의하거나, 12~1월 연봉 협상에서 기간을 고릅니다. 팀의 핵심 선수에게는 구단이 먼저 제안합니다.</div></div>
+    <button className="btn sm" disabled={!!why} onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go(); }}>{why ?? (neg ? '협상 화면으로' : '다년계약 논의')}</button></div>;
+}
 /** 병역 칸. 상무 지원과 현역 입대는 12월 1일 전까지 취소할 수 있다 */
 function Duty({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame(), t = dutyText(g, p);
@@ -179,10 +192,11 @@ function Duty({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
 }
 /** 관계 수치. 소속 선수만 가진다 */
 function Bond({ p }: { p: Player }) {
-  const g = useGame(), r = p.rel!;
+  const g = useGame(), r = p.rel!, m = mood(g, p);
   const rows: [string, number, string, string][] = [['에이전트 신뢰도', Math.round(p.trust), trustLevel(Math.round(p.trust)), '면담, 계약 결과, 요청 처리, 성적에 따라 변합니다. 낮으면 재계약을 거부할 수 있습니다.'], ['연봉·계약 만족도', Math.round(r.deal), moodLevel(Math.round(r.deal)), '연봉이 활약과 비슷한 선수에 어울리는지, 우리 수수료가 적당한지를 봅니다.'], ...(p.status === '프로' ? [['구단 만족도', Math.round(r.club), moodLevel(Math.round(r.club)), '출전 기회, 팀 성적, 희망 구단인지에 따라 변합니다.'], ['출전 만족도', Math.round(r.play ?? 50), moodLevel(Math.round(r.play ?? 50)), '1군에 있는지, 경기에 얼마나 나서는지를 봅니다. 다친 동안에는 변하지 않습니다.']] as [string, number, string, string][] : []), ['커리어 만족도', Math.round(r.career ?? 50), moodLevel(Math.round(r.career ?? 50)), '나이에 맞는 자리에 있는지, 최근 수상과 목표 달성이 있었는지를 봅니다.']];
   return <div className="bond">{rows.map(([label, v, level, hint]) => <div key={label} title={hint}><div className="hd"><span className="sub">{label}</span><span><b className="num">{v}</b> <span className={`small ${v >= 60 ? 'good' : v < 40 ? 'bad' : 'sub'}`}>{level}</span></span></div><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>)}
     <p className="sub small">{p.status === '프로' && `${teamName(p.teamId)}의 우리 회사에 대한 호감 ${Math.round(clubRel(g, p.teamId))}. `}{r.promise && `약속: ${r.promise.kind === 'raise' ? '다음 협상에서 연봉 10% 이상 인상' : `${fmtShort(r.promise.by)}까지 포스팅 신청`}. `}{r.exit && r.exit === p.teamId && '계약이 끝나면 새 팀을 찾고 싶어 합니다. '}{r.suitor && `${g.rivals.find((x) => x.id === r.suitor!.agencyId)?.name ?? '다른 에이전시'}의 제안을 마음에 두고 있습니다.`}</p>
+    {m && <p className={m.want ? 'warn small' : 'sub small'}>{m.text}</p>}
     {r.raid && <p className="warn small">{g.rivals.find((x) => x.id === r.raid!.agencyId)?.name ?? '다른 에이전시'}에서 이적을 제안했습니다. {fmtShort(r.raid.by)}까지 결정합니다. 지금은 <b>{riskName(raidRisk(g, p))}</b>. 면담으로 신뢰도를 높이거나 처리할 일에서 답할 수 있습니다.</p>}</div>;
 }
 function Story({ p }: { p: Player }) {
@@ -329,7 +343,7 @@ function Early({ p }: { p: Player }) {
 /** 졸업반 선수의 해외 직행. 누르면 협상만 열리고 계약은 따로 승인한다 */
 function Direct({ p }: { p: Player }) {
   const g = useGame(), stop = directBlock(g, p);
-  return <div className="row"><div className="grow"><b>해외 직행</b><div className="sub small">국내 드래프트 대신 미국·일본 하부리그 구단과 바로 계약합니다. 6월 1일부터 9월 12일까지 한 번 알아볼 수 있습니다. 활동력 2. 계약하지 않으면 드래프트에 그대로 나갑니다.</div></div><button className="btn sm" disabled={!!stop} onClick={() => { if (act((s) => openDirect(s, p.id))?.ok) go('nego'); }}>{stop ?? '제안 알아보기'}</button></div>;
+  return <div className="row"><div className="grow"><b>해외 직행</b><div className="sub small">선수는 {landLine(g, p)}. 국내 드래프트 대신 미국·일본 하부리그 구단과 바로 계약합니다. 6월 1일부터 9월 12일까지 한 번 알아볼 수 있습니다. 활동력 2. 계약하지 않으면 드래프트에 그대로 나갑니다.</div></div><button className="btn sm" disabled={!!stop} onClick={() => { if (act((s) => openDirect(s, p.id))?.ok) go('nego'); }}>{stop ?? '제안 알아보기'}</button></div>;
 }
 
 function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
@@ -360,9 +374,11 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
         <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
-        <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
+        <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다. 1군 제안이 없으면 하부리그 계약을 제안받기도 하며, 그곳에서 잘하면 1군에 오르고 부진하면 내려갑니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
       <FaApply p={p} ask={ask} />
+      <LongDeal p={p} go={() => go('nego')} />
+      {p.rel?.want && <div className="row"><div className="grow"><b>이적 추진</b> <span className="tag bad">이적 희망</span><div className="sub small">{mood(g, p)?.text} 상담에서 트레이드 요청, 불만 해결, 설득 가운데 고릅니다. 이적은 상대 구단이 나타난 뒤 다시 승인해야 이뤄집니다.</div></div><button className="btn sm" disabled={!!transferBlock(g, p)} onClick={() => act((s) => openTransfer(s, p.id))}>{transferBlock(g, p) ?? '이적 상담'}</button></div>}
       <Duty p={p} ask={ask} />
       <AidDesk p={p} />
       <Ads p={p} ask={ask} />

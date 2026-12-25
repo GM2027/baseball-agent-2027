@@ -4,6 +4,7 @@ import { leagueOf } from './data/overseas';
 import { addTrust, ageOf, clamp, clients, isPitcher } from './util';
 import { leagueSalary, marketSalary, targetSalary } from './value';
 import { markNeeds, monthlyNeeds } from './needs';
+import { isRookie, monthlyWoe } from './restless';
 import { addClubRel, clubRel, monthlyDesk } from './desk';
 
 export const TRUST_LEVELS: [number, string][] = [[80, '강한 신뢰'], [60, '신뢰'], [40, '보통'], [20, '불만'], [0, '계약 해지 위기']];
@@ -84,8 +85,10 @@ export function monthlyRelations(s: GameState) {
     if (m >= 5 && m <= 10 && p.status === '프로') r.club = r1(r.club + (clubAim(s, p) - r.club) * 0.22);
     else if (p.status !== '프로') r.club = r1(r.club + (50 - r.club) * 0.2);
     const pa = playAim(s, p), old = r.play ?? 50, was = r.career ?? 50;
-    if (pa !== null) r.play = r1(old + (pa - old) * 0.2);
+    // 신인은 출전이 적어도 불만이 절반 속도로 쌓인다
+    if (pa !== null) r.play = r1(old + (pa - old) * (pa < old && isRookie(s, p) ? 0.1 : 0.2));
     r.career = r1(was + (careerAim(s, p) - was) * 0.15);
+    monthlyWoe(s, p);
     addTrust(p, (r.deal >= 72 ? 0.4 : r.deal < 30 ? -1 : 0) + (r.career >= 72 ? 0.2 : r.career < 25 ? -0.3 : 0));
   }
   monthlyNeeds(s);

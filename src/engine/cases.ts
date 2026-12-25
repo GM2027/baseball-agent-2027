@@ -40,7 +40,7 @@ export function openCase(s: GameState, p: Player, k: CaseKind, x: { amt: number;
 /* ---------- 근거가 있는 분쟁 만들기 ---------- */
 /** 급여일: 드물게 구단이 한 선수의 연봉 지급을 미룬다. 그 달 수수료는 해결될 때 한 번만 들어온다 */
 export function lateCase(s: GameState) {
-  const l = clients(s).filter((p) => p.contract && p.contract.salary >= 3000 && p.contract.startYear <= s.year && p.contract.endYear >= s.year && (p.status === '프로' || (p.status === '해외' && !p.minor)) && !p.duty);
+  const l = clients(s).filter((p) => p.contract && p.contract.salary >= 3000 && p.contract.startYear <= s.year && p.contract.endYear >= s.year && (p.status === '프로' || (p.status === '해외' && !p.minor)) && !p.duty?.until);
   if (!l.length || !chance(s, Math.min(0.05, l.length * 0.006))) return;
   const p = shuffle(s, l)[0], c = p.contract!, idx = Number(s.date.slice(5, 7)) - 1, fee = installment(c.salary, p.agent!.fee, idx), amt = Math.floor((c.salary * idx) / 10) - Math.floor((c.salary * (idx - 1)) / 10);
   const x = p.status === '해외' ? s.partners?.find((y) => y.league === leagueOf(p.overseas)?.id) : undefined;

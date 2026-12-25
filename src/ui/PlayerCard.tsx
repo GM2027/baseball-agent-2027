@@ -1,4 +1,5 @@
 import { holdText } from '../engine/hold';
+import { cupDef } from '../engine/intl';
 import { applyFa, faAsked, faBlock } from '../engine/fa';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
@@ -124,7 +125,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {p.draft && <><dt>드래프트</dt><dd>{p.draft.year}년 {p.draft.round}라운드 {p.draft.pick}순위<br /><span className="sub small">{teamName(p.draft.teamId)}</span></dd></>}
               {dev && <><dt>드래프트</dt><dd>지명받지 못함<br /><b>육성선수로 입단</b><br /><span className="sub small">{dev.year}년 {teamName(dev.teamId)}{p.status === '프로' && !p.contract?.trainee && ', 지금은 정식 선수'}</span></dd></>}
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
-              {p.duty && <><dt>군 복무</dt><dd>{p.duty.until ? `${fmtShort(p.duty.until)} 전역` : '군필'}</dd></>}
+              {p.duty && <><dt>군 복무</dt><dd>{p.duty.until ? `${fmtShort(p.duty.until)} 전역` : p.duty.medal ? `병역 특례 (${p.duty.medal})` : '군필'}</dd></>}
               {p.injury && <><dt>부상</dt><dd className="bad">{fmtShort(p.injury.until)} 복귀 예정</dd></>}
             </dl>
           </div>
@@ -247,7 +248,7 @@ function Records({ p }: { p: Player }) {
       <Seasons p={p} />
       {!!p.recent?.length && <section><h3>최근 경기</h3><ul className="rgame">{p.recent.map((r, i) => { const [d, o, t2] = r.split('|'); return <li key={i}><span className="sub num">{fmtShort(d)}</span><span className="sub">{teamShort(o)}전</span><span>{t2}</span></li>; })}</ul></section>}
       {(!!p.awards.length || !!fut.length) && <section><h3>수상</h3><CupRow awards={p.awards} />{!!by.size && <ul className="rgame aw">{[...by].map(([k, y]) => <li key={k}><b>{k}</b><span className="sub num">{y.join(', ')}</span></li>)}</ul>}{!!fut.length && <p className="small"><span className="sub">{HOME.FUT}</span> {fut.map((x) => `${x.y} ${x.k}(${x.t})`).join(', ')}</p>}</section>}
-      {!!p.intl?.length && <section><h3>월드 다이아몬드컵</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={c.y} style={{ display: 'contents' }}><dt>{c.y}년 <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></section>}
+      {!!p.intl?.length && <section><h3>국제대회</h3><dl className="kv youth">{[...p.intl].reverse().map((c) => <div key={`${c.y}${c.k ?? ''}`} style={{ display: 'contents' }}><dt>{c.y} {cupDef(c).short} <span className={/우승$|메달$/.test(c.r) ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></section>}
       {!!school.length && <section><h3>학교·독립리그 기록</h3><dl className="kv youth">{school.map((y, i) => <div key={i} style={{ display: 'contents' }}><dt>{y.y}년 {y.at}</dt><dd>{y.t} <span className="sub small num">OVR {y.ovr}</span></dd></div>)}</dl></section>}
       {!!p.cups?.length && <section><h3>고교야구 대회</h3><dl className="kv youth">{[...p.cups].reverse().map((c) => <div key={c.y + c.n} style={{ display: 'contents' }}><dt>{c.y}년 {c.n} <span className={c.r === '우승' ? 'gold' : ''}>{c.r}</span>{c.mvp && <span className="tag gold" style={{ marginLeft: 6 }}>MVP</span>}</dt><dd>{c.t}</dd></div>)}</dl></section>}
       <Story p={p} />

@@ -66,7 +66,7 @@ export const pressPic = (y: Pick<Press, 'big' | 'conf'>): Pic => event(y.big || 
 const REQ: Record<RequestKind, Pic> = {
   play: task('club_meeting'), salary: task('contract'), club: task('club_meeting'), renew: event('contract_renewal'), transfer: task('club_meeting'), trade: task('club_meeting'), abroad: event('international_meeting'), rehab: event('rehabilitation'), national: task('counseling'),
   ad: task('sponsorship'), doubt: task('counseling'), retire: task('retirement'), poach: task('counseling'), crisis: event('slump_consultation'), first: event('new_client'), breakout: task('player_analysis'), award: event('broadcast_interview'), family: event('family_consultation'),
-  fans: event('fan_signing'), slump: event('slump_consultation'), move: task('club_meeting'), raid: task('counseling'),
+  fans: event('fan_signing'), slump: event('slump_consultation'), move: task('club_meeting'), raid: task('counseling'), cup: event('international_meeting'),
 };
 /** 상담과 초청의 그림. 없으면 선수 상담 또는 회사 운영 */
 const TALKS: Record<string, Pic> = {

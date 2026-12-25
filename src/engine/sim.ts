@@ -88,7 +88,7 @@ const GROUP: Record<string, Position[]> = { C: ['C'], IF: ['1B', '2B', '3B', 'SS
 export const groupOf = (pos: Position) => (GROUP.C.includes(pos) ? 'C' : GROUP.IF.includes(pos) ? 'IF' : GROUP.OF.includes(pos) ? 'OF' : pos);
 
 export const canPlay = (s: { date: string; year: number }, p: Player) =>
-  p.status === '프로' && !p.injury && !(p.duty && onDuty(s, p)) && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
+  p.status === '프로' && !p.injury && !(p.called && p.called >= s.date) && !(p.duty && onDuty(s, p)) && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
 /** 올해 1군 성적이 기용에 주는 영향. 표본이 쌓일수록 커지고 3을 넘지 않는다 */
 export function hotCold(p: Player): number {

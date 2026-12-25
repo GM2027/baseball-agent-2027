@@ -72,11 +72,11 @@ export function play(name: Sfx) {
 
 /** 날짜가 지나며 치른 국제대회의 소리. 개막한 날에는 개막 소리 뒤에 첫 경기 결과가 이어진다 */
 export function cupSound(a: GameState, b: GameState): Sfx[] {
-  const t = b.intl?.[0], was = a.intl?.find((x) => x.y === t?.y);
+  const t = b.intl?.[0], was = a.intl?.find((x) => x.y === t?.y && x.k === t?.k);
   if (!t || a.id !== b.id || a.date === b.date) return [];
   const g = t.games.slice(was?.games.length ?? 0).filter((x) => x.a === KR || x.b === KR).at(-1);
   if (t.win === KR && was?.win !== KR) return ['champ'];
-  return [...(was ? [] : ['open' as const]), ...(g ? [(g.a === KR) === g.as > g.bs ? 'win' as const : 'lose' as const] : [])];
+  return [...(was?.games.length || !t.games.length ? [] : ['open' as const]), ...(g ? [(g.a === KR) === g.as > g.bs ? 'win' as const : 'lose' as const] : [])];
 }
 const count = (s: GameState) => ({ deals: s.negotiations.filter((n) => n.status === '타결').map((n) => n.id), mine: Object.values(s.players).filter((p) => p.agencyId === 'me').length, wait: s.inbox.filter((i) => i.blocking).map((i) => i.id) });
 /** 행동 전후의 게임을 비교해 알맞은 소리를 고른다. 성장과 업적은 축하 화면에서 따로 낸다 */

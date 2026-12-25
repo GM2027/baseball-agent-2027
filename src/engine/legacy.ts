@@ -147,15 +147,20 @@ export function recordAward(s: GameState, p: Player, name: string) {
 }
 export const recordFirstPick = (s: GameState, p: Player) => add(s.legacy.ids.first, p.id);
 
+/** 국가대표 경력을 선수와 에이전시에 적는다 */
+export function recordNat(s: GameState, p: Player, name: string) {
+  p.awards.push(name);
+  if (p.agencyId !== 'me') { const f = s.rivals.find((r) => r.id === p.agencyId)?.feats; if (f) f.nat++; return; }
+  s.legacy.feats.nat++; if (!s.tally?.nat.some((x) => x.id === p.id)) note(s, 'nat', p); add(s.legacy.ids.nat, p.id);
+}
 /** 11월 1일: 국가대표 28명. 최근 시즌 성적이 반영된 평가 OVR 순서로 포지션별로 뽑는다. */
 const SQUAD: [string[], number][] = [[['SP'], 7], [['RP'], 7], [['C'], 2], [['1B'], 2], [['2B'], 2], [['3B'], 2], [['SS'], 2], [['LF', 'CF', 'RF'], 4]];
 export function pickNational(s: GameState) {
   const all = Object.values(s.players).filter((p) => p.nationality === '대한민국' && (p.status === '프로' || p.status === '해외') && !p.injury).map((p) => ({ p, v: valueOvr(p) })).sort((a, b) => b.v - a.v);
   const team = SQUAD.flatMap(([pos, n]) => all.filter((x) => pos.includes(x.p.pos)).slice(0, n)).map((x) => x.p);
   for (const p of team) {
-    p.awards.push(`${s.year} 국가대표`);
-    if (p.agencyId === 'me') { s.legacy.feats.nat++; note(s, 'nat', p); add(s.legacy.ids.nat, p.id); addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id }); }
-    else { const f = s.rivals.find((r) => r.id === p.agencyId)?.feats; if (f) f.nat++; }
+    recordNat(s, p, `${s.year} 국가대표`);
+    if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id });
   }
   if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다. 11월 12일 월드 다이아몬드컵에 나선다.`);
 }

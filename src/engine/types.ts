@@ -143,7 +143,7 @@ export interface Relation {
   farewell?: number; keepOn?: number;
 }
 export type StoryKind = 'pro' | 'debut' | 'win' | 'hr' | 'regular' | 'fa' | 'abroad' | 'release' | 'resign' | 'type' | 'client' | 'after';
-export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move' | 'raid';
+export type RequestKind = 'play' | 'salary' | 'club' | 'renew' | 'transfer' | 'trade' | 'abroad' | 'rehab' | 'national' | 'ad' | 'doubt' | 'retire' | 'poach' | 'crisis' | 'first' | 'breakout' | 'award' | 'family' | 'fans' | 'slump' | 'move' | 'raid' | 'cup';
 
 /** 선수의 요구 조건. 저장하지 않고 needs.ts에서 계산한다 */
 export type NeedKey = 'pay' | 'fee' | 'long' | 'play' | 'pos' | 'metro' | 'local' | 'win' | 'abroad' | 'pro' | 'care' | 'ad' | 'family' | 'stay';
@@ -204,10 +204,12 @@ export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by:
 export interface CupGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
 /** next, alive, lines는 대회가 열리는 동안만 쓴다. best의 첫 선수가 MVP */
 export interface Cup { id: string; name: string; y: number; next?: string; alive: string[]; games: CupGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; win?: string; lose?: string; best: { pid: string; name: string; school: string; pos: string; t: string }[] }
-/** 국제대회 경기. r은 0~2 조별리그, 3 4강, 4 결승. pid와 t는 대한민국 경기에서 가장 잘한 선수와 그날 기록 */
+/** 국제대회 종류. 없으면 해마다 열리는 월드 다이아몬드컵이다. nx 아시아 넥스트컵, og 올림픽, ag 아시안게임 */
+export type CupKey = 'nx' | 'og' | 'ag';
+/** 국제대회 경기. r은 0~2 조별리그, 3 4강, 4 결승, 5 동메달 결정전. pid와 t는 대한민국 경기에서 가장 잘한 선수와 그날 기록 */
 export interface IntlGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
 /** 국제대회 한 해. next와 lines는 대회가 열리는 동안만 쓰고, team은 대한민국 선수를 활약 순서로 적는다 */
-export interface Intl { y: number; groups: [string[], string[]]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
+export interface Intl { k?: CupKey; /** 대표 명단, 소집 여부, 병역 특례를 받은 선수 */ squad?: string[]; in?: true; free?: string[]; y: number; groups: [string[], string[]]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
 /** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
 export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true; /** 이 지명으로 오른 우리 회사 명성 */ up?: number }
 /** 최근 드래프트. out은 지명받지 못한 소속 선수, left는 지명받지 못한 모든 선수, at은 발표를 본 곳, rep은 오른 명성 */
@@ -374,7 +376,10 @@ export interface Player {
   /** 에디터로 정한 등번호 */
   no?: number;
   /** 에디터로 정한 군 복무. until까지는 경기에 나서지 않고 연봉도 받지 않는다 */
-  duty?: { until?: string; done?: true };
+  /** medal은 병역 특례를 받은 대회 */
+  duty?: { until?: string; done?: true; medal?: string };
+  /** 시즌 중 국가대표로 소집된 마지막 날. 이날까지 구단 경기에 나오지 않는다 */
+  called?: string;
   /** 로스터 ZIP이나 에디터로 직접 넣은 선수 */
   custom?: true;
   /** 로스터 ZIP이 바꾸기 전의 이름과 사진. 패치를 새로 적용할 때 되돌린다 */
@@ -394,7 +399,7 @@ export interface Player {
   val?: WorthLog;
   youth?: YouthRecord[];
   /** 국제대회 출전 기록 */
-  intl?: { y: number; r: string; t: string; mvp?: true }[];
+  intl?: { y: number; r: string; t: string; mvp?: true; k?: CupKey }[];
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */

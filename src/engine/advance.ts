@@ -25,7 +25,7 @@ import { dailyPartners, dailyShow } from './bridge';
 import { dailyAnniv } from './merge';
 import { checkVows } from './agentTerms';
 import { cutTrainees, monthlyTrainees, resolveConvert } from './trainee';
-import { checkPromises, joinSuitor, nagRequests, resolveRequest, weeklyRequests } from './requests';
+import { checkPromises, joinSuitor, nagRequests, push, resolveRequest, weeklyRequests } from './requests';
 import { dailyFirsts, yearlyArcs } from './story';
 import { alumniYear, dueEvents, resolveEvent, weeklyEvents } from './events';
 import { checkEndings, resolveCrisis } from './endings';
@@ -39,7 +39,7 @@ import { dailyPress, monthlyPress, weeklyPress } from './press';
 import { reviewGoals } from './goals';
 import { joinIndie, monthlyTip, rivalsOnFinds, youthWeek } from './gems';
 import { cupDay } from './cups';
-import { INTL, INTL_DAYS, intlDay } from './intl';
+import { CUPS, intlDay } from './intl';
 import { earlyNotice, earlyOthers, draftPreview, recoNotice, resolvePath, runDraft, toFree } from './draft';
 import { ensureMarket, revalue, setDemand } from './market';
 import { scoutWeek, scoutYear } from './clubScouts';
@@ -69,11 +69,11 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
     { date: `${y}-11-10`, name: 'FA 승인 발표, 해외 포스팅 신청 시작' },
     { date: `${y}-11-11`, name: 'FA 시장 개장' },
-    { date: `${y}-${INTL_DAYS[0]}`, name: `${INTL} 개막` },
+    ...CUPS.filter((d) => d.on(y)).flatMap((d) => [...(d.pick ? [{ date: `${y}-${d.pick}`, name: `${d.name} 대표 발표` }] : []), { date: `${y}-${d.days[0]}`, name: `${d.name} 개막` }]),
     { date: `${y}-12-01`, name: '연봉 협상 시작' },
     { date: `${y + 1}-01-01`, name: '새해' },
     { date: `${y + 1}-01-31`, name: '연봉 협상 마감' },
-  ];
+  ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 export const upcoming = (s: GameState, n = 4) => keyEvents(s).filter((e) => e.date > s.date).slice(0, n);
 
@@ -190,7 +190,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (md === '11-08') { returnHome(s, toFree); nativesYear(s, (p) => { note(s, 'retired', p, `${s.year - p.birthYear}세`); leave(s, p, '은퇴'); Object.assign(p, { status: '은퇴', retired: s.year, contract: null, injury: null }); delete p.overseas; }); openFaMarket(s); stop = true; }
   if (md === '11-10') { approveFa(s); setDemand(s); postingNotice(s); }
   const faWhy = faDay(s); if (faWhy) { stop = true; why.push(faWhy); }
-  intlDay(s);
+  const cup = intlDay(s); if (cup) for (const p of cup.list) push(s, p, 'cup', { k: cup.k });
   if (md === '03-25') springCall(s);
   if (md === '11-20') protect(s);
   if (md === '11-25') npcExodus(s);

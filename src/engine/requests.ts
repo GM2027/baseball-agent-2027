@@ -3,7 +3,7 @@
  * 같은 선택도 성격과 상황에 따라 결과가 다르다. 계약, 지출, 이적은 여기서 저절로 확정되지 않는다.
  */
 import { keepTeam } from './clubs';
-import type { GameState, InboxItem, Personality, Player, Position, RequestKind } from './types';
+import type { CupKey, GameState, InboxItem, Personality, Player, Position, RequestKind } from './types';
 import { FEE_MIN } from './data/config';
 import { partFee } from './agentTerms';
 import { teamName } from './data/teams';
@@ -11,7 +11,7 @@ import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, client
 import { calcOvr, valueOvr } from './value';
 import { era, ops } from './stats';
 import { married } from './needs';
-import { INTL, skipIntl } from './intl';
+import { cupDef, INTL, served, skipIntl } from './intl';
 import { canPay, post } from './finance';
 import { effect } from './founding';
 import { addClubRel, addClubSat, addDealSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
@@ -188,6 +188,15 @@ export const REQUESTS: Record<RequestKind, Kind> = {
     options: {
       join: { label: '참가를 권한다', hint: '이름을 알릴 기회지만 구단이 걱정합니다', run: (s, p) => fx(s, p, '태극마크를 달고 국제대회에 나가기로 했습니다.', { trust: by(p, { 신중: 0, 야심: 4 }, 2), fame: 3, rep: 0.3, club: -2, rel: -2 }) },
       rest: { label: '휴식을 권한다', hint: '대회에 나가지 않습니다. 구단이 반기지만 아쉬워하는 선수도 있습니다', run: (s, p) => { skipIntl(s, p); return fx(s, p, '정중히 양해를 구하고 회복에 전념하기로 했습니다.', { trust: by(p, { 야심: -5, 다혈질: -3, 신중: 3 }, 0), fame: -1, club: 4, rel: 3 }); } },
+    },
+  },
+  // 대표를 발표한 날에만 온다. 답하지 않으면 그대로 참가한다
+  cup: {
+    every: 9999, odds: 0, title: (p) => `${p.name}, 대표팀 합류 상담`, when: () => null,
+    body: (s, p, d) => { const c = cupDef({ k: (d.k ?? 'og') as CupKey }), at = `${s.year}-${c.days[0]}`; return `${s.year} ${c.name} 대표로 뽑혔습니다. 대회는 ${fmtShort(at)}부터 ${fmtShort(`${s.year}-${c.days.at(-1)}`)}까지이고, 시즌 중이면 그동안 구단 경기에 나오지 않습니다.${c.free && !served(s, p) ? ` ${c.free === 1 ? '금메달을' : '동메달 이상을'} 따면 병역 특례를 받습니다.` : ''} ${fmtShort(addDays(at, -3))}까지 답하지 않으면 그대로 참가합니다.`; },
+    options: {
+      join: { label: '참가를 권한다', hint: '이름을 알리고, 메달이 걸린 대회라면 병역 특례도 노릴 수 있습니다', run: (s, p) => fx(s, p, '태극마크를 달기로 했습니다.', { trust: by(p, { 신중: 1, 야심: 4 }, 2), fame: 2, club: -1 }) },
+      rest: { label: '휴식을 권한다', hint: '대표팀에서 빠집니다. 병역을 마치지 않은 선수는 특례 기회를 놓쳐 크게 아쉬워합니다', run: (s, p, d) => { const c = cupDef({ k: (d.k ?? 'og') as CupKey }); skipIntl(s, p, c.k); return fx(s, p, '정중히 양해를 구하고 대표팀에서 빠지기로 했습니다.', { trust: c.free && !served(s, p) ? -7 : by(p, { 야심: -4, 다혈질: -3, 신중: 2 }, -1), club: 3, rel: 2 }); } },
     },
   },
   ad: {

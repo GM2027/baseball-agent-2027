@@ -65,6 +65,7 @@ export function setSquad(s: GameState, teamId: string, announce: boolean) {
   for (const pos of ['LF', 'CF', 'RF'] as Position[]) take(ok.filter((p) => p.pos === pos), 1);
   take(ok.filter((p) => groupOf(p.pos) === 'OF'), FIRST_SQUAD.OF - 3);
   for (const p of all) {
+    if (p.called && p.called >= s.date) continue; // 대표팀에 간 선수는 1군 등록을 유지한다
     const next = chosen.has(p.id) ? '1군' : '2군';
     if (next === p.squad) continue;
     p.squad = next;

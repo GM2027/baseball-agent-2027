@@ -113,7 +113,7 @@ function checkGoal(s: GameState, p: Player, champion: string) {
     : p.goal === '주전 확보' ? (p.bat?.pa ?? 0) >= per(s, 446) || (p.pit?.outs ?? 0) >= per(s, p.pos === 'SP' ? 360 : 165)
       : p.goal === '개인 타이틀' ? p.seasonAwards.length > 0
         : p.goal === '우승' ? p.teamId === champion
-          : p.goal === '신인왕' ? p.seasonAwards.includes('신인왕') : p.goal === '베스트9' ? p.seasonAwards.some((a) => a.startsWith('베스트9')) : p.goal === '국가대표 발탁' ? p.awards.includes(`${s.year} 국가대표`) : false;
+          : p.goal === '신인왕' ? p.seasonAwards.includes('신인왕') : p.goal === '베스트9' ? p.seasonAwards.some((a) => a.startsWith('베스트9')) : p.goal === '국가대표 발탁' ? p.awards.some((a) => a.startsWith(`${s.year} `) && a.endsWith('국가대표')) : false;
   if (hit) hitGoal(s, p);
 }
 

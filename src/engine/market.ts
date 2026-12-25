@@ -98,14 +98,14 @@ export function revalue(s: GameState, k: 0 | 1 | 2) {
 }
 /** 정기 평가에 남길 가장 뚜렷한 까닭 하나 */
 function story(s: GameState, p: Player, k: 0 | 1 | 2): string | null {
-  const y = `${s.year} `, won1 = p.awards.filter((a) => a.startsWith(y)).map((a) => a.slice(5)), big = won1.find((a) => a === 'MVP') ?? won1.find((a) => a === '신인왕') ?? won1.find((a) => a.startsWith('베스트9')) ?? won1.find((a) => a !== '국가대표');
+  const y = `${s.year} `, won1 = p.awards.filter((a) => a.startsWith(y)).map((a) => a.slice(5)), big = won1.find((a) => a === 'MVP') ?? won1.find((a) => a === '신인왕') ?? won1.find((a) => a.startsWith('베스트9')) ?? won1.find((a) => !a.endsWith('국가대표'));
   if (k === 2 && big) return `${big} 수상`;
   const f = form3(s, p), away = p.status === '해외' ? leagueOf(p.overseas ?? '') : null;
   if (k === 0 || !f) return null;
   if (away && f.share >= 0.4) return f.v >= p.ovr + 1 ? `${away.name} 무대에서 통한 성적` : f.v <= p.ovr - 5 ? `${away.name}에서의 부진` : null;
   if (f.best) return '커리어 하이 시즌';
   if (f.drop) return '성적 급락';
-  return k === 2 && won1.includes('국가대표') ? '국가대표 활약' : null;
+  return k === 2 && won1.some((a) => a.endsWith('국가대표')) ? '국가대표 활약' : null;
 }
 /** 정기 평가 사이의 사건. 한 사건은 최대 8%, 다음 평가까지 모두 더해 10%를 넘지 않는다 */
 export function nudge(s: GameState, p: Player, r: number, t: string) {

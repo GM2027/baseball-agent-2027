@@ -45,8 +45,14 @@ const FLAGS: Record<string, ReactNode> = {
   스위스: <>{R(0, 0, 30, 20, '#da291c')}<path d="M15 4v12M9 10h12" stroke="#fff" strokeWidth="4" /></>,
   체코: <>{R(0, 0, 30, 10, '#fff')}{R(0, 10, 30, 10, '#d7141a')}<path d="M0 0 15 10 0 20z" fill="#11457e" /></>,
   필리핀: <>{R(0, 0, 30, 10, '#0038a8')}{R(0, 10, 30, 10, '#ce1126')}<path d="M0 0 16 10 0 20z" fill="#fff" /><circle cx="5.500" cy="10" r="2.200" fill="#fcd116" /></>,
+  중국: <>{R(0, 0, 30, 20, '#de2910')}{star(5, 5, 3, '#ffde00')}{[[10, 2], [12, 4], [12, 7], [10, 9]].map(([x, y]) => star(x, y, 1, '#ffde00'))}</>,
+  홍콩: <>{R(0, 0, 30, 20, '#de2910')}{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx="15" cy="6.600" rx="1.700" ry="3" fill="#fff" transform={`rotate(${a} 15 10)`} />)}</>,
+  태국: <>{R(0, 0, 30, 20, '#a51931')}{R(0, 3.3, 30, 13.4, '#f4f5f8')}{R(0, 6.6, 30, 6.8, '#2d2a4a')}</>,
+  인도네시아: <>{R(0, 0, 30, 10, '#ce1126')}{R(0, 10, 30, 10, '#fff')}</>,
 };
 export const COUNTRIES = Object.keys(FLAGS);
+/** 크게 보여 주는 국기 */
+export const Flag = ({ n, w }: { n: string; w: number }) => <svg className="flag" viewBox="0 0 30 20" width={w} height={(w * 2) / 3} aria-hidden="true">{FLAGS[n]}</svg>;
 /** 나라 이름과 국기 */
 export const Nation = ({ n }: { n: string }) => <span className="nation"><svg viewBox="0 0 30 20" width="18" height="12" aria-hidden="true">{FLAGS[n]}</svg><span>{n}</span></span>;
 export const Country = ({ id, short }: { id: string; short?: boolean }) => { const c = countryOf(id); return <span className="nation" title={c}><svg viewBox="0 0 30 20" width="18" height="12" role="img" aria-label={c}>{FLAGS[c]}</svg><span className={short ? 'hm' : ''}>{c}</span></span>; };

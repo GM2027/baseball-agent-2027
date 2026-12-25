@@ -3,7 +3,7 @@
  * 활동 날짜는 경기, 부상, 대표팀, 광고 촬영과 겹치지 않는 날로 잡는다.
  */
 import type { BrandKind, FanKind, GameState, Player } from './types';
-import { INTL_DAYS } from './intl';
+import { cupBusy } from './intl';
 import { adFeeOf } from './agentTerms';
 import { canPay, feeOf, post } from './finance';
 import type { Result } from './recruiting';
@@ -18,7 +18,7 @@ export function clash(s: GameState, p: Player, d: string): string | null {
   const md = d.slice(5);
   if (p.injury && p.injury.until >= d) return '부상 치료';
   if (onDuty(s, p)) return '군 복무';
-  if (md >= INTL_DAYS[0] && md <= INTL_DAYS.at(-1)! && p.awards.includes(`${d.slice(0, 4)} 국가대표`)) return '국가대표 일정';
+  if (cupBusy(s, p, d)) return '국가대표 일정';
   if (p.status === '프로' && s.schedule.some((g) => g.d === d && (g.h === p.teamId || g.a === p.teamId))) return '경기';
   if (p.status === '프로' && s.post && !s.post.champion && md >= '10-01' && md < '11-01' && s.post.seeds.includes(p.teamId ?? '')) return '포스트시즌';
   if (p.status === '해외' && md >= '03-20' && md <= '10-30' && weekday(d) !== 1) return '경기';

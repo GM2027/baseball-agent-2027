@@ -62,6 +62,7 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
     { name: '나이', v: L.posting ? (age <= 26 ? 2 : 0) - Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
     { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },
     { name: '국가대표와 수상', v: Math.min(8, nat * 2 + titles * 2) },
+    ...(p.duty?.done ? [{ name: '병역 해결', v: 3 }] : []),
     { name: '부상 이력', v: -Math.min(12, hurt / 20) },
     { name: '적응 가능성', v: (p.career.some((c) => c.overseas) ? 6 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },
     { name: `${p.pos} 수요`, v: (demand(clubId, p.pos, s.year) - 0.5) * 16 },

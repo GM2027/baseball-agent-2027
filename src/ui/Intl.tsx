@@ -1,30 +1,63 @@
-/** 국제대회: 조 순위, 경기 결과, 대한민국 선수 성적, 역대 우승 */
+/** 국제대회: 대회 고르기, 한눈에 보는 결과, 대진과 경기, 조 순위, 대표팀, 역대 대회 */
 import { useState } from 'react';
-import type { Intl } from '../engine/types';
-import { INTL, INTL_DAYS, intlLines, intlTable, KR, krResult, nationals, STAGE } from '../engine/intl';
-import { fmtShort } from '../engine/util';
-import { Nation } from './Flag';
-import { Empty, Panel, PLink } from './parts';
+import type { CupKey, Intl, IntlGame } from '../engine/types';
+import { type CupDef, CUPS, intlLines, intlTable, KR, krResult, nationals, nextCup, served, STAGE } from '../engine/intl';
+import { ageOf, fmtShort } from '../engine/util';
+import { Flag, Nation } from './Flag';
+import { Empty, PLink, Tabs } from './parts';
 import { Portrait } from './Portrait';
 import { useGame } from './store';
 
+type View = 'games' | 'table' | 'team' | 'past';
+const won = (g: IntlGame) => (g.as > g.bs ? g.a : g.b);
+const GOOD = ['우승', '금메달', '은메달', '동메달'];
+
+/** 경기 한 줄. 대한민국 경기에는 가장 잘한 선수를 함께 적는다 */
+function Match({ x }: { x: IntlGame }) {
+  const g = useGame(), p = x.pid ? g.players[x.pid] : undefined, side = (n: string, v: number, up: boolean) => <div className={up ? 'b' : 'sub'}><Nation n={n} /><b className="num">{v}</b></div>;
+  return <div className="ic-game" data-kr={x.a === KR || x.b === KR}>{side(x.a, x.as, x.as > x.bs)}{side(x.b, x.bs, x.bs > x.as)}{x.name && <p className="small sub">{p ? <PLink p={p} /> : x.name} {x.t}</p>}</div>;
+}
+
 export function IntlCup() {
-  const g = useGame(), all = g.intl ?? [], [pick, setPick] = useState(0), t: Intl | undefined = all[Math.min(pick, all.length - 1)];
-  const mine = (id?: string) => !!id && g.players[id]?.agencyId === 'me', called = g.date.slice(5) >= '11-01' && !all.some((x) => x.y === g.year) ? nationals(g) : [];
-  const soon = `${g.date.slice(5) > INTL_DAYS[0] ? g.year + 1 : g.year}-${INTL_DAYS[0]}`;
-  const Man = ({ x }: { x: { pid?: string; name?: string } }) => { const p = x.pid ? g.players[x.pid] : undefined; return p ? <PLink p={p} /> : <b>{x.name}</b>; };
+  const g = useGame(), all = g.intl ?? [], live = all.find((x) => !x.win);
+  const [key, setKey] = useState<CupKey | ''>(live?.k ?? (live || !all[0] ? '' : all[0].k ?? '')), [year, setYear] = useState(0), [tab, setTab] = useState<View | null>(null);
+  const d: CupDef = CUPS.find((c) => (c.k ?? '') === key)!, runs = all.filter((x) => (x.k ?? '') === key), t: Intl | undefined = runs.find((x) => x.y === year) ?? runs[0];
+  const at = nextCup(g, d), called = t && !t.win && t.squad ? nationals(g, t) : !d.k && g.date.slice(5) >= '11-01' && !runs.some((x) => x.y === g.year) ? nationals(g) : [];
+  const view = tab ?? (t?.games.length ? 'games' : called.length ? 'team' : 'games'), mine = (id?: string) => !!id && g.players[id]?.agencyId === 'me';
+  const round = (r: number) => t?.games.filter((x) => x.r === r) ?? [], third = round(5)[0], res = t?.win ? krResult(t) : '';
+  const medals: [string, string][] = t?.win ? [[d.medal ? '금메달' : '우승', t.win], [d.medal ? '은메달' : '준우승', t.lose!], ...(third ? [['동메달', won(third)] as [string, string]] : [])] : [];
+  const lines = t ? intlLines(g, t) : [];
+
   return <>
-    <Panel title={t ? `${t.y} ${INTL}` : INTL} extra={all.length > 1 && <select aria-label="대회 선택" style={{ width: 'auto' }} value={Math.min(pick, all.length - 1)} onChange={(e) => setPick(Number(e.target.value))}>{all.map((x, i) => <option key={x.y} value={i}>{x.y}년</option>)}</select>}>
-      {t?.win ? <p><b className="gold"><Nation n={t.win} /> 우승</b>, 준우승 <Nation n={t.lose!} />. 대한민국은 {krResult(t)}{krResult(t) === '조별리그' ? '에서 대회를 마쳤습니다' : '입니다'}.</p> : t?.next ? <p>대회가 진행 중입니다. 다음 경기는 {fmtShort(t.next)} {STAGE[t.day]}입니다.</p> : null}
-      <p className="sub small">해마다 11월 12일부터 21일까지 여덟 나라가 겨룹니다. 11월 1일에 뽑힌 국가대표 28명이 실제 능력치로 경기하고, 조 2위까지 4강에 오릅니다.{(!t || t.win) && ` 다음 대회는 ${soon.slice(0, 4)}년 ${fmtShort(soon)}에 열립니다.`}</p></Panel>
-    {!!called.length && <Panel title={`${g.year} 국가대표 ${called.length}명`}><div className="intl-men">{called.map((p) => <span key={p.id}><PLink p={p} /> <span className="sub small">{p.pos}</span>{mine(p.id) && <span className="tag">우리 선수</span>}</span>)}</div></Panel>}
-    {t && <>
-      {t.games.length >= 12 && <div className="futs">{([0, 1] as const).map((k) => <Panel key={k} title={`${k ? 'B' : 'A'}조`} flush><table><thead><tr><th className="r">순위</th><th>나라</th><th className="r">승</th><th className="r">패</th><th className="r">득점</th><th className="r">실점</th></tr></thead>
-        <tbody>{intlTable(t, k).map((x, i) => <tr key={x.n} className={x.n === KR ? 'me' : ''}><td className="r">{i + 1}</td><td className={i < 2 ? 'b' : ''}><Nation n={x.n} /></td><td className="r">{x.w}</td><td className="r">{x.l}</td><td className="r">{x.rs}</td><td className="r">{x.ra}</td></tr>)}</tbody></table></Panel>)}</div>}
-      <div className="two">
-        <div className="stack">{[4, 3, 2, 1, 0].map((r) => { const l = t.games.filter((x) => x.r === r); return !!l.length && <Panel key={r} title={STAGE[r]} flush><ul className="items">{l.map((x) => <li key={x.a + x.b}><div className="hs-game"><span className={x.as > x.bs ? 'b' : 'sub'}><Nation n={x.a} /></span><b className="num">{x.as} : {x.bs}</b><span className={x.bs > x.as ? 'b' : 'sub'}><Nation n={x.b} /></span></div>{x.name && <div className="small hs-star"><Man x={x} /> <span className="sub">{x.t}</span></div>}</li>)}</ul></Panel>; })}</div>
-        <div className="stack"><Panel title="대한민국 선수 성적" flush>{t.team.length || t.lines ? <ul className="items">{intlLines(g, t).map((x, i) => { const p = g.players[x.pid]; return <li key={x.pid} className="row">{p && i < 5 && <Portrait p={p} size={44} />}<div className="grow"><Man x={x} /> <span className="sub small">{x.pos}</span> {t.mvp === x.pid && <span className="tag gold">MVP</span>}{mine(x.pid) && <span className="tag">우리 선수</span>}<div className="small">{x.t}</div></div></li>; })}</ul> : <Empty>아직 치른 경기가 없습니다.</Empty>}</Panel>
-          <Panel title="역대 대회" flush>{all.some((x) => x.win) ? <div className="scroll"><table><thead><tr><th>연도</th><th>우승</th><th>준우승</th><th>대한민국</th></tr></thead><tbody>{all.filter((x) => x.win).map((x) => <tr key={x.y}><td className="num sub">{x.y}</td><td className="b"><Nation n={x.win!} /></td><td><Nation n={x.lose!} /></td><td className={krResult(x) === '우승' ? 'gold b' : ''}>{krResult(x)}</td></tr>)}</tbody></table></div> : <Empty>첫 대회가 끝나면 우승 팀이 기록됩니다.</Empty>}</Panel></div>
-      </div></>}
+    <div className="ic-cups" role="group" aria-label="대회 선택">{[...CUPS].sort((a, b) => (nextCup(g, a) < nextCup(g, b) ? -1 : 1)).map((c) => {
+      const on = all.find((x) => x.k === c.k && !x.win), when = nextCup(g, c), last = all.find((x) => x.k === c.k && x.win);
+      return <button key={c.name} aria-pressed={c === d} onClick={() => { setKey(c.k ?? ''); setYear(0); setTab(null); }}>
+        <b>{c.name}</b>{c.free && <span className="tag gold">병역 특례</span>}
+        <span className="small sub">{on?.games.length ? '대회 진행 중' : on ? `${fmtShort(on.next!)} 개막` : `${when.slice(0, 4)}년 ${fmtShort(when)}`}</span>
+        <span className="small sub">{last ? <>지난 대회 <b className={GOOD.includes(krResult(last)) ? 'gold' : ''}>{krResult(last)}</b></> : c.cycle}</span></button>;
+    })}</div>
+
+    <section className="panel ic-top"><header><h2>{t ? `${t.y} ${d.name}` : d.name}</h2>{runs.length > 1 && <select aria-label="연도 선택" value={t!.y} onChange={(e) => { setYear(Number(e.target.value)); setTab(null); }}>{runs.map((x) => <option key={x.y} value={x.y}>{x.y}년</option>)}</select>}</header>
+      <div className="ic-sum">
+        {medals.length ? <><div className="ic-kr"><Flag n={KR} w={54} /><div><span className="sub small">대한민국</span><b className={GOOD.includes(res) ? 'gold' : ''}>{res}</b></div></div>
+          <dl className="ic-medal">{medals.map(([k, n]) => <div key={k}><dt>{k}</dt><dd><Nation n={n} /></dd></div>)}</dl></>
+          : <div className="ic-kr"><Flag n={KR} w={54} /><div><span className="sub small">{t?.games.length ? '다음 경기' : '개막'}</span><b>{t?.next ? fmtShort(t.next) : `${at.slice(0, 4)}년 ${fmtShort(at)}`}</b><span className="small">{t?.games.length ? STAGE[t.day] : t?.squad ? '대표 명단이 나왔습니다' : d.cycle}</span></div></div>}
+        <p className="sub small ic-rule" data-done={!!t?.win}>{d.who}이 실제 능력치로 경기합니다. 여덟 나라가 두 조로 나뉘어 겨루고 조 2위까지 4강에 오릅니다.{d.free && <> <b className="gold">{d.free === 1 ? '금메달을' : '동메달 이상을'} 따면 병역 특례</b>를 받습니다.</>}</p>
+      </div>
+      {!!t?.free?.length && <p className="ic-free"><b>병역 특례 {t.free.length}명</b> {t.free.flatMap((id) => g.players[id] ?? []).map((p) => <span key={p.id}><PLink p={p} />{mine(p.id) && <span className="tag gold">우리 선수</span>}</span>)}</p>}
+    </section>
+
+    <section className="panel"><Tabs label="대회 내용" value={view} onChange={setTab} tabs={[['games', '대진·결과'], ['table', '조 순위'], ['team', '대표팀'], ['past', '역대 대회']]} />
+      <div className="ic-body">
+        {view === 'games' && (!t?.games.length ? <Empty>아직 치른 경기가 없습니다.</Empty> : <>
+          {!!round(3).length && <div className="ic-tree"><div><h3>4강</h3>{[...round(3)].sort((a, b) => Number(b.a === KR || b.b === KR) - Number(a.a === KR || a.b === KR)).map((x) => <Match key={x.a} x={x} />)}</div><div><h3>결승</h3>{round(4).length ? round(4).map((x) => <Match key={x.a} x={x} />) : <p className="sub small">{t.next && fmtShort(t.next)}에 열립니다.</p>}</div>{third && <div><h3>동메달 결정전</h3><Match x={third} /></div>}</div>}
+          {[2, 1, 0].map((r) => !!round(r).length && <div key={r}><h3>{STAGE[r]}</h3><div className="ic-row">{[...round(r)].sort((a, b) => Number(b.a === KR || b.b === KR) - Number(a.a === KR || a.b === KR)).map((x) => <Match key={x.a} x={x} />)}</div></div>)}</>)}
+        {view === 'table' && (!t ? <Empty>대표 명단이 나오면 조가 정해집니다.</Empty> : t.win && round(0).length < 4 ? <Empty>오래된 대회는 대한민국 경기와 4강 이후만 남아 있습니다.</Empty> : <div className="ic-groups">{([0, 1] as const).map((k) => <div key={k}><h3>{k ? 'B' : 'A'}조</h3><table><thead><tr><th className="r">순위</th><th>나라</th><th className="r">승</th><th className="r">패</th><th className="r">득점</th><th className="r">실점</th></tr></thead>
+          <tbody>{intlTable(t, k).map((x, i) => <tr key={x.n} className={x.n === KR ? 'me' : ''}><td className="r">{i + 1}</td><td className={i < 2 && t.games.length ? 'b' : ''}><Nation n={x.n} /></td><td className="r">{x.w}</td><td className="r">{x.l}</td><td className="r">{x.rs}</td><td className="r">{x.ra}</td></tr>)}</tbody></table></div>)}</div>)}
+        {view === 'team' && (lines.length ? <ul className="ic-men">{lines.map((x, i) => { const p = g.players[x.pid]; return <li key={x.pid} data-mine={mine(x.pid)}>{p && <Portrait p={p} size={i < 3 ? 52 : 40} />}<div><b>{p ? <PLink p={p} /> : x.name}</b> <span className="sub small">{x.pos}</span> {t!.mvp === x.pid && <span className="tag gold">MVP</span>}{mine(x.pid) && <span className="tag gold">우리 선수</span>}<div className="small">{x.t}</div></div></li>; })}</ul>
+          : called.length ? <ul className="ic-men">{[...called].sort((a, b) => b.ovr - a.ovr).map((p) => <li key={p.id} data-mine={mine(p.id)}><Portrait p={p} size={40} /><div><b><PLink p={p} /></b> <span className="sub small">{p.pos}</span> {mine(p.id) && <span className="tag gold">우리 선수</span>}<div className="small sub">{ageOf(g, p)}세, OVR {p.ovr}{d.free ? (served(g, p) ? ', 군필' : ', 병역 전') : ''}</div></div></li>)}</ul>
+            : <Empty>{d.pick ? `${at.slice(0, 4)}년 ${fmtShort(`${at.slice(0, 4)}-${d.pick}`)}에 대표를 발표합니다.` : '11월 1일에 국가대표를 발표합니다.'}</Empty>)}
+        {view === 'past' && (runs.some((x) => x.win) ? <div className="scroll"><table><thead><tr><th>연도</th><th>{d.medal ? '금메달' : '우승'}</th><th>{d.medal ? '은메달' : '준우승'}</th><th>대한민국</th></tr></thead><tbody>{runs.filter((x) => x.win).map((x) => <tr key={x.y}><td className="num sub">{x.y}</td><td className="b"><Nation n={x.win!} /></td><td><Nation n={x.lose!} /></td><td className={GOOD.includes(krResult(x)) ? 'gold b' : ''}>{krResult(x)}</td></tr>)}</tbody></table></div> : <Empty>첫 대회가 끝나면 결과가 기록됩니다.</Empty>)}
+      </div></section>
   </>;
 }

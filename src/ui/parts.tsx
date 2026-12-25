@@ -5,6 +5,9 @@ import { abroadClub } from '../engine/data/farm';
 import { Crest, hasCrest, hasLogoArt } from './Crest';
 import { indieId } from '../engine/data/indie';
 import { faMark } from '../engine/hold';
+import { serving } from '../engine/duty';
+import { clubAt } from '../engine/data/farm';
+import { fmtDate } from '../engine/util';
 import { dismiss, openPlayer, useApp, useGame } from './store';
 
 export function Panel({ title, extra, children, flush, tour }: { title: string; extra?: ReactNode; children: ReactNode; flush?: boolean; tour?: string }) {
@@ -22,6 +25,15 @@ export function Team({ id }: { id: string | null | undefined }) {
 export const Logo = ({ id, size }: { id: string; size: number }) => !clubLogo(id) && hasCrest(id) && !hasLogoArt(id) ? <Crest id={id} size={size} /> : <img className="logo" src={clubLogo(id) ?? `${import.meta.env.BASE_URL}logo/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" />;
 /** FA 신분 표시. 시장에 나왔거나 올해 신청할 수 있으면 금색 */
 export function FaTag({ p }: { p: Player }) { const m = faMark(useGame(), p); return m ? <span className={`tag nw ${m.hot ? 'gold' : ''}`} title={m.note}>{m.text}</span> : null; }
+/** 군 복무 표시와 전역하는 달. 상무 선수는 구단 자리에 상무 로고가 나오므로 여기서는 그 팀 이름을 적는다 */
+export function DutyTag({ p }: { p: Player }) { const d = p.duty; return serving(p) ? <span className="tag nw duty" title={`${d!.sm ? teamShort('SM') : '현역'} 복무 중, ${fmtDate(d!.until!)} 전역`}>{d!.sm ? teamShort('SM') : '군 복무'} ~{d!.until!.slice(2, 7).replace('-', '.')}</span> : null; }
+/** 지금 뛰는 곳. 상무에 있으면 상무 로고, 현역 복무 중이면 흐린 구단 로고를 보여 준다 */
+export function NowAt({ p }: { p: Player }) {
+  if (serving(p) && p.duty!.sm) return <span className="team-now" title={`원소속 구단 ${teamShort(p.teamId)}`}><Team id="SM" /></span>;
+  return serving(p) ? <span className="team-now" data-army="true" title="현역 복무 중"><Team id={clubAt(p)} /></span> : <Team id={clubAt(p)} />;
+}
+/** 1군, 2군 자리에 적는 말 */
+export const squadOf = (p: Player) => (serving(p) ? '복무 중' : p.squad);
 /** 학교나 독립리그 팀 이름. 독립리그 구단은 로고도 보여 준다 */
 export const Indie = ({ name }: { name: string }) => { const id = indieId(name); return id && (clubLogo(id) || hasCrest(id)) ? <span className="team"><Logo id={id} size={20} />{name}</span> : <>{name}</>; };
 export const PLink = ({ p, label }: { p: Player; label?: string }) => <button className="link" onClick={() => openPlayer(p.id)}>{label ?? p.name}</button>;

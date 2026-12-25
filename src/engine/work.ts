@@ -6,7 +6,7 @@
 import type { CrewRole, GameState, Player, TaskImg, Work, WorkState } from './types';
 import { WORKS } from './data/works';
 import { SEASON, TASKS, type WorkDef, type WorkFx } from './data/workdef';
-import { TURNS, WAY, WAYS, type Way } from './data/ways';
+import { FITS, WAY, WAYS, type Way } from './data/ways';
 import { TEAMS, teamName } from './data/teams';
 import { clubInterest, roleOf } from './negotiation';
 import { addBiz, adsOf, adNext, bizOf, offerAd } from './ads';
@@ -142,14 +142,16 @@ export function workOdds(s: GameState, w: Work, way: Way | undefined = WAY.get(w
 export const outlookOf = (v: number) => (v >= 0.76 ? '유리함' : v >= 0.6 ? '해 볼 만함' : v >= 0.42 ? '불확실함' : '어려움');
 
 /* ---------- 대응 방법 ---------- */
-/** 지금 고를 수 있는 방법 3~5가지: 이전 직업, 전문성, 관계, 공통. 업무마다 다르고 다시 열어도 같다 */
+/** 지금 고를 수 있는 방법 3~5가지: 이 의뢰만의 답 셋과, 이 의뢰에 어울리는 이전 직업, 전문성, 관계 방법. 다시 열어도 같다 */
 export function waysFor(s: GameState, w: Work): Way[] {
-  const D = defOf(w), p = s.players[w.pid] as Player | undefined, c = p && ctxOf(s, p), mine = originOf(s), used = w.ways ?? [], key = (x: Way) => hash01(w.id + x.id);
-  const l = WAYS.filter((x) => x.img.includes(D.img) && !used.includes(x.id) && (!x.when || (c && p && x.when(c, s, p)))).sort((a, b) => key(a) - key(b));
+  const D = defOf(w), p = s.players[w.pid] as Player | undefined, c = p && ctxOf(s, p), mine = originOf(s), used = w.ways ?? [], fit = FITS.get(D.id)!, key = (x: Way) => hash01(w.id + x.id);
+  const l = WAYS.filter((x) => fit.also.has(x.id) && !used.includes(x.id) && (!x.when || (c && p && x.when(c, s, p)))).sort((a, b) => key(a) - key(b));
   const spec = l.filter((x) => x.area && levelOf(s, x.area) >= x.lv!).sort((a, b) => b.lv! - a.lv!).slice(0, 2);
   const rel = l.filter((x) => (x.rel === 'club' ? D.who === '구단' && !!p?.teamId && clubRel(s, p.teamId) >= 65 : x.rel === 'trust' ? !!p && p.trust >= 75 : x.rel === 'biz' && D.who === '광고주' && bizOf(s) >= 62)).slice(0, 1);
-  const job = l.filter((x) => x.job === mine).slice(0, spec.length + rel.length > 1 ? 1 : 2), rest = l.filter((x) => !x.job && !x.area && !x.rel);
-  return [...job, ...spec, ...rel, ...rest.slice(0, Math.max(2, 4 - job.length - spec.length - rel.length))].slice(0, 5);
+  const job = l.filter((x) => x.job === mine).slice(0, spec.length + rel.length > 1 ? 1 : 2), more = [...job.slice(0, 1), ...spec.slice(0, 1), ...rel, ...job.slice(1), ...spec.slice(1)].slice(0, 3), own = fit.own.filter((x) => !used.includes(x.id));
+  // 직원이 추천한 방법은 그사이 전문성이 올라도 사라지지 않는다
+  const op = WAY.get(w.op?.way ?? ''), all = [...own.slice(0, 5 - more.length), ...more];
+  return op && !used.includes(op.id) && !all.includes(op) ? [op, ...all].slice(0, 5) : all;
 }
 /** 예상 답변 기간 */
 export const spanOf = (w: Work, way: Way): [number, number] => { const d = defOf(w).days * way.d; return [Math.max(2, Math.round(d * 0.6)), Math.max(3, Math.min(24, Math.round(d * 1.2)))]; };
@@ -278,7 +280,7 @@ export function dailyWorks(s: GameState): string[] {
         else win(s, w);
       } else if (last || (w.mid && x > 1 - (1 - v) * 0.35)) { close(s, w); if (D.hi === 3) out.push(`${name}: 부분 해결`); }
       else if (x < v + (1 - v) * 0.7) {
-        w.mid = true; w.st = '협의 중'; const l = TURNS[D.img]; w.turn = l[Math.floor(hash01(`${w.id}${w.ways?.length}`) * l.length)]; w.log.unshift({ d: s.date, t: w.turn, who: D.who }); if (w.due < addDays(s.date, 12)) w.due = addDays(s.date, 12);
+        w.mid = true; w.st = '협의 중'; const l = FITS.get(D.id)!.turns; w.turn = l[((w.ways?.length ?? 1) - 1 + (hash01(w.id) < 0.5 ? 0 : 1)) % l.length]; w.log.unshift({ d: s.date, t: w.turn, who: D.who }); if (w.due < addDays(s.date, 12)) w.due = addDays(s.date, 12);
         if (D.hi === 3) out.push(`${name}: 답변 도착`);
       } else { finish(s, w, '해결 실패', D.no, w.met ? 0 : -1, way?.bad ?? {}, 1); if (D.hi === 3) out.push(`${name}: 협의 결렬`); }
     } else if (w.due <= s.date && !w.ans) {

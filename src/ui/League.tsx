@@ -10,7 +10,7 @@ import { phase } from '../engine/advance';
 import { standings } from '../engine/season';
 import { smMen } from '../engine/duty';
 import { DIVISIONS, futColor, futName, futStandings, type Side } from '../engine/futures';
-import { Logo, Empty, Panel, PLink, Team, useSort } from './parts';
+import { Logo, Empty, Panel, PLink, Team, useSort, NowAt } from './parts';
 import { Cup, cupOf } from './Art';
 import { useGame } from './store';
 
@@ -33,7 +33,7 @@ function SmTeam() {
   const g = useGame(), l = smMen(g);
   if (!l.length) return null;
   return <Panel title={`${teamShort('SM')} 선수단`} extra={<span className="sub small">{l.length}명</span>} flush><div className="scroll fit"><table><thead><tr><th>선수</th><th>원소속</th><th className="r">OVR</th><th className="r">성적</th><th className="r">전역</th></tr></thead>
-    <tbody>{l.slice(0, 40).map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><Team id={p.teamId} /></td><td className="r b">{p.ovr}</td><td className="r">{p.minorPit ? `ERA ${era(p.minorPit).toFixed(2)}` : p.minorBat ? rate3(avg(p.minorBat)) : '-'}</td><td className="r nw">{p.duty!.until!.slice(2).replace(/-/g, '.')}</td></tr>)}</tbody></table></div></Panel>;
+    <tbody>{l.slice(0, 40).map((p) => <tr key={p.id} className={p.agencyId === 'me' ? 'me' : ''}><td><PLink p={p} /> <span className="sub small">{p.pos}</span></td><td><NowAt p={p} /></td><td className="r b">{p.ovr}</td><td className="r">{p.minorPit ? `ERA ${era(p.minorPit).toFixed(2)}` : p.minorBat ? rate3(avg(p.minorBat)) : '-'}</td><td className="r nw">{p.duty!.until!.slice(2).replace(/-/g, '.')}</td></tr>)}</tbody></table></div></Panel>;
 }
 function FutPast() {
   const g = useGame(), list = (g.futLog ?? []).filter((x) => x.win);

@@ -90,7 +90,8 @@ tr.me td { background: var(--me); }
 
 .tag { display: inline-block; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; background: var(--raise); color: var(--sub); white-space: nowrap; line-height: 20px; }
 .tag.gold { background: var(--gold-d); color: var(--gold); } .tag.good { background: var(--good-d); } .tag.bad { background: var(--bad-d); }
-.team { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .team i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.team { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .tag.duty { background: #4d6340; color: #f1f6e8; } .team-now[data-army=true] .logo, .dcrest[data-army=true] .logo { filter: grayscale(1); opacity: .6; } .dcrest { display: inline-flex; flex: none; } .dcrest .logo { max-width: 100%; height: auto; }
+.team i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .tabs { flex: none; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer; color: var(--sub); font-weight: 600; white-space: nowrap; }
 .tabs button[aria-selected=true] { color: var(--gold); border-color: var(--gold); }

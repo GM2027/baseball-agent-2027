@@ -4,7 +4,8 @@ import { newGame } from '../src/engine/newGame';
 import { existsSync } from 'node:fs';
 import type { AnnualReport, GameState, Honor, Negotiation, Player, Work } from '../src/engine/types';
 import { CATS, TASKS } from '../src/engine/data/workdef';
-import { WAYS } from '../src/engine/data/ways';
+import { FITS, WAY, WAYS } from '../src/engine/data/ways';
+import { FIT } from '../src/engine/data/fits';
 import { EVENT_IMGS, SCENES, TASK_IMGS, workPic } from '../src/engine/data/visuals';
 import { awardCup, countCups, newCups, seeCups, SKINS, SLOTS, winsOf } from '../src/engine/cabinet';
 import { useJob } from '../src/engine/jobs';
@@ -72,7 +73,23 @@ test('이전 직업: 다섯 직업의 전용 방법은 자기 직업에게만 �
     return [s.agency.ap, s.agency.reputation, s.agency.office, s.startDate].join();
   });
   expect(new Set(start).size).toBe(1);
-  for (const w of WAYS) expect(JSON.stringify([w.t, w.h, w.say])).not.toMatch(/POT|잠재력/);
+  for (const w of WAY.values()) expect(JSON.stringify([w.t, w.h, w.say])).not.toMatch(/POT|잠재력/);
+});
+
+test('의뢰와 답: 의뢰마다 따로 정한 답 셋이 있고, 그 의뢰에 어울린다고 정한 방법만 나온다', () => {
+  expect(Object.keys(FIT).sort()).toEqual(WORKS.map((w) => w.id).sort());
+  const names = new Map(WAYS.map((x) => [x.id, x]));
+  for (const D of WORKS) {
+    const f = FITS.get(D.id)!; expect(f.own.length, D.id).toBe(3); expect(new Set(f.own.map((x) => x.t)).size, D.id).toBe(3);
+    for (const x of f.own) { expect([x.t, x.h, x.r, x.say].every((t) => t?.length > 2), x.id).toBe(true); expect(x.h.endsWith('니다'), x.id).toBe(true); expect(x.r.endsWith('.') || x.r.endsWith('니다'), x.id).toBe(false); expect(x.say, x.id).toMatch(/니다\.$/); expect(Number.isFinite(x.v + x.d), x.id).toBe(true); }
+    for (const id of f.also) { const x = names.get(id); expect(x && (x.job || x.area || x.rel), `${D.id} ${id}`).toBeTruthy(); if (x!.rel === 'biz') expect(D.who, D.id).toBe('광고주'); if (x!.rel === 'club') expect(D.who, D.id).toBe('구단'); if (D.firm) expect(x!.when, D.id).toBeUndefined(); }
+  }
+  for (const origin of ['player', 'scout', 'front', 'marketing', 'rookie'] as const) {
+    const s = newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 9, origin }), p = pro(s); p.trust = 90; for (const k of ['deal', 'care', 'data', 'brand', 'club', 'global'] as const) gain(s, k, 900);
+    for (const D of WORKS) { const f = FITS.get(D.id)!, w = addWork(s, D.firm ? null : p, D.id)!, l = waysFor(s, w); expect(l.length, D.id).toBeLessThanOrEqual(5); expect(l.filter((x) => f.own.includes(x)).length, D.id).toBeGreaterThanOrEqual(2); for (const x of l) expect(f.own.includes(x) || f.also.has(x.id), `${D.id} ${x.id}`).toBe(true); }
+  }
+  // 예전 공통 답으로 진행 중이던 저장도 이어진다
+  const s = make(43), p = pro(s), w = addWork(s, p, 'raise')!; w.op = { way: 'ct1', t: '추천' }; expect(waysFor(s, w)[0].id).toBe('ct1'); s.agency.ap = 5; expect(actWork(s, w.id, 'go:ct1').ok).toBe(true); for (let i = 0; i < 40 && w.ans; i++) { s.date = addDays(s.date, 1); dailyWorks(s); } expect(w.ans).toBeUndefined();
 });
 
 test('전문성: 일을 마치면 쌓이고, 신입은 빨리 배우며, 단계가 오르면 전문 방법이 열린다', () => {

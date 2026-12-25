@@ -1,10 +1,12 @@
 /**
- * 업무의 대응 방법. 공통, 이전 직업 전용, 전문성, 관계로 나뉘며 업무의 종류와 상황에 맞는 것만 보인다.
+ * 업무의 대응 방법. 의뢰마다 따로 정한 답(`fits.ts`) 셋이 기본이고, 이전 직업, 전문성, 관계로 열리는 방법은 그 의뢰에 어울리는 것만 보인다.
  * v는 성공률에 더하는 값이지만 화면에는 방향과 위험만 알린다. 어느 방법도 언제나 성공하지는 않는다.
  */
 import type { AgentOrigin, GameState, Personality, Player, SkillArea, TaskImg } from '../types';
 import type { Ctx } from './events';
-import type { WorkFx } from './workdef';
+import type { WorkDef, WorkFx } from './workdef';
+import { FIT } from './fits';
+import { WORKS } from './works';
 
 export interface Way {
   id: string; img: TaskImg[]; t: string; /** 방향 */ h: string; /** 위험 */ r: string; /** 실행했을 때의 대화 */ say: string;
@@ -20,7 +22,7 @@ const a = (id: string, img: TaskImg[], v: number, t: string, h: string, r: strin
 const TALK: TaskImg[] = ['counseling', 'family', 'retirement'];
 
 export const WAYS: Way[] = [
-  /* ---------- 공통: 종류마다 세 가지 ---------- */
+  /* ---------- 예전 공통 답. 이제 새로 나오지 않고, 이 답으로 진행 중이던 저장을 이어 가는 데만 쓴다 ---------- */
   a('ct1', ['contract'], 0.04, '근거를 갖춰 정식으로 요청', '차분하게 진행합니다', '답을 듣기까지 오래 걸릴 수 있음', '정리한 자료와 함께 요청서를 보냈습니다.', { d: 1.3, like: ['신중', '성실'] }),
   a('ct2', ['contract'], -0.03, '원하는 조건을 분명히 요구', '통하면 결과가 큽니다', '상대가 불편해할 수 있음', '물러설 수 없는 조건을 먼저 밝혔습니다.', { d: 0.8, like: ['야심', '다혈질'], hate: ['신중'], fx: { deal: 3 }, bad: { rel: -1 } }),
   a('ct3', ['contract'], 0.08, '서로 양보할 부분을 찾기', '합의하기 쉽습니다', '선수의 기대에는 못 미칠 수 있음', '꼭 필요한 것과 양보할 것을 나눠 이야기했습니다.', { like: ['의리', '낙천'], hate: ['야심'], fx: { deal: -2, rel: 1 } }),
@@ -123,14 +125,17 @@ export const WAYS: Way[] = [
   a('g2', ['contract', 'legal', 'sponsorship', 'media', 'overseas', ...TALK], 0.08, '선수에게 전적으로 위임받기', '믿고 맡긴 만큼 과감하게 움직입니다', '실패하면 실망도 큼', '“믿고 맡기겠습니다.” 선수가 모든 판단을 우리에게 넘겼습니다.', { rel: 'trust', d: 0.8, bad: { trust: -1.5 } }),
   a('g3', ['sponsorship', 'management'], 0.1, '거래해 온 기업의 도움 받기', '좋은 관계가 다음 기회를 부릅니다', '한 기업에 기대게 됨', '함께 일해 온 기업이 먼저 손을 내밀었습니다.', { rel: 'biz', d: 0.7, fx: { biz: 1 } }),
 ];
-export const WAY = new Map(WAYS.map((x) => [x.id, x]));
-
-/** 상대가 바로 받아들이지 않고 내놓는 답. 다음 협의의 내용이 된다 */
-export const TURNS: Record<TaskImg, string[]> = {
-  contract: ['금액은 어렵지만 다른 조건은 이야기할 수 있다고 합니다.', '시기를 조금 늦추면 검토하겠다는 수정안을 보냈습니다.', '근거 자료를 더 보내 달라고 합니다.'], counseling: ['마음은 고맙지만 조금 더 생각할 시간을 달라고 합니다.', '사실은 다른 고민이 더 컸다고 털어놓았습니다.', '방법은 좋지만 속도를 늦추고 싶어 합니다.'],
-  club_meeting: ['일부는 받아들이겠지만 나머지는 시즌 뒤에 보자고 합니다.', '현장의 의견을 더 들어야 한다고 합니다.', '선수도 한 가지를 약속해 달라고 합니다.'], player_analysis: ['표본이 적어 자료를 더 모아야 한다는 의견입니다.', '예상과 다른 결과가 나와 다시 확인해야 합니다.', '두 전문가의 의견이 엇갈렸습니다.'],
-  sponsorship: ['예산을 줄이는 대신 기간을 늘리자고 합니다.', '촬영 횟수를 늘려 달라는 추가 요구가 왔습니다.', '다른 부서의 승인이 더 필요하다고 합니다.'], media: ['한 가지 질문을 더 받아 달라고 합니다.', '기사 방향을 두고 의견이 갈렸습니다.', '추가 확인이 필요하다며 보도를 미뤘습니다.'],
-  medical: ['검사 결과를 하루 더 지켜보자고 합니다.', '강도를 낮춘 다른 방법을 제안했습니다.', '구단 의료진의 의견도 필요하다고 합니다.'], legal: ['문구 하나를 바꾸면 동의하겠다고 합니다.', '해석의 근거를 문서로 달라고 합니다.', '절충한 문구를 새로 보내 왔습니다.'],
-  overseas: ['현지 회의 뒤에 다시 이야기하자고 합니다.', '선수의 최근 영상을 더 보고 싶어 합니다.', '조건은 좋지만 시기를 조정하자고 합니다.'], family: ['가족끼리 의논할 시간이 필요하다고 합니다.', '생활에 관한 약속을 하나 더 원합니다.', '선수의 생각을 다시 듣고 싶어 합니다.'],
-  management: ['비용을 다시 계산해야 한다는 의견이 나왔습니다.', '담당을 어떻게 나눌지 의견이 갈렸습니다.', '다음 달 일정과 겹친다는 지적이 나왔습니다.'], retirement: ['한 시즌만 더 뛰고 싶은 마음이 남아 있습니다.', '가족과 먼저 이야기하고 싶어 합니다.', '다른 길도 함께 알아봐 달라고 합니다.'],
+/** 답의 성격마다 정한 성공률, 기간, 어울리는 성격. 숫자는 화면에 보이지 않는다 */
+const STYLE: Record<string, Pick<Way, 'v' | 'd'> & X> = {
+  s: { v: 0.05, d: 1.2, like: ['신중', '성실'] }, b: { v: -0.03, d: 0.8, like: ['야심', '다혈질'], hate: ['신중'] }, c: { v: 0.07, d: 1, like: ['의리', '낙천'], hate: ['야심'] },
+  q: { v: 0.02, d: 0.65, like: ['성실', '다혈질'] }, h: { v: 0.05, d: 1.2, like: ['의리', '낙천', '신중'], hate: ['다혈질'], fx: { trust: 1 } }, p: { v: 0.1, d: 1.1, like: ['신중'] },
 };
+/** 강하게 나갔을 때 얻는 것과 잃는 것은 상대에 따라 다르다 */
+const BOLD: Partial<Record<TaskImg, [WorkFx, WorkFx]>> = { contract: [{ deal: 3 }, { rel: -1 }], legal: [{ deal: 2 }, { rel: -1 }], club_meeting: [{ trust: 1, play: 2, rel: -1 }, { rel: -2 }], sponsorship: [{ deal: 2 }, { biz: -1 }], media: [{ media: 1 }, { media: -2 }], management: [{ rep: 0.1 }, {}] };
+const fitWay = (D: WorkDef, x: string, i: number): Way => {
+  const [k, t, h, r, say] = x.split('|'), st = STYLE[k[0]], bold = k === 'b' ? BOLD[D.img] ?? [{ career: 2 }, { trust: -1 }] : null;
+  return { id: `${D.id}:${i + 1}`, img: [], t, h, r, say, ap: 1, cost: Number(k.slice(1)) || 0, ...st, ...(k === 'c' && D.who === '구단' ? { fx: { rel: 1 } } : {}), ...(bold ? { fx: bold[0], bad: bold[1] } : {}) };
+};
+/** 의뢰마다 따로 정한 답 셋. 어느 답을 골라도 의뢰의 내용과 이어진다 */
+export const FITS = new Map(WORKS.map((D) => [D.id, { own: FIT[D.id].slice(3).map((x, i) => fitWay(D, x, i)), also: new Set(FIT[D.id][0].split(' ')), turns: [FIT[D.id][1], FIT[D.id][2]] }]));
+export const WAY = new Map([...WAYS, ...[...FITS.values()].flatMap((x) => x.own)].map((x) => [x.id, x]));

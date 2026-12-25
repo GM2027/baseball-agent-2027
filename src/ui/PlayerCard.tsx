@@ -1,6 +1,6 @@
 import { holdText } from '../engine/hold';
 import { cupDef } from '../engine/intl';
-import { dutyText, nextGo, planBlock, setPlan, smView } from '../engine/duty';
+import { dutyText, nextGo, planBlock, serving, setPlan, smView } from '../engine/duty';
 import { applyFa, faAsked, faBlock } from '../engine/fa';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
@@ -14,7 +14,7 @@ import { useState } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
-import { onDuty, ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
+import { ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
 import { faLeft, marketValue, known, potOf, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, sumLines, whip } from '../engine/stats';
 import { recentLine } from '../engine/recent';
@@ -58,7 +58,7 @@ import { HomeDesk, HomeInfo } from './Homecoming';
 import { RecoButton } from './Reco';
 import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
-import { FaTag, Indie, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
+import { DutyTag, FaTag, Indie, squadOf, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
 import { act, closePlayer, go, openEditor, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
@@ -74,7 +74,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   if (!p) return null;
   const away = p.status === '해외' && !isNative(p), dev = devOf(g, p);
-  const before = stintsOf(g, p).reverse(), crest = clubAt(p) ?? indieId(p.indie);
+  const before = stintsOf(g, p).reverse(), crest = serving(p) && p.duty!.sm ? 'SM' : clubAt(p) ?? indieId(p.indie);
   const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
   return (
     <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
@@ -82,10 +82,10 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) ? <span className="tag gold">{p.duty.sm ? '상무' : '군 복무'}</span> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{mine && p.rel?.want && <span className="tag bad">이적 희망</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{serving(p) ? <DutyTag p={p} /> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{mine && p.rel?.want && <span className="tag bad">이적 희망</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : serving(p) && p.duty!.sm ? `${teamName('SM')} (원소속 ${teamName(p.teamId)})` : teamName(clubAt(p))}{p.status === '프로' && !(serving(p) && p.duty!.sm) ? ` ${squadOf(p)}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
         </div>
-        {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
+        {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <span className="dcrest" data-army={serving(p) && !p.duty!.sm}><Logo id={crest} size={48} /></span>}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
       </div>
       <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
       <div className="dbody">

@@ -9,7 +9,7 @@ import { maxAp, phase, upcoming, type Step } from '../engine/advance';
 import { fmtShort, WEEK, weekday, won } from '../engine/util';
 import { AgencyLogo } from './Brand';
 import { Portrait } from './Portrait';
-import { FaTag, Delta } from './parts';
+import { DutyTag, FaTag, Delta } from './parts';
 import { go, openPlayer, useGame, type View } from './store';
 
 const QUERY = '(max-width: 760px)';
@@ -60,7 +60,7 @@ export function PlayerTile({ p, tags, sub, line, children }: { p: Player; tags?:
     <li className="pc" data-me={p.agencyId === 'me'}>
       <button type="button" className="pc-main" onClick={() => openPlayer(p.id)}>
         <Portrait p={p} size={58} />
-        <span className="pc-txt"><span className="pc-name"><b>{p.name}</b><Nat n={p.nationality} short /><span className="tag">{p.pos}</span><AbroadMark p={p} /><FaTag p={p} />{tags}</span><span className="sub small pc-sub">{sub}</span>{line && <span className="sub small pc-sub">{line}</span>}</span>
+        <span className="pc-txt"><span className="pc-name"><b>{p.name}</b><Nat n={p.nationality} short /><span className="tag">{p.pos}</span><AbroadMark p={p} /><DutyTag p={p} /><FaTag p={p} />{tags}</span><span className="sub small pc-sub">{sub}</span>{line && <span className="sub small pc-sub">{line}</span>}</span>
         <span className="pc-ovr"><small className="sub">OVR</small><b className="num">{p.ovr}</b><small><Delta p={p} /></small>{potOf(p) !== null && <small className="gold num">POT {potOf(p)}</small>}{lookOf(g, p) && <small className="num nw">POT <LookTag p={p} /></small>}</span>
       </button>
       {children && <div className="pc-foot">{children}</div>}

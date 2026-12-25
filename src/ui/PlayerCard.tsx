@@ -1,4 +1,5 @@
 import { holdText } from '../engine/hold';
+import { applyFa, faAsked, faBlock } from '../engine/fa';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
 import { farmStatus, graduating } from '../engine/minors';
@@ -152,6 +153,15 @@ function Abroad({ p }: { p: Player }) {
       <p className="sub small">기준 기량을 넘고 관심이 높아도 계약 제안이 온다는 보장은 없습니다. {FACTORS}에 따라 매달 달라집니다.</p>
     </div>
   );
+}
+/** FA 신청 칸. 신청할 수 없으면 버튼에 이유를 적는다 */
+function FaApply({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
+  const g = useGame();
+  if (p.status !== '프로' || p.nationality !== '대한민국' || !p.contract) return null;
+  const why = faBlock(g, p), on = !why && faAsked(g, p);
+  return <div className="row"><div className="grow"><b>FA 신청</b> {on && <span className="tag gold">신청함</span>}<div className="sub small">{on ? '11월 10일에 승인되고 11월 11일부터 모든 구단과 협상합니다. 승인 전날까지 취소할 수 있습니다.' : '자격을 채우고 구단 계약이 끝나는 해에 11월 9일까지 신청합니다. 활동력은 들지 않습니다.'}</div></div>
+    {on ? <button className="btn sm" onClick={() => act((s) => applyFa(s, p.id, false))}>신청 취소</button>
+      : <button className="btn sm" disabled={!!why} onClick={() => ask({ title: `${p.name}의 FA를 신청할까요?`, body: '11월 10일에 승인되면 원소속구단을 떠나 모든 구단과 협상합니다. 원소속구단과 다시 계약할 수도 있습니다. 그 전에 구단과 다음 시즌 계약을 맺으면 신청은 효력이 없습니다.', yes: 'FA 신청', run: () => { act((s) => applyFa(s, p.id, true)); } })}>{why ?? 'FA 신청'}</button>}</div>;
 }
 /** 관계 수치. 소속 선수만 가진다 */
 function Bond({ p }: { p: Player }) {
@@ -338,6 +348,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
         <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
         <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다.</div></div>
           <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
+      <FaApply p={p} ask={ask} />
       <AidDesk p={p} />
       <Ads p={p} ask={ask} />
       <Studio p={p} ask={ask} />

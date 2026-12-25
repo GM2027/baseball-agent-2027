@@ -106,6 +106,7 @@ export function listFa(s: GameState) {
     const e = entryOf(s, p, '공시'); f.list.push(e);
     if (p.agencyId === 'me') {
       mine.push(p.name);
+      if (s.done[askKey(s, p)]) { delete s.done[askKey(s, p)]; e.st = '신청'; note(s, e, 'FA 권리 행사를 신청'); continue; }
       s.inbox.unshift({
         id: nextId(s, 'i'), type: 'faDeclare', blocking: true, date: s.date, playerId: p.id, title: `${p.name}, FA 자격 취득`,
         body: `${e.grade}등급 FA 자격을 얻었습니다. ${e.grade === 'C' ? `다른 구단은 직전 연봉의 ${COMP.C.cash * 100}%만 보상하면 데려갈 수 있습니다.` : `다른 구단은 보호 선수 ${COMP[e.grade!].keep}명 밖의 1명과 직전 연봉의 ${COMP[e.grade!].with * 100}%, 또는 직전 연봉의 ${COMP[e.grade!].cash * 100}%를 보상해야 합니다.`} 신청하면 11월 10일에 승인되고 11월 11일부터 모든 구단과 협상합니다. 신청하지 않으면 12월에 원소속구단과 연봉 협상을 합니다.`,
@@ -115,6 +116,30 @@ export function listFa(s: GameState) {
   }
   const n = (g: string) => f.list.filter((e) => e.grade === g).length;
   if (f.list.length) addNews(s, '리그', `FA 자격 선수 ${f.list.length}명 공시`, `A등급 ${n('A')}명, B등급 ${n('B')}명, C등급 ${n('C')}명이다. 신청한 선수는 11월 10일에 승인 명단으로 발표된다.${mine.length ? ` 우리 회사에서는 ${josa(mine.join(', '), '이/가')} 자격을 얻었다.` : ''}`, { ev: 'fa_introduction' });
+}
+/* ---------- 선수 화면의 FA 신청 ---------- */
+const askKey = (s: GameState, p: Player) => `faAsk:${p.id}:${s.year}`;
+/** 지금 FA를 신청할 수 없는 이유. 신청할 수 있으면 null */
+export function faBlock(s: GameState, p: Player): string | null {
+  if (p.agencyId !== 'me') return '소속 선수만 가능';
+  if (p.status !== '프로' || p.nationality !== '대한민국' || !p.contract) return '국내 구단 소속 선수만 가능';
+  const left = faLeft(p), end = p.contract.endYear;
+  if (left) return `1군 ${left}시즌 더 필요`;
+  if (p.nextContract) return '다음 시즌 계약을 이미 체결함';
+  if (end > s.year) return `계약이 끝나는 ${end}년에 가능`;
+  if (end < s.year) return '올해 구단 계약부터 필요';
+  return s.date.slice(5) >= FA.approve ? '올해 신청 기간이 끝남' : null;
+}
+/** 신청서를 냈는지. 11월 8일 공시 전에 낸 신청도 포함한다 */
+export const faAsked = (s: GameState, p: Player) => { const e = faEntry(s, p.id); return e && s.fa!.y === s.year ? e.st === '신청' : !!s.done[askKey(s, p)]; };
+/** 신청하거나 취소한다. 공시 전에 내면 11월 8일에 접수되고, 승인 전날까지 바꿀 수 있다 */
+export function applyFa(s: GameState, pid: string, yes: boolean): { ok: boolean; msg: string } {
+  const p = s.players[pid], why = p ? faBlock(s, p) : '선수를 찾을 수 없음';
+  if (why) return { ok: false, msg: `지금은 FA를 신청할 수 없습니다. (${why})` };
+  if (faAsked(s, p) === yes) return { ok: false, msg: yes ? '이미 신청했습니다.' : '신청한 내용이 없습니다.' };
+  if (s.fa?.y === s.year && faEntry(s, pid)) { answerFa(s, p, yes); s.inbox = s.inbox.filter((i) => !(i.type === 'faDeclare' && i.playerId === pid)); }
+  else if (yes) s.done[askKey(s, p)] = true; else delete s.done[askKey(s, p)];
+  return { ok: true, msg: yes ? `${p.name}의 FA 신청서를 냈습니다. 11월 10일에 승인되고 11월 11일부터 협상합니다.` : `${p.name}의 FA 신청을 취소했습니다.` };
 }
 export function answerFa(s: GameState, p: Player, yes: boolean) { const e = faEntry(s, p.id); if (e) { e.st = yes ? '신청' : '포기'; note(s, e, yes ? 'FA 권리 행사를 신청' : 'FA 권리를 행사하지 않고 잔류'); } return !!e; }
 

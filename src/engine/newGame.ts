@@ -81,7 +81,7 @@ export function newGame(o: NewGameOptions): GameState {
   const now = new Date().toISOString();
   const seed = o.seed ?? Math.floor(Math.random() * 2 ** 31);
   let s = {
-    version: SAVE_VERSION, id: `g${Date.now().toString(36)}${seed.toString(36)}`, slot: o.slot, createdAt: now, savedAt: now, rng: seed | 0, seq: 0,
+    version: SAVE_VERSION, id: `g${o.seed === undefined ? Date.now().toString(36) : 's'}${seed.toString(36)}`, slot: o.slot, createdAt: now, savedAt: now, rng: seed | 0, seq: 0,
     startDate: START_DATE, date: START_DATE, year: START_YEAR, difficulty: o.difficulty,
     agent: {
       name: o.agentName.trim(), age: o.agentAge,

@@ -5,7 +5,7 @@ import { nextDay, resolveInbox } from '../src/engine/advance';
 import type { FaEntry, GameState, Player } from '../src/engine/types';
 import { ageOf, addDays, clients } from '../src/engine/util';
 import { activeNeg, availableKind, clubInterest, createNegotiation, makeOffer, openNegotiation, signDeal, updateNegotiations } from '../src/engine/negotiation';
-import { approveFa, ensureFa, faClubs, faDay, faEdge, faEntry, faLimit, faNow, faQuota, faState, faTaken, faWait, listFa, quotaBlock, stratBlock, strategy } from '../src/engine/fa';
+import { approveFa, ensureFa, faClubs, faDay, faEdge, faEntry, faLimit, faNow, faQuota, faState, faTaken, faWait, listFa, quotaBlock, stratBlock, strategy, applyFa, faAsked, faBlock } from '../src/engine/fa';
 import { canDeclareFa, declareFa, openFaMarket } from '../src/engine/offseason';
 import { canSign, compOf, gradeOf, pay3, signBlock } from '../src/engine/trip';
 import { startRelation } from '../src/engine/relations';
@@ -111,4 +111,22 @@ test('미국·일본의 현지 선수는 리그가 정한 시즌을 채워야 �
   const held = l.filter((p) => osHold(s, p)), free = l.filter((p) => !osHold(s, p)); expect(held.length).toBeGreaterThan(0); expect(free.length).toBeGreaterThan(0); for (const p of held) expect(ageOf(s, p)).toBeLessThan(30);
   const p = mine(s, held[0]); p.contract!.endYear = s.year; const n = createNegotiation(s, p, '해외', s.year + 1); expect(n.offers.every((o) => o.teamId === p.overseas)).toBe(true); expect(n.log.some((x) => x.text.includes('재계약'))).toBe(true);
   (n.no ??= []).push(p.overseas!); expect(osHold(s, p)).toBeNull();
+});
+test('선수 화면에서 FA를 미리 신청하고 취소할 수 있고, 11월 8일에는 다시 묻지 않는다', () => {
+  const s = newGame({ agentName: '가', agentAge: 30, agencyName: '나', difficulty: 'normal', slot: 1, seed: 77 });
+  const l = Object.values(s.players).filter((x) => x.status === '프로' && x.nationality === '대한민국' && !x.hadFa && x.ovr >= 62).slice(0, 4);
+  for (const x of l) { x.agencyId = 'me'; x.agent = { since: s.date, end: '2030-12-31', fee: 5 }; x.college = false; x.faService = 8; x.service = 8; x.nextContract = null; x.contract = { ...x.contract!, startYear: 2027, endYear: 2027 }; }
+  const [a, b, c, d] = l;
+  c.faService = 6; d.contract!.endYear = 2029; s.date = '2027-11-05';
+  expect(faBlock(s, c)).toMatch(/2시즌/); expect(faBlock(s, d)).toMatch(/2029년/); expect(applyFa(s, c.id, true).ok).toBe(false);
+  expect(applyFa(s, a.id, true).ok).toBe(true); expect(applyFa(s, a.id, true).ok).toBe(false); expect(faAsked(s, a)).toBe(true);
+  expect(applyFa(s, b.id, true).ok).toBe(true); expect(applyFa(s, b.id, false).ok).toBe(true); expect(faAsked(s, b)).toBe(false);
+  s.date = '2027-11-08'; listFa(s);
+  const asked = () => s.inbox.filter((i) => i.type === 'faDeclare').map((i) => i.playerId);
+  expect(asked()).toEqual([b.id]); expect(faAsked(s, a)).toBe(true); expect(a.status).toBe('프로');
+  // 공시 뒤에도 승인 전날까지 신청하고 취소할 수 있다
+  expect(applyFa(s, b.id, true).ok).toBe(true); expect(asked()).toEqual([]);
+  expect(applyFa(s, b.id, false).ok).toBe(true); expect(faAsked(s, b)).toBe(false);
+  s.date = '2027-11-10'; approveFa(s);
+  expect([a.status, a.faMarket, b.status]).toEqual(['무소속', true, '프로']); expect(faBlock(s, b)).toMatch(/끝남/);
 });

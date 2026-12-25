@@ -6,10 +6,10 @@ import type { GameState, Player } from '../src/engine/types';
 import { ageOf, addDays } from '../src/engine/util';
 import { clubLimit, createNegotiation, makeOffer, payroll, signDeal } from '../src/engine/negotiation';
 import { declareFa } from '../src/engine/offseason';
-import { startRelation } from '../src/engine/relations';
-import { hurtNudge, levelOf, nudge } from '../src/engine/market';
+import { fairSalary, startRelation } from '../src/engine/relations';
+import { ensureMarket, hurtNudge, levelOf, nudge, revalue } from '../src/engine/market';
 import { fairPay, FOREIGN, isAsia, payKind, sheetOf } from '../src/engine/worth';
-import { estimate, flexOf, gradeLine, leagueSalary, LG0, marketSalary, marketValue, outlookOf, targetSalary, warOf } from '../src/engine/value';
+import { estimate, flexOf, gradeLine, leagueSalary, LG0, marketSalary, marketValue, outlookOf, prizeOf, targetSalary, warOf } from '../src/engine/value';
 import { LEAGUES } from '../src/engine/data/overseas';
 import { TEAMS } from '../src/engine/data/teams';
 import { emptyBat, emptyPit } from '../src/engine/stats';
@@ -72,9 +72,34 @@ test('사건은 시장 가치를 조금만 움직이고 까닭을 남긴다. 계
   const old = JSON.parse(toJson(s)); const g = old.save; delete g.pay; for (const x of Object.values(g.players) as Player[]) delete x.val;
   const u = fromJson(JSON.stringify(old), 1); expect(u.players[p.id].contract).toEqual(p.contract); for (let i = 0; i < 3; i++) nextDay(u); expect(marketValue(u, u.players[p.id])).toBe(marketValue(s, p));
 });
+test('상을 받으면 몸값과 연봉 기준이 오르고 계약은 그대로다', () => {
+  const s = make(12); s.date = `${s.year}-11-02`; const l = pros(s).filter((p) => p.ovr >= 62 && p.mv?.length && p.contract && !p.awards.some((a) => Number(a.slice(0, 4)) >= s.year - 2));
+  const run = (id: string, awards: string[]) => { const c = fromJson(toJson(s), 1), p = c.players[id]; if (awards.length) mine(c, p); p.awards.push(...awards.map((a) => `${c.year} ${a}`)); const pay = marketSalary(c, p), aim = targetSalary(c, p), was = marketValue(c, p); revalue(c, 2); return { pay, aim, was, now: marketValue(c, p), c, p }; };
+  const p = l[0]; p.contract!.salary = Math.round(marketSalary(s, p) / 3); // 한 해 4배 상한에 걸리지 않게
+  const none = run(p.id, []), title = run(p.id, ['홈런왕']), mvp = run(p.id, ['MVP', '홈런왕', '베스트9 1루수']);
+  expect(title.pay / none.pay).toBeGreaterThan(1.03); expect(mvp.pay / none.pay).toBeGreaterThan(1.18); expect(mvp.pay / none.pay).toBeLessThan(1.29); expect(mvp.aim).toBeGreaterThan(none.aim);
+  expect(title.now).toBeGreaterThan(none.now); expect(mvp.now).toBeGreaterThan(title.now); expect(mvp.now).toBeLessThan(mvp.was * 1.7);
+  expect(JSON.stringify(mvp.p.contract)).toBe(JSON.stringify(p.contract)); expect(mvp.p.val!.log![0].t).toBe('MVP 수상'); expect(mvp.c.news.some((n) => n.title === `${p.name}, 수상으로 몸값 상승`)).toBe(true);
+  // 가치가 떨어질 노장도 상을 받은 해에는 오른다
+  const old = [...l].sort((a, b) => a.birthYear - b.birthYear)[0]; old.birthYear -= 3; const o = run(old.id, ['다승왕']); expect(o.now).toBeGreaterThan(o.was); expect(prizeOf(o.p, o.c.year)).toBeCloseTo(0.05);
+  // 국가대표 발탁만으로는 상으로 치지 않고, 효과는 해마다 줄어든다
+  expect(prizeOf({ ...p, awards: [`${s.year} 국가대표`] }, s.year)).toBe(0);
+  const at = (y: number) => marketSalary(s, { ...p, awards: [`${s.year - y} MVP`] }); expect(at(0)).toBeGreaterThan(at(1)); expect(at(1)).toBeGreaterThan(at(2)); expect(at(2)).toBeGreaterThan(at(3));
+});
+test('진행하던 커리어는 샐러리캡과 시장 가치만 오르고 계약과 만족도는 그대로다', () => {
+  const s = make(14), p = pros(s).find((x) => x.ovr >= 72 && x.contract?.type === 'FA' && x.mv?.length)!, low = pros(s).find((x) => x.ovr <= 50 && x.mv?.length)!; delete s.wage;
+  const was = JSON.stringify(Object.values(s.players).map((x) => x.contract)), cap = s.teams.SD.cap, v = p.mv!.at(-1)!.v, v0 = low.mv!.at(-1)!.v, fair = fairSalary(s, p);
+  s.date = '2027-05-01'; ensureMarket(s);
+  expect(s.teams.SD.cap / cap).toBeCloseTo(2.2, 1); expect(p.mv!.at(-1)!.v / v).toBeCloseTo(2.75, 1); expect(low.mv!.at(-1)!.v).toBe(v0); expect(JSON.stringify(Object.values(s.players).map((x) => x.contract))).toBe(was);
+  expect(fair / fairSalary(s, p)).toBeCloseTo(2.75, 1);
+  const again = JSON.stringify([s.teams, p.mv]); ensureMarket(s); expect(JSON.stringify([s.teams, p.mv])).toBe(again);
+  p.contract!.signedOn = s.date; expect(fairSalary(s, p)).toBeCloseTo(fair, -1);
+});
 test('다섯 시즌이 지나도 연봉이 부풀지 않는다', () => {
   const s = make(11), avg = () => TEAMS.reduce((n, t) => n + payroll(s, t.id), 0) / 10; let first = 0;
   while (s.year < 2032 || s.date.slice(5) < '03-01') { s.agency.cash = 1e6; s.agency.overdue = 0; delete (s as { gameOver?: unknown }).gameOver; s.inbox = []; nextDay(s); if (s.date === '2028-03-01') first = avg(); }
   expect(avg() / first).toBeLessThan(1.25); expect(avg() / first).toBeGreaterThan(0.8); expect(levelOf(s)).toBeGreaterThan(60);
-  const fa = pros(s).filter((p) => p.contract?.type === 'FA').map((p) => p.contract!.salary * (p.contract!.endYear - p.contract!.startYear + 1) + p.contract!.bonus); expect(fa.filter((v) => v >= 1000000).length).toBeLessThan(4);
+  const fa = pros(s).filter((p) => p.contract?.type === 'FA').map((p) => p.contract!.salary * (p.contract!.endYear - p.contract!.startYear + 1) + p.contract!.bonus); expect(fa.filter((v) => v >= 1000000).length).toBeLessThan(12);
+  // 실제 KBO 규모: 구단 평균 총연봉 70억~140억
+  expect(avg()).toBeGreaterThan(700000); expect(avg()).toBeLessThan(1400000);
 }, 120000);

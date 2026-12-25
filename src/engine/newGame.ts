@@ -97,6 +97,7 @@ export function newGame(o: NewGameOptions): GameState {
   s.rivals = makeRivals(s);
   fillRivals(s);
   const used = new Set<string>();
+  s.wage = 'new';
   for (const t of TEAMS) {
     s.teams[t.id] = { id: t.id, w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0, cap: 0 };
     for (const p of makeTeamRoster(s, used, t.id, gauss(s, 0, 1.5))) {
@@ -140,7 +141,7 @@ export function newGame(o: NewGameOptions): GameState {
   if (o.roster) s = applyRosterPatch(s, o.roster, { create: true }).state;
   setClubs(s);
   const avgPay = TEAMS.reduce((n, t) => n + payroll(s, t.id), 0) / TEAMS.length;
-  for (const t of TEAMS) s.teams[t.id].cap = Math.round((Math.max(avgPay, payroll(s, t.id)) * range(s, 1.25, 1.45)) / 1000) * 1000;
+  for (const t of TEAMS) s.teams[t.id].cap = Math.round((Math.max(avgPay, payroll(s, t.id)) * range(s, 1.55, 1.8)) / 1000) * 1000;
   s.schedule = makeSchedule(s, START_YEAR);
   TEAMS.forEach((t) => setSquad(s, t.id, false));
   // 연봉 미계약 선수도 전년도 소속(1군/2군)은 유지한다

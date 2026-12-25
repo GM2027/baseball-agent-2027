@@ -6,7 +6,7 @@
 import type { GameState, LgAvg, MarketPoint, Player, Position } from './types';
 import { addNews, ageOf, clamp, clients, isPitcher, tidy, won } from './util';
 import { era, ops, sumLines, whip } from './stats';
-import { estimate, faLeft, form3, leagueSalary, marketParts, marketSalary, marketValue, PART_NAME, targetSalary, type PartKey } from './value';
+import { estimate, faLeft, form3, leagueSalary, marketParts, marketSalary, marketValue, liftOf, PART_NAME, prizeOf, targetSalary, type PartKey } from './value';
 import { foreignPay } from './worth';
 import { leagueOf } from './data/overseas';
 
@@ -85,7 +85,9 @@ export function revalue(s: GameState, k: 0 | 1 | 2) {
       if (near.length) v *= clamp(0.88 + 0.12 * (near.reduce((n, x) => n + yearly(x), 0) / near.length / marketSalary(s, p)), 0.94, 1.06);
     }
     const old = p.mv?.at(-1)?.v;
-    if (old) { const l = LIMIT[k] * (old < 15000 ? 1.4 : 1); v = clamp(v, old * (1 - l), old * (1 + l * 1.15)); }
+    // 상을 받은 해에는 평가가 오르는 폭을 그만큼 넓히고, 나이나 시장 사정이 나빠도 적어도 수상 효과의 절반은 오른다
+    const won1 = k === 2 ? prizeOf(p, s.year) : 0;
+    if (old) { const l = LIMIT[k] * (old < 15000 ? 1.4 : 1); v = clamp(v, old * (won1 ? 1 + won1 / 2 : 1 - l), old * (1 + l * 1.15 + won1)); }
     const list = (p.mv ?? []).filter((m) => (m.y < s.year ? m.k === 2 : m.k !== k));
     list.push({ y: s.year, k, v: tidy(v) });
     p.mv = list.slice(-16);
@@ -93,7 +95,9 @@ export function revalue(s: GameState, k: 0 | 1 | 2) {
     p.val = { on: s.date, ...(why && Math.abs(r) >= 0.01 && /급락|부진/.test(why) === r < 0 ? { log: [{ d: s.date, t: why, r: Math.round(r * 100) / 100 }, ...was].slice(0, 5) } : was.length ? { log: was } : {}) };
   }
   if (k !== 2) return;
-  const top = clients(s).map((p) => ({ p, r: yoy(s, p) ?? 0 })).sort((a, b) => b.r - a.r)[0];
+  const winners = clients(s).filter((p) => prizeOf(p, s.year) > 0 && p.mv && p.mv.length > 1);
+  for (const p of winners) { const was = p.mv!.at(-2)!.v, now = p.mv!.at(-1)!.v; if (now > was) addNews(s, '선수', `${p.name}, 수상으로 몸값 상승`, `${p.awards.filter((a) => a.startsWith(`${s.year} `) && !a.endsWith('국가대표')).map((a) => a.slice(5)).join(', ')} 수상이 반영돼 예상 FA 총액이 ${won(was)}에서 ${won(now)}으로 올랐다. 지금 맺은 계약은 그대로이고 다음 협상부터 반영된다.`, { playerId: p.id }); }
+  const top = clients(s).filter((p) => !winners.includes(p)).map((p) => ({ p, r: yoy(s, p) ?? 0 })).sort((a, b) => b.r - a.r)[0];
   if (top && top.r >= 0.1) addNews(s, '선수', `${top.p.name}, 시장 가치 ${Math.round(top.r * 100)}% 상승`, `시즌 종료 평가에서 예상 FA 총액이 ${won(marketValue(s, top.p))} 안팎으로 올랐다. 실제 계약 금액이 바뀌는 것은 아니다.`, { playerId: top.p.id });
 }
 /** 정기 평가에 남길 가장 뚜렷한 까닭 하나 */
@@ -133,6 +137,13 @@ function asOf(p: Player, y: number): Player | null {
 export function ensureMarket(s: GameState) {
   if (!s.pay) setPay(s, 0);
   if (!s.demand) setDemand(s);
+  // 진행하던 커리어: 구단 예산과 시장 가치만 새 기준으로 올리고, 맺은 계약은 바꾸지 않는다
+  if (!s.wage) {
+    s.wage = s.date;
+    for (const t of Object.values(s.teams)) t.cap = Math.round((t.cap * 2.2) / 1000) * 1000;
+    for (const p of Object.values(s.players)) if (p.mv && p.status !== '해외') { const f = liftOf(s, p); for (const m of p.mv) m.v = tidy(m.v * f); }
+    addNews(s, '리그', 'FA 시장 규모 확대, 샐러리캡 상향', '구단들의 총연봉 한도가 크게 올랐다. 앞으로 맺는 FA 계약과 연봉 계약의 금액이 함께 오르고, 이미 맺은 계약은 그대로다.');
+  }
   const md = s.date.slice(5), k = md >= '11-02' ? 2 : md >= '07-10' ? 1 : 0;
   for (const p of Object.values(s.players)) {
     if (p.mv || !inMarket(p)) continue;

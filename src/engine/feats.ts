@@ -44,6 +44,6 @@ export const fresh = (f: Feats, worn?: Feats): Feats => { if (!worn) return f; c
 const fill = (v: number, k: number) => 100 * (1 - Math.exp(-Math.max(0, v) / k));
 /** skill은 소속 선수마다 (평가 OVR - 55)를 0 이상으로 더한 값 */
 export const partsOf = (f: Feats, reputation: number, skill: number, w = 1): Parts => ({
-  play: fill(skill, 320), deal: 100 * Math.min(1, Math.pow(f.total / 2e8, 0.4)), award: fill((f.mvp * 5 + f.roy * 3 + f.titles * 2 + f.best) * w + (f.lg ?? 0) + f.nat * 0.3, 60), abroad: fill(f.majors * 2 + (f.abroad - f.majors), 8), rep: reputation,
+  play: fill(skill, 320), deal: 100 * Math.min(1, Math.pow(f.total / 3.5e8, 0.4)), award: fill((f.mvp * 5 + f.roy * 3 + f.titles * 2 + f.best) * w + (f.lg ?? 0) + f.nat * 0.3, 60), abroad: fill(f.majors * 2 + (f.abroad - f.majors), 8), rep: reputation,
 });
 export const scoreOf = (p: Parts) => PARTS.reduce((n, [k, , w]) => n + p[k] * w, 0);

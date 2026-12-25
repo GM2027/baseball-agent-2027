@@ -80,7 +80,7 @@ describe('해외 구단 계약', () => {
     const o = [...n.offers].sort((a, b) => annual(b) - annual(a))[0], L = leagueOf(o.teamId)!;
     for (const k of ['safe', 'firm', 'bold'] as const) { const t = pushTerms(n, o, k); expect(t.salary).toBeGreaterThanOrEqual(L.min); expect(t.years).toBeLessThanOrEqual(o.maxYears); }
     const cash = s.agency.cash;
-    o.years = 1;
+    o.years = 1; n.wantYears = 1; // 선수도 짧은 계약을 원하는 경우
     expect(signDeal(s, n.id, o.teamId)).toMatchObject({ ok: true });
     expect(s.agency.cash - cash).toBe(feeOf(o.bonus, 5));
     expect(p).toMatchObject({ status: '해외', teamId: null, overseas: o.teamId, homeTeam: home, faceId: face });

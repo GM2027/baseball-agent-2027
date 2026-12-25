@@ -121,7 +121,11 @@ export function flexOf(p: Player): Position[] {
 const recent = (s: Clock, d: string) => Number(d.slice(0, 4)) >= s.year - 2;
 /** 최근 세 해의 결장일. 가까운 해일수록 크게 본다 */
 export const hurtDays = (s: Clock, p: Player) => p.injuries.filter((x) => recent(s, x.from)).reduce((n, x) => n + x.days * [1, 0.7, 0.4][clamp(s.year - Number(x.from.slice(0, 4)), 0, 2)], 0);
-const HONOR = (a: string) => (a.endsWith('MVP') ? 0.05 : a.endsWith('신인왕') ? 0.03 : a.endsWith('국가대표') ? 0.015 : a.includes('베스트9') ? 0.025 : 0.02);
+/** 상 하나가 몸값에 얹는 비율(밸런스 설정값). 이듬해에는 70%, 그다음 해에는 40%만 남는다 */
+export const PRIZE = { mvp: 0.14, rookie: 0.1, best: 0.05, title: 0.05, farm: 0.02, nation: 0.015, max: 0.28 } as const;
+const HONOR = (a: string) => (a.endsWith('MVP') ? PRIZE.mvp : a.endsWith('신인왕') ? PRIZE.rookie : a.endsWith('국가대표') ? PRIZE.nation : /영구결번|명예의 전당/.test(a) ? 0 : a.includes('베스트9') ? PRIZE.best : a.endsWith('우수선수') ? PRIZE.farm : PRIZE.title);
+/** 이 해에 받은 상(국가대표 제외)이 몸값에 얹는 비율 */
+export const prizeOf = (p: Player, year: number) => Math.min(PRIZE.max, p.awards.filter((a) => a.startsWith(`${year} `) && !a.endsWith('국가대표')).reduce((n, a) => n + HONOR(a), 0));
 
 export type PartKey = 'ability' | 'perf' | 'trend' | 'play' | 'age' | 'hurt' | 'pos' | 'flex' | 'honor' | 'fame' | 'demand' | 'fa';
 export const PART_NAME: Record<PartKey, string> = { ability: '능력치', perf: '최근 3시즌 성적', trend: '성적 변화 추세', play: '1군 출전 비율', age: '나이', hurt: '부상과 내구성', pos: '포지션 희소성', flex: '멀티 포지션', honor: '수상·국가대표', fame: '인지도', demand: '구단 수요', fa: 'FA 자격·남은 계약' };
@@ -138,18 +142,21 @@ export function marketParts(s: Clock, p: Player): Record<PartKey, number> {
     ability: curve(p.ovr - 62 - (s.pay?.shift ?? 0)), perf: r ? Math.exp((clamp(r.v, p.ovr - 12, p.ovr + 12) - p.ovr) * r.w * 0.36 * 0.118) : 1,
     trend: r ? Math.exp(clamp(r.trend, -9, 9) * 0.007) : 1, play: p.service ? 0.94 + (r?.share ?? 0) * 0.08 : 1,
     age: clamp(1 - old, 0.35, 1), hurt: 1 - Math.min(0.18, hurt / 2200), pos: closer ? 1.02 : SCARCE[p.pos] ?? 1, flex: 1 + (isPitcher(p) ? 0 : Math.min(2, flexOf(p).length) * 0.012),
-    honor: 1 + Math.min(0.14, p.awards.filter((a) => recent(s, a)).reduce((n, a) => n + HONOR(a) * [1, 0.7, 0.4][clamp(s.year - Number(a.slice(0, 4)), 0, 2)], 0)),
+    honor: 1 + Math.min(PRIZE.max, p.awards.filter((a) => recent(s, a)).reduce((n, a) => n + HONOR(a) * [1, 0.7, 0.4][clamp(s.year - Number(a.slice(0, 4)), 0, 2)], 0)),
     fame: 0.92 + p.fame / 650, demand: (s.demand?.[p.pos] ?? 1) * (s.pay?.money ?? 1), fa: p.faMarket || (faLeft(p) === 0 && left <= 1) ? 1.02 : left >= 3 ? 0.98 : 1,
   };
 }
 const priced = (s: Clock, p: Player) => 1800 + 9000 * Object.values(marketParts(s, p)).reduce((a, b) => a * b, 1);
+/** 국내 FA 시장의 웃돈. 실제 계약(주전급 4년 44억~80억, 정상급 110억 이상)에 맞춘 값으로, 후보 선수는 그대로이고 확실한 주전부터 다 붙는다 */
+export const LIFT = { from: -8, to: 8, top: 1.75 } as const;
+export const liftOf = (s: Clock, p: Player) => 1 + LIFT.top * clamp((p.ovr - 62 - (s.pay?.shift ?? 0) - LIFT.from) / (LIFT.to - LIFT.from), 0, 1);
 /** 자유 시장(FA) 기준 연봉 */
-export const marketSalary = (s: Clock, p: Player): number => clamp(tidy(priced(s, p)), MIN_SALARY, MAX_SALARY);
+export const marketSalary = (s: Clock, p: Player): number => clamp(tidy(priced(s, p) * liftOf(s, p)), MIN_SALARY, MAX_SALARY);
 /** 해외 리그의 시세(만원). 국내 선수층이 달라져도 현지 시세는 그대로다 */
-export const leagueSalary = (s: Clock, p: Player, L: { mult: number }): number => clamp(priced({ ...s, demand: undefined, pay: s.pay && { ...s.pay, shift: 0, money: 1 } }, p), MIN_SALARY, MAX_SALARY) * L.mult;
+export const leagueSalary = (s: Clock, p: Player, L: { mult: number }): number => clamp(priced({ ...s, demand: undefined, pay: s.pay && { ...s.pay, shift: 0, money: 1 } }, p), MIN_SALARY, 300000) * L.mult;
 
 /** 1군 경력에 따라 시장 연봉에서 받는 비율. 자리를 잡은 젊은 선수의 연봉이 해마다 오르게 한다 */
-const SERVICE_F = [0.28, 0.4, 0.49, 0.56, 0.62, 0.68, 0.74, 0.79, 0.84];
+const SERVICE_F = [0.2, 0.28, 0.35, 0.41, 0.47, 0.53, 0.59, 0.65, 0.7];
 /** 한 해에 깎을 수 있는 폭(만원 기준): 3억 이상 40%, 1억 이상 30%, 그 아래 25% */
 export const cutLimit = (salary: number) => (salary >= 30000 ? 0.4 : salary >= 10000 ? 0.3 : 0.25);
 export const cutFloor = (salary: number) => Math.max(MIN_SALARY, tidy(salary * (1 - cutLimit(salary))));

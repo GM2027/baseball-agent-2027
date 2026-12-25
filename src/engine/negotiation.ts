@@ -318,8 +318,8 @@ export function openNegotiation(s: GameState, pid: string): Negotiation | string
   return n;
 }
 
-/** 특별 뉴스와 발표 연출을 하는 FA 총액 (50억 원) */
-export const BIG_FA = 500000;
+/** 특별 뉴스와 발표 연출을 하는 FA 총액 (80억 원) */
+export const BIG_FA = 800000;
 const DOMESTIC_MAX = 5;
 /** FA는 국내 제안이 밀려나지 않도록 해외 제안 수를 따로 제한한다 */
 const overseasMax = (kind: NegotiationKind, p?: Player) => (kind === '해외' ? 5 : kind === 'FA' ? 3 : kind === '입단' ? (p && pioneer(p) ? 5 : 2) : 0);
@@ -674,7 +674,7 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   recordDeal(s, p, o.trainee ? '육성' : n.kind, total, offerClub(o), o.years, o.farm ? total : fairTotal(s, p, n.kind, teamId, o.years));
   const rookies = n.kind === '신인' ? s.negotiations.filter((x) => x !== n && x.kind === '신인' && x.status === '타결' && x.startYear === n.startYear).length : 0;
   // 여러 해 연봉 계약은 해마다 맺던 계약을 한 번에 맺은 만큼 인정한다
-  addReputation(s, clamp(Math.sqrt(n.kind === '연봉' ? total * o.years * 0.75 ** Math.min(1, o.years - 1) : total) / 90, 0.2, 7) * clamp(ratio, 0.6, 1.3) * rookieFade(rookies));
+  addReputation(s, clamp(Math.sqrt(n.kind === '연봉' ? total * o.years * 0.75 ** Math.min(1, o.years - 1) : total) / 140, 0.2, 7) * clamp(ratio, 0.6, 1.3) * rookieFade(rookies));
   gain(s, L ? 'global' : 'deal', L ? 6 : big0(n.kind) ? 5 : 3);
   const big = n.kind === 'FA' && total >= BIG_FA, moved = !!L && !from0;
   if (n.kind === '신인' && p.draft) s.legacy.queue.push({ type: 'join', id: [p.id, teamId, o.bonus, p.draft.round, p.draft.pick].join('|') });

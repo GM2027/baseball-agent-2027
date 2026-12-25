@@ -5,7 +5,6 @@
  */
 import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
 import { isMajor, LEAGUES, leagueOf, MAJORS, OVERSEAS_CLUBS, SCOUTS, type MajorId } from './data/overseas';
-import { MAX_SALARY } from './data/config';
 import { foreignName, WORLD_AGENCIES as AGENCIES } from './data/names';
 import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
 import { batScore, emptyBat, emptyPit, era, avg, lineText, pitScore } from './stats';
@@ -25,7 +24,7 @@ const PAST = 8;
 /** 리그 시세. 국내 자유 시장과 같은 곡선에 리그 배율을 곱한다. */
 const pay = (x: WorldStar, year: number) => {
   const L = LEAGUES[x.league], age = year - x.born, ageF = age <= 31 ? 1 : clamp(1 - (age - 31) * 0.07, 0.35, 1);
-  return Math.max(L.min, tidy(Math.min(MAX_SALARY, 1800 + 9000 * Math.exp((x.ovr - 62) * 0.118) * ageF) * L.mult));
+  return Math.max(L.min, tidy(Math.min(300000, 1800 + 9000 * Math.exp((x.ovr - 62) * 0.118) * ageF) * L.mult));
 };
 function sign(w: World, x: WorldStar, year: number) {
   const L = LEAGUES[x.league], age = year - x.born, years = age <= 24 ? 1 : Math.min(L.years, age <= 31 ? 5 : age <= 34 ? 3 : 1);

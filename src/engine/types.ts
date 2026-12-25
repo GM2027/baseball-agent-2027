@@ -818,6 +818,8 @@ export interface GameState {
   demand?: Record<string, number>;
   /** 몸값의 기준: 리그 수준 변화와 해마다의 리그 평균 (v1.43) */
   pay?: PayBook;
+  /** 실제 시장에 맞춘 국내 몸값을 쓰기 시작한 때. 처음부터 쓴 커리어는 'new', 진행하던 커리어는 바뀐 날짜 (v1.56) */
+  wage?: string;
   history: SeasonSummary[];
   honors: Honor[];
   reports: AnnualReport[];

@@ -2,7 +2,7 @@
 import type { GameState, Personality, Player, Relation } from './types';
 import { leagueOf } from './data/overseas';
 import { addTrust, ageOf, clamp, clients, isPitcher } from './util';
-import { leagueSalary, marketSalary, targetSalary } from './value';
+import { liftOf, leagueSalary, marketSalary, targetSalary } from './value';
 import { markNeeds, monthlyNeeds } from './needs';
 import { isRookie, monthlyWoe } from './restless';
 import { addClubRel, clubRel, monthlyDesk } from './desk';
@@ -30,8 +30,9 @@ export function playShare(s: GameState, p: Player): number {
 }
 /** 지금 계약의 종류와 리그에 맞는 연봉. 만족도와 연봉 불만 요청이 같은 기준을 쓴다 */
 export function fairSalary(s: GameState, p: Player): number {
-  const c = p.contract!, L = leagueOf(c.teamId);
-  return L ? leagueSalary(s, p, L) : c.type === 'FA' || (c.type === '다년' && p.hadFa) ? marketSalary(s, p) * 0.9 : targetSalary(s, p);
+  // 시장 규모가 커지기 전에 맺은 계약은 그때 시세로 견준다. 그러지 않으면 모든 선수가 하루아침에 불만을 품는다
+  const c = p.contract!, L = leagueOf(c.teamId), old = !!s.wage && s.wage !== 'new' && !!c.signedOn && c.signedOn < s.wage;
+  return L ? leagueSalary(s, p, L) * (old ? 0.5 : 1) : (c.type === 'FA' || (c.type === '다년' && p.hadFa) ? marketSalary(s, p) * 0.9 : targetSalary(s, p)) / (old ? liftOf(s, p) : 1);
 }
 /** 계약금을 나눠 더한 한 해 연봉 */
 export const yearPay = (p: Player) => p.contract!.salary + p.contract!.bonus / Math.max(1, p.contract!.endYear - p.contract!.startYear + 1);

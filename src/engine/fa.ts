@@ -153,7 +153,7 @@ export function approveFa(s: GameState) {
     if ((e.st === '신청' || e.st === '협상') && p?.status === '무소속') { e.st = '협상'; e.est = estimate(s, p); note(s, e, 'FA 승인'); }
   }
   const ok = f.list.filter((e) => e.st === '협상'); f.n = ok.filter((e) => !e.trip).length;
-  const top = [...ok].sort((a, b) => b.est - a.est), hot = top.filter((e) => e.est >= 150000).slice(0, 3); for (const e of hot) e.tag = '최대어';
+  const top = [...ok].sort((a, b) => b.est - a.est), hot = top.filter((e) => e.est >= 400000).slice(0, 3); for (const e of hot) e.tag = '최대어';
   // 몸값과 보상 부담에 견줘 실력이 좋은 선수
   const cheap = (e: FaEntry) => { const p = s.players[e.pid]; return marketOvr(p) - ({ A: 5, B: 2.5, C: 0 }[e.grade ?? 'C']) - e.est / e.years / 4000; };
   for (const e of ok.filter((x) => !x.tag && ageOf(s, s.players[x.pid]) <= 35).sort((a, b) => cheap(b) - cheap(a)).slice(0, 3)) e.tag = '가성비';
@@ -184,7 +184,7 @@ function weekFa(s: GameState, f: FaMarket) {
     if (p.agencyId === 'me' || (e.eye?.length ?? 0) < 2 || (e.no?.length ?? 0) >= 3 || !chance(s, 0.12)) continue;
     const t = pick(s, e.eye!.slice(1)); (e.no ??= []).push(t); e.eye = e.eye!.filter((x) => x !== t);
     const own = e.from === t; note(s, e, `${teamName(t)}, ${own ? '재계약 협상 결렬' : '영입 철회'}`);
-    if (e.est >= 80000) addNews(s, '계약', own ? `${teamName(t)}, ${josa(e.name, '과/와')} 협상 결렬` : `${teamName(t)}, ${e.name} 영입전에서 철수`, own ? '원소속 구단과 금액 차이를 좁히지 못했다. 다른 구단으로 옮길 가능성이 커졌다.' : '요구 조건이 예산을 넘는다고 판단했다. 남은 구단끼리 경쟁을 이어간다.', { playerId: e.pid, teamId: t, ev: 'negotiation_failed' });
+    if (e.est >= 200000) addNews(s, '계약', own ? `${teamName(t)}, ${josa(e.name, '과/와')} 협상 결렬` : `${teamName(t)}, ${e.name} 영입전에서 철수`, own ? '원소속 구단과 금액 차이를 좁히지 못했다. 다른 구단으로 옮길 가능성이 커졌다.' : '요구 조건이 예산을 넘는다고 판단했다. 남은 구단끼리 경쟁을 이어간다.', { playerId: e.pid, teamId: t, ev: 'negotiation_failed' });
   }
 }
 /** 매일: 시장의 단계를 진행한다. 우리 선수의 계약은 맺지 않는다. 진행을 멈출 날이면 까닭을 돌려준다 */

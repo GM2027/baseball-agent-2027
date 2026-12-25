@@ -29,7 +29,7 @@ test('면담을 되풀이해도 신뢰도는 끝없이 오르지 않는다', () 
 });
 test('신뢰도가 낮아도 계약 기간에는 떠나지 않고, 재계약 확률이 크게 달라진다', () => {
   const s = make(), p = take(s, pros(s)[0], 5);
-  for (let i = 0; i < 90; i++) { p.trust = Math.min(p.trust, 5); if (s.inbox.some((x) => x.blocking)) decide({ ...s, inbox: s.inbox.filter((x) => x.blocking) } as GameState); s.inbox = s.inbox.filter((x) => !x.blocking); nextDay(s); }
+  for (let i = 0; i < 90; i++) { p.trust = Math.min(p.trust, 5); if (s.inbox.some((x) => x.blocking)) decide({ ...s, inbox: s.inbox.filter((x) => x.blocking) } as GameState); s.inbox = s.inbox.filter((x) => !x.blocking && (x.type !== 'request' || x.data?.kind === 'crisis')); nextDay(s); }
   expect(p.agencyId).toBe('me');
   expect(s.inbox.filter((x) => x.data?.kind === 'crisis')).toHaveLength(1);
   const at = (v: number) => { p.trust = v; return recruitChance(s, p, 5, 2); };

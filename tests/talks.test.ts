@@ -12,13 +12,20 @@ import { LAST, PRESS, TONES, type Tone } from '../src/engine/data/press';
 import { payCommissions } from '../src/engine/finance';
 import { OVERSEAS_CLUBS, isMajor } from '../src/engine/data/overseas';
 import { INDIE_IDS } from '../src/engine/data/indie';
-import { setClubs } from '../src/engine/data/teams';
+import { setClubs, TEAMS } from '../src/engine/data/teams';
 import { hasLogoArt } from '../src/ui/Crest';
 import { startRelation } from '../src/engine/relations';
 import { addDays, addNews, addYears } from '../src/engine/util';
 import { fromJson, toJson } from '../src/save/db';
 import { play } from './bot';
-import { faLeft } from '../src/engine/value';
+import { cutFloor, faLeft } from '../src/engine/value';
+import { availableKind } from '../src/engine/negotiation';
+import { optionDay } from '../src/engine/options';
+import { canDeclareFa, declareFa } from '../src/engine/offseason';
+import { resolveInbox } from '../src/engine/advance';
+import { faMark, holdText } from '../src/engine/hold';
+import { canSign } from '../src/engine/trip';
+import { toFree } from '../src/engine/draft';
 
 const make = (seed: number) => newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed });
 const sign = (s: GameState, p: Player) => { p.agencyId = 'me'; p.agent = { since: s.date, end: addYears(s.date, 3), fee: 5 }; startRelation(s, p); return p; };
@@ -144,16 +151,47 @@ test('미국·일본 1군 42개와 독립리그 4개, 상무와 울산은 모두
   setClubs({ labels: { abroad: { 'AMB-NY': { name: '뉴욕 이글스' } }, indie: { 'IND-PJ': '파주 이글스' } } } as never); expect(['AMB-NY', 'IND-PJ', 'AMB-BO', 'IND-YC'].map(hasLogoArt)).toEqual([false, false, true, true]); setClubs(); expect(hasLogoArt('AMB-NY')).toBe(true);
 });
 
-test('연봉 계약: 주전과 젊은 선수에게는 여러 해를 제안하고, 기간을 바꿔도 금액의 균형은 같으며 FA 자격 해를 넘기지 않는다', () => {
-  const s = make(90); s.date = '2027-12-05'; let long = 0, seen = 0;
+test('연봉 계약은 1년이 기본이고, 고르면 비FA 다년계약이 되며 FA 자격 뒤의 해에는 값을 더 얹는다', () => {
+  const s = make(90); s.date = '2027-12-05'; let long = 0, over = 0;
   for (const p of pros(s).slice(0, 120)) {
-    p.contract = { ...p.contract!, startYear: 2027, endYear: 2027 }; p.nextContract = null; sign(s, p); const n = createNegotiation(s, p, '연봉', 2028), o = n.offers[0], left = faLeft(p) || 9; seen++; if (o.years > 1) long++;
-    expect(o.years).toBe(o.maxYears); expect(o.maxYears).toBe(clubYears(s, p, p.teamId!)); expect(o.years).toBeLessThanOrEqual(Math.min(5, left));
-    const was = [annual(o) / n.want, annual(o) / o.ceiling, o.salary], con = JSON.stringify(p.contract);
-    if (o.maxYears > 1) { expect(setYears(s, n.id, 1).ok).toBe(true); expect(o.salary).toBeLessThanOrEqual(was[2]); expect(annual(o) / n.want).toBeCloseTo(was[0], 1); expect(annual(o) / o.ceiling).toBeCloseTo(was[1], 1); for (let i = 0; i < 6; i++) setYears(s, n.id, i % 2 ? 1 : o.maxYears); setYears(s, n.id, o.maxYears); expect(Math.abs(o.salary / was[2] - 1)).toBeLessThan(0.001); }
-    expect(setYears(s, n.id, o.maxYears + 1).ok).toBe(false); expect(setYears(s, n.id, 0).ok).toBe(false); expect(JSON.stringify(p.contract)).toBe(con);
-    if (signDeal(s, n.id, p.teamId!).ok) { expect(p.contract!.endYear - p.contract!.startYear + 1).toBe(o.years); expect(p.contract!.salary).toBe(o.salary); }
+    p.contract = { ...p.contract!, startYear: 2027, endYear: 2027 }; p.nextContract = null; sign(s, p); const n = createNegotiation(s, p, '연봉', 2028), o = n.offers[0], left = faLeft(p) || 1;
+    expect(o.years).toBe(1); expect(o.maxYears).toBe(clubYears(s, p, p.teamId!)); expect(o.maxYears).toBeLessThanOrEqual(5); if (p.service < 3) expect(o.maxYears).toBe(1);
+    if (!p.hadFa) expect(o.salary).toBeGreaterThanOrEqual(cutFloor(p.contract!.salary));
+    const was = [annual(o) / n.want, annual(o) / o.ceiling, o.salary], con = JSON.stringify(p.contract), max = o.maxYears;
+    if (max > 1) {
+      long++; expect(setYears(s, n.id, max).ok).toBe(true); expect(o.salary).toBeGreaterThanOrEqual(was[2] * 0.999); expect(annual(o) / n.want).toBeCloseTo(was[0], 1); expect(annual(o) / o.ceiling).toBeCloseTo(was[1], 1);
+      const top = o.salary; if (max > left && n.buy!.up > 0.1) { over++; setYears(s, n.id, left); expect(top).toBeGreaterThan(o.salary); }
+      for (let i = 0; i < 6; i++) setYears(s, n.id, i % 2 ? 1 : max); expect(o.years).toBe(1); expect(Math.abs(o.salary / was[2] - 1)).toBeLessThan(0.001); setYears(s, n.id, max);
+    }
+    expect(setYears(s, n.id, max + 1).ok).toBe(false); expect(setYears(s, n.id, 0).ok).toBe(false); expect(JSON.stringify(p.contract)).toBe(con);
+    if (signDeal(s, n.id, p.teamId!).ok) { expect(p.contract!.endYear - p.contract!.startYear + 1).toBe(o.years); expect(p.contract!.salary).toBe(o.salary); expect(p.contract!.type).toBe(p.contract!.trainee ? p.contract!.type : o.years > 1 ? '다년' : '연봉'); }
     p.agencyId = null as never;
   }
-  expect(long / seen).toBeGreaterThan(0.6);
+  expect(long).toBeGreaterThan(15); expect(over).toBeGreaterThan(0);
+});
+
+test('보류권: 계약이 끝나도 원소속구단하고만 협상하고, FA 승인이나 방출 뒤에만 모든 구단과 계약한다', () => {
+  const s = make(91), p = sign(s, pros(s).find((x) => x.service >= 3 && faLeft(x) >= 2 && !x.hadFa)!), club = p.teamId!;
+  p.contract = { ...p.contract!, type: '다년', startYear: 2026, endYear: 2027, opt: '선수' }; p.nextContract = null; s.date = '2027-11-07';
+  optionDay(s); const it = s.inbox.find((i) => i.type === 'option')!; expect(it.options.map((x) => x.label)).toContain('연봉 협상으로'); expect(it.body).toContain('보류권');
+  expect(resolveInbox(s, it.id, 'pass').ok).toBe(true); expect([p.status, p.teamId, !!p.faMarket]).toEqual(['프로', club, false]); expect(canDeclareFa(s, p)).toBe(false); expect(holdText(s, p)).toContain('보류권');
+  s.date = '2027-12-05'; expect(availableKind(s, p)).toEqual({ kind: '연봉', startYear: 2028 });
+  // 해를 넘겨 미계약이어도 다른 구단과는 협상할 수 없다. 에이전트 계약은 그대로다
+  const agent = JSON.stringify(p.agent); s.year = 2028; s.date = '2028-03-02'; expect(availableKind(s, p)).toEqual({ kind: '연봉', startYear: 2028 }); const n = openNegotiation(s, p.id); if (typeof n === 'string') throw new Error(n);
+  expect(n.offers.map((o) => o.teamId)).toEqual([club]); n.status = '종료';
+  toFree(s, p); expect(availableKind(s, p)!.kind).toBe('입단'); expect(TEAMS.every((x) => canSign(s, p, x.id))).toBe(true); expect(createNegotiation(s, p, '입단', 2028).offers.some((o) => o.teamId !== club)).toBe(true); expect(holdText(s, p)).toContain('자유롭게'); expect(JSON.stringify(p.agent)).toBe(agent);
+});
+
+test('새 커리어의 국내 선수는 대부분 1년 계약이고, 예전 저장의 여러 해 계약은 그대로 남는다', () => {
+  const s = make(92), l = pros(s).filter((p) => p.nationality === '대한민국' && !p.hadFa), long = l.filter((p) => p.contract!.endYear > p.contract!.startYear);
+  expect(long.length / l.length).toBeLessThan(0.08); expect(long.every((p) => p.contract!.type === '다년')).toBe(true);
+  const p = l[0]; p.contract = { ...p.contract!, type: '연봉', startYear: 2027, endYear: 2030 }; const t = fromJson(toJson(s), 1); expect(t.players[p.id].contract).toEqual(p.contract); t.date = '2027-12-05'; expect(availableKind(t, t.players[p.id])).toBeNull();
+});
+
+test('FA 표시: 올해 신청할 수 있는 선수, 자격만 얻은 선수, 시장에 나온 선수를 구분한다', () => {
+  const s = make(93), p = sign(s, pros(s).find((x) => !x.hadFa)!), need = p.college ? 7 : 8; p.nextContract = null; s.date = '2027-06-01';
+  const at = (left: number, end: number) => { p.faService = need - left; p.contract = { ...p.contract!, startYear: 2027, endYear: end }; return faMark(s, p)?.text; };
+  expect([at(3, 2027), at(1, 2027), at(0, 2027), at(0, 2029), at(1, 2028)]).toEqual([undefined, '올해 FA 예정', '올해 FA', 'FA 자격', undefined]);
+  s.date = '2027-12-01'; expect([at(1, 2027), at(0, 2027)]).toEqual([undefined, 'FA 자격']);
+  declareFa(s, p); expect(faMark(s, p)!.text).toBe('FA');
 });

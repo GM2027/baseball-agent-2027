@@ -48,7 +48,7 @@ export function Nego() {
     <div className="page">{mob && <DealTabs at="nego" />}{mob && cur && live.length > 1 && <Tabs label="진행 중인 협상" value={cur.id} onChange={setPick} tabs={live.map((n) => [n.id, g.players[n.playerId].name] as const)} />}<div className={cur && openMarket(cur) ? 'stack' : 'two'}>
       {cur ? <Deal key={cur.id} n={cur} /> : (
         <Panel title="진행 중인 협상"><p>지금은 진행 중인 협상이 없습니다. 협상할 때가 되면 구단의 제안이 자동으로 도착하고 알려 드립니다.</p>
-          <dl className="kv when"><dt>연봉 협상</dt><dd>12월 1일 ~ 1월 31일</dd><dt>신인 계약</dt><dd>9월 드래프트 지명 ~ 10월 31일</dd><dt>육성선수 계약</dt><dd>지명받지 못한 선수, 구단 제안이나 입단 테스트 뒤 언제든</dd><dt>FA 계약</dt><dd>11월 8일 신청, 11월 11일부터 협상</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
+          <dl className="kv when"><dt>연봉 협상</dt><dd>해마다 12월 1일 ~ 1월 31일, 1년 계약이 기본</dd><dt>비FA 다년계약</dt><dd>1군 3시즌부터. 연봉 협상 때 기간을 고르거나 2월 ~ 10월에 논의</dd><dt>연봉 조정</dt><dd>1월 5일 ~ 20일 신청</dd><dt>신인 계약</dt><dd>9월 드래프트 지명 ~ 10월 31일</dd><dt>육성선수 계약</dt><dd>지명받지 못한 선수, 구단 제안이나 입단 테스트 뒤 언제든</dd><dt>FA 계약</dt><dd>11월 8일 신청, 11월 11일부터 협상</dd><dt>해외 진출</dt><dd>11월 10일 ~ 12월 15일 (1군 7시즌)</dd></dl></Panel>
       )}
       <div className="stack">
         {!mob && live.length > 1 && <Panel title={`진행 중 ${live.length}건`} flush><ul className="items">{live.map((n) => (
@@ -101,7 +101,7 @@ function Offers({ n, pick }: { n: Negotiation; pick: (teamId: string) => void })
     <>
       <div className="body facts">
         <div><span className="sub small">선수 희망 연평균</span><b className="num gold">{won(n.want)}</b></div>
-        <div><span className="sub small">희망 기간</span><b>{(n.kind === '연봉' || n.kind === '입단') && n.offers.some((x) => x.maxYears > 1) ? '2년 이상 선호' : `${n.wantYears}년`}</b></div>
+        <div><span className="sub small">희망 기간</span><b>{n.wantYears}년</b></div>
         <div><span className="sub small">현재 연봉</span><b className="num">{p.contract ? won(p.contract.salary) : '없음'}</b></div>
         <div><span className="sub small">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div>
       </div>
@@ -133,7 +133,7 @@ function Bids({ n, pick }: { n: Negotiation; pick: (teamId: string) => void }) {
     <>
       <div className="body facts">
         <div><span className="sub small">선수 희망 연평균</span><b className="num gold">{won(n.want)}</b></div>
-        <div><span className="sub small">희망 기간</span><b>{(n.kind === '연봉' || n.kind === '입단') && n.offers.some((x) => x.maxYears > 1) ? '2년 이상 선호' : `${n.wantYears}년`}</b></div>
+        <div><span className="sub small">희망 기간</span><b>{n.wantYears}년</b></div>
         <div><span className="sub small">제안한 구단</span><b>{list.length}곳</b></div>
         <div><span className="sub small">신뢰도</span><b className="num">{Math.round(p.trust)}</b></div>
       </div>
@@ -204,7 +204,7 @@ function Edge() {
 /** 계약 기간 고르기. 구단이 제안한 가장 긴 기간까지 자유롭게 바꾼다 */
 function Years({ n, o }: { n: Negotiation; o: ClubOffer }) {
   const b = yearsBlock(n, o), up = Math.round((n.step ?? 0) * 100);
-  return <div><h3>계약 기간</h3><div className="row yrs" role="group" aria-label="계약 기간">{Array.from({ length: o.maxYears }, (_, i) => i + 1).map((y) => <button key={y} type="button" className={`btn sm ${y === o.years ? 'pri' : ''}`} aria-pressed={y === o.years} disabled={!!b && y !== o.years} onClick={() => act((s) => setYears(s, n.id, y), { silent: true })}>{y}년</button>)}</div><p className="sub small">{b ?? (up ? `길게 계약하면 앞으로 오를 몫을 미리 받아, 1년 길어질 때마다 연봉이 ${up}%p씩 높아집니다. 대신 계약 기간에는 연봉이 바뀌지 않습니다.` : '계약 기간에는 연봉이 바뀌지 않습니다.')}</p></div>;
+  return <div><h3>계약 기간</h3><div className="row yrs" role="group" aria-label="계약 기간">{Array.from({ length: o.maxYears }, (_, i) => i + 1).map((y) => <button key={y} type="button" className={`btn sm ${y === o.years ? 'pri' : ''}`} aria-pressed={y === o.years} disabled={!!b && y !== o.years} onClick={() => act((s) => setYears(s, n.id, y), { silent: true })}>{y === 1 ? '1년 (기본)' : `${y}년`}</button>)}</div><p className="sub small">{b ?? `1년 계약은 다음 겨울에 성적을 보고 연봉을 다시 정합니다. 2년부터는 비FA 다년계약이며 기간 동안 연봉이 그대로입니다.${up ? ` 앞으로 오를 몫을 미리 받아 1년에 ${up}%p씩 높아집니다.` : ''}${n.buy && n.buy.left < o.maxYears ? ` ${n.buy.left + 1}년 이상이면 FA 신청이 계약이 끝날 때까지 늦어지는 대신 연봉이 더 오릅니다.` : ''}`}</p></div>;
 }
 /** 연봉 협상: 수락, 희망 연봉 요구, 중간 금액 타협, 보류 */
 function Salary({ n, o }: { n: Negotiation; o: ClubOffer }) {

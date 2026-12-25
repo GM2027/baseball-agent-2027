@@ -1,3 +1,4 @@
+import { holdText } from '../engine/hold';
 import { LookTag, ProbeBox } from './Probe';
 import { clubAt, farmClub, farmTitle } from '../engine/data/farm';
 import { farmStatus, graduating } from '../engine/minors';
@@ -16,7 +17,7 @@ import { JOB_MEET } from '../engine/jobs';
 import { originOf } from '../engine/skill';
 import { raidRisk, riskName } from '../engine/raid';
 import { JobMark } from './Job';
-import { activeNeg, availableKind, openNegotiation, unsignedFa } from '../engine/negotiation';
+import { activeNeg, availableKind, openNegotiation } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
 import { inCurrency, isMajor, leagueOf, LEAGUES } from '../engine/data/overseas';
@@ -50,7 +51,7 @@ import { HomeDesk, HomeInfo } from './Homecoming';
 import { RecoButton } from './Reco';
 import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
-import { Indie, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
+import { FaTag, Indie, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
 import { act, closePlayer, go, openEditor, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
@@ -74,7 +75,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
         <Portrait p={p} size={64} />
         <div className="grow">
           <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full />{p.status !== '프로' && !away && <span className="tag">{unsignedFa(g, p) ? '미계약 FA' : p.faMarket ? 'FA' : p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{p.duty && onDuty(g, p) && <span className="tag">군 복무</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
           <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : teamName(clubAt(p))}{p.status === '프로' ? ` ${p.squad}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
         </div>
         {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <Logo id={crest} size={48} />}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
@@ -109,11 +110,11 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>거쳐 온 팀</dt><dd>{before.length ? before.map((x, i) => <div key={i} className="was">{x.id ? <Team id={x.id} /> : <span><Indie name={x.name!} /></span>}<span className="sub small num">{x.now ? `${x.from}~현재` : x.from === x.to ? x.to : `${x.from}~${x.to}`}</span></div>) : '없음'}</dd>
-              <dt>계약</dt><dd>{p.contract ? <><b>{contractName(p.contract)}</b><br />{won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 재계약 필요)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
+              <dt>구단 계약</dt><dd>{p.contract ? <><b>{contractName(p.contract)}</b><br />{won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 원소속구단과 협상)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
               {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
-              {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd></>}
+              {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd><dt>보류권</dt><dd>{p.teamId ? <Team id={p.teamId} /> : '없음'}</dd></>}
               {p.status === '해외' && p.adapt && !isNative(p) && <><dt>현지 적응</dt><dd>{adaptText(p.adapt.v)} <span className="num sub small">{Math.round(p.adapt.v)}</span></dd></>}
               {isNative(p) ? <><dt>활동 리그</dt><dd>{leagueOf(p.overseas)?.name ?? '없음'}</dd></> : <><dt>1군 경력</dt><dd>{p.service}시즌</dd></>}
               <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
@@ -317,8 +318,10 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
     <>
       <div className="row" style={{ gap: 24 }}>
         <div className="grow" style={{ minWidth: 200 }}><div className="row"><span className="sub">신뢰도</span><b className="num">{Math.round(p.trust)}</b><span className="sub small">{trustLevel(Math.round(p.trust))}</span></div><div className="bar"><i style={{ width: `${p.trust}%`, background: p.trust >= 65 ? 'var(--good)' : p.trust < 35 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>
-        <div><span className="sub small">에이전트 계약</span><br />수수료 {p.agent!.fee}% · {fmtDate(p.agent!.end)}까지</div>
+        <div><span className="sub small">에이전트 계약 (우리 회사)</span><br />수수료 {p.agent!.fee}% · {fmtDate(p.agent!.end)}까지</div>
+        {p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속') && <div><span className="sub small">구단 계약</span><br />{p.contract && p.status === '프로' ? <>{contractName(p.contract)} · {p.contract.endYear}년까지</> : '없음'}</div>}
       </div>
+      {p.nationality === '대한민국' && (p.status === '프로' || p.status === '무소속') && <p className="sub small">{holdText(g, p)}</p>}
       {(neg || kind) && <div className="warn row"><span className="grow">{neg ? `${negoName(neg, p)} 계약 협상이 진행 중입니다.` : `지금 ${kindName(kind!.kind, p)} 계약 협상을 시작할 수 있습니다.`}</span>
         <button className="btn pri sm" onClick={() => { const r = neg ?? act((s) => openNegotiation(s, p.id)); if (r && typeof r !== 'string') go('nego'); }}>{neg ? '협상 화면으로' : '제안 받기'}</button></div>}
       <HomeDesk p={p} />

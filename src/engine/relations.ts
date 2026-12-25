@@ -30,7 +30,7 @@ export function playShare(s: GameState, p: Player): number {
 /** 지금 계약의 종류와 리그에 맞는 연봉. 만족도와 연봉 불만 요청이 같은 기준을 쓴다 */
 export function fairSalary(s: GameState, p: Player): number {
   const c = p.contract!, L = leagueOf(c.teamId);
-  return L ? leagueSalary(s, p, L) : c.type === 'FA' || c.type === '다년' ? marketSalary(s, p) * 0.9 : targetSalary(s, p);
+  return L ? leagueSalary(s, p, L) : c.type === 'FA' || (c.type === '다년' && p.hadFa) ? marketSalary(s, p) * 0.9 : targetSalary(s, p);
 }
 /** 계약금을 나눠 더한 한 해 연봉 */
 export const yearPay = (p: Player) => p.contract!.salary + p.contract!.bonus / Math.max(1, p.contract!.endYear - p.contract!.startYear + 1);

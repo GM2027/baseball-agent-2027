@@ -150,6 +150,9 @@ export const leagueSalary = (s: Clock, p: Player, L: { mult: number }): number =
 
 /** 1군 경력에 따라 시장 연봉에서 받는 비율. 자리를 잡은 젊은 선수의 연봉이 해마다 오르게 한다 */
 const SERVICE_F = [0.28, 0.4, 0.49, 0.56, 0.62, 0.68, 0.74, 0.79, 0.84];
+/** 한 해에 깎을 수 있는 폭(만원 기준): 3억 이상 40%, 1억 이상 30%, 그 아래 25% */
+export const cutLimit = (salary: number) => (salary >= 30000 ? 0.4 : salary >= 10000 ? 0.3 : 0.25);
+export const cutFloor = (salary: number) => Math.max(MIN_SALARY, tidy(salary * (1 - cutLimit(salary))));
 /** 보류권을 가진 원소속구단과의 적정 연봉 */
 export function targetSalary(s: Clock, p: Player): number {
   const m = marketSalary(s, p);
@@ -157,8 +160,8 @@ export function targetSalary(s: Clock, p: Player): number {
   const f = SERVICE_F[clamp(p.service, 0, 8)];
   const old = p.contract?.salary ?? MIN_SALARY;
   const v = Math.max(MIN_SALARY, m * f);
-  // 부진해도 한 번에 40% 넘게 깎이지 않고, 활약해도 4배 이상 오르지 않는다
-  return clamp(tidy(old * 0.25 + v * 0.75), Math.max(MIN_SALARY, tidy(old * 0.6)), Math.max(MIN_SALARY * 2, old * 4));
+  // 부진해도 감액 제한보다 더 깎이지 않고, 활약해도 4배 이상 오르지 않는다
+  return clamp(tidy(old * 0.25 + v * 0.75), cutFloor(old), Math.max(MIN_SALARY * 2, old * 4));
 }
 
 export const faNeed = (p: Player) => (p.hadFa ? RULES.faAgain : p.college ? RULES.faCollege : RULES.faHigh);

@@ -96,8 +96,10 @@ describe('해외 구단 계약', () => {
     expect(availableKind(s, p)).toBeNull();
     until(s, '2028-11-07');
     const fees = s.ledger.filter((l) => l.playerId === p.id && l.category === '연봉 수수료' && l.date.startsWith('2028'));
-    expect(fees).toHaveLength(10);
-    expect(fees.reduce((a, l) => a + l.amount, 0)).toBe(feeOf(o.salary, 5));
+    // 구단이 지급을 미뤄 분쟁 중인 달의 수수료는 해결된 뒤에 들어온다
+    const held = (s.cases ?? []).filter((c) => c.pid === p.id && c.k === 'late' && !c.end);
+    expect(fees.length + held.length).toBe(10);
+    expect([...fees.map((l) => l.amount), ...held.map((c) => c.fee!)].reduce((a, x) => a + x, 0)).toBe(feeOf(o.salary, 5));
     const rec = p.career.filter((c) => c.year === 2028);
     expect(rec).toHaveLength(1);
     expect(rec[0]).toMatchObject({ teamId: null, overseas: o.teamId });

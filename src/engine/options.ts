@@ -10,7 +10,7 @@ import { teamName } from './data/teams';
 import { recordDeal } from './legacy';
 import { addNews, addTrust, ageOf, dealTotal, josa, nextId, tidy, won } from './util';
 import { era, ops } from './stats';
-import { leagueSalary, marketSalary, targetSalary } from './value';
+import { faLeft, leagueSalary, marketSalary, targetSalary } from './value';
 import { feeOf, post } from './finance';
 import { declareFa } from './offseason';
 import type { Terms } from './negotiation';
@@ -89,13 +89,15 @@ export function payIncentives(s: GameState, p: Player, bat?: BatLine, pit?: PitL
 }
 
 /* ---------- 11월 7일: 옵션 행사 ---------- */
+/** 계약이 끝나면 시장에 나갈 수 있는지. FA 자격이 없는 비FA 다년계약 선수는 끝나도 구단이 보류권을 갖는다 */
+const goesFree = (p: Player) => p.status !== '프로' || p.contract?.type === 'FA' || p.hadFa || faLeft(p) === 0;
 const wantBack = (s: GameState, p: Player, c: Contract) => { const L = leagueOf(c.teamId); return ageOf(s, p) < 40 && (L ? leagueSalary(s, p, L) : c.type === 'FA' ? marketSalary(s, p) : Math.max(targetSalary(s, p), marketSalary(s, p) * 0.75)) >= c.salary * 0.92; };
 function ask(s: GameState, p: Player, act: '선수' | '상호' | 'out') {
-  const c = p.contract!, club = teamName(c.teamId), now = tidy(leagueOf(c.teamId) ? leagueSalary(s, p, leagueOf(c.teamId)!) : marketSalary(s, p)), left = c.endYear - s.year;
+  const c = p.contract!, club = teamName(c.teamId), now = tidy(leagueOf(c.teamId) ? leagueSalary(s, p, leagueOf(c.teamId)!) : marketSalary(s, p)), left = c.endYear - s.year, free = goesFree(p), tail = free ? '' : ` FA 자격까지 ${faLeft(p)}시즌이 남아 계약이 끝나도 ${josa(club, '이/가')} 보류권을 갖고, 12월에 연봉 협상을 다시 합니다.`;
   s.inbox.unshift({
     id: nextId(s, 'i'), type: 'option', blocking: true, date: s.date, playerId: p.id, data: { act }, title: act === 'out' ? `${p.name}, 옵트아웃 결정` : `${p.name}, ${OPT_NAME[act]} 결정`,
-    body: act === 'out' ? `${club}과의 계약이 ${left}년, 연봉 ${won(c.salary)}씩 남아 있습니다. 옵트아웃하면 남은 계약을 포기하고 자유 계약 시장에 나갑니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.` : `${josa(club, '과/와')} ${s.year + 1}년에도 연봉 ${won(c.salary)}에 뛸 수 있습니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.`,
-    options: act === 'out' ? [{ id: 'stay', label: '계약 유지', primary: now <= c.salary }, { id: 'leave', label: '옵트아웃', primary: now > c.salary }] : [{ id: 'use', label: '1년 연장', primary: now <= c.salary }, { id: 'pass', label: '시장으로', primary: now > c.salary }],
+    body: act === 'out' ? `${club}과의 계약이 ${left}년, 연봉 ${won(c.salary)}씩 남아 있습니다. 옵트아웃하면 남은 계약을 포기${free ? '하고 자유 계약 시장에 나갑니다.' : '합니다.'} 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.${tail}` : `${josa(club, '과/와')} ${s.year + 1}년에도 연봉 ${won(c.salary)}에 뛸 수 있습니다. 지금 시장이 보는 연봉은 ${won(now)} 안팎입니다.${tail}`,
+    options: act === 'out' ? [{ id: 'stay', label: '계약 유지', primary: now <= c.salary }, { id: 'leave', label: '옵트아웃', primary: now > c.salary }] : [{ id: 'use', label: '1년 연장', primary: now <= c.salary }, { id: 'pass', label: free ? '시장으로' : '연봉 협상으로', primary: now > c.salary }],
   });
 }
 function extend(s: GameState, p: Player, why: string) {
@@ -131,13 +133,14 @@ export function resolveOption(s: GameState, p: Player, act: string, opt: string,
     c.endYear = s.year;
     delete c.opt;
     // 해외 계약은 다음 날 만료 처리와 함께 시장에 나온다
-    if (p.status === '프로') declareFa(s, p);
+    const free = goesFree(p); if (p.status === '프로' && free) declareFa(s, p);
     addTrust(p, 2);
-    addNews(s, '계약', `${p.name}, 옵트아웃 행사`, '남은 계약을 포기하고 시장의 평가를 다시 받기로 했다.', { playerId: p.id });
+    addNews(s, '계약', `${p.name}, 옵트아웃 행사`, free ? '남은 계약을 포기하고 시장의 평가를 다시 받기로 했다.' : '남은 계약을 포기하고 원소속구단과 연봉 협상을 다시 하기로 했다.', { playerId: p.id });
     return done(`${josa(p.name, '이/가')} 옵트아웃을 행사했습니다.`);
   }
   if (opt === 'use') { extend(s, p, act === '상호' ? '구단과 선수가 연장에 합의했다.' : '선수가 옵션을 행사했다.'); return done('계약을 1년 연장했습니다.'); }
   delete c.opt;
+  if (!goesFree(p)) return done(`${josa(p.name, '은/는')} 옵션을 쓰지 않고 12월에 원소속구단과 연봉 협상을 합니다.`);
   if (p.status === '프로') declareFa(s, p);
   return done(`${josa(p.name, '은/는')} 옵션을 쓰지 않고 시장에 나가기로 했습니다.`);
 }

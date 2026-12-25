@@ -7,7 +7,7 @@ import { MIN_SALARY, OFFICES, START_CASH, START_DATE, START_YEAR } from './data/
 import { setClubs, TEAMS } from './data/teams';
 import { hash01, addDays, addNews, ageOf, chance, gauss, int, pick, range, won } from './util';
 import { INDIE } from './gems';
-import { faLeft, faYears, marketSalary, targetSalary } from './value';
+import { faYears, marketSalary, targetSalary } from './value';
 import { contract, makeHistory, makeTeamRoster } from './playerGen';
 import { addAmateurs, addForeigners } from './offseason';
 import { fillRivals, makeRivals, matchRival } from './rivals';
@@ -108,9 +108,9 @@ export function newGame(o: NewGameOptions): GameState {
         const open = chance(s, 0.4);
         const sal = Math.max(MIN_SALARY, targetSalary(s, p) * range(s, open ? 0.75 : 0.92, 1.08));
         const y = open ? START_YEAR - 1 : START_YEAR;
-        // 자리를 잡았거나 어린 선수의 절반쯤은 이미 여러 해 계약을 맺고 있다. FA 자격을 얻는 해는 넘기지 않는다
-        const h = hash01(`${seed}${p.id}len`), age = ageOf(s, p), more = open || age > 32 || (p.ovr < 56 && age > 24) || h > 0.6 ? 0 : Math.min(h < 0.2 ? 2 : 1, Math.max(0, faLeft(p) - 1)), from = y - (more && h < 0.35 ? 1 : 0);
-        p.contract = contract(t.id, '연봉', sal, from, y + more, `${from - 1}-12-15`);
+        // 연봉 계약은 1년이 기본이고, 1군에서 자리를 잡은 선수 몇 명만 비FA 다년계약을 맺고 있다
+        const h = hash01(`${seed}${p.id}len`), age = ageOf(s, p), more = open || age > 32 || p.service < 4 || p.ovr < 66 || h > 0.15 ? 0 : h < 0.07 ? 3 : 2, from = y - (more && h < 0.1 ? 1 : 0);
+        p.contract = contract(t.id, more ? '다년' : '연봉', sal, from, y + more, `${from - 1}-12-15`);
       }
       makeHistory(s, p, START_YEAR);
       s.players[p.id] = p;

@@ -2,7 +2,7 @@
 import type { GameState } from '../engine/types';
 import { exportRoster, KINDS, type PatchAgency, type PatchPlayer, type PatchTeam, type RosterPatch } from '../engine/rosterPatch';
 import { FUT_CLUB, FUT_CLUBS, LEAGUE_NAMES, TEAM, TEAMS } from '../engine/data/teams';
-import { isMajor, LEAGUES, OVERSEAS_CLUBS } from '../engine/data/overseas';
+import { isOpen, LEAGUES, OVERSEAS_CLUBS } from '../engine/data/overseas';
 import { abroadClub, FARM_CLUBS } from '../engine/data/farm';
 import { INDIE, INDIE_IDS } from '../engine/data/indie';
 import { readZip, writeZip } from './zip';
@@ -80,10 +80,10 @@ export function makeRosterZip(s: GameState, hidden = false): Uint8Array {
     '퓨처스 전용 구단의 로고는 futures_assets/SM.png, futures_assets/UL.png에 넣어도 됩니다.', '',
     '구단 코드: ' + TEAMS.map((t) => `${t.id}=${t.name}`).join(', '),
     '퓨처스 전용 구단 코드(teams에 적습니다. 이름, 짧은 이름, 색, 로고만 바꿀 수 있습니다): ' + FUT_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
-    '해외 구단 코드: ' + OVERSEAS_CLUBS.filter((c) => isMajor(c.league)).map((c) => `${c.id}=${c.name}`).join(', '),
-    '미국 하부리그와 일본 2군 구단 코드(overseas에 적습니다): ' + FARM_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
+    '해외 구단 코드: ' + OVERSEAS_CLUBS.filter((c) => isOpen(c.league)).map((c) => `${c.id}=${c.name}`).join(', '),
+    '미국 하부리그와 일본·대만 2군 구단 코드(overseas에 적습니다): ' + FARM_CLUBS.map((c) => `${c.id}=${c.name}`).join(', '),
     '독립리그 구단 코드: ' + INDIE_IDS.map((id, i) => `${id}=${INDIE[i]}`).join(', '),
-    '리그 코드: ' + Object.entries(LEAGUE_NAMES).filter(([id]) => !(id in LEAGUES) || isMajor(id)).map(([id, n]) => `${id}=${n}`).join(', '),
+    '리그 코드: ' + Object.entries(LEAGUE_NAMES).filter(([id]) => !(id in LEAGUES) || isOpen(id)).map(([id, n]) => `${id}=${n}`).join(', '),
     '포지션: SP, RP, C, 1B, 2B, 3B, SS, LF, CF, RF',
     '투수 능력치: velocity 구위, control 제구, breaking 변화구, stamina 체력, mental 정신력',
     '야수 능력치: contact 컨택, power 파워, eye 선구안, speed 주력, defense 수비',

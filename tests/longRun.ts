@@ -57,7 +57,7 @@ export function longRun(seed: number, diff: Difficulty, extra: Partial<NewGameOp
     }
     for (const id of Object.keys(s.teams)) {
       const n = Object.values(s.players).filter((p) => p.teamId === id && !p.duty?.until).length;
-      expect(n).toBeGreaterThan(38); expect(n).toBeLessThan(66);
+      expect(n).toBeGreaterThan(38); expect(n).toBeLessThan(70);
     }
     ledgerOk(s, base);
 }

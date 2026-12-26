@@ -143,7 +143,7 @@ export function PlayerWorks({ p }: { p: Player }) {
 }
 
 /* ---------- 구단 관계 ---------- */
-const AREAS = [['KR', '국내'], ['AMB', '미국'], ['JPL', '일본']] as const;
+const AREAS = [['KR', '국내'], ['AMB', '미국'], ['JPL', '일본'], ['TWL', '대만']] as const;
 /** 구단을 한 줄에 한 곳씩 보여 주고, 체크한 구단에 한꺼번에 면담을 요청한다 */
 export function Clubs({ tour }: { tour?: string }) {
   const g = useGame(), [area, setArea] = useState<(typeof AREAS)[number][0]>('KR'), [sel, setSel] = useState<string[]>([]), [open, setOpen] = useState<string | null>(null);

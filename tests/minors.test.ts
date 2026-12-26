@@ -21,7 +21,7 @@ const free = (s: GameState, age: number, ovr: number, mine = false) => {
   return p;
 };
 const offerOf = (farm: FarmId, over: Partial<ClubOffer> = {}): ClubOffer => ({ teamId: farm === 'JDL' ? 'JPL-TYO' : 'AMB-NY', interest: 60, salary: 4500, years: 1, bonus: 1000, incentive: 0, ceiling: 6000, maxYears: 1, final: false, agreed: false, expires: '2099-01-01', farm, up: LEAGUES[farm === 'JDL' ? 'JPL' : 'AMB'].min, ...over });
-const parents = (k: 'AMB' | 'JPL') => OVERSEAS_CLUBS.filter((c) => c.league === k).map((c) => c.id);
+const parents = (k: 'AMB' | 'JPL' | 'TWL') => OVERSEAS_CLUBS.filter((c) => c.league === k).map((c) => c.id);
 /** 협상을 거쳐 하부리그 계약을 맺는다 */
 function sign(farm: FarmId, ovr: number, over: Partial<ClubOffer> = {}): [GameState, Player] {
   const s = make(), p = free(s, 24, ovr, true), teamId = parents(FARM[farm].of)[0], n = createNegotiation(s, p, '입단', s.year);

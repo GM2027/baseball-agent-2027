@@ -4,7 +4,7 @@
  */
 import { gain, levelOf } from './skill';
 import type { ClubDesk, GameState, NegotiationKind } from './types';
-import { MAJORS, OVERSEAS_CLUBS, isMajor, leagueOf } from './data/overseas';
+import { OVERSEAS_CLUBS, isOpen, leagueOf } from './data/overseas';
 import { TEAMS, teamName, teamShort } from './data/teams';
 import { koreanName } from './data/names';
 import { gmOf, STYLES, type Style } from './gm';
@@ -21,7 +21,7 @@ const BLANK: ClubDesk = { bond: 50, ok: 0, fail: 0, cases: 0, log: [] };
 export const deskOf = (s: GameState, id: string): ClubDesk => s.desk?.[id] ?? BLANK;
 const open = (s: GameState, id: string) => ((s.desk ??= {})[id] ??= { ...BLANK, log: [] });
 export const clubRel = (s: GameState, id: string | null | undefined) => (id ? s.teams[id]?.rel ?? s.desk?.[id]?.rel : undefined) ?? 50;
-const known = (s: GameState, id: string) => !!s.teams[id] || isMajor(leagueOf(id)?.id ?? '');
+const known = (s: GameState, id: string) => !!s.teams[id] || isOpen(leagueOf(id)?.id ?? '');
 /** 관계도를 바꾼다. why를 주면 변화 사유로 남긴다. 한 달에 8 넘게 떨어지지 않는다 */
 export function addClubRel(s: GameState, id: string | null | undefined, v: number, why?: string) {
   if (!id || !v || !known(s, id)) return;
@@ -60,12 +60,12 @@ export const TAGS: Record<Tag, { hint: string; pay: (k: NegotiationKind) => numb
 };
 const MAIN: Record<Style, Tag> = { 원칙: '강경 협상형', 승부: '적극적인 영입형', 분석: '데이터 중심형', 의리: '선수 친화형', 실리: '유연한 협상형' };
 const SIDE: Tag[] = ['재정 절약형', '장기계약 선호형', '단기계약 선호형'], ALL = Object.keys(TAGS) as Tag[];
-const US = ['앤드루 콜', '마커스 베일', '데이나 워커', '스콧 하트먼', '리사 모건', '폴 그린', '제이슨 리드', '케이트 도슨'], JP = ['다카미 료', '오가와 신', '모리타 겐', '하야시 유이', '니시다 고', '아라이 준', '구보 미나', '이와타 쇼'];
+const US = ['앤드루 콜', '마커스 베일', '데이나 워커', '스콧 하트먼', '리사 모건', '폴 그린', '제이슨 리드', '케이트 도슨'], JP = ['다카미 료', '오가와 신', '모리타 겐', '하야시 유이', '니시다 고', '아라이 준', '구보 미나', '이와타 쇼'], TW = ['린 야팅', '천 관위', '황 수펀', '우 밍더', '차이 원지', '쉬 즈창'];
 /** 구단의 협상 담당자. 국내는 단장, 해외는 국제 담당이다 */
 export function staffOf(s: GameState, id: string): { name: string; role: string; tags: Tag[] } {
   const g = gmOf(id, s);
   if (g) { const key = id + g.name; return { name: g.name, role: '단장', tags: hash01(key) < 0.75 ? [MAIN[g.style], SIDE[Math.floor(hash01(key + 's') * SIDE.length)]] : [MAIN[g.style]] }; }
-  const l = leagueOf(id)?.id === 'JPL' ? JP : US, a = ALL[Math.floor(hash01(id + 'a') * ALL.length)], b = ALL[Math.floor(hash01(id + 'b') * ALL.length)], anti = (x: Tag, y: Tag) => (x.startsWith('장기') && y.startsWith('단기')) || (x.startsWith('강경') && y.startsWith('유연')) || (x.startsWith('적극') && y.startsWith('재정'));
+  const l = leagueOf(id)?.id === 'JPL' ? JP : leagueOf(id)?.id === 'TWL' ? TW : US, a = ALL[Math.floor(hash01(id + 'a') * ALL.length)], b = ALL[Math.floor(hash01(id + 'b') * ALL.length)], anti = (x: Tag, y: Tag) => (x.startsWith('장기') && y.startsWith('단기')) || (x.startsWith('강경') && y.startsWith('유연')) || (x.startsWith('적극') && y.startsWith('재정'));
   return { name: l[Math.floor(hash01(id + 'n') * l.length)], role: '국제 담당', tags: a === b || anti(a, b) || anti(b, a) ? [a] : [a, b] };
 }
 export const tagPay = (s: GameState, id: string, k: NegotiationKind) => staffOf(s, id).tags.reduce((n, t) => n * TAGS[t].pay(k), 1);
@@ -104,4 +104,4 @@ export function meetClubs(s: GameState, ids: string[]): { ok: boolean; msg: stri
   if (!met.length && !busy.length) return { ok: false, msg: '면담을 요청할 수 있는 구단이 없습니다.' };
   return { ok: true, msg: [met.length && `${met.length}곳과 만났습니다: ${met.join(', ')}.`, busy.length && `${busy.length}곳은 시간이 맞지 않았고 관계는 그대로입니다: ${busy.join(', ')}.`].filter(Boolean).join(' ') };
 }
-export const DESK_CLUBS = [...TEAMS.map((t) => t.id), ...OVERSEAS_CLUBS.filter((c) => (MAJORS as readonly string[]).includes(c.league)).map((c) => c.id)];
+export const DESK_CLUBS = [...TEAMS.map((t) => t.id), ...OVERSEAS_CLUBS.filter((c) => isOpen(c.league)).map((c) => c.id)];

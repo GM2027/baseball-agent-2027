@@ -3,7 +3,7 @@ import type { GameState, InboxItem } from './types';
 
 export type Box = 'all' | 'need' | 'request' | 'event' | 'deal' | 'ad' | 'notice' | 'done';
 export const BOXES: [Box, string][] = [['all', '전체'], ['need', '승인 필요'], ['request', '선수 요청'], ['event', '상담·초청'], ['deal', '구단·계약'], ['ad', '광고'], ['notice', '알림'], ['done', '처리한 기록']];
-const DEAL = ['negDeadline', 'option', 'convert', 'faDeclare', 'agentExpiry'];
+const DEAL = ['aq', 'negDeadline', 'option', 'convert', 'faDeclare', 'agentExpiry'];
 export const MAIL_MAX = 80;
 
 export const boxOf = (i: InboxItem): Box => (i.blocking ? 'need' : i.type === 'request' ? 'request' : i.type === 'event' ? 'event' : i.type === 'sponsor' ? 'ad' : i.negId || DEAL.includes(i.type) ? 'deal' : 'notice');

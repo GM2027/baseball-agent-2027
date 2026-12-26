@@ -161,7 +161,7 @@ test('소속 선수가 없으면 업무도 없다', () => { const s = make(44); 
 
 test('구단 관계: 모든 구단에 따로 쌓이고, 한 달에 정해진 폭 넘게 떨어지지 않는다', () => {
   const s = make(45);
-  expect(DESK_CLUBS).toHaveLength(52);
+  expect(DESK_CLUBS).toHaveLength(58);
   addClubRel(s, 'SD', 10, '계약'); expect(clubRel(s, 'SD')).toBe(60); expect(clubRel(s, 'GP')).toBe(50); expect(deskOf(s, 'SD').log[0]).toMatchObject({ t: '계약', v: 10 });
   for (let i = 0; i < 30; i++) addClubRel(s, 'GP', -2, '요구');
   expect(clubRel(s, 'GP')).toBe(50 - DESK.monthLoss);

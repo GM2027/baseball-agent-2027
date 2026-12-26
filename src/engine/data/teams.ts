@@ -43,7 +43,7 @@ export function setClubs(s?: Pick<GameState, 'clubNames' | 'clubLogos' | 'labels
   TEAMS.forEach((t, i) => Object.assign(t, BASE[i], s?.clubNames?.[t.id]));
   FUT_CLUBS.forEach((c, i) => Object.assign(c, FUT_BASE[i], l?.fut?.[c.id]));
   ABROAD_ALL.forEach((c, i) => Object.assign(c, ALL_BASE[i], l?.abroad?.[c.id]));
-  Object.assign(FARM_NAME, FARM_BASE, { ...(l?.leagues?.APDL && { APDL: l.leagues.APDL }), ...(l?.leagues?.JDL && { JDL: l.leagues.JDL }) });
+  Object.assign(FARM_NAME, FARM_BASE, Object.fromEntries(Object.keys(FARM_BASE).flatMap((k) => (l?.leagues?.[k] ? [[k, l.leagues[k]]] : []))));
   INDIE_IDS.forEach((id, i) => { INDIE[i] = l?.indie?.[id] ?? INDIE_BASE[i]; });
   for (const L of Object.values(LEAGUES)) L.name = l?.leagues?.[L.id] ?? LEAGUE_BASE[L.id];
   Object.assign(HOME, HOME_BASE, { ...(l?.leagues?.KPB && { KPB: l.leagues.KPB }), ...(l?.leagues?.FUT && { FUT: l.leagues.FUT }) });

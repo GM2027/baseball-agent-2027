@@ -16,7 +16,7 @@ import { GOALS, GOAL_SCOPE, PHILOSOPHY, setFirstGoal } from '../engine/founding'
 import { found, indie, missionCost, missionLimit, missionLock, recruitBlock, recruitScope, scopeText, scoutAgain, startMission, wishOdds } from '../engine/recruiting';
 import { moveOffice } from '../engine/management';
 import { branchLv, branchReady, hasBranch, landOf, seated, type Seat } from '../engine/branch';
-import { MAJORS } from '../engine/data/overseas';
+import { OPEN } from '../engine/data/overseas';
 import { awaySeats, Branches, BranchNeeds, rosterTitle, seatLine, seatText } from './Branches';
 import { activeNeg } from '../engine/negotiation';
 import { DutyTag, FaTag, Indie, NowAt, squadOf, Confirm, Empty, Panel, Delta, PLink, Signed, Tabs, Trust, useSort, type Ask } from './parts';
@@ -166,8 +166,8 @@ const ManTabs = ({ at }: { at: 'clients' | 'scout' }) => <Tabs label="선수 관
 export function Clients() {
   const g = useGame(), tab = useTab('clients'), mob = useMobile(), a = awaySeats(g), men = clients(g).filter((p) => landOf(p)), show = hasBranch(g) || branchReady(g) || g.agency.office >= HQ || men.length > 0, away = show && tab === 'away';
   return <div className="page">{mob && <ManTabs at="clients" />}{show && <Tabs label="소속 선수 구분" value={away ? 'away' : 'home'} onChange={(t) => setTab('clients', t)} tabs={[['home', `한국 선수 ${seated(g, 'home').length}`], ['away', `해외 선수 ${a.n}`]] as [string, string][]} />}
-    {!away ? <Roster at="home" /> : hasBranch(g) ? <>{MAJORS.filter((k) => branchLv(g, k)).map((k) => <Roster key={k} at={k} />)}{MAJORS.some((k) => !branchLv(g, k)) && <button className="btn br-more" onClick={openBranches}>다른 나라에 지사 열기</button>}</>
-      : <Panel title="아직 해외 지사가 없습니다" extra={<button className="btn sm pri" onClick={openBranches}>해외 지사 보기</button>} flush><p className="sub small br-note">미국이나 일본에 지사를 열면 현지 선수를 영입해 이곳에서 따로 관리합니다.</p><BranchNeeds /></Panel>}</div>;
+    {!away ? <Roster at="home" /> : hasBranch(g) ? <>{OPEN.filter((k) => branchLv(g, k)).map((k) => <Roster key={k} at={k} />)}{OPEN.some((k) => !branchLv(g, k)) && <button className="btn br-more" onClick={openBranches}>다른 나라에 지사 열기</button>}</>
+      : <Panel title="아직 해외 지사가 없습니다" extra={<button className="btn sm pri" onClick={openBranches}>해외 지사 보기</button>} flush><p className="sub small br-note">미국, 일본, 대만에 지사를 열면 현지 선수를 영입해 이곳에서 따로 관리합니다.</p><BranchNeeds /></Panel>}</div>;
 }
 function Roster({ at }: { at: Seat }) {
   const g = useGame();
@@ -205,13 +205,13 @@ const up = (p: Player) => (p.lastOvr === undefined ? -99 : p.ovr - p.lastOvr);
 export function Scout() {
   const [pool, setPool0] = useState(kept.pool);
   const setPool = (p: Pool) => { kept.pool = p; setPool0(p); }, mob = useMobile();
-  return <div className="page">{mob && <ManTabs at="scout" />}<Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'indie' ? <Missions kinds={['독립리그']} /> : pool === 'pro' ? <Missions kinds={['1군', '2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'away' ? <><Missions kinds={['미국']} /><Missions kinds={['일본']} /></> : pool === 'finds' ? <Missions kinds={['고교', '대학', '독립리그', '1군', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
+  return <div className="page">{mob && <ManTabs at="scout" />}<Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'indie' ? <Missions kinds={['독립리그']} /> : pool === 'pro' ? <Missions kinds={['1군', '2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'away' ? <><Missions kinds={['미국']} /><Missions kinds={['일본']} /><Missions kinds={['대만']} /></> : pool === 'finds' ? <Missions kinds={['고교', '대학', '독립리그', '1군', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
 }
 const Chance = ({ v }: { v: number }) => <><Level odds={v} /> <span className="sub small num hm">{Math.round(v * 100)}%</span></>;
 function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
   const g = useGame();
   const lock = kinds.every((k) => missionLock(g, k)) ? missionLock(g, kinds.at(-1)!) : null, later = !lock && kinds.includes('1군') ? missionLock(g, '1군') : null;
-  const land = kinds[0] === '미국' || kinds[0] === '일본', cost = missionCost(kinds[0]);
+  const land = ['미국', '일본', '대만'].includes(kinds[0]), cost = missionCost(kinds[0]);
   if (lock && land) return <section className="panel mission"><div className="grow"><b>{kinds[0]} 선수</b><p className="sub small">{lock}</p></div><button className="btn" onClick={openBranches}>해외 지사 보기</button></section>;
   if (lock) return <section className="panel mission"><div className="grow"><b>아직 영입할 수 없습니다</b><p className="sub small">{lock} 유망주를 영입해 드래프트와 신인 계약을 도우면 회사가 성장합니다.</p></div></section>;
   const again = scoutAgain(g, kinds[0]), why = again ? `${fmtShort(again)}부터 다시 할 수 있습니다.` : g.missions.length >= missionLimit(g) ? '' : g.agency.ap < 2 ? '활동력이 부족합니다. 월요일에 회복됩니다.' : g.agency.cash < cost ? '자금이 부족합니다.' : '';

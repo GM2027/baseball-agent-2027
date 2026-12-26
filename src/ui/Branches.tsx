@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import { BRANCHES, LOCAL_CUT, LOCAL_SCORE, OFFICES } from '../engine/data/config';
-import { MAJORS } from '../engine/data/overseas';
+import { OPEN } from '../engine/data/overseas';
 import { branchBlock, branchLv, branchNeeds, branchReady, closeBlock, closeBranch, hasBranch, openBranch, seated, seatMax, type Seat } from '../engine/branch';
 import { branchCost, expectedFeeOf } from '../engine/finance';
 import { clients, won } from '../engine/util';
@@ -10,7 +10,7 @@ import { Confirm, Panel, type Ask } from './parts';
 import { act, useGame } from './store';
 
 /** 해외 정원을 나라별로 더한 값 */
-export const awaySeats = (g: GameState) => ({ n: MAJORS.reduce((n, k) => n + (branchLv(g, k) ? seated(g, k).length : 0), 0), max: MAJORS.reduce((n, k) => n + seatMax(g, k), 0) });
+export const awaySeats = (g: GameState) => ({ n: OPEN.reduce((n, k) => n + (branchLv(g, k) ? seated(g, k).length : 0), 0), max: OPEN.reduce((n, k) => n + seatMax(g, k), 0) });
 export const seatText = (g: GameState, at: Seat = 'home') => `${seated(g, at).length} / ${seatMax(g, at)}명`;
 /** 정원 표시: 지사가 있으면 국내와 해외를 나눠 적는다 */
 export const seatLine = (g: GameState) => { const a = awaySeats(g); return hasBranch(g) ? `국내 ${seated(g, 'home').length}/${seatMax(g, 'home')}, 해외 ${a.n}/${a.max}` : `정원 ${OFFICES[g.agency.office].clients}명`; };
@@ -28,7 +28,7 @@ export function Branches() {
     <Panel title="해외 지사" flush>
       <p className="sub small br-note">지사를 연 나라의 현지 선수를 영입할 수 있습니다. 정원은 한국 선수와 따로 셉니다. 해외에서 뛰는 한국 선수는 본사가 맡습니다. 현지 선수의 수수료 가운데 {LOCAL_CUT}%는 현지 에이전트 몫이고, 회사 순위에는 현지 선수의 계약과 성적을 {LOCAL_SCORE}%만 반영합니다.</p>
       {!ready && <BranchNeeds />}
-      <div className="brs">{MAJORS.map((k) => {
+      <div className="brs">{OPEN.map((k) => {
         const B = BRANCHES[k], lv = branchLv(g, k), next = B.lv[lv], block = branchBlock(g, k), stop = closeBlock(g, k), fee = seated(g, k).reduce((n, p) => n + expectedFeeOf(g, p), 0) * 10;
         return <section key={k} data-on={lv > 0}>
           <div className="row"><b className="grow">{B.land} 지사 <span className="sub small">{B.city}</span></b><span className={`tag ${lv ? 'gold' : ''}`}>{lv ? `${lv}단계 운영 중` : '미개설'}</span></div>

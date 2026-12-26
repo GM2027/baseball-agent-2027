@@ -4,7 +4,7 @@
  */
 import type { ClubOffer, GameState, Player } from './types';
 import { clubAt, FARM, FARMS, farmTitle, FARM_PAY, JDL_PAY, type FarmId } from './data/farm';
-import { isMajor, LEAGUES, leagueOf, OVERSEAS_CLUBS, type MajorId } from './data/overseas';
+import { isMajor, LEAGUES, leagueOf, OVERSEAS_CLUBS, type OpenId } from './data/overseas';
 import { teamName } from './data/teams';
 import { abroadShut, canRegister, scouting } from './interest';
 import { isNative } from './foreign';
@@ -16,14 +16,14 @@ import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, hash01
 import { marketSalary } from './value';
 
 /** 단계마다 받아 주는 나이 */
-const OLDEST: Record<FarmId, number> = { AAA: 34, AA: 27, HA: 24, SA: 22, RK: 21, JDL: 29 };
+const OLDEST: Record<FarmId, number> = { AAA: 34, AA: 27, HA: 24, SA: 22, RK: 21, JDL: 29, TDL: 29 };
 /** 루키 리그는 지금 기량보다 앞으로의 성장을 보고 뽑는다. 구단만 아는 기준이라 화면에 나오지 않는다 */
 const RK_POT = 70;
 /** 하부리그로 내려보낼 수 있는 시즌 수 */
 export const OPTIONS = 3;
 /** 승격에 필요한 기량은 영입 기준보다 조금 낮고, 한참 못 미치면 내려간다 */
 const UP = 4, DOWN = 9;
-const levels = (k: MajorId) => FARMS.filter((x) => FARM[x].of === k);
+const levels = (k: OpenId) => FARMS.filter((x) => FARM[x].of === k);
 const playing = (s: GameState, p: Player) => p.status === '해외' && !!p.minor && !!p.contract && p.contract.startYear <= s.year && p.contract.endYear >= s.year;
 
 /** 고교·대학을 졸업하는 해의 선수. 드래프트 전이라야 해외로 바로 갈 수 있다 */
@@ -73,7 +73,7 @@ function raise(s: GameState, p: Player, why: string) {
 }
 /** 1군에서 내려간다. 옵션이 남지 않은 40인 명단 선수는 다른 구단이 데려갈 수 있다 */
 function lower(s: GameState, p: Player) {
-  const m = p.minor!, c = p.contract!, L = leagueOf(p.overseas)!, to = levels(L.id as MajorId)[0], club = teamName(p.overseas), down = (t: string, body: string) => { m.at = to; c.salary = c.low ?? c.salary; if (p.agencyId === 'me') addTrust(p, -1); tell(s, p, `${p.name}, ${t}`, body, true); };
+  const m = p.minor!, c = p.contract!, L = leagueOf(p.overseas)!, to = levels(L.id as OpenId)[0], club = teamName(p.overseas), down = (t: string, body: string) => { m.at = to; c.salary = c.low ?? c.salary; if (p.agencyId === 'me') addTrust(p, -1); tell(s, p, `${p.name}, ${t}`, body, true); };
   const used = (m.opt ??= []);
   if (L.id === 'JPL') return down(`${josa(farmTitle(to), '으로/로')} 이동`, `${josa(club, '이/가')} 2군에서 경기 감각을 되찾게 했다.`);
   if (used.includes(s.year) || used.length < OPTIONS) { if (!used.includes(s.year)) used.push(s.year); return down(`${josa(farmTitle(to), '으로/로')} 이동`, `${josa(club, '이/가')} 마이너 옵션을 사용했다. 옵션은 ${OPTIONS}시즌 가운데 ${used.length}시즌을 썼다.`); }
@@ -87,7 +87,7 @@ function lower(s: GameState, p: Player) {
 export function farmMoves(s: GameState) {
   for (const p of Object.values(s.players)) {
     if (!playing(s, p) || p.injury) continue;
-    const m = p.minor!, L = leagueOf(p.overseas)!, list = levels(L.id as MajorId), i = m.at ? list.indexOf(m.at) : -1, v = p.ovr + run(p) + range(s, -3, 3);
+    const m = p.minor!, L = leagueOf(p.overseas)!, list = levels(L.id as OpenId), i = m.at ? list.indexOf(m.at) : -1, v = p.ovr + run(p) + range(s, -3, 3);
     if (!m.at) { if (v < L.bar - DOWN) lower(s, p); continue; }
     const at = FARM[m.at], next = i > 0 ? list[i - 1] : null, under = list[i + 1];
     if (p.contract!.prep) {

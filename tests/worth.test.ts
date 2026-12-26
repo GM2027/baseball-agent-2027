@@ -23,7 +23,7 @@ test('계약 신분마다 다른 금액과 규정', () => {
   const s = make(), l = Object.values(s.players), by = (k: string) => l.filter((p) => payKind(p) === k);
   for (const k of ['신인', '육성선수', '재계약', 'FA', '방출 선수', '외국인 선수', '아시아쿼터', '해외 리그']) { expect(by(k).length, k).toBeGreaterThan(0); for (const p of by(k).slice(0, 30)) { const f = fairPay(s, p); expect(f.pay).toBeGreaterThanOrEqual(3000); expect(f.rule.length).toBeGreaterThan(5); } }
   for (const t of TEAMS) { const own = l.filter((p) => p.teamId === t.id && p.nationality !== '대한민국'); expect(own.filter(isAsia)).toHaveLength(1); expect(own.filter((p) => !isAsia(p))).toHaveLength(3); }
-  for (const p of by('아시아쿼터')) { expect(p.contract!.salary).toBeLessThanOrEqual(FOREIGN.asia); expect(['일본', '호주']).toContain(p.nationality); }
+  for (const p of by('아시아쿼터')) { expect(p.contract!.salary).toBeLessThanOrEqual(FOREIGN.asia); expect(['일본', '호주', '대만']).toContain(p.nationality); }
   for (const p of by('외국인 선수')) expect(p.contract!.salary).toBeLessThanOrEqual(FOREIGN.first);
   // 시장 가치가 높아도 FA 자격이 없으면 연봉은 시장보다 낮다
   const young = by('재계약').filter((p) => p.service <= 3 && p.ovr >= 68); expect(young.length).toBeGreaterThan(0);

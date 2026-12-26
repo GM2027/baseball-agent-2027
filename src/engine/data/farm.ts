@@ -1,14 +1,16 @@
 /**
- * 미국 APDL(AAA, AA, High-A, Single-A, 루키 리그 각 30개)과 일본 JDL(산하 2군 12개, 독립 참가 2개)의 구단.
+ * 미국 APDL(AAA, AA, High-A, Single-A, 루키 리그 각 30개), 일본 JDL(산하 2군 12개, 독립 참가 2개), 대만 TDL(산하 2군 6개)의 구단.
  * 지역은 실제 지명이고 애칭과 엠블럼은 게임에서 만든 것이다. 코드는 '단계-모구단'이라 모구단을 바로 알 수 있다.
  */
 import type { Player } from '../types';
-import { ABROAD_BASE, GROUPS, OVERSEAS, OVERSEAS_CLUBS, type Group, type MajorId } from './overseas';
+import { ABROAD_BASE, GROUPS, OVERSEAS, OVERSEAS_CLUBS, type Group, type OpenId } from './overseas';
 
-export type FarmId = 'AAA' | 'AA' | 'HA' | 'SA' | 'RK' | 'JDL';
-export const FARMS: readonly FarmId[] = ['AAA', 'AA', 'HA', 'SA', 'RK', 'JDL'];
+export type FarmId = 'AAA' | 'AA' | 'HA' | 'SA' | 'RK' | 'JDL' | 'TDL';
+export const FARMS: readonly FarmId[] = ['AAA', 'AA', 'HA', 'SA', 'RK', 'JDL', 'TDL'];
+/** 단계가 하나뿐인 2군 리그. 무승부가 있고 승률 1위와 2위가 결승을 치른다 */
+export const single = (k: FarmId) => k === 'JDL' || k === 'TDL';
 export interface FarmLevel {
-  id: FarmId; name: string; of: MajorId;
+  id: FarmId; name: string; of: OpenId;
   /** 다른 나라 선수를 영입할 때 요구하는 기준 기량 */
   bar: number;
   /** 상대 전력 수준 */
@@ -23,12 +25,13 @@ export const FARM: Record<FarmId, FarmLevel> = {
   SA: { id: 'SA', name: 'Single-A', of: 'AMB', bar: 55, level: 50, games: 132 },
   RK: { id: 'RK', name: '루키 리그', of: 'AMB', bar: 48, level: 44, games: 60 },
   JDL: { id: 'JDL', name: '2군', of: 'JPL', bar: 70, level: 62, games: 130 },
+  TDL: { id: 'TDL', name: '2군', of: 'TWL', bar: 58, level: 53, games: 80 },
 };
 /** 하부리그의 이름. 로스터 패치로 바꿀 수 있다 */
-export const FARM_BASE = { APDL: 'APDL', JDL: 'JDL' };
+export const FARM_BASE = { APDL: 'APDL', JDL: 'JDL', TDL: 'TDL' };
 export const FARM_NAME = { ...FARM_BASE };
-export const FARM_FULL = { APDL: 'American Pro Development League', JDL: 'Japan Development League' };
-export const farmTitle = (k: FarmId) => (k === 'JDL' ? FARM_NAME.JDL : `${FARM_NAME.APDL} ${FARM[k].name}`);
+export const FARM_FULL = { APDL: 'American Pro Development League', JDL: 'Japan Development League', TDL: 'Taiwan Development League' };
+export const farmTitle = (k: FarmId) => (k === 'JDL' || k === 'TDL' ? FARM_NAME[k] : `${FARM_NAME.APDL} ${FARM[k].name}`);
 
 export interface FarmClub { id: string; name: string; short: string; color: string; level: FarmId; /** 모구단. 독립 참가 구단은 없다 */ parent?: string }
 /** 엠블럼에 그리는 상징 */
@@ -37,6 +40,7 @@ export const MARKS: Record<string, Mark> = {};
 const marks = (k: string, t: string) => t.split(' ').forEach((x) => { const [id, m] = x.split(':'); MARKS[`${k}-${id}`] = m as Mark; });
 marks('AMB', 'NY:crown BO:paw LA:wave SE:anchor CH:paw DA:horn MI:fish SD:ship TO:wing BA:wing TB:wave CW:hammer CL:tower DE:gear KC:crown MN:snow HO:star AN:sun SC:gem AT:flame NM:tower PH:bell WA:star CI:bolt MW:drop PI:feather ST:wing SF:arrow AZ:fish CO:peak');
 marks('JPL', 'TK:crown OS:horn FK:wing NG:flame SP:paw YK:anchor TS:feather HS:bolt HI:gem SN:feather SI:star CB:wave');
+marks('TWL', 'TP:flame TC:horn KH:ship TN:fruit TY:wing NT:anchor');
 const make = (level: FarmId, list: string[]): FarmClub[] => list.map((x) => {
   const [code, name, mark, color] = x.split(':'), id = `${level}-${code}`, parent = `${FARM[level].of}-${code}`;
   MARKS[id] = mark as Mark;
@@ -89,12 +93,13 @@ export const FARM_CLUBS: FarmClub[] = [
     'YK:요코스카 독사이드스타즈:anchor', 'TS:도다 스카이레츠:feather', 'HS:아마가사키 선더키튼즈:bolt', 'HI:이와쿠니 레드드레이크스:gem', 'SN:이즈미 골든페더스:feather',
     'SI:도코로자와 레오네스:star', 'CB:우라와 블루타이즈:wave', 'NI:니가타 스완레이크스:drop:#4fa3b8', 'SZ:시즈오카 티가든즈:leaf:#6f9f3f',
   ]),
+  ...make('TDL', ['TP:타이베이 스파클러스:star', 'TC:타이중 실버혼스:horn', 'KH:가오슝 패들러스:wave', 'TN:타이난 애플망고스:fruit', 'TY:타오위안 글라이더스:feather', 'NT:신베이 하버도그스:paw']),
 ];
 export const FARM_CLUB: Record<string, FarmClub> = Object.fromEntries(FARM_CLUBS.map((c) => [c.id, c]));
 /** 모구단의 그 단계 산하 구단 */
 export const farmClub = (parent: string, k: FarmId) => FARM_CLUB[`${k}-${parent.split('-')[1]}`];
 /** 하부리그 연봉(만원). 단계마다 정해져 있고, JDL은 육성선수 금액이다 */
-export const FARM_PAY: Record<FarmId, number> = { AAA: 4500, AA: 3200, HA: 2600, SA: 2200, RK: 1900, JDL: 3000 };
+export const FARM_PAY: Record<FarmId, number> = { AAA: 4500, AA: 3200, HA: 2600, SA: 2200, RK: 1900, JDL: 3000, TDL: 3000 };
 /** JDL 지배하 선수의 연봉 */
 export const JDL_PAY = 6000;
 /** 지금 실제로 뛰는 구단. 해외 하부리그 선수는 모구단이 아니라 산하 구단이다 */
@@ -108,5 +113,6 @@ export const abroadClub = (id: string | null | undefined) => (id ? OVERSEAS[id] 
 /** 순위를 함께 매기는 조. 미국은 모구단의 지구를 따르고, 일본은 지역으로 나눈다 */
 export const farmGroups = (k: FarmId): Group[] => (k === 'JDL'
   ? ([['동부', 'SP SN NI TS SI'], ['중부', 'TK CB YK SZ NG'], ['서부', 'HS OS HI FK']] as const).map(([name, ids]) => ({ name, union: name, ids: ids.split(' ').map((x) => `JDL-${x}`) }))
+  : k === 'TDL' ? [{ name: '2군', union: '대만', ids: GROUPS.TWL[0].ids.map((x) => `TDL-${x.split('-')[1]}`) }]
   : k === 'RK' ? ([['애리조나 조', 'LA SE CH SD CW CL KC AN SC MW SF AZ CO DA CI'], ['플로리다 조', 'NY BO MI TO BA TB DE MN HO AT NM PH WA PI ST']] as const).map(([name, ids]) => ({ name, union: name, ids: ids.split(' ').map((x) => `RK-${x}`) }))
   : GROUPS.AMB.map((g) => ({ ...g, ids: g.ids.map((x) => `${k}-${x.split('-')[1]}`) })));

@@ -2,9 +2,9 @@
 import { queueScene } from './data/visuals';
 import { keepTeam } from './clubs';
 import { COLLEGES } from './data/names';
-import type { BatLine, GameState, PitLine, Player, Position, SeasonSummary } from './types';
+import type { BatLine, GameState, InboxItem, PitLine, Player, Position, SeasonSummary } from './types';
 import { RULES, teamName, TEAMS } from './data/teams';
-import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, hash01, isPitcher, josa, nextId, pick, range, shuffle, won } from './util';
+import { addNews, addReputation, addTrust, ageOf, chance, clamp, clients, hash01, isPitcher, josa, nextId, pick, range, shuffle, tidy, won } from './util';
 import { avg, batScore, era, pitScore, rate3 } from './stats';
 import { faLeft, valueOvr } from './value';
 import { summarize } from './finance';
@@ -19,7 +19,7 @@ import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward } from './legacy';
 import { rolloverWorld } from './world';
 import { payIncentives } from './options';
-import { fillNatives } from './foreign';
+import { fillNatives, quotaMen, toTaiwan } from './foreign';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
 import { askPath, MIN_POS, toFree } from './draft';
@@ -148,8 +148,10 @@ export function retireAndRelease(s: GameState) {
     if (p.status === '은퇴' || p.status === '아마추어' || p.status === '해외' || p.duty?.until) continue;
     if (p.nationality !== '대한민국') {
       const aq = isAsia(p);
+      // 우리가 맡은 대만 선수는 한 시즌 계약을 마치면 대만으로 돌아가 다음 계약을 찾는다
+      if (p.agencyId === 'me') { const was = teamName(p.teamId); if (toTaiwan(s, p, 0)) addNews(s, '계약', `${p.name}, ${josa(was, '과/와')} 계약 만료`, `아시아쿼터 계약을 마치고 ${josa(teamName(p.overseas), '으로/로')} 돌아간다. 11월 8일부터 다음 계약을 협상할 수 있다.`, { playerId: p.id, mine: true }); continue; }
       // 다시 부르는 선수의 연봉은 성적을 따르되 한 번에 크게 오르내리지 않는다
-      if (valueOvr(p) < (aq ? 66 : 74) || !chance(s, 0.6)) delete s.players[p.id];
+      if (valueOvr(p) < (aq ? 66 : 74) || !chance(s, 0.6)) { if (valueOvr(p) < 63 || (p.nationality !== '대만' && !chance(s, 0.3)) || !toTaiwan(s, p)) delete s.players[p.id]; }
       else { const was = p.contract!.salary, pay = clamp(foreignPay(p) * range(s, 0.95, 1.1), was * 0.8, was * 1.45); p.contract = { ...contract(p.teamId!, '외국인', Math.min(aq ? FOREIGN.asia : FOREIGN.again, pay), s.year + 1, s.year + 1, s.date), ...(aq ? { aq: true as const } : {}) }; }
       continue;
     }
@@ -292,10 +294,40 @@ export function addForeigners(s: GameState) {
   }
   addAsians(s);
 }
+/** 대만 선수를 아시아쿼터로 등록한다 */
+export function signQuota(s: GameState, p: Player, teamId: string, year: number, salary?: number) {
+  for (const n of s.negotiations) if (n.playerId === p.id && n.status === '진행') n.status = '종료';
+  const from = teamName(p.overseas);
+  Object.assign(p, { status: '프로', teamId, squad: '1군', agencyId: p.agencyId === 'me' ? 'me' : 'overseas', hadFa: true, regDays: 0 });
+  for (const k of ['overseas', 'homeTeam', 'adapt', 'watch', 'minor'] as const) delete p[k];
+  p.contract = { ...contract(teamId, '외국인', 0, year, year, s.date), aq: true };
+  p.contract.salary = salary ?? Math.min(FOREIGN.asia, tidy(foreignPay(p)));
+  addNews(s, '계약', `${p.name}, ${teamName(teamId)} 입단`, `${from}에서 뛰던 대만 ${p.pos}이 아시아쿼터로 국내 무대에 선다. 연봉은 ${won(p.contract.salary)}이다.`, { playerId: p.id, teamId, ...(p.agencyId === 'me' ? { mine: true } : {}) });
+}
+const openQuota = (s: GameState) => { const has = new Set(pros(s).filter(isAsia).map((p) => p.teamId)); return TEAMS.filter((t) => !has.has(t.id)); };
+/** 11월 25일: 국내 구단이 우리가 맡은 대만 선수에게 아시아쿼터 자리를 제안한다. 계약은 사용자가 정한다 */
+export function quotaOffers(s: GameState) {
+  if (!RULES.foreign) return;
+  const open = openQuota(s);
+  for (const p of quotaMen(s).filter((x) => x.agencyId === 'me')) {
+    const t = open.shift(); if (!t) return;
+    const probe = { ...p, contract: { ...p.contract!, aq: true as const } }, pay = Math.min(FOREIGN.asia, tidy(foreignPay(probe) * range(s, 0.9, 1.05)));
+    s.inbox.unshift({ id: nextId(s, 'i'), type: 'aq', blocking: false, date: s.date, expires: `${s.year}-12-31`, playerId: p.id, data: { team: t.id }, amount: pay, title: `${t.name}, ${p.name}에게 아시아쿼터 제안`, body: `${s.year + 1}년 한 시즌, 연봉 ${won(pay)}. 계약하면 바로 국내 구단 소속이 되고, 시즌이 끝나면 대만으로 돌아가 다음 계약을 찾습니다. 지금 진행 중인 협상은 끝납니다.`, options: [{ id: 'sign', label: '계약', primary: true }, { id: 'no', label: '거절' }] });
+  }
+}
+export function answerQuota(s: GameState, it: InboxItem, yes: boolean): string {
+  const p = s.players[it.playerId!], to = String(it.data?.team ?? ''); if (!yes) return '제안을 거절했습니다.';
+  if (!p || p.agencyId !== 'me' || p.status !== '해외' || !openQuota(s).some((t) => t.id === to)) return '제안이 이미 사라졌습니다.';
+  signQuota(s, p, to, s.year + 1, it.amount); addTrust(p, 3);
+  return `${p.name} 선수가 ${josa(teamName(to), '과/와')} 계약했습니다.`;
+}
 /** 아시아쿼터 자리를 채운다. 난수는 따로 써서 다른 선수의 결과를 바꾸지 않는다 */
 function addAsians(s: GameState) {
   if (!RULES.foreign) return;
   const c = { rng: Math.floor(hash01(`${s.rng}asia${s.year}`) * 2 ** 31), seq: s.seq, year: s.year }, has = new Set(pros(s).filter(isAsia).map((p) => p.teamId));
+  // 대만 리그에서 자리를 잡은 선수를 먼저 살핀다. 우리 선수에게는 11월에 따로 제안한다
+  const tw = quotaMen(s).filter((p) => p.agencyId !== 'me');
+  for (const t of TEAMS) if (!has.has(t.id) && tw.length && chance(c, 0.3)) { signQuota(s, tw.shift()!, t.id, s.year); has.add(t.id); }
   for (const t of TEAMS) if (!has.has(t.id)) { const p = makeAsian(c, t.id, s.date, japaneseName); s.players[p.id] = p; }
   s.seq = c.seq;
 }
@@ -331,11 +363,12 @@ export function rollover(s: GameState) {
     delete p.psBat; delete p.psPit; delete p.lastPitch;
   }
   rolloverWorld(s);
-  fillNatives(s);
   s.post = null; delete s.fut;
   for (const t of Object.values(s.teams)) Object.assign(t, { w: 0, l: 0, t: 0, rs: 0, ra: 0, streak: 0 });
   s.schedule = makeSchedule(s, s.year);
+  // 아시아쿼터로 떠난 대만 선수의 자리까지 채우도록 외국인 계약을 먼저 한다
   addForeigners(s);
+  fillNatives(s);
   addAmateurs(s, 90, '고교', 2);
   assignFaces(s);
   // 오래된 연례 기록 키 정리 (정산 키는 장부에 따로 남는다)

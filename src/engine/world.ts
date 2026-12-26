@@ -4,7 +4,7 @@
  * 난수는 world.rng만 쓰므로 국내 리그의 결과에는 영향을 주지 않는다.
  */
 import type { BatLine, BatRatings, GameState, PitLine, PitRatings, Player, Position, World, WorldAgency, WorldStar } from './types';
-import { isMajor, LEAGUES, leagueOf, MAJORS, OVERSEAS_CLUBS, SCOUTS, type MajorId } from './data/overseas';
+import { isOpen, LEAGUES, leagueOf, MAJORS, OPEN, OVERSEAS_CLUBS, SCOUTS, type MajorId, type OpenId } from './data/overseas';
 import { foreignName, WORLD_AGENCIES as AGENCIES } from './data/names';
 import { clamp, gauss, hash01, int, isPitcher, nextId, pick, range, tidy } from './util';
 import { batScore, emptyBat, emptyPit, era, avg, lineText, pitScore } from './stats';
@@ -14,7 +14,7 @@ import { abroadAt, quickBat, quickPit } from './sim';
 import { addAward, emptyFeats } from './feats';
 
 export const japaneseName = (s: { rng: number }) => `${pick(s, JP_LAST)} ${pick(s, JP_FIRST)}`;
-export const AREA: Record<MajorId, string> = { AMB: '미국', JPL: '일본' };
+export const AREA: Record<OpenId, string> = { AMB: '미국', JPL: '일본', TWL: '대만' };
 const JP_LAST = ['아사히나', '쿠로사와', '히라오카', '미즈시마', '나루세', '카자마', '토키와', '세리자와', '유즈키', '하야미', '모치즈키', '시라이시'];
 const JP_FIRST = ['렌지', '다이고', '신야', '코헤이', '마사토', '유마', '타쿠미', '이오리', '카이토', '소스케', '하루키', '류노스케'];
 const POS: Position[] = ['SP', 'SP', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -45,7 +45,7 @@ function makeStar(w: World, league: MajorId, agencyId: string, year: number, roo
   return x;
 }
 
-interface Row { league: MajorId; pos: Position; bat?: BatLine; pit?: PitLine; rookie: boolean; win: (name: string) => void }
+interface Row { league: OpenId; pos: Position; bat?: BatLine; pit?: PitLine; rookie: boolean; win: (name: string) => void }
 /** 한 시즌의 성적과 리그별 시상. 해외에서 뛰는 우리나라 선수도 같은 후보에 오른다. */
 function season(w: World, extra: Row[], year: number) {
   const rows: Row[] = [...extra];
@@ -63,11 +63,11 @@ function season(w: World, extra: Row[], year: number) {
     const a = w.agencies.find((v) => v.id === x.agencyId)!;
     rows.push({ league: x.league, pos: x.pos, bat, pit, rookie: x.debut === year, win: (name) => { x.titles++; addAward(a.feats, name); } });
   }
-  for (const league of MAJORS) {
+  for (const league of OPEN) {
     const list = rows.filter((r) => r.league === league), pts = (r: Row) => (r.bat ? batScore(r.bat) : 0) + (r.pit ? pitScore(r.pit) : 0);
     const give = (name: string, a: Row[], f: (r: Row) => number) => { if (a.length) a.reduce((x, y) => (f(y) > f(x) ? y : x)).win(`${AREA[league]} 리그 ${name}`); };
     give('MVP', list, pts); give('신인왕', list.filter((r) => r.rookie), pts);
-    const qb = list.filter((r) => r.bat && r.bat.pa >= 446), qp = list.filter((r) => r.pit && r.pit.outs >= 432);
+    const tw = league === 'TWL', qb = list.filter((r) => r.bat && r.bat.pa >= (tw ? 330 : 446)), qp = list.filter((r) => r.pit && r.pit.outs >= (tw ? 330 : 432));
     give('타격왕', qb, (r) => avg(r.bat!)); give('홈런왕', qb, (r) => r.bat!.hr); give('평균자책점 1위', qp, (r) => -era(r.pit!)); give('탈삼진왕', qp, (r) => r.pit!.so);
   }
 }
@@ -146,8 +146,8 @@ export function settleWorld(s: GameState, playing: Player[]): Map<string, string
   const won = new Map<string, string[]>();
   if (s.world.settled >= s.year) return won;
   s.world.settled = s.year;
-  season(s.world, playing.filter((p) => (p.osBat || p.osPit) && isMajor(leagueOf(p.overseas)?.id)).map((p) => ({
-    league: leagueOf(p.overseas)!.id as MajorId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.osBat || c.osPit),
+  season(s.world, playing.filter((p) => (p.osBat || p.osPit) && isOpen(leagueOf(p.overseas)?.id)).map((p) => ({
+    league: leagueOf(p.overseas)!.id as OpenId, pos: p.pos, bat: p.osBat, pit: p.osPit, rookie: !p.career.some((c) => c.osBat || c.osPit),
     win: (name) => { won.set(p.id, [...(won.get(p.id) ?? []), name]); },
   })), s.year);
   return won;

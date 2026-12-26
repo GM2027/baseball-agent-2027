@@ -5,7 +5,7 @@
  */
 import type { GameState, Player } from './types';
 import { served } from './intl';
-import { isMajor, LEAGUES, leagueOf, OVERSEAS, OVERSEAS_CLUBS, SCOUTS, type OverseasLeague } from './data/overseas';
+import { isMajor, isOpen, LEAGUES, leagueOf, OVERSEAS, OVERSEAS_CLUBS, SCOUTS, type OverseasLeague } from './data/overseas';
 import { teamName } from './data/teams';
 import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } from './util';
 import { latestLine, lineText } from './stats';
@@ -34,12 +34,17 @@ export function scouting(p: Pick<Player, 'id' | 'overseas'>, clubId: string): bo
   }
   return set.has(clubId);
 }
-/** 지금 신분으로 옮겨 갈 수 있는 리그인지. 지금 열려 있는 리그만 해당한다. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다 */
-export const canMove = (p: Player, L: OverseasLeague) => isMajor(L.id) && (L.posting || p.status === '무소속' || isNative(p));
+/** 지금 신분으로 옮겨 갈 수 있는 리그인지. 지금 열려 있는 리그만 해당한다. 국내 구단과 계약 중이면 포스팅을 받는 리그만 가능하다. 대만은 방출 선수와 주전에서 밀린 FA가 찾는다 */
+export const canMove = (p: Player, L: OverseasLeague) => isOpen(L.id) && (L.posting || (p.status === '무소속' && (!p.faMarket || p.ovr <= L.bar + 4)) || isNative(p));
 
 /** 초반에는 소속 선수가 국내 구단의 제안만 받는다. 유망 에이전시 단계에 오르면 해외 구단과의 길이 열리고, 이미 해외에서 뛰는 선수에게는 해당하지 않는다 */
 export const abroadShut = (s: GameState, p: Player) => p.agencyId === 'me' && p.status !== '해외' && !isNative(p) && recruitScope(s) < 2;
 export const ABROAD_FROM = '유망 에이전시부터';
+
+/** 대만 구단이 등록하는 외국인 선수 수 */
+export const TW_FOREIGN = 4;
+/** 대만 구단에 남은 외국인 자리. 화면에 나오지 않는 외국인 선수가 해마다 한 명에서 세 명까지 있다 */
+export const foreignLeft = (s: GameState, clubId: string) => TW_FOREIGN - 1 - Math.floor(hash01(`${s.id}${clubId}${s.year}alien`) * 3) - Object.values(s.players).filter((p) => p.overseas === clubId && p.status === '해외' && p.nationality !== '대만').length;
 
 const demand = (clubId: string, pos: string, year: number) => hash01(clubId + pos + year);
 export const demandText = (clubId: string, pos: string, year: number) => { const v = demand(clubId, pos, year); return v >= 0.66 ? '보강이 급함' : v >= 0.33 ? '보통' : '여유 있음'; };
@@ -54,7 +59,7 @@ const BASE = 44, HOME_BASE = 50;
 /** 관심을 보인 구단이 실제로 제안할 확률. 기준을 갓 넘은 선수는 셋 중 한 곳 남짓만 제안한다 */
 export const abroadOdds = (interest: number) => clamp((interest - 14) / 90, 0.15, 0.8);
 export function interestParts(s: GameState, p: Player, clubId: string): Reason[] {
-  const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), home = isNative(p), bar = home ? L.need : L.bar, last = p.career.at(-1), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
+  const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), home = isNative(p) && (p.nationality === '대만') === (L.id === 'TWL'), bar = home ? L.need : L.bar, last = p.career.at(-1), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
   const tools = isPitcher(p) ? ['velocity', 'control', 'breaking'] : ['power', 'contact', 'defense'], best = tools.reduce((a, b) => (r[b] > r[a] ? b : a));
   const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat;
   return [
@@ -79,7 +84,8 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
 export function overseasInterest(s: GameState, p: Player, clubId: string): number {
   const L = leagueOf(clubId)!;
   if (!canRegister(s, p, L) || !scouting(p, clubId)) return 0;
-  return Math.round(clamp((isNative(p) ? HOME_BASE : BASE) + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
+  const v = Math.round(clamp((isNative(p) ? HOME_BASE : BASE) + interestParts(s, p, clubId).reduce((n, x) => n + x.v, 0), 0, 98));
+  return v && L.id === 'TWL' && p.nationality !== '대만' && p.overseas !== clubId && foreignLeft(s, clubId) <= 0 ? 0 : v;
 }
 
 /* ---------- 소속 선수의 관심 단계 기록 ---------- */

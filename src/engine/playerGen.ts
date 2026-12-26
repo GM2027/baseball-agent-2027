@@ -109,7 +109,7 @@ export function makeForeigner(s: Ctx, teamId: string, pos: Position, date: strin
   p.contract = contract(teamId, '외국인', Math.min(FOREIGN.first, foreignPay(p, true) * range(s, 0.88, 1.12)), s.year, s.year, date);
   return p;
 }
-/** 아시아쿼터: 일본과 호주에서 오는 선수. 구단마다 한 명 */
+/** 아시아쿼터: 일본과 호주에서 오는 선수. 구단마다 한 명. 대만 선수는 실제 대만 리그에서 데려온다(offseason) */
 export function makeAsian(s: Ctx, teamId: string, date: string, japan: (r: { rng: number }) => string): Player {
   const jp = chance(s, 0.7), pos = pick(s, ['SP', 'RP', 'RP', 'SP', 'RP', 'SS'] as Position[]), p = makePlayer(s, new Set(), { pos, age: int(s, 23, 31), ovr: gauss(s, 67, 3), foreign: true, teamId });
   if (jp) p.name = japan(s);

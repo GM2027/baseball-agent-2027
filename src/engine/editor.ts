@@ -7,7 +7,7 @@ import type { AgencySpecialty, AgencyStyle, GameState, LeagueRules, Player, Posi
 import { FEE_MAX, FEE_MIN, HQ, MIN_SALARY, OFFICES } from './data/config';
 import { hasBranch, seated, seatOf, seatRoom } from './branch';
 import { INDIE, INDIE_IDS, indieId } from './data/indie';
-import { isMajor, LEAGUES, leagueOf, OVERSEAS } from './data/overseas';
+import { isOpen, LEAGUES, leagueOf, OVERSEAS } from './data/overseas';
 import { FUT_CLUB, FUT_CLUBS, HOME, RULES, RULES_BASE, setClubs, TEAM, TEAMS, teamName } from './data/teams';
 import { keepTeam } from './clubs';
 import { toFree } from './draft';
@@ -167,7 +167,7 @@ function closeLine(s: GameState, p: Player) {
 /** 소속을 옮긴다. 국내 구단끼리는 계약을 이어 가고, 나머지는 새 계약을 만든다 */
 function move(s: GameState, p: Player, to: string, salary?: number, endYear?: number) {
   const L = leagueOf(to), home = !!TEAM[to], indie = INDIE_IDS.indexOf(to);
-  if (!home && to !== FREE && indie < 0 && !(L && isMajor(L.id))) fail('옮길 수 없는 곳입니다.');
+  if (!home && to !== FREE && indie < 0 && !(L && isOpen(L.id))) fail('옮길 수 없는 곳입니다.');
   if (placeOf(p) === to) return;
   stop(s, p);
   if (p.status === '프로' && home) { keepTeam(s, p); p.teamId = to; p.squad = '2군'; if (p.contract) p.contract.teamId = to; if (p.nextContract) p.nextContract.teamId = to; }
@@ -326,7 +326,7 @@ export function compare(a: GameState, b: GameState): Change[] {
   const clubs = (s: GameState) => {
     setClubs(s);
     return Object.fromEntries([...TEAMS.map((t) => [t.id, { 이름: t.name, '짧은 이름': t.short, 연고지: t.city, 구장: t.stadium, 색상: t.color, 로고: mark(s.clubLogos?.[t.id]), '구단 예산': won(s.teams[t.id].cap), 명성: s.teams[t.id].fame ?? 50, '육성 능력': s.teams[t.id].grow ?? 50 }]),
-      ...[...FUT_CLUBS, ...Object.values(OVERSEAS).filter((c) => isMajor(c.league)), ...FARM_CLUBS].map((c) => [c.id, { 이름: c.name, '짧은 이름': c.short, 색상: c.color, 로고: mark(s.clubLogos?.[c.id]) }]), ...INDIE_IDS.map((id, i) => [id, { 이름: INDIE[i], 로고: mark(s.clubLogos?.[id]) }])]) as Record<string, Facts>;
+      ...[...FUT_CLUBS, ...Object.values(OVERSEAS).filter((c) => isOpen(c.league)), ...FARM_CLUBS].map((c) => [c.id, { 이름: c.name, '짧은 이름': c.short, 색상: c.color, 로고: mark(s.clubLogos?.[c.id]) }]), ...INDIE_IDS.map((id, i) => [id, { 이름: INDIE[i], 로고: mark(s.clubLogos?.[id]) }])]) as Record<string, Facts>;
   };
   const leagues = (s: GameState): Record<string, Facts> => { setClubs(s); return Object.fromEntries(leagueList().map(([id, name]) => [id, { 이름: name, 로고: mark(s.clubLogos?.[id]), ...(id === 'KPB' ? { '경기 수': RULES.games, '외국인 선수': RULES.foreign, '드래프트 라운드': RULES.rounds, '고졸 FA': RULES.faHigh, '대졸 FA': RULES.faCollege, 'FA 재자격': RULES.faAgain } : {}) }])); };
   const cx = clubs(a), lx = leagues(a), cy = clubs(b), ly = leagues(b);
@@ -340,7 +340,7 @@ export function compare(a: GameState, b: GameState): Change[] {
   return out;
 }
 /** 편집할 수 있는 리그 [코드, 지금 이름] */
-export const leagueList = (): [string, string][] => [['KPB', HOME.KPB], ['FUT', HOME.FUT], ...Object.values(LEAGUES).filter((L) => isMajor(L.id)).map((L): [string, string] => [L.id, L.name]), ['APDL', FARM_NAME.APDL], ['JDL', FARM_NAME.JDL]];
+export const leagueList = (): [string, string][] => [['KPB', HOME.KPB], ['FUT', HOME.FUT], ...Object.values(LEAGUES).filter((L) => isOpen(L.id)).map((L): [string, string] => [L.id, L.name]), ['APDL', FARM_NAME.APDL], ['JDL', FARM_NAME.JDL], ['TDL', FARM_NAME.TDL]];
 
 /* ---------- 저장 ---------- */
 const NEED: [string, (p: Player) => boolean, number][] = [['선발투수', (p) => p.pos === 'SP', 5], ['구원투수', (p) => p.pos === 'RP', 6], ['포수', (p) => p.pos === 'C', 2], ['내야수', (p) => ['1B', '2B', '3B', 'SS'].includes(p.pos), 6], ['외야수', (p) => ['LF', 'CF', 'RF'].includes(p.pos), 4]];

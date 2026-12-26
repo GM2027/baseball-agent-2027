@@ -158,7 +158,9 @@ export function npcExodus(s: GameState) {
     const again = p.status === '무소속' && !p.faMarket && !!p.career.length && v >= bar - 5 && chance(s, 0.3);
     // 지명받지 못했거나 방출된 젊은 선수는 하부리그에 도전한다
     const young = p.status === '무소속' && !p.faMarket && ageOf(s, p) <= 26 && (pioneer(p) ? chance(s, 0.75) : ageOf(s, p) <= 23 && chance(s, 0.12));
-    if (fa || posted || again || young) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
+    // 1군에서 밀려난 선수는 대만에서 새로 시작하기도 한다
+    const tw = p.status === '무소속' && !p.faMarket && p.service >= 1 && v >= LEAGUES.TWL.bar - 4 && v < bar - 5 && chance(s, 0.35);
+    if (fa || posted || again || young || tw) npcOverseas(s, p, posted ? '해외' : fa ? 'FA' : '입단');
   }
 }
 
@@ -236,8 +238,8 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
     const at = p.minor?.at;
     if (at && (md > farmWhen(at).close || md < farmWhen(at).open)) continue;
     const L = leagueOf(p.overseas)!, { level } = at ? FARM[at] : L, env = at ? stage(ENV[at], level) : abroadAt(L), w = swingOf(p, s.year), form = p.form + settled(p);
-    // 한 주의 경기 수. 1군은 미국 162경기, 일본 143경기를 26주에 나누어 치른다
-    const week = at ? 6 : L.id === 'AMB' ? 6.2 : L.id === 'JPL' ? 5.5 : 5, days = Math.floor(week) + (chance(s, week % 1) ? 1 : 0);
+    // 한 주의 경기 수. 1군은 미국 162경기, 일본 143경기, 대만 120경기를 26주에 나누어 치른다
+    const week = at ? 6 : L.id === 'AMB' ? 6.2 : L.id === 'JPL' ? 5.5 : L.id === 'TWL' ? 4.6 : 5, days = Math.floor(week) + (chance(s, week % 1) ? 1 : 0);
     // 하부리그는 육성이 목적이라 뒤처진 선수도 꾸준히 내보낸다
     const share = clamp((at ? 0.65 : 0.5) + (p.ovr - level) * 0.07, at ? 0.4 : 0.15, 1), pit = () => (at ? (p.minorPit ??= emptyPit()) : (p.osPit ??= emptyPit())), bat = () => (at ? (p.minorBat ??= emptyBat()) : (p.osBat ??= emptyBat()));
     if (p.pos === 'SP') {
@@ -262,6 +264,9 @@ export function overseasWeek(s: GameState, hurt: (p: Player) => void) {
 /** 시즌 결산 때 해외 성적을 커리어에 보관한다 (settleSeason에서 연 1회 호출) */
 export function settleOverseas(s: GameState) {
   const abroad = Object.values(s.players).filter((p) => playing(s, p)), wins = settleWorld(s, abroad.filter((p) => !p.minor?.at));
+  // 대만 리그의 수상은 한 소식으로 묶어 알리고 기록에 남긴다
+  const tw = abroad.flatMap((p) => (wins.get(p.id) ?? []).filter((a) => a.startsWith('대만 리그')).map((a): [string, string, string, string] => [a.replace('대만 리그 ', ''), p.id, p.name, p.overseas!])), old = s.osLog?.find((x) => x.y === s.year);
+  if (tw.length) { if (old) old.tw = tw; addNews(s, '리그', `${s.year} ${LEAGUES.TWL.name} 시상식, MVP ${tw.find((x) => x[0] === 'MVP')?.[2] ?? '없음'}`, `${tw.map(([a, , n, c]) => `${a} ${n}(${teamName(c)})`).join(', ')}.`); }
   for (const p of abroad) {
     const awards = wins.get(p.id) ?? [];
     for (const a of awards) {

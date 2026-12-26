@@ -587,7 +587,7 @@ export interface Agency {
   /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
   autoPay?: boolean;
   /** 해외 지사(v1.58): 단계, 연 날, 마지막으로 현지 발굴을 시작한 날 */
-  branch?: Partial<Record<'AMB' | 'JPL', { lv: number; since: string; scouted?: string }>>;
+  branch?: Partial<Record<'AMB' | 'JPL' | 'TWL', { lv: number; since: string; scouted?: string }>>;
   /** 언론 평가 0~100. 없으면 50(보통) */
   media?: number;
   /** 기업과의 관계 0~100. 없으면 50 (v1.38) */
@@ -680,7 +680,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'crisis' | 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event';
+export type InboxType = 'crisis' | 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event' | 'aq';
 /** 수신함에서 처리했거나 기한이 지난 항목. how는 고른 답 */
 export interface Mail { id: string; type: InboxType; title: string; body: string; date: string; done: string; how: string; msg?: string; playerId?: string; brand?: string }
 export interface InboxItem {
@@ -717,7 +717,7 @@ export interface NewsItem {
   read: boolean;
 }
 
-export interface ScoutMission { id: string; focus: '고교' | '대학' | '독립리그' | '1군' | '2군' | '무소속' | '해외' | '미국' | '일본'; due: string; quality: number }
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '독립리그' | '1군' | '2군' | '무소속' | '해외' | '미국' | '일본' | '대만'; due: string; quality: number }
 
 export interface SeasonSummary {
   year: number;
@@ -778,10 +778,10 @@ export interface GameState {
   fut?: Record<string, FutRecord>;
   /** 퓨처스리그 역대 기록. 최근 시즌이 앞 */
   futLog?: FutYear[];
-  /** 미국과 일본 리그의 올해 순위(n은 치른 날 수)와 최근 경기 결과 */
-  os?: { y: number; n: number; rec: Record<string, FutRecord>; days: { d: string; g: [home: string, away: string, hs: number, as: number][] }[] };
+  /** 미국, 일본, 대만 리그의 올해 순위(n은 치른 날 수)와 최근 경기 결과. half는 대만의 전반기 성적 */
+  os?: { y: number; n: number; half?: Record<string, FutRecord>; rec: Record<string, FutRecord>; days: { d: string; g: [home: string, away: string, hs: number, as: number][] }[] };
   /** 해외 리그 역대 우승. 최근 시즌이 앞 */
-  osLog?: { y: number; win: Record<string, { id: string; lose: string; g: [number, number] }> }[];
+  osLog?: { y: number; win: Record<string, { id: string; lose: string; g: [number, number] }>; /** 대만의 도전 시리즈 */ semi?: { id: string; lose: string; g: [number, number] }; /** 대만 리그 수상 [상, 선수 id, 이름, 구단] */ tw?: [string, string, string, string][] }[];
   rivals: RivalAgency[];
   world: World;
   legacy: Legacy;

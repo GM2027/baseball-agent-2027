@@ -11,15 +11,15 @@ import { newGame } from '../src/engine/newGame';
 
 const make = () => newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed: 5 });
 
-test('미국 150개, 일본 14개 구단의 코드와 이름이 겹치지 않고 모구단마다 다섯 단계가 있다', () => {
-  expect(FARMS.map((k) => FARM_CLUBS.filter((c) => c.level === k).length)).toEqual([30, 30, 30, 30, 30, 14]);
+test('미국 150개, 일본 14개, 대만 6개 구단의 코드와 이름이 겹치지 않고 모구단마다 다섯 단계가 있다', () => {
+  expect(FARMS.map((k) => FARM_CLUBS.filter((c) => c.level === k).length)).toEqual([30, 30, 30, 30, 30, 14, 6]);
   for (const k of ['id', 'name'] as const) expect(new Set(ABROAD_ALL.map((c) => c[k])).size).toBe(ABROAD_ALL.length);
-  for (const k of FARMS) expect(new Set(FARM_CLUBS.filter((c) => c.level === k).map((c) => c.short)).size).toBe(k === 'JDL' ? 14 : 30);
+  for (const k of FARMS) expect(new Set(FARM_CLUBS.filter((c) => c.level === k).map((c) => c.short)).size).toBe(k === 'JDL' ? 14 : k === 'TDL' ? 6 : 30);
   for (const p of GROUPS.AMB.flatMap((g) => g.ids)) for (const k of ['AAA', 'AA', 'HA', 'SA', 'RK'] as const) expect(farmClub(p, k).parent).toBe(p);
   expect(FARM_CLUBS.filter((c) => !c.parent)).toHaveLength(2);
   for (const k of FARMS) expect(farmGroups(k).flatMap((g) => g.ids).sort()).toEqual(FARM_CLUBS.filter((c) => c.level === k).map((c) => c.id).sort());
   for (const c of ABROAD_ALL) if (isMajor(OVERSEAS_CLUBS.find((x) => x.id === c.id)?.league) || c.id in MARKS) { expect(MARKS[c.id]).toBeTruthy(); expect(c.color).toMatch(/^#[0-9a-f]{6}$/); expect(c.name.length).toBeLessThanOrEqual(20); expect(c.short.length).toBeLessThanOrEqual(10); }
-  expect(Object.keys(MARKS)).toHaveLength(206); expect([...Object.keys(MARKS), ...INDIE_IDS].every(hasCrest)).toBe(true); expect([hasCrest('SD'), hasCrest(null)]).toEqual([false, false]);
+  expect(Object.keys(MARKS)).toHaveLength(218); expect([...Object.keys(MARKS), ...INDIE_IDS].every(hasCrest)).toBe(true); expect([hasCrest('SD'), hasCrest(null)]).toEqual([false, false]);
 });
 test('순위는 경기 수와 승패가 맞고, 언제 계산해도 같으며 저장과 난수를 바꾸지 않는다', () => {
   const s = make(), was = toJson(s);
@@ -28,7 +28,7 @@ test('순위는 경기 수와 승패가 맞고, 언제 계산해도 같으며 �
   for (const k of FARMS) {
     const t = farmTable(s, k, farmGroups(k).flatMap((g) => g.ids));
     expect(t.every((x) => x.w + x.l + x.t === FARM[k].games)).toBe(true); expect(t.reduce((n, x) => n + x.w - x.l, 0)).toBe(0);
-    if (k !== 'JDL') expect(t.every((x) => !x.t)).toBe(true);
+    if (k !== 'JDL' && k !== 'TDL') expect(t.every((x) => !x.t)).toBe(true);
     expect(t[0].pct).toBeGreaterThan(0.53); expect(t[0].pct).toBeLessThan(k === 'RK' ? 0.85 : 0.8); expect(t.at(-1)!.pct).toBeGreaterThan(k === 'RK' ? 0.15 : 0.2);
   }
   s.date = '2027-06-01'; expect(farmTable(s, 'AA', farmGroups('AA')[0].ids)).toEqual(mid); expect(farmDay(s, 'AA')!.g).toHaveLength(15);

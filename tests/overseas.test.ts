@@ -158,7 +158,7 @@ describe('프로필 이미지', () => {
     const s = start(2);
     const own = Object.values(s.players).filter((p) => p.nationality === '대한민국');
     expect(own.every((p) => p.faceId && existsSync(`public/face/${p.faceId}.webp`))).toBe(true);
-    const am = Object.values(s.players).filter((p) => p.nationality !== '대한민국' && p.nationality !== '일본'); expect(am.some((p) => p.teamId) && am.some((p) => p.overseas)).toBe(true); expect(am.every((p) => p.faceId![0] === 'a' && existsSync(`public/face/${p.faceId}.webp`) && existsSync(`public/mask/${p.faceId}.webp`))).toBe(true); expect(new Set(am.map((p) => p.faceId)).size).toBeGreaterThan(am.length * 0.6);
+    const am = Object.values(s.players).filter((p) => !['대한민국', '일본', '대만'].includes(p.nationality)); expect(am.some((p) => p.teamId) && am.some((p) => p.overseas)).toBe(true); expect(am.every((p) => p.faceId![0] === 'a' && existsSync(`public/face/${p.faceId}.webp`) && existsSync(`public/mask/${p.faceId}.webp`))).toBe(true); expect(new Set(am.map((p) => p.faceId)).size).toBeGreaterThan(am.length * 0.6);
   { const old = structuredClone(s); for (const p of Object.values(old.players)) if (p.faceId![0] === 'a') delete p.faceId; const up = upgrade(old); expect(own.every((p) => up.players[p.id].faceId === p.faceId) && am.every((p) => up.players[p.id].faceId?.[0] === 'a')).toBe(true); }
     // 일본 선수는 일본 선수용 사진만 쓰고, 서로 겹치지 않는다
     const jp = Object.values(s.players).filter((p) => p.nationality === '일본'); expect(jp.length).toBeGreaterThan(10); expect(jp.every((p) => p.faceId![0] === 'j') && own.every((p) => p.faceId![0] !== 'j')).toBe(true); expect(new Set(jp.map((p) => p.faceId)).size).toBe(jp.length);
@@ -192,11 +192,11 @@ describe('프로필 이미지', () => {
   test('이적하면 마스크는 그대로이고 원단만 바뀐다', () => {
     const s = start(2);
     const p = Object.values(s.players).find((x) => x.teamId === 'SD' && x.faceId)!;
-    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j + FACE_COUNT.a - REMOVED_FACES.size + 1);
-    // 미국과 일본 구단은 구단마다 다른 유니폼을, 그 밖의 해외 리그는 리그 유니폼을 입는다
-    const jp = OVERSEAS_CLUBS.filter((c) => c.league === 'JPL' || c.league === 'AMB'); expect(jp).toHaveLength(42);
+    expect(Object.keys(MASK_NECK)).toHaveLength(FACE_COUNT.y + FACE_COUNT.t + FACE_COUNT.o + FACE_COUNT.v + FACE_COUNT.j + FACE_COUNT.a + FACE_COUNT.w - REMOVED_FACES.size + 1);
+    // 미국, 일본, 대만 구단은 구단마다 다른 유니폼을, 그 밖의 해외 리그는 리그 유니폼을 입는다
+    const jp = OVERSEAS_CLUBS.filter((c) => c.league === 'JPL' || c.league === 'AMB' || c.league === 'TWL'); expect(jp).toHaveLength(48);
     for (const c of jp) for (const k of ['home', 'away'] as const) expect(kitOf({ ...p, status: '해외', teamId: null, overseas: c.id }, k)).toBe(c.id);
-    expect(kitOf({ ...p, status: '해외', teamId: null, overseas: OVERSEAS_CLUBS.find((c) => c.league === 'TWL')!.id }, 'home')).toBe('TWL-home');
+    expect(kitOf({ ...p, status: '해외', teamId: null, overseas: OVERSEAS_CLUBS.find((c) => c.league === 'AUL')!.id }, 'home')).toBe('AUL-home');
     const face = p.faceId, from = kitOf(p, 'home'); p.teamId = 'DH';
     expect([p.faceId, from, kitOf(p, 'home')]).toEqual([face, 'SD-home', 'DH-home']);
     for (let i = 1; i <= SCHOOL_KITS; i++) expect(KIT_NECK[`HS${i}`]).toBeTruthy();

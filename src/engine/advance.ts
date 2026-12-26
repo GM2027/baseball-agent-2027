@@ -15,7 +15,7 @@ import { optionDay, resolveOption } from './options';
 import { note } from './report';
 import { closingDay, gamesOf, injure, monthlyGrowth, openingDay, playDay, playPost, recover, setSquad, startPostseason, weeklyForm } from './season';
 import {
-  declareFa, openFaMarket, refuseRookie, retireAndRelease, rollover, rookieDeadline, salaryDeadline, settleSeason, signRookies, winterMarket,
+  answerQuota, declareFa, openFaMarket, quotaOffers, refuseRookie, retireAndRelease, rollover, rookieDeadline, salaryDeadline, settleSeason, signRookies, winterMarket,
 } from './offseason';
 import { rivalsDaily, rivalsMonthly, rivalsWeekly, rivalsYearly } from './rivals';
 import { monthlyClients } from './management';
@@ -196,7 +196,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   const cup = intlDay(s); if (cup) for (const p of cup.list) push(s, p, 'cup', { k: cup.k });
   if (md === '03-25') springCall(s);
   if (md === '11-20') protect(s);
-  if (md === '11-25') npcExodus(s);
+  if (md === '11-25') { quotaOffers(s); npcExodus(s); }
   dutyDay(s);
   winterMarket(s);
   rehireDay(s);
@@ -284,6 +284,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
       if (answerFa(s, p!, opt === 'declare')) return done(opt === 'declare' ? `${p!.name}의 FA 신청서를 냈습니다. 11월 10일에 승인되고 11월 11일부터 협상합니다.` : `${josa(p!.name, '은/는')} FA를 신청하지 않고 원소속구단에 남기로 했습니다.`);
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
       return done(`${josa(p!.name, '은/는')} 원소속구단에 남기로 했습니다.`);
+    case 'aq': return done(answerQuota(s, it, opt === 'sign'));
     case 'negDeadline': {
       if (opt === 'hold') { addTrust(p!, -3); return done('미계약 상태로 협상을 이어갑니다.'); }
       if (opt === 'refuse') { refuseRookie(s, p!); return done('입단을 거부했습니다.'); }

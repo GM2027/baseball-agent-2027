@@ -1,13 +1,13 @@
 import type { GameState, InboxItem, LedgerCategory, Player } from './types';
 import { BRANCHES, CARE_COST, DIFF, GROW_GRANT, LOCAL_CUT, OFFICES } from './data/config';
-import { leagueOf } from './data/overseas';
+import { leagueOf, OPEN, type OpenId } from './data/overseas';
 import { pushCrisis } from './endings';
 import { careFactor, rentFactor } from './founding';
 import { addNews, addReputation, addTrust, clients, nextId, onDuty, won } from './util';
 
 const FEES: LedgerCategory[] = ['연봉 수수료', '계약금 수수료', '인센티브 수수료', '광고 수수료'];
 /** 이 선수의 수수료에서 현지 에이전트가 가져가는 비율(%). 지사가 맡는 현지 선수만 해당한다 */
-export const localCut = (s: GameState, p?: Player) => (p && (['AMB', 'JPL'] as const).some((k) => s.agency.branch?.[k] && BRANCHES[k].land === p.nationality) ? LOCAL_CUT : 0);
+export const localCut = (s: GameState, p?: Player) => (p && OPEN.some((k) => s.agency.branch?.[k] && BRANCHES[k].land === p.nationality) ? LOCAL_CUT : 0);
 /**
  * 모든 현금 변동은 이 함수만 거친다.
  * key가 이미 장부에 있으면 아무 일도 하지 않으므로 같은 건이 두 번 정산될 수 없다.
@@ -62,7 +62,7 @@ export const rentOf = (s: GameState, level: number) => Math.round(OFFICES[level]
 /** 전담팀 월 인건비 */
 export const wageOf = (s: GameState, level: number) => Math.round(OFFICES[level].wage * DIFF[s.difficulty].cost);
 /** 해외 지사의 월 운영비. 나라를 고르지 않으면 모두 더한다 */
-export const branchCost = (s: GameState, k?: 'AMB' | 'JPL', lv = k ? s.agency.branch?.[k]?.lv ?? 0 : 0): number => (k ? Math.round((BRANCHES[k].lv[lv - 1]?.cost ?? 0) * DIFF[s.difficulty].cost) : branchCost(s, 'AMB') + branchCost(s, 'JPL'));
+export const branchCost = (s: GameState, k?: OpenId, lv = k ? s.agency.branch?.[k]?.lv ?? 0 : 0): number => (k ? Math.round((BRANCHES[k].lv[lv - 1]?.cost ?? 0) * DIFF[s.difficulty].cost) : OPEN.reduce((n, x) => n + branchCost(s, x), 0));
 /** 아마추어와 연봉 5,000만 원 이하 선수는 관리비가 절반이다. 신인을 키우는 회사가 손해 보지 않게 한다 */
 const careOf = (p: Player) => (CARE_COST + p.fame * 0.4) * (p.status === '아마추어' || (p.contract && p.contract.salary <= 5000) ? 0.5 : 1);
 export function monthlyCosts(s: GameState) {

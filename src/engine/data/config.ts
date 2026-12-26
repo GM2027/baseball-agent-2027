@@ -1,6 +1,6 @@
 import type { Difficulty } from '../types';
 
-export const VERSION = '1.58.0';
+export const VERSION = '1.59.0';
 /** 밸런스 상수 모음. 금액은 만원 단위. */
 export const START_CASH = 5000;
 export const START_YEAR = 2027;
@@ -33,6 +33,7 @@ export const LOCAL_SCORE = 20;
 export const BRANCHES = {
   AMB: { land: '미국', city: '뉴욕', scout: 1000, rep: 3, lv: [{ clients: 4, price: 80000, cost: 2000 }, { clients: 8, price: 120000, cost: 3800 }] },
   JPL: { land: '일본', city: '도쿄', scout: 600, rep: 2, lv: [{ clients: 4, price: 35000, cost: 600 }, { clients: 8, price: 50000, cost: 1100 }] },
+  TWL: { land: '대만', city: '타이베이', scout: 300, rep: 1, lv: [{ clients: 4, price: 12000, cost: 120 }, { clients: 8, price: 18000, cost: 220 }] },
 } as const;
 /** 육성 지원금: 소형과 중형 사무실을 쓰는 동안 연봉 5,000만 원 이하 프로 선수 한 명마다 받는 월 금액(2~11월) */
 export const GROW_GRANT = 10;

@@ -4,7 +4,7 @@
  */
 import type { FutRecord, GameState } from './types';
 import { circle, sortTable, type Row } from './abroad';
-import { FARM, FARM_CLUBS, FARMS, farmGroups, farmTitle, farmWhen, type FarmId } from './data/farm';
+import { FARM, FARM_CLUBS, FARMS, farmGroups, farmTitle, farmWhen, single, type FarmId } from './data/farm';
 import { teamName } from './data/teams';
 import { runs } from './futures';
 import { addDays, addNews, clamp, diffDays, hash01, josa } from './util';
@@ -27,7 +27,7 @@ function season(id: string, k: FarmId, y: number, day: number): Season {
   for (; c.at < end; c.at++) {
     if (no(c.at + 1) === no(c.at)) continue;
     const step = Math.floor(no(c.at) / 3), turn = Math.floor(step / round) % 2, d = addDays(`${y}-${open}`, c.at);
-    c.last = circle(ids, step % round).map(([a, b]) => { const [h, v] = turn ? [b, a] : [a, b]; return play(c!.rec, `${id}${d}${h}`, h, v, pw[h] - pw[v], k === 'JDL'); }); c.day = d;
+    c.last = circle(ids, step % round).map(([a, b]) => { const [h, v] = turn ? [b, a] : [a, b]; return play(c!.rec, `${id}${d}${h}`, h, v, pw[h] - pw[v], single(k)); }); c.day = d;
   }
   return c;
 }
@@ -45,10 +45,10 @@ export function farmTable(s: Pick<GameState, 'id' | 'year' | 'date'>, k: FarmId,
 }
 /** 가장 최근 경기일의 결과 */
 export const farmDay = (s: Pick<GameState, 'id' | 'year' | 'date'>, k: FarmId) => { if (dayNo(s, k) < 0) return null; const c = season(s.id, k, s.year, dayNo(s, k)); return c.day ? { d: c.day, g: c.last } : null; };
-/** 그해 우승 팀. 미국은 두 묶음의 1위끼리, 일본은 승률 1위와 2위가 5전 3승제로 겨룬다 */
+/** 그해 우승 팀. 미국은 두 묶음의 1위끼리, 일본과 대만은 승률 1위와 2위가 5전 3승제로 겨룬다 */
 export function farmChamp(id: string, y: number, k: FarmId): { id: string; lose: string; w: number; l: number; g: [number, number] } {
   const { rec } = season(id, k, y, farmWhen(k).days), G = farmGroups(k), of = (ids: string[]) => sortTable(ids.map((x) => ({ id: x, ...rec[x] })));
-  const [a, b] = k === 'JDL' ? of(G.flatMap((g) => g.ids)) : [...new Set(G.map((g) => g.union))].map((u) => of(G.filter((g) => g.union === u).flatMap((g) => g.ids))[0]);
+  const [a, b] = single(k) ? of(G.flatMap((g) => g.ids)) : [...new Set(G.map((g) => g.union))].map((u) => of(G.filter((g) => g.union === u).flatMap((g) => g.ids))[0]);
   let x = 0, z = 0; while (x < 3 && z < 3) if (hash01(`${id}${y}${k}final${x + z}`) < clamp(0.5 + (a.pct - b.pct) * 0.8, 0.35, 0.65)) x++; else z++;
   const [w, l] = x === 3 ? [a, b] : [b, a];
   return { id: w.id, lose: l.id, w: w.w, l: w.l, g: [3, Math.min(x, z)] };
@@ -63,6 +63,6 @@ export function farmPast(s: Pick<GameState, 'id' | 'year' | 'date' | 'startDate'
 export function farmNews(s: GameState) {
   if (s.date.slice(5) < FARM_END || s.done[`farm:${s.year}`]) return;
   s.done[`farm:${s.year}`] = true;
-  const l = FARMS.map((k) => ({ k, ...farmChamp(s.id, s.year, k) })), jp = l.at(-1)!;
+  const l = FARMS.map((k) => ({ k, ...farmChamp(s.id, s.year, k) })), jp = l.find((x) => x.k === 'JDL')!;
   addNews(s, '리그', `해외 하부리그 우승 팀 확정, ${farmTitle('AAA')}는 ${teamName(l[0].id)}`, l.map((x) => `${farmTitle(x.k)} ${teamName(x.id)}(${x.w}승 ${x.l}패)`).join(', ') + `. ${josa(teamName(jp.id), '은/는')} 결승에서 ${josa(teamName(jp.lose), '을/를')} ${jp.g[0]}승 ${jp.g[1]}패로 꺾었다.`);
 }

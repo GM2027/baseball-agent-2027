@@ -325,7 +325,7 @@ const DOMESTIC_MAX = 5;
 /** FA는 국내 제안이 밀려나지 않도록 해외 제안 수를 따로 제한한다 */
 const overseasMax = (kind: NegotiationKind, p?: Player) => (kind === '해외' ? 5 : kind === 'FA' ? 3 : kind === '입단' ? (p && pioneer(p) ? 5 : 2) : 0);
 /** 신분과 리그 규정에 맞는 해외 구단 */
-const clubsFor = (s: GameState, p: Player) => { const hold = osHold(s, p)?.club; return OVERSEAS_CLUBS.filter((c) => (hold ? c.id === hold : canMove(p, leagueOf(c.id)!) && scouting(p, c.id))); };
+const clubsFor = (s: GameState, p: Player) => { const h = osHold(s, p), hold = h?.club; return OVERSEAS_CLUBS.filter((c) => (hold && !(h!.away && c.league !== 'TWL') ? c.id === hold : canMove(p, leagueOf(c.id)!) && scouting(p, c.id))); };
 
 /** 협상을 만들고 첫 제안을 받는다 */
 export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind, startYear: number): Negotiation {
@@ -353,7 +353,7 @@ export function createNegotiation(s: GameState, p: Player, kind: NegotiationKind
     want: Math.round(want), floor: Math.round(want * 0.85), wantYears: kind === 'FA' || kind === '다년' || kind === '해외' ? faYears(s, p) : 1,
     offers, log: [], ...(home ? { home } : {}), ...(kind === '연봉' && offers.length ? { talk: { first: offers[0].salary, n: 0 }, step, buy: buyOut(s, p) } : {}),
   };
-  const hold = osHold(s, p); if (hold) n.log.push({ date: s.date, text: `리그 규정에 따라 FA 자격까지 ${hold.left}시즌이 남아 ${teamName(hold.club)}하고만 재계약할 수 있습니다.` });
+  const hold = osHold(s, p); if (hold) n.log.push({ date: s.date, text: `리그 규정에 따라 FA 자격까지 ${hold.left}시즌이 남아 ${hold.away ? '대만 안에서는 ' : ''}${teamName(hold.club)}하고만 재계약할 수 있습니다.${hold.away ? ' 세 시즌을 채워 다른 나라 구단과는 협상할 수 있습니다.' : ''}` });
   n.log.push({ date: s.date, text: offers.length ? `${offers.map((o) => clubName(o)).join(', ')}의 첫 제안을 받았습니다.` : '아직 제안한 구단이 없습니다. 날짜를 진행하면 관심 구단이 나타날 수 있습니다.' });
   s.negotiations.unshift(n);
   notify(s, n);

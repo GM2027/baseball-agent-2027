@@ -8,7 +8,7 @@ import type { GameState, Player, Position, Ratings } from './types';
 import { leave } from './recruiting';
 import { fillRivals } from './rivals';
 import { FUT_BASE, clubBase, LEAGUE_NAMES, TEAM, TEAMS, type ClubNames } from './data/teams';
-import { isMajor, LEAGUES, OVERSEAS } from './data/overseas';
+import { isOpen, LEAGUES, OVERSEAS } from './data/overseas';
 import { ABROAD_ALL, ALL_BASE } from './data/farm';
 import { INDIE_BASE, INDIE_IDS } from './data/indie';
 import { MIN_SALARY } from './data/config';
@@ -261,9 +261,9 @@ export function dropHidden(patch: RosterPatch): { patch: RosterPatch; hid: boole
 export function exportRoster(s: GameState, hidden = false): RosterPatch {
   return {
     type: 'baseball-agent-roster', name: `${s.year} 로스터`,
-    leagues: Object.entries(leaguesOf(s)).filter(([id]) => !(id in LEAGUES) || isMajor(id)).map(([id, name]) => ({ id, name })),
+    leagues: Object.entries(leaguesOf(s)).filter(([id]) => !(id in LEAGUES) || isOpen(id)).map(([id, name]) => ({ id, name })),
     teams: [...TEAMS.map((t) => ({ id: t.id, ...clubBase(t.id), ...s.clubNames?.[t.id] })), ...Object.entries(futOf(s)).map(([id, x]) => ({ id, ...x }))],
-    overseas: Object.entries(abroadOf(s)).filter(([id]) => !OVERSEAS[id] || isMajor(OVERSEAS[id].league)).map(([id, x]) => ({ id, ...x })),
+    overseas: Object.entries(abroadOf(s)).filter(([id]) => !OVERSEAS[id] || isOpen(OVERSEAS[id].league)).map(([id, x]) => ({ id, ...x })),
     agencies: s.rivals.map((r) => ({ id: r.id, name: r.name })),
     indie: Object.entries(indieOf(s)).map(([id, name]) => ({ id, name })),
     players: Object.values(s.players).filter((p) => p.status === '프로').map((p) => ({

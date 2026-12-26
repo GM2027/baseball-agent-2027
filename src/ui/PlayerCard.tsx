@@ -27,7 +27,7 @@ import { JobMark } from './Job';
 import { activeNeg, availableKind, clubYears, longBlock, openNegotiation } from '../engine/negotiation';
 import { adaptText, outlook, postingBlock, postingChance, POSTING_DAYS, requestPosting } from '../engine/overseas';
 import { TEAM } from '../engine/data/teams';
-import { inCurrency, isMajor, leagueOf, LEAGUES } from '../engine/data/overseas';
+import { inCurrency, isOpen, leagueOf, LEAGUES } from '../engine/data/overseas';
 import { indieId } from '../engine/data/indie';
 import { abroadShut, FACTORS, watchersOf } from '../engine/interest';
 import { isNative } from '../engine/foreign';
@@ -177,7 +177,7 @@ function Abroad({ p }: { p: Player }) {
     <div><h3>해외 구단의 관심</h3>
       <ul className="items watch">{list.slice(0, 5).map((x) => <WatchRow key={x.id} p={p} x={x} />)}</ul>
       {!!p.watch?.log.length && <details><summary>최근 관찰 기록</summary>{p.watch.log.map((x, i) => <p key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</p>)}</details>}
-      <details><summary>리그별 이동 조건</summary>{Object.values(LEAGUES).filter((L) => isMajor(L.id)).map((L) => <p key={L.id} className="small"><b>{L.country}</b> 1군 기준 기량 OVR {L.bar}. {L.rule}. 최장 {L.years}년, 최저 연봉 {won(L.min)}. {L.posting ? '포스팅과 FA 모두 가능' : '소속팀이 없는 선수만 영입'}</p>)}</details>
+      <details><summary>리그별 이동 조건</summary>{Object.values(LEAGUES).filter((L) => isOpen(L.id)).map((L) => <p key={L.id} className="small"><b>{L.country}</b> 1군 기준 기량 OVR {L.bar}. {L.rule}. 최장 {L.years}년, 최저 연봉 {won(L.min)}({inCurrency(L, L.min)}). {L.posting ? '포스팅과 FA 모두 가능' : '소속팀이 없는 선수만 영입'}</p>)}</details>
       <p className="sub small">기준 기량을 넘고 관심이 높아도 계약 제안이 온다는 보장은 없습니다. {FACTORS}에 따라 매달 달라집니다.</p>
     </div>
   );

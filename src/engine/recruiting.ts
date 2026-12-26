@@ -19,6 +19,7 @@ import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
 import { isNative, nativeBarrier } from './foreign';
 import { closeCase } from './trip';
+import type { OpenId } from './data/overseas';
 import { branchLv, landOf, rooted, seatMax, seatOf, seatRoom } from './branch';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
@@ -39,11 +40,11 @@ export const scopeText = (need: 1 | 2) => `${need === 1 ? '프로 2군과 무소
 export const indie = (p: Player) => p.status === '무소속' && !!p.indie && !p.faMarket;
 /** 스카우팅(발굴 의뢰, 제보, 대회 소식, 리포트)으로 알아낸 선수인지. 발굴 화면에는 이 선수들만 나오고, 알아내야 영입을 제안할 수 있다 */
 export const found = (p: Player) => p.agencyId === 'me' || p.scout > 0;
-const branchNeed = (k: 'AMB' | 'JPL') => `${BRANCHES[k].land} 선수는 ${BRANCHES[k].land} 지사를 열어야 영입할 수 있습니다. 지사는 ${OFFICES[HQ].name}에 입주하고 글로벌 에이전시로 성장하면 열 수 있습니다.`;
+const branchNeed = (k: OpenId) => `${BRANCHES[k].land} 선수는 ${BRANCHES[k].land} 지사를 열어야 영입할 수 있습니다. 지사는 ${OFFICES[HQ].name}에 입주하고 글로벌 에이전시로 성장하면 열 수 있습니다.`;
 /** 영입·갱신 제안이 가능한 상태인지 */
 export function recruitBlock(s: GameState, p: Player): string | null {
   if (p.status === '은퇴') return '은퇴한 선수입니다.';
-  if (p.nationality !== '대한민국' && !isNative(p)) return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
+  if (p.nationality !== '대한민국' && !isNative(p) && p.agencyId !== 'me') return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
   if (p.agencyId !== 'me') {
     const land = isNative(p) ? landOf(p) : null;
     if (p.status === '해외' && !land) return '해외 구단 소속 선수는 영입할 수 없습니다.';
@@ -283,7 +284,7 @@ export function scoutReport(s: GameState, pid: string): Result {
 
 export const missionLimit = (s: GameState) => 1 + s.agency.office;
 /** 해외 지사에 맡기는 발굴이면 그 지사 */
-const post2 = (focus: ScoutMission['focus']) => (focus === '미국' || focus === '일본' ? landOf({ nationality: focus }) : null);
+const post2 = (focus: ScoutMission['focus']) => (focus === '미국' || focus === '일본' || focus === '대만' ? landOf({ nationality: focus }) : null);
 export const missionCost = (focus: ScoutMission['focus']) => { const k = post2(focus); return k ? BRANCHES[k].scout : MISSION_COST; };
 export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (post2(focus) ? (branchLv(s, post2(focus)!) ? null : branchNeed(post2(focus)!)) : focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : (focus === '2군' || focus === '무소속') && recruitScope(s) < 1 ? scopeText(1) : focus === '1군' && recruitScope(s) < 2 ? scopeText(2) : null);
 /** 스카우팅을 다시 할 수 있는 날. 지금 할 수 있으면 null. 본사와 해외 지사는 따로 센다 */

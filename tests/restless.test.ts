@@ -5,7 +5,7 @@ import type { GameState, PitRatings, Player } from '../src/engine/types';
 import { TEAMS } from '../src/engine/data/teams';
 import { OVERSEAS_CLUBS } from '../src/engine/data/overseas';
 import { startRelation } from '../src/engine/relations';
-import { gripes, isRookie, monthlyWoe, mood, RESTLESS } from '../src/engine/restless';
+import { freshStart, gripes, isRookie, monthlyWoe, mood, RESTLESS } from '../src/engine/restless';
 import { openTransfer, push, REQUESTS, transferBlock } from '../src/engine/requests';
 import { resolveInbox } from '../src/engine/advance';
 import { farmHope, farmOffer, posted } from '../src/engine/minors';
@@ -15,7 +15,10 @@ import { armRole, newArm, setArm } from '../src/engine/arms';
 import { growRange } from '../src/engine/season';
 import { calcOvr } from '../src/engine/value';
 import { clubLong, clubYears, consent, isCore, longBlock, openNegotiation, signDeal } from '../src/engine/negotiation';
-import { addYears } from '../src/engine/util';
+import { addYears, josa } from '../src/engine/util';
+import { abroadBlock, jobless, pitchAbroad, pitchBlock } from '../src/engine/rehire';
+import { applyFa, approveFa } from '../src/engine/fa';
+import { openFaMarket } from '../src/engine/offseason';
 import { fromJson, toJson } from '../src/save/db';
 
 const make = (seed = 21) => { const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }); s.agency.scope = 2; s.agency.ap = 20; return s; };
@@ -97,4 +100,19 @@ test('투수도 선발, 불펜, 마무리 제안을 받고 승인해야 보직�
   push(s, p, 'move', { to: 'RP' }); const i = s.inbox.find((x) => x.type === 'request' && x.playerId === p.id)!; expect(i.title).toContain('보직'); expect(p.pos).toBe('SP');
   resolveInbox(s, i.id, 'go'); expect(p.pos).toBe('RP'); expect(p.ovr).toBe(Math.round(calcOvr('RP', p.ratings as PitRatings)));
   setArm(p, 'CL'); expect([p.pos, armRole(p)]).toEqual(['RP', 'CL']); p.pit = undefined; p.teamId = TEAMS.find((t) => t.id !== p.teamId)!.id; expect(armRole(p)).toBe('RP');
+});
+test('v1.56.3: 새 팀과 계약하면 이적 희망이 바로 사라지고, 같은 팀과 재계약하면 남는다', () => {
+  const s = make(), p = own(s, pros(s)[10]), home = p.teamId!; p.service = 6; sour(s, p); expect(p.rel!.want).toBeTruthy();
+  freshStart(p, home); expect(p.rel!.want).toBeTruthy();
+  freshStart(p, OVERSEAS_CLUBS[0].id); expect(p.rel!.want).toBeUndefined(); expect(p.rel!.woe).toBeUndefined(); expect(p.rel!.play).toBe(50);
+});
+test('v1.56.3: FA 시장이 열리기 전이나 복무 중에 해외 구단에 제안해도 멈추지 않는다', () => {
+  const s = make(), p = own(s, pros(s)[10]); s.date = `${s.year}-11-10`; Object.assign(p, { service: 9, faService: 9, contract: { ...p.contract!, endYear: s.year } });
+  s.date = `${s.year}-10-20`; expect(applyFa(s, p.id, true).ok).toBe(true); s.date = `${s.year}-11-08`; openFaMarket(s); s.date = `${s.year}-11-10`; approveFa(s); expect(p.status).toBe('무소속'); expect(jobless(p)).toBe(true);
+  const ap = s.agency.ap; expect(abroadBlock(s, p, 'AMB')).toContain('FA 시장'); expect(pitchBlock(s, p, TEAMS[0].id)).toBeTruthy(); expect(pitchAbroad(s, p.id, 'AMB').ok).toBe(false); expect(s.agency.ap).toBe(ap);
+  s.date = `${s.year}-11-11`; expect(abroadBlock(s, p, 'AMB')).toBeNull(); expect(pitchAbroad(s, p.id, 'AMB').ok).toBe(true);
+  p.duty = { until: `${s.year + 2}-06-01` }; expect(jobless(p)).toBe(false); expect(pitchAbroad(s, p.id, 'JPL').ok).toBe(false);
+});
+test('v1.56.3: 숫자 뒤의 조사는 읽는 소리를 따른다', () => {
+  expect(['3', '2', '1', '0', '7'].map((x) => josa(x, '으로/로'))).toEqual(['3으로', '2로', '1로', '0으로', '7로']); expect([josa('6', '이/가'), josa('2', '이/가'), josa('AAA', '으로/로'), josa('2군', '으로/로')]).toEqual(['6이', '2가', 'AAA로', '2군으로']);
 });

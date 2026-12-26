@@ -89,7 +89,9 @@ export const teamSkill = (s: { agency: { office: number } }) => OFFICES[s.agency
 /** 한글 조사. 받침 유무에 따라 고른다. 예: josa('김민수', '이/가') → 김민수가 */
 export function josa(word: string, pair: string): string {
   const [a, b] = pair.split('/');
-  const c = word.charCodeAt(word.length - 1);
+  // 숫자는 읽는 소리의 받침을 따른다: 영, 일, 삼, 육, 칠, 팔
+  const num = '영일이삼사오육칠팔구'[Number(word.at(-1)! >= '0' && word.at(-1)! <= '9' ? word.at(-1) : NaN)];
+  const c = (num ?? word).charCodeAt(num ? 0 : word.length - 1);
   if (c < 0xac00 || c > 0xd7a3) return word + b;
   const jong = (c - 0xac00) % 28;
   if (a === '으로') return word + (jong === 0 || jong === 8 ? b : a);

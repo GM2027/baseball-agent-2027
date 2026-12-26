@@ -160,7 +160,7 @@ export function resolveEvent(s: GameState, it: InboxItem, opt: string, done: (m:
   if (!o) return done('확인했습니다.');
   const f = o[3], team = p?.teamId ?? (it.data?.t as string | undefined);
   if (f.cost && !canPay(s, f.cost)) return { ok: false, msg: `비용이 ${won(f.cost - s.agency.cash)} 부족합니다.` };
-  if (f.ap && s.agency.ap < f.ap) return { ok: false, msg: `활동력 ${f.ap}이 필요합니다. 월요일에 회복됩니다.` };
+  if (f.ap && s.agency.ap < f.ap) return { ok: false, msg: `활동력 ${josa(String(f.ap), '이/가')} 필요합니다. 월요일에 회복됩니다.` };
   if (f.ap) s.agency.ap -= f.ap;
   if (f.cost) post(s, `event:${it.id}`, p ? '선수 관리비' : '행사·후원', -f.cost, it.title, p?.id);
   const odds = f.p === undefined ? 1 : clamp(f.p + (team ? (clubRel(s, team) - 50) / 200 : 0) + s.agency.reputation / 500, 0.1, 0.92);

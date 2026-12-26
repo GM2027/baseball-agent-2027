@@ -38,6 +38,11 @@ export function monthlyWoe(s: GameState, p: Player) {
     addNews(s, '선수', `${p.name}, 이적 희망 철회`, `${teamName(p.teamId)}에서 다시 해 보겠다고 했다.`, { playerId: p.id });
   } else if (r.want && r.exit !== p.teamId && !s.inbox.some((i) => i.playerId === p.id && i.type === 'request')) addTrust(p, -0.6);
 }
+/** 다른 팀과 계약하면 전 구단에 품었던 불만은 거기서 끝난다 */
+export function freshStart(p: Player, to: string) {
+  const r = p.rel; if (!r || (r.at ?? p.teamId ?? p.formerTeam) === to) return;
+  delete r.woe; delete r.want; r.play = 50; r.at = to;
+}
 /** 답을 듣고 마음이 누그러진다. 충분히 풀리면 이적 희망을 거둔다 */
 export function soothe(p: Player, n: number) {
   const r = p.rel; if (!r) return;

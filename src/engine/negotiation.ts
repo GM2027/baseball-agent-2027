@@ -22,6 +22,7 @@ import { overseasOffer, POSTING_DAYS, startAdapt } from './overseas';
 import { abroadOdds, canMove, scouting } from './interest';
 import { isNative, osHold } from './foreign';
 import { landFit, landWhy } from './taste';
+import { freshStart } from './restless';
 import { optionMood, optionText, withPlan, type Extra, type Plan } from './options';
 import { addDeal } from './feats';
 import { checkLegacy, recordDeal } from './legacy';
@@ -597,6 +598,7 @@ function applyContract(s: GameState, p: Player, kind: NegotiationKind, teamId: s
   };
   if (kind === '다년' && activeContract(s, p)) { p.nextContract = c; return; }
   if (p.fa || faEntry(s, p.id)) faSigned(s, p, kind, teamId, t);
+  freshStart(p, teamId);
   if (leagueOf(teamId)) { if (p.status === '무소속') closeCase(s, p, '해외 잔류', `${josa(teamName(offerClub({ teamId, farm: t.farm })), '과/와')} 계약해 해외에서 계속 뜁니다.`); openTrip(s, p); }
   else if (landHome(s, p, teamId)?.k === 'posting' && kind === 'FA') c.type = t.years > 1 ? '다년' : '입단';
   delete p.fa;

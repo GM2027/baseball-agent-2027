@@ -359,7 +359,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
   slump: {
     every: 200, odds: 0.25, title: (p) => `${p.name}, 성적 부진으로 고민`,
     when: (s, p) => (active(s, p) && !p.injury && games(s, p.teamId) >= 40 && md(s) <= '09-10' && slumping(p) ? {} : null),
-    body: (_s, p) => (p.pit ? `올해 ERA ${era(p.pit).toFixed(2)}로 고전하고 있습니다. 자신감을 잃은 모습입니다.` : p.bat ? `올해 OPS ${ops(p.bat).toFixed(3)}로 고전하고 있습니다. 자신감을 잃은 모습입니다.` : '성적이 오르지 않아 자신감을 잃은 모습입니다.'),
+    body: (_s, p) => (p.pit ? `올해 ERA ${josa(era(p.pit).toFixed(2), '으로/로')} 고전하고 있습니다. 자신감을 잃은 모습입니다.` : p.bat ? `올해 OPS ${josa(ops(p.bat).toFixed(3), '으로/로')} 고전하고 있습니다. 자신감을 잃은 모습입니다.` : '성적이 오르지 않아 자신감을 잃은 모습입니다.'),
     options: {
       coach: { label: '심리 상담을 지원한다', hint: '회사 비용 150만 원. 경기력 기복을 가라앉힙니다', run: (s, p) => { const c = 150; if (!canPay(s, c)) return { no: `비용이 ${won(c - s.agency.cash)} 부족합니다.` }; post(s, `mind:${p.id}:${s.date}`, '훈련·재활 지원', -c, `${p.name} 심리 상담`, p.id); p.form = Math.max(p.form, 0); return fx(s, p, '상담을 받으며 마음을 다잡았습니다.', { trust: 4 }); } },
       talk: { label: '직접 만나 이야기를 듣는다', hint: '활동력 1을 씁니다', run: (s, p) => { if (s.agency.ap < 1) return { no: '이번 주 활동력이 부족합니다. 월요일에 회복됩니다.' }; s.agency.ap--; return fx(s, p, '오래 이야기를 나누며 부담을 덜었습니다.', { trust: by(p, { 의리: 5, 낙천: 4, 야심: 1 }, 3) }); } },

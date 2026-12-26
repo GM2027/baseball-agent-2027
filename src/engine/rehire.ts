@@ -22,8 +22,10 @@ import { capped, signBlock, tripOf } from './trip';
 const no = (msg: string): Result => ({ ok: false, msg });
 export const PITCH_GAP = 30;
 const TEST_DAYS = 7;
-/** 새 팀을 찾는 소속 선수인지 */
-export const jobless = (p: Player) => p.agencyId === 'me' && p.status === '무소속' && p.nationality === '대한민국';
+/** 새 팀을 찾는 소속 선수인지. 군 복무 중에는 전역한 뒤에 찾는다 */
+export const jobless = (p: Player) => p.agencyId === 'me' && p.status === '무소속' && p.nationality === '대한민국' && !p.duty?.until;
+/** 협상을 열 수 없는 때. FA는 승인된 다음 날 시장이 열려야 구단과 이야기할 수 있다 */
+const early = (s: GameState, p: Player) => (!activeNeg(s, p.id) && !availableKind(s, p) ? 'FA 시장이 열린 뒤 가능' : null);
 const jobOf = (p: Player) => (p.job ??= { pitch: {} });
 const negOf = (s: GameState, p: Player): Negotiation => { const a = availableKind(s, p)!; return activeNeg(s, p.id) ?? createNegotiation(s, p, a.kind, a.startYear); };
 
@@ -40,7 +42,7 @@ export function clubJobs(s: GameState, p: Player): ClubJob[] {
 function shut(s: GameState, p: Player, t: string): string | null {
   const n = activeNeg(s, p.id);
   if (!jobless(p)) return '소속팀이 없는 선수만 가능';
-  const bar = signBlock(s, p, t); if (bar) return bar;
+  const bar = signBlock(s, p, t) ?? early(s, p); if (bar) return bar;
   if (n?.offers.some((o) => o.teamId === t)) return '제안 받음';
   if (n?.no?.includes(t)) return '협상 종료';
   return p.job?.test?.t === t ? `${fmtShort(p.job.test.d)} 결과` : null;
@@ -115,7 +117,7 @@ export function playIndie(s: GameState, pid: string): Result {
 export const leaguesFor = (p: Player) => (Object.keys(LEAGUES) as LeagueId[]).filter((k) => canMove(p, LEAGUES[k]));
 export function abroadBlock(s: GameState, p: Player, k: LeagueId): string | null {
   const last = p.job?.pitch[k];
-  return !jobless(p) ? '소속팀이 없는 선수만 가능' : abroadShut(s, p) ? ABROAD_FROM : last && diffDays(last, s.date) < PITCH_GAP ? `${fmtShort(addDays(last, PITCH_GAP))}부터` : s.agency.ap < 2 ? '활동력 부족' : null;
+  return !jobless(p) ? '소속팀이 없는 선수만 가능' : abroadShut(s, p) ? ABROAD_FROM : early(s, p) ? early(s, p) : last && diffDays(last, s.date) < PITCH_GAP ? `${fmtShort(addDays(last, PITCH_GAP))}부터` : s.agency.ap < 2 ? '활동력 부족' : null;
 }
 /** 해외 리그 구단에 선수를 소개한다. 활동력 2 */
 export function pitchAbroad(s: GameState, pid: string, k: LeagueId): Result {

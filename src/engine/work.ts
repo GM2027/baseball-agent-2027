@@ -42,7 +42,7 @@ const MOOD: Record<Player['personality'], string> = { 야심: '더 큰 무대를
 function scene(s: GameState, p: Player): string {
   const c = p.contract, on = (p.status === '프로' || p.status === '해외') && c, past = (s.works ?? []).find((w) => w.pid === p.id && w.end), how = past && { '해결 완료': '잘 풀렸고', '부분 해결': '절반쯤 풀렸고', '해결 실패': '아쉽게 끝났고' }[past.st as '해결 완료'];
   return [`${ageOf(s, p)}세 ${p.pos}, ${p.status === '프로' ? `${teamName(p.teamId)} ${p.squad}` : p.status === '해외' ? `${teamName(p.overseas ?? null)}` : p.status === '아마추어' ? p.school?.name ?? '아마추어' : p.indie ? '독립리그' : '무소속'} 소속입니다.`,
-    on ? `연봉은 ${won(c.salary)}이고 계약은 ${c.endYear}년까지입니다.` : '', p.injury ? `${p.injury.name}으로 치료 중입니다.` : '', MOOD[p.personality], past && how ? `지난번 '${defOf(past).title}' 업무는 ${how}, 선수도 그 일을 기억합니다.` : ''].filter(Boolean).join(' ');
+    on ? `연봉은 ${won(c.salary)}이고 계약은 ${c.endYear}년까지입니다.` : '', p.injury ? `${josa(p.injury.name, '으로/로')} 치료 중입니다.` : '', MOOD[p.personality], past && how ? `지난번 '${defOf(past).title}' 업무는 ${how}, 선수도 그 일을 기억합니다.` : ''].filter(Boolean).join(' ');
 }
 export function addWork(s: GameState, p: Player | null, k: string, from?: string): Work | null {
   const D = DEF.get(k); if (!D) return null;

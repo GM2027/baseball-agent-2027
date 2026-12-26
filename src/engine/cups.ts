@@ -85,7 +85,7 @@ function finish(s: GameState, c: Cup, win: string) {
     if (x.p.agencyId === 'me' && (x === mvp || r === '우승' || r === '준우승')) addNews(s, '선수', `${x.p.name}, ${c.name} ${x === mvp ? 'MVP' : r}`, `${x.p.school!.name} ${lineText(x.l.bat, x.l.pit)}.`, { playerId: x.p.id });
   }
   if (mvp) mvp.p.fame = clamp(mvp.p.fame + 4, 0, 40);
-  addNews(s, '리그', `${josa(win, '이/가')} ${c.name} 우승`, `결승에서 ${josa(c.lose, '을/를')} ${Math.max(last.as, last.bs)} : ${Math.min(last.as, last.bs)}로 꺾었다.${mvp ? ` MVP는 ${mvp.p.name}(${mvp.p.pos}), ${c.best[0].t}.` : ''}`, { playerId: mvp?.p.id });
+  addNews(s, '리그', `${josa(win, '이/가')} ${c.name} 우승`, `결승에서 ${josa(c.lose, '을/를')} ${Math.max(last.as, last.bs)} : ${josa(String(Math.min(last.as, last.bs)), '으로/로')} 꺾었다.${mvp ? ` MVP는 ${mvp.p.name}(${mvp.p.pos}), ${c.best[0].t}.` : ''}`, { playerId: mvp?.p.id });
   // 이름이 덜 알려진 선수가 눈에 띄게 잘했으면 한 명만 알린다
   const known = new Set(s.finds.filter((f) => f.d > addDays(s.date, -300)).map((f) => f.pid)), top = Object.values(s.players).filter((p) => p.status === '아마추어' && p.school?.level === '고교').map((p) => p.ovr).sort((a, b) => b - a), bar = top[Math.floor(top.length * 0.12)] ?? 60;
   const dark = list.find((x) => x.v >= 2.5 && x.p.agencyId !== 'me' && x.p.ovr < bar && !known.has(x.p.id) && !recruitBlock(s, x.p));

@@ -97,7 +97,7 @@ export function homeClubs(s: GameState, p: Player): HomeClub[] {
 export const compText = (s: GameState, p: Player, teamId: string): string | null => {
   const g = compOf(s, p, teamId), pay = tripOf(s, p)?.pay ?? p.fa?.pay ?? 0; if (!g) return null;
   const C = COMP[g], x = (k: number) => (pay ? won(pay * k) : `직전 연봉 ${k * 100}% 금액`);
-  return C.keep ? `FA ${g}등급: 영입 구단이 ${x(C.with)}과 보호 선수 ${C.keep}명 밖의 1명, 또는 ${x(C.cash)}을 원소속 구단에 보상` : `FA ${g}등급: 영입 구단이 ${x(C.cash)}을 원소속 구단에 보상`;
+  return C.keep ? `FA ${g}등급: 영입 구단이 ${josa(x(C.with), '과/와')} 보호 선수 ${C.keep}명 밖의 1명, 또는 ${josa(x(C.cash), '을/를')} 원소속 구단에 보상` : `FA ${g}등급: 영입 구단이 ${josa(x(C.cash), '을/를')} 원소속 구단에 보상`;
 };
 
 /* ---------- 업무 만들기와 끝내기 ---------- */
@@ -238,7 +238,7 @@ export function homeDay(s: GameState): string[] {
     const k = n?.offers.filter((o) => !leagueOf(o.teamId)).length ?? 0;
     if (st === '구단 협상' && !r.picked && k >= 2 && !c.race) {
       c.race = true; log(s, c, `국내 구단 ${k}곳이 영입 경쟁에 나섰습니다.`);
-      addNews(s, '계약', `${p.name} 복귀 경쟁, 국내 구단 ${k}곳 참전`, `${n!.offers.filter((o) => !leagueOf(o.teamId)).map((o) => teamName(o.teamId)).join(', ')}이 해외에서 돌아오는 ${josa(p.name, '을/를')} 잡으려고 나섰다.`, { playerId: p.id, mine: true, ev: 'fa_introduction' });
+      addNews(s, '계약', `${p.name} 복귀 경쟁, 국내 구단 ${k}곳 참전`, `${josa(n!.offers.filter((o) => !leagueOf(o.teamId)).map((o) => teamName(o.teamId)).join(', '), '이/가')} 해외에서 돌아오는 ${josa(p.name, '을/를')} 잡으려고 나섰다.`, { playerId: p.id, mine: true, ev: 'fa_introduction' });
     }
     if (c.seen !== homeStage(s, c)) {
       const now = homeStage(s, c); if (c.seen && now !== '협상 결렬') { log(s, c, `${now} 단계로 넘어갔습니다. ${homeNote(s, c)}.`); if (homeMine(s, c)) out.push(`${now}: ${p.name}`); }
@@ -255,7 +255,7 @@ function others(s: GameState, md: string) {
   if (md === APPLY[0]) for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && ageOf(s, p) <= 32 && draftReady(s, p)) p.retry = s.year;
   if (md === '08-15') {
     const l = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.trip && !p.trip.back && p.status === '무소속' && p.retry === s.year).sort((a, b) => b.ovr - a.ovr);
-    if (l.length) addNews(s, '드래프트', `해외파 ${l.length}명, 신인 드래프트 참가 신청`, `${l.slice(0, 6).map((p) => `${p.name}(${lastClub(p)})`).join(', ')}${l.length > 6 ? ' 등' : ''}이 9월 13일 드래프트에 나간다.`, { ev: 'rookie_signing' });
+    if (l.length) addNews(s, '드래프트', `해외파 ${l.length}명, 신인 드래프트 참가 신청`, `${l.slice(0, 6).map((p) => `${p.name}(${lastClub(p)})`).join(', ')}${l.length > 6 ? ' 등' : ''} 해외파 선수가 9월 13일 드래프트에 나간다.`, { ev: 'rookie_signing' });
   }
   // 개막이 다가와도 원소속 구단과 계약하지 못한 선수는 보류권이 풀린다
   if (md === '02-01') for (const p of Object.values(s.players)) if (p.agencyId !== 'me' && p.status === '무소속' && p.trip?.k === 'posting' && !p.trip.back && !p.trip.free && homeRule(s, p)?.status !== '복귀 유예기간') p.trip.free = true;

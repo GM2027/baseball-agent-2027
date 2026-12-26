@@ -73,7 +73,7 @@ export function endFutures(s: GameState) {
   const y = yearLog(s);
   y.win = [n, m].map(({ id, w, l, t }) => ({ id, w, l, t })); y.best = titles(s);
   for (const b of y.best) if (s.players[b.pid]?.agencyId === 'me') addNews(s, '선수', `${b.name}, ${HOME.FUT} ${b.k}`, `${futName(b.team)} 2군에서 ${b.t}.`, { playerId: b.pid, mine: true });
-  addNews(s, '리그', `${HOME.FUT} ${futName(n.id)}, ${futName(m.id)} 우승`, `북부리그 ${text(n)}, 남부리그 ${text(m)}로 정상에 올랐다.`);
+  addNews(s, '리그', `${HOME.FUT} ${futName(n.id)}, ${futName(m.id)} 우승`, `북부리그 ${text(n)}, 남부리그 ${text(m)}의 성적으로 정상에 올랐다.`);
 }
 
 /* ---------- 역대 기록과 개인 타이틀 ---------- */

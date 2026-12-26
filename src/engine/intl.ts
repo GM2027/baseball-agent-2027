@@ -62,7 +62,7 @@ export const served = (s: GameState, p: Player) => !!p.duty?.done || (!p.duty &&
 /** 규정에 맞는 선수를 포지션별로 고른다. 한 구단에서 세 명까지, 실력이 비슷하면 병역을 마치지 않은 선수가 먼저다. keep은 이미 뽑힌 선수 */
 function choose(s: GameState, d: CupDef, keep: Player[] = []): Player[] {
   const team = [...keep], old = (p: Player) => !!d.u && ageOf(s, p) > d.u, v = new Map<string, number>();
-  const pool = Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === KR && !p.contract?.trainee && !team.includes(p) && fit(s, p, d.k) && (!old(p) || (!!d.wild && ageOf(s, p) <= 29)));
+  const pool = Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === KR && !p.contract?.trainee && !(p.duty?.until && !p.duty.sm) && !team.includes(p) && fit(s, p, d.k) && (!old(p) || (!!d.wild && ageOf(s, p) <= 29)));
   for (const p of pool) v.set(p.id, valueOvr(p) - (d.free && served(s, p) ? 2 : 0) - (old(p) ? 3 : 0));
   pool.sort((a, b) => v.get(b.id)! - v.get(a.id)!);
   for (const [pos, n] of SQUAD) for (const p of pool) {
@@ -194,7 +194,7 @@ function finish(s: GameState, t: Intl) {
     if (star) addReputation(s, 1); else if (champ) addReputation(s, 0.4);
     if (star || champ) addNews(s, '선수', `${p.name}, ${d.name} ${star ? 'MVP' : r}`, `${x.t}. 국가대표로 이름을 널리 알렸다.`, { playerId: p.id, mine: true });
   }
-  addNews(s, '리그', `${t.win}, ${t.y} ${d.name} ${d.medal ? '금메달' : '우승'}`, `결승에서 ${josa(t.lose, '을/를')} ${Math.max(last.as, last.bs)}:${Math.min(last.as, last.bs)}로 꺾었다. ${mvp ? `MVP는 ${mvp.name}(${mvp.pos}), ${mvp.t}.` : `대한민국은 ${r === '조별리그' ? '조별리그에서 대회를 마쳤다' : `${josa(r, '을/를')} 기록했다`}.`}`, mvp ? { playerId: mvp.pid } : {});
+  addNews(s, '리그', `${t.win}, ${t.y} ${d.name} ${d.medal ? '금메달' : '우승'}`, `결승에서 ${josa(t.lose, '을/를')} ${Math.max(last.as, last.bs)}:${josa(String(Math.min(last.as, last.bs)), '으로/로')} 꺾었다. ${mvp ? `MVP는 ${mvp.name}(${mvp.pos}), ${mvp.t}.` : `대한민국은 ${r === '조별리그' ? '조별리그에서 대회를 마쳤다' : `${josa(r, '을/를')} 기록했다`}.`}`, mvp ? { playerId: mvp.pid } : {});
   delete t.lines; delete t.next; delete t.squad; delete t.in;
   // 세이브가 커지지 않게 오래된 대회는 대한민국의 경기와 4강 이후, 상위 선수만 남긴다
   for (const x of s.intl!) if (x.y < s.year - 1) { x.games = x.games.filter((g) => g.r >= 3 || g.a === KR || g.b === KR); x.team = x.team.slice(0, 5); }

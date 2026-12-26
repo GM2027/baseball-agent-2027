@@ -75,13 +75,13 @@ function raise(s: GameState, p: Player, why: string) {
 function lower(s: GameState, p: Player) {
   const m = p.minor!, c = p.contract!, L = leagueOf(p.overseas)!, to = levels(L.id as MajorId)[0], club = teamName(p.overseas), down = (t: string, body: string) => { m.at = to; c.salary = c.low ?? c.salary; if (p.agencyId === 'me') addTrust(p, -1); tell(s, p, `${p.name}, ${t}`, body, true); };
   const used = (m.opt ??= []);
-  if (L.id === 'JPL') return down(`${farmTitle(to)}로 이동`, `${josa(club, '이/가')} 2군에서 경기 감각을 되찾게 했다.`);
-  if (used.includes(s.year) || used.length < OPTIONS) { if (!used.includes(s.year)) used.push(s.year); return down(`${farmTitle(to)}로 이동`, `${josa(club, '이/가')} 마이너 옵션을 사용했다. 옵션은 ${OPTIONS}시즌 가운데 ${used.length}시즌을 썼다.`); }
+  if (L.id === 'JPL') return down(`${josa(farmTitle(to), '으로/로')} 이동`, `${josa(club, '이/가')} 2군에서 경기 감각을 되찾게 했다.`);
+  if (used.includes(s.year) || used.length < OPTIONS) { if (!used.includes(s.year)) used.push(s.year); return down(`${josa(farmTitle(to), '으로/로')} 이동`, `${josa(club, '이/가')} 마이너 옵션을 사용했다. 옵션은 ${OPTIONS}시즌 가운데 ${used.length}시즌을 썼다.`); }
   if (chance(s, 0.4)) {
     const next = pick(s, OVERSEAS_CLUBS.filter((x) => x.league === L.id && x.id !== p.overseas));
     p.overseas = next.id; c.teamId = next.id;
     tell(s, p, `${p.name}, 지명할당 뒤 ${teamName(next.id)} 이적`, `마이너 옵션이 남지 않아 ${josa(club, '이/가')} 40인 명단에서 뺐고, ${josa(teamName(next.id), '이/가')} 데려갔다. 연봉과 계약 기간은 그대로다.`, true);
-  } else { delete m.man; down(`지명할당 뒤 ${farmTitle(to)}로`, `데려가겠다는 구단이 없어 40인 명단에서 빠진 채 ${club}에 남는다.`); }
+  } else { delete m.man; down(`지명할당 뒤 ${josa(farmTitle(to), '으로/로')}`, `데려가겠다는 구단이 없어 40인 명단에서 빠진 채 ${club}에 남는다.`); }
 }
 /** 5~9월 매달 1일: 능력치와 성적으로 자리를 다툰다 */
 export function farmMoves(s: GameState) {
@@ -98,7 +98,7 @@ export function farmMoves(s: GameState) {
       tell(s, p, `${p.name}, ${farmTitle(next)} 승격`, `이제 ${teamName(clubAt(p))}에서 뛴다. 더 강한 상대를 만난다.`);
     } else if (under && (under !== 'RK' || ageOf(s, p) <= 22) && v < at.bar - DOWN && chance(s, 0.3)) {
       m.at = under; if (p.agencyId === 'me') addTrust(p, -1);
-      tell(s, p, `${p.name}, ${farmTitle(under)}로 강등`, `${teamName(clubAt(p))}에서 다시 기회를 노린다.`);
+      tell(s, p, `${p.name}, ${josa(farmTitle(under), '으로/로')} 강등`, `${teamName(clubAt(p))}에서 다시 기회를 노린다.`);
     }
   }
 }
@@ -108,7 +108,7 @@ export function springCall(s: GameState) {
     if (!playing(s, p) || !p.minor!.at || !p.contract!.invite) continue;
     const L = leagueOf(p.overseas)!;
     if (!p.injury && p.ovr + range(s, -3, 3) >= L.bar - UP && chance(s, 0.5)) raise(s, p, '스프링캠프에 초청 선수로 참가해 개막 명단에 들었다.');
-    else tell(s, p, `${p.name}, 스프링캠프 마치고 ${farmTitle(p.minor!.at)}로`, `${teamName(p.overseas)}의 1군 캠프에 초청받았지만 개막 명단에는 들지 못했다.`);
+    else tell(s, p, `${p.name}, 스프링캠프 마치고 ${josa(farmTitle(p.minor!.at), '으로/로')}`, `${teamName(p.overseas)}의 1군 캠프에 초청받았지만 개막 명단에는 들지 못했다.`);
   }
 }
 /** 11월 20일: 1군에 가까운 선수를 40인 명단에 넣어 보호한다 */

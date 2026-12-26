@@ -11,7 +11,8 @@ import { faLeft } from '../engine/value';
 import { PlayerTile, SortBar, useMobile } from './Mobile';
 import { Empty, Modal, Panel, PLink, Tabs, Team, useSort } from './parts';
 import { Portrait } from './Portrait';
-import { act, go, openPlayer, useGame } from './store';
+import { MobileBg } from './MobileNav';
+import { act, go, goTab, openPlayer, useGame } from './store';
 
 type Filter = 'all' | 'mine' | 'done' | 'left';
 const FILTERS: [Filter, string][] = [['all', '전체'], ['mine', '소속 고객'], ['done', '계약 완료'], ['left', '미계약']];
@@ -19,8 +20,8 @@ type Key = 'est' | 'ovr' | 'age' | 'deal' | 'grade';
 const KEYS: [Key, string][] = [['est', '예상 규모'], ['ovr', 'OVR'], ['age', '나이'], ['deal', '계약 총액'], ['grade', '등급']];
 const signed = (e: FaEntry) => e.st === '계약' || e.st === '해외';
 
-/** 휴대폰에서 협상과 FA 시장을 오가는 탭 */
-export const DealTabs = ({ at }: { at: 'nego' | 'fa' }) => <Tabs label="계약 화면" value={at} onChange={(v) => go(v)} tabs={[['nego', '계약 협상'], ['fa', 'FA 시장']] as const} />;
+/** 휴대폰에서 협상, FA 시장, 해외 진출을 오가는 탭 */
+export const DealTabs = ({ at }: { at: 'nego' | 'fa' | 'abroad' }) => <Tabs label="계약 화면" value={at} onChange={(v) => (v === 'abroad' ? goTab('news', 'abroad') : go(v))} tabs={[['nego', '계약 협상'], ['fa', 'FA 시장'], ['abroad', '해외 진출']] as const} />;
 const Grade = ({ e }: { e: FaEntry }) => <span className={`tag${e.grade === 'A' ? ' gold' : ''}`} title={e.again ? 'FA 재자격' : e.trip ? '해외에서 돌아온 FA' : '신규 FA'}>{e.grade ? `${e.grade}등급` : '등급 없음'}</span>;
 const Clubs = ({ ids }: { ids: string[] }) => <span className="fa-clubs">{ids.map((t) => <Team key={t} id={t} />)}</span>;
 
@@ -34,7 +35,7 @@ export function Strategies({ p }: { p: Player }) {
 
 function Detail({ e, onClose }: { e: FaEntry; onClose: () => void }) {
   const g = useGame(), p = g.players[e.pid], open = p?.status === '무소속' && !signed(e), list = open ? faClubs(g, p) : [], mine = p?.agencyId === 'me', D = e.deal;
-  return <Modal label={`${e.name} FA 정보`} onClose={onClose}>
+  return <Modal label={`${e.name} FA 정보`} onClose={onClose} sheet>
     <div className="dhead">{p && <Portrait p={p} size={64} />}<div className="grow"><h2>{e.name}</h2><p className="who1"><Team id={e.from} /><Grade e={e} />{e.tag && <span className="tag gold">{e.tag}</span>}</p></div><button className="btn" onClick={onClose}>닫기</button></div>
     <div className="dbody stack">
       <dl className="kv"><dt>직전 연봉</dt><dd className="num">{e.pay ? won(e.pay) : '-'}</dd><dt>예상 계약</dt><dd className="num">{e.years}년 {won(e.est)} 안팎</dd>{D && <><dt>체결 계약</dt><dd><b className="gold num">{D.y}년 {won(D.total)}</b><br /><span className="sub small">{teamName(D.t)}, 계약금 {won(D.bonus)}, 연봉 {won(D.salary)}{D.inc ? `, 인센티브 연 최대 ${won(D.inc)}` : ''}</span></dd></>}</dl>
@@ -47,6 +48,8 @@ function Detail({ e, onClose }: { e: FaEntry; onClose: () => void }) {
   </Modal>;
 }
 
+/** 휴대폰에서는 규정을 접어 둔다 */
+const Rule = ({ mob, children }: { mob: boolean; children: ReactNode }) => (mob ? <details className="panel fold"><summary>FA 규정 보기</summary>{children}</details> : <Panel title="FA 규정">{children}</Panel>);
 /** 역대 큰 계약 */
 function Records({ list }: { list: FaDeal[] }) {
   const g = useGame();
@@ -64,12 +67,14 @@ export function Fa() {
   const want = (e: FaEntry) => (e.deal ? <><b className="num">{e.deal.y}년 {won(e.deal.total)}</b><div><Team id={e.deal.t} /></div></> : e.eye?.length ? <Clubs ids={e.eye.slice(0, 3)} /> : <span className="sub">-</span>);
   const cur = pid ? all.find((e) => e.pid === pid) : undefined, limit = faLimit(g), soon = faSoon(g), n = (k: Filter) => all.filter((e) => (k === 'mine' ? isMine(e) : k === 'done' ? signed(e) : k === 'left' ? e.st === '협상' || e.st === '미계약' : true)).length;
   const ours = (g.faLog ?? []).filter((x) => x.by === 'me').sort((a, b) => (a.d < b.d ? 1 : -1));
-  return <div className="page">{mob && <DealTabs at="fa" />}
+  return <div className="page">{mob && <><MobileBg k="lounge" /><DealTabs at="fa" /></>}
     <div className="fa-page"><Panel title={f ? `${f.y + 1}년 FA 시장` : 'FA 시장'} flush>
       {f && <div className="body facts"><div><span className="sub small">자격 선수</span><b className="num">{all.length}명</b></div><div><span className="sub small">시장에 남은 선수</span><b className="num">{n('left')}명</b></div><div><span className="sub small">체결 총액</span><b className="num gold">{won(all.reduce((a, e) => a + (e.deal?.total ?? 0), 0))}</b></div><div><span className="sub small">구단별 외부 영입 한도</span><b className="num">{limit}명</b></div></div>}
       {all.length ? <>
         <Tabs label="명단 구분" value={flt} onChange={setFlt} tabs={FILTERS.map(([k, t]) => [k, `${t} ${n(k)}`] as const)} />
-        {mob ? <><SortBar value={key} desc={desc} opts={KEYS} set={set} /><ul className="pcs">{list.map((e) => { const p = man(e); const foot = <div className="fa-foot"><span><Team id={e.from} /> <Grade e={e} /> {e.tag && <span className="tag gold">{e.tag}</span>}</span><span className="small">{state(e)}</span><span className="small">{e.deal ? <>{e.deal.y}년 <b className="num">{won(e.deal.total)}</b> <Team id={e.deal.t} /></> : <>예상 <b className="num">{e.years}년 {won(e.est)}</b></>}</span>{!e.deal && !!e.eye?.length && <Clubs ids={e.eye.slice(0, 3)} />}<span className="sub small">{agency(e)}</span><button type="button" className="btn sm" onClick={() => setPid(e.pid)}>자세히</button></div>;
+        {mob ? <><SortBar value={key} desc={desc} opts={KEYS} set={set} /><ul className="pcs">{list.map((e) => { const p = man(e); const foot = <div className="fa-m"><div className="row"><Team id={e.from} /><Grade e={e} />{e.tag && <span className="tag gold">{e.tag}</span>}<b className="small">{state(e)}</b></div>
+          <dl className="cells"><div><dt>{e.deal ? '체결 계약' : '예상 계약'}</dt><dd>{e.deal ? `${e.deal.y}년 ${won(e.deal.total)}` : `${e.years}년 ${won(e.est)}`}</dd></div><div><dt>{e.deal ? '계약 구단' : '관심 구단'}</dt><dd>{e.deal ? <Team id={e.deal.t} /> : e.eye?.length ? <Clubs ids={e.eye.slice(0, 3)} /> : '없음'}</dd></div></dl>
+          <div className="row"><span className="sub small grow">{agency(e)}</span><button type="button" className="btn sm" onClick={() => setPid(e.pid)}>{e.deal ? '자세히' : '구단 관심도'}</button>{isMine(e) && !signed(e) && p?.status === '무소속' && <button type="button" className="btn sm pri" onClick={() => go('nego')}>협상 현황</button>}</div></div>;
           return p ? <PlayerTile key={e.pid} p={p} sub={<>{ageOf(g, p)}세</>} line={recentText(g, p)}>{foot}</PlayerTile> : <li key={e.pid} className="pc"><b style={{ padding: 12 }}>{e.name} <span className="sub small">{e.pos}</span></b><div className="pc-foot">{foot}</div></li>; })}</ul></>
           : <div className="scroll"><table className="fa-tab"><thead><tr><th>선수</th><Th k="age" cls="r">나이</Th><Th k="ovr" cls="r">OVR</Th><th>직전 시즌</th><th>원소속</th><Th k="grade">등급</Th><Th k="est" cls="r">예상 계약</Th><Th k="deal">관심 구단·계약</Th><th>진행</th><th>에이전시</th><th /></tr></thead>
             <tbody>{list.map((e) => { const p = man(e); return <tr key={e.pid} className={isMine(e) ? 'me' : ''}><td><span className="who1">{p && <Portrait p={p} size={38} />}<span>{p ? <PLink p={p} /> : <b>{e.name}</b>} <span className="sub small">{e.pos}</span>{e.tag && <div><span className="tag gold">{e.tag}</span></div>}</span></span></td>
@@ -82,7 +87,7 @@ export function Fa() {
       <Panel title="곧 자격을 얻는 소속 선수" flush>{soon.length ? <ul className="items">{soon.map((p) => <li key={p.id} className="row"><span className="grow"><PLink p={p} /> <span className="sub small">{p.pos}, {ageOf(g, p)}세</span></span><span className="small">{faLeft(p) ? `자격까지 ${faLeft(p)}시즌` : `${p.contract!.endYear}년 계약 종료 뒤`}</span></li>)}</ul> : <Empty>{clients(g).length ? '내년 안에 자격을 얻는 소속 선수가 없습니다.' : '소속 선수가 없습니다.'}</Empty>}</Panel>
       {!!ours.length && <Panel title="우리 회사의 FA 계약" flush><ul className="items">{ours.slice(0, 8).map((x) => <li key={`${x.pid}${x.d}`} className="row"><span className="grow">{g.players[x.pid] ? <PLink p={g.players[x.pid]} /> : <b>{x.name}</b>} <span className="sub small">{x.d.slice(0, 4)}년, {teamName(x.t)}</span></span><b className="num">{x.years}년 {won(x.total)}</b></li>)}</ul></Panel>}
       <Records list={g.faLog ?? []} />
-      <Panel title="FA 규정"><dl className="kv fa-rule"><dt>자격</dt><dd>1군 등록 시즌을 채우면 취득, 계약 뒤 4시즌이 지나면 재취득</dd><dt>등급</dt><dd>최근 3년 평균 연봉이 구단 3위·전체 30위 안이면 A, 구단 10위·전체 60위 안이면 B, 나머지와 처음 자격을 얻은 만 35세 이상은 C. 두 번째 FA는 B, 세 번째부터 C</dd><dt>보상</dt><dd>A는 보호 20명 밖 1명과 연봉 200% 또는 300%, B는 보호 25명 밖 1명과 100% 또는 200%, C는 150%</dd><dt>한도</dt><dd>승인 인원에 따라 구단마다 외부 FA 1~4명</dd><dt>해외</dt><dd>미국은 1군 6시즌, 일본은 8시즌을 채워야 다른 구단과 협상 가능</dd></dl></Panel>
+      <Rule mob={mob}><dl className="kv fa-rule"><dt>자격</dt><dd>1군 등록 시즌을 채우면 취득, 계약 뒤 4시즌이 지나면 재취득</dd><dt>등급</dt><dd>최근 3년 평균 연봉이 구단 3위·전체 30위 안이면 A, 구단 10위·전체 60위 안이면 B, 나머지와 처음 자격을 얻은 만 35세 이상은 C. 두 번째 FA는 B, 세 번째부터 C</dd><dt>보상</dt><dd>A는 보호 20명 밖 1명과 연봉 200% 또는 300%, B는 보호 25명 밖 1명과 100% 또는 200%, C는 150%</dd><dt>한도</dt><dd>승인 인원에 따라 구단마다 외부 FA 1~4명</dd><dt>해외</dt><dd>미국은 1군 6시즌, 일본은 8시즌을 채워야 다른 구단과 협상 가능</dd></dl></Rule>
     </div></div>
     {cur && <Detail e={cur} onClose={() => setPid(null)} />}
   </div>;

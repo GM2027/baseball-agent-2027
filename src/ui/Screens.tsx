@@ -21,12 +21,16 @@ import { agencyLabel } from './PlayerCard';
 import { Portrait } from './Portrait';
 import { ClubScouts } from './ClubScouts';
 import { AgencyLogo, OfficePhoto } from './Brand';
-import { MailBox, Todo } from './Mail';
+import { MailBox, Todo, todoCount } from './Mail';
 import { deskCount, WorkCenter } from './Desk';
 import { AgentProfile } from './Job';
 import { Cabinet } from './Cabinet';
 import { newCups } from '../engine/cabinet';
 import { Feats, GradeCard, Ranks } from './Legacy';
+import { GRADES } from '../engine/legacy';
+import { worldRanking } from '../engine/rivals';
+import { DealTabs } from './Fa';
+import { MobileBg } from './MobileNav';
 import { Awards, Reports } from './Annual';
 import { Level } from './Needs';
 import { Feed } from './Feed';
@@ -47,37 +51,54 @@ function FirstSteps() {
 }
 
 const toFinds = () => openScout('finds');
+/** 휴대폰에서는 지금 보는 탭과 가까운 것만 위에 두고, 나머지는 더보기로 옮긴다 */
+const near = <T extends string>(sets: T[][], at: T) => sets.find((x) => x.includes(at)) ?? [];
+const HOME_SETS = [['now'], ['work', 'mail'], ['money', 'ads', 'office', 'report'], ['rank', 'award', 'feat']];
 export function Agency() {
-  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), cups = newCups(g).size, open = (t: string) => setTab('home', t);
+  const tab = useTab('home'), g = useGame(), n = g.inbox.length, w = deskCount(g), cups = newCups(g).size, open = (t: string) => setTab('home', t), mob = useMobile(), set = near(HOME_SETS, tab);
+  const tabs: [string, string][] = [['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['ads', '스폰서'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', cups ? `사무실 ${cups}` : '사무실']];
   return (
-    <div className="page"><Tabs label="에이전시" value={tab} onChange={open} tabs={[['now', '현황'], ['mail', n ? `수신함 ${n}` : '수신함'], ['work', w ? `업무 ${w}` : '업무'], ['ads', '스폰서'], ['rank', '순위'], ['award', '시상식'], ['feat', '업적'], ['report', '보고서·기록'], ['money', '수입·지출'], ['office', cups ? `사무실 ${cups}` : '사무실']]} />
+    <div className="page">{mob ? set.length > 1 && <Tabs label="에이전시" value={tab} onChange={open} tabs={set.map((k) => tabs.find((x) => x[0] === k)!)} /> : <Tabs label="에이전시" value={tab} onChange={open} tabs={tabs} />}{mob && tab === 'now' && <><MobileBg k="office" /><Hero open={open} /></>}
       {tab === 'now' && <Now open={open} />}{tab === 'mail' && <MailBox open={open} scout={toFinds} />}{tab === 'work' && <WorkCenter />}{tab === 'ads' && <Sponsors />}{tab === 'rank' && <Ranks />}{tab === 'award' && <Awards />}{tab === 'feat' && <Feats />}{tab === 'report' && <Reports />}{tab === 'money' && <Money />}{tab === 'office' && <Office />}
     </div>
   );
+}
+
+/** 휴대폰 첫 화면의 머리: 회사와 핵심 숫자 네 가지 */
+function Hero({ open }: { open: (t: string) => void }) {
+  const g = useGame(), a = g.agency, n = todoCount(g), stop = g.inbox.some((i) => i.blocking), mine = clients(g).length;
+  const Tile = ({ name, sub, bad, to, children }: { name: string; sub: string; bad?: boolean; to: () => void; children: ReactNode }) => <button type="button" onClick={to}><span>{name}</span><b className="num">{children}</b><small className={bad ? 'bad' : ''}>{sub}</small></button>;
+  return <section className="m-hero"><div className="m-firm"><AgencyLogo a={a} size={52} /><div><h1>{a.name}</h1><span>{GRADES[g.legacy.grade].name}, {OFFICES[a.office].name}</span></div></div>
+    <div className="m-kpi" data-tour="kpis">
+      <Tile name="보유 자금" sub={`월 고정 지출 ${won(monthlyCosts(g).total)}`} to={() => open('money')}><span className="gold">{won(a.cash)}</span></Tile>
+      <Tile name="처리할 업무" sub={stop ? '승인할 일이 있습니다' : n ? '아래에서 확인' : '모두 처리했습니다'} bad={stop} to={() => document.querySelector('[data-tour=inbox]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>{n}건</Tile>
+      <Tile name="소속 선수" sub={`정원 ${OFFICES[a.office].clients}명`} to={() => go('clients')}>{mine}명</Tile>
+      <Tile name="에이전시 명성" sub={`국내 ${worldRanking(g).find((r) => r.id === 'me')!.domestic}위`} to={() => open('rank')}>{a.reputation.toFixed(1)}</Tile>
+    </div></section>;
 }
 
 function Now({ open }: { open: (t: 'rank' | 'feat' | 'report') => void }) {
   const g = useGame(), a = g.agency, mob = useMobile();
   const mine = clients(g).sort((x, y) => y.ovr - x.ovr);
   const y = summarize(g, `${g.year}-01-01`, g.date);
-  const news = g.news.filter((n) => diffDays(n.date, g.date) <= 31).sort((p, q) => Number(q.mine) - Number(p.mine)).slice(0, 5);
+  const news = g.news.filter((n) => diffDays(n.date, g.date) <= 31).sort((p, q) => Number(q.mine) - Number(p.mine)).slice(0, mob ? 3 : 5);
   return (
     <div className="two">
       <div className="stack">
         {!a.firstGoalDone && (a.firstGoal || !mine.length) && <FirstSteps />}
         <Todo open={open} scout={toFinds} />
         {!!mine.length && <Panel title={`소속 선수 ${mine.length} / ${OFFICES[a.office].clients}명`} extra={<button className="btn sm" onClick={() => go('clients')}>전체 보기</button>} flush>
-          {mob ? <ul className="pcs">{mine.slice(0, 5).map((p) => <PlayerTile key={p.id} p={p} sub={<><NowAt p={p} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={recentText(g, p)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">POT</th><th className="r">신뢰도</th><th className="hm">최근 성적</th></tr></thead>
+          {mob ? <ul className="pcs">{mine.slice(0, 3).map((p) => <PlayerTile key={p.id} p={p} sub={<><NowAt p={p} /><span>신뢰도 <Trust v={p.trust} /></span></>} line={recentText(g, p)} />)}</ul> : <div className="scroll"><table><thead><tr><th>선수</th><th>소속</th><th className="r">OVR</th><th className="r">POT</th><th className="r">신뢰도</th><th className="hm">최근 성적</th></tr></thead>
             <tbody>{mine.slice(0, 8).map((p) => <tr key={p.id}><td><PLink p={p} /> <Nat n={p.nationality} short /> <span className="sub small">{p.pos}</span> <AbroadMark p={p} /> <DutyTag p={p} /><FaTag p={p} /></td><td><NowAt p={p} /></td><td className="r">{p.ovr}</td><td className="r gold">{potOf(p)}</td><td className="r"><Trust v={p.trust} /></td><td className="hm recl">{recentText(g, p)}</td></tr>)}</tbody></table></div>}</Panel>}
       </div>
       <div className="stack">
         <Panel title="회사" tour="grade"><div className="stack">
-          <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b>{a.name}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">명성 {a.reputation.toFixed(1)}</div></div></div>
+          {!mob && <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}><AgencyLogo a={a} size={60} /><div className="grow"><b>{a.name}</b><div className="sub small">{a.region && `${a.region} `}{OFFICES[a.office].name}, 대표 {g.agent.name}</div><div className="sub small">명성 {a.reputation.toFixed(1)}</div></div></div>}
           <GradeCard open={open} />
           {a.philosophy && <p className="sub small">경영 철학 {PHILOSOPHY[a.philosophy].label}: {PHILOSOPHY[a.philosophy].desc}</p>}</div></Panel>
         <AgentProfile />
         <Panel title="재정"><dl className="kv">
-          <dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd><dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
+          {!mob && <><dt>보유 자금</dt><dd className="num gold b">{won(a.cash)}</dd></>}<dt>올해 수입</dt><dd className="num good">{won(y.revenue)}</dd><dt>올해 지출</dt><dd className="num bad">{won(y.expense)}</dd>
           <dt>월 연봉 수수료 (2~11월)</dt><dd className="num">{won(expectedMonthlyFee(g))}</dd>{!!grantFor(g).length && <><dt>월 육성 지원금 (2~11월)</dt><dd className="num">{won(grantFor(g).length * GROW_GRANT)}</dd></>}<dt>월 고정 지출</dt><dd className="num">{won(monthlyCosts(g).total)}</dd>
           {a.rehab && <><dt className="bad">회생 절차</dt><dd className="num">{won(a.rehab.debt)}, {a.rehab.left}회 남음</dd></>}{a.overdue > 0 && <><dt className="bad">미납금</dt><dd className="num bad">{won(a.overdue)}</dd></>}</dl></Panel>
         <Panel title="주요 일정"><dl className="kv">{upcoming(g, 5).map((e) => <div key={e.date + e.name} style={{ display: 'contents' }}><dt className="num">{fmtShort(e.date)}</dt><dd>{e.name} <span className="sub small">{diffDays(g.date, e.date)}일 뒤</span></dd></div>)}</dl></Panel>
@@ -98,15 +119,16 @@ function Office() {
 }
 function Rooms() {
   const g = useGame(), a = g.agency, o = OFFICES[a.office];
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null), mob = useMobile();
+  const Move = ({ x, i }: { x: (typeof OFFICES)[number]; i: number }) => { const up = i > a.office, cost = rentOf(g, i) + wageOf(g, i); return i === a.office ? <span className="tag gold">사용 중</span> : <button className={`btn sm ${up ? 'pri' : ''}`} disabled={(up && a.cash < x.price) || clients(g).length > x.clients} onClick={() => setAsk({ title: `${josa(x.name, '으로/로')} 이전할까요?`, body: `${up ? `이전 비용 ${won(x.price)}을 지금 지출합니다. ${g.done[`office-lv${i}`] ? '' : `명성이 ${x.rep} 오릅니다. `}` : ''}매달 임대료와 인건비로 ${won(cost)}이 나갑니다. ${outlook(g, cost)}`, yes: '이전', run: () => act((s) => moveOffice(s, i)) })}>{up ? '이전' : '축소'}</button>; };
   return (
     <Panel title="사무실" extra={<span className="sub small">등급이 오르면 관리할 수 있는 선수가 늘고, 전담팀이 영입·협상·스카우팅을 돕습니다.</span>} flush>
       {a.office <= 1 && <p className="sub small" style={{ padding: '10px 14px 0', margin: 0 }}>소형과 중형 사무실을 쓰는 동안에는 연봉 5,000만 원 이하 프로 선수 한 명마다 매달 {won(GROW_GRANT)}의 육성 지원금을 받습니다(2~11월). 대형 오피스로 옮기면 지원이 끝납니다.</p>}
       <div className="onow"><OfficePhoto level={a.office} /><div><span className="sub small">현재 사무실{a.region && `, ${a.region}`}</span><b>{o.name}</b></div></div>
-      <div className="scroll fit"><table><thead><tr><th>등급</th><th className="r">선수 정원</th><th className="r">전담팀</th><th className="r">월 임대료·인건비</th><th className="r">이전 비용</th><th /></tr></thead><tbody>{OFFICES.map((x, i) => { const up = i > a.office, cost = rentOf(g, i) + wageOf(g, i); return (
+      {mob ? <ul className="rooms">{OFFICES.map((x, i) => <li key={x.name} data-on={i === a.office}><OfficePhoto level={i} /><div className="grow"><b>{x.name}</b><dl className="cells"><div><dt>선수 정원</dt><dd>{x.clients}명</dd></div><div><dt>전담팀</dt><dd>{x.crew ? `${x.crew}명` : '없음'}</dd></div><div><dt>월 비용</dt><dd>{won(rentOf(g, i) + wageOf(g, i))}</dd></div>{i > a.office && <div><dt>이전 비용</dt><dd>{won(x.price)}</dd></div>}</dl></div><Move x={x} i={i} /></li>)}</ul> : <div className="scroll fit"><table><thead><tr><th>등급</th><th className="r">선수 정원</th><th className="r">전담팀</th><th className="r">월 임대료·인건비</th><th className="r">이전 비용</th><th /></tr></thead><tbody>{OFFICES.map((x, i) => { const up = i > a.office, cost = rentOf(g, i) + wageOf(g, i); return (
         <tr key={x.name} className={i === a.office ? 'me' : ''}><td className="b nw"><span className="oname"><OfficePhoto level={i} /><span>{x.name}<small className="ocap">선수 {x.clients}명<br />{x.crew ? `전담팀 ${x.crew}명` : '대표 혼자'}</small></span></span></td>
           <td className="r">{x.clients}명</td><td className="r">{x.crew ? `${x.crew}명` : '없음'}</td><td className="r">{won(cost)}</td><td className="r">{up ? won(x.price) : '-'}</td>
-          <td className="r">{i === a.office ? <span className="tag gold">사용 중</span> : <button className={`btn sm ${up ? 'pri' : ''}`} disabled={(up && a.cash < x.price) || clients(g).length > x.clients} onClick={() => setAsk({ title: `${josa(x.name, '으로/로')} 이전할까요?`, body: `${up ? `이전 비용 ${won(x.price)}을 지금 지출합니다. ${g.done[`office-lv${i}`] ? '' : `명성이 ${x.rep} 오릅니다. `}` : ''}매달 임대료와 인건비로 ${won(cost)}이 나갑니다. ${outlook(g, cost)}`, yes: '이전', run: () => act((s) => moveOffice(s, i)) })}>{up ? '이전' : '축소'}</button>}</td></tr>); })}</tbody></table></div>
+          <td className="r"><Move x={x} i={i} /></td></tr>); })}</tbody></table></div>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </Panel>
   );
@@ -115,7 +137,7 @@ function Rooms() {
 function Money() {
   const g = useGame();
   const [range, setRange] = useState('year');
-  const [n, setN] = useState(60);
+  const [n, setN] = useState(60), mob = useMobile();
   const years = Array.from({ length: g.year - Number(g.startDate.slice(0, 4)) + 1 }, (_, i) => g.year - i);
   const ym = g.date.slice(0, 7);
   const [from, to] = range === 'all' ? ['0', '9'] : range === 'month' ? [`${ym}-01`, `${ym}-31`] : range === 'year' ? [`${g.year}-01-01`, `${g.year}-12-31`] : [`${range}-01-01`, `${range}-12-31`];
@@ -123,7 +145,7 @@ function Money() {
   const list = g.ledger.filter((l) => l.date >= from && l.date <= to).reverse();
   return <div className="two">
     <Panel title="거래 내역" extra={<select aria-label="기간" style={{ width: 'auto' }} value={range} onChange={(e) => { setRange(e.target.value); setN(60); }}><option value="month">이번 달</option><option value="year">올해</option>{years.slice(1).map((y) => <option key={y} value={y}>{y}년</option>)}<option value="all">전체</option></select>} flush>
-      {list.length ? <><div className="scroll"><table><thead><tr><th>날짜</th><th>내용</th><th className="r">금액</th><th className="r">잔액</th></tr></thead><tbody>{list.slice(0, n).map((l) => <tr key={l.key}><td className="num sub nw">{l.date.slice(2).replaceAll('-', '.')}</td><td>{l.memo}<div className="sub small">{l.category}</div></td><td className="r"><Signed v={l.amount} text={won(l.amount)} /></td><td className="r">{won(l.balance)}</td></tr>)}</tbody></table></div>{list.length > n && <div className="body"><button className="btn sm" onClick={() => setN(n + 100)}>더 보기</button></div>}</> : <Empty>이 기간에는 거래가 없습니다.</Empty>}
+      {list.length ? <>{mob ? <ul className="items led">{list.slice(0, n).map((l) => <li key={l.key}><div className="grow">{l.memo}<div className="sub small"><span className="num">{l.date.slice(2).replaceAll('-', '.')}</span> {l.category}</div></div><div className="r"><b><Signed v={l.amount} text={won(l.amount)} /></b><div className="sub small num">{won(l.balance)}</div></div></li>)}</ul> : <div className="scroll"><table><thead><tr><th>날짜</th><th>내용</th><th className="r">금액</th><th className="r">잔액</th></tr></thead><tbody>{list.slice(0, n).map((l) => <tr key={l.key}><td className="num sub nw">{l.date.slice(2).replaceAll('-', '.')}</td><td>{l.memo}<div className="sub small">{l.category}</div></td><td className="r"><Signed v={l.amount} text={won(l.amount)} /></td><td className="r">{won(l.balance)}</td></tr>)}</tbody></table></div>}{list.length > n && <div className="body"><button className="btn sm" onClick={() => setN(n + 100)}>더 보기</button></div>}</> : <Empty>이 기간에는 거래가 없습니다.</Empty>}
     </Panel>
     <div className="stack"><Panel title="월 정산"><label className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" checked={!!g.agency.autoPay} onChange={(e) => { const on = e.target.checked; act((s) => { s.agency.autoPay = on; }); }} /><span>매달 임대료·인건비·선수 관리비를 자동으로 승인<br /><span className="sub small">켜면 정산 때마다 묻지 않습니다. 자금이 부족하면 멈추고 알립니다. 다음 달 예상 금액은 {won(monthlyCosts(g).total)}입니다.</span></span></label></Panel>
     <Panel title="손익 요약"><dl className="kv">{Object.entries(f.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd><Signed v={v} text={won(v)} /></dd></div>)}<dt>수입</dt><dd className="num">{won(f.revenue)}</dd><dt>지출</dt><dd className="num">{won(f.expense)}</dd><dt className="b">순이익</dt><dd className="b"><Signed v={f.net} text={won(f.net)} /></dd></dl></Panel></div>
@@ -132,6 +154,8 @@ function Money() {
 
 
 /* ---------- 소속 선수 ---------- */
+/** 휴대폰의 선수 관리에서 소속 선수와 발굴을 오가는 탭 */
+const ManTabs = ({ at }: { at: 'clients' | 'scout' }) => <Tabs label="선수 관리" value={at} onChange={(v) => go(v)} tabs={[['clients', '소속 선수'], ['scout', '선수 발굴']] as const} />;
 export function Clients() {
   const g = useGame();
   const [q, setQ] = useState(''), mob = useMobile();
@@ -139,7 +163,7 @@ export function Clients() {
   const val = (p: Player) => (key === 'salary' ? p.contract?.salary ?? 0 : key === 'end' ? Date.parse(p.agent!.end) : key === 'age' ? ageOf(g, p) : key === 'up' ? up(p) : key === 'pot' ? potOf(p) ?? 0 : p[key]);
   const all = clients(g), list = all.filter((p) => p.name.includes(q.trim())).sort((a, b) => (val(b) - val(a)) * (desc ? 1 : -1));
   return (
-    <div className="page"><Panel title={`소속 선수 ${all.length} / ${OFFICES[g.agency.office].clients}명`} extra={all.length > 5 ? <input className="find" aria-label="소속 선수 이름 검색" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} /> : undefined} flush>
+    <div className="page">{mob && <ManTabs at="clients" />}<Panel title={`소속 선수 ${all.length} / ${OFFICES[g.agency.office].clients}명`} extra={all.length > 5 ? <input className="find" aria-label="소속 선수 이름 검색" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} /> : undefined} flush>
       {all.length && mob ? <><div className="m-sort pad"><SortBar value={key} desc={desc} set={set} opts={[['ovr', 'OVR'], ['pot', 'POT'], ['up', 'OVR 변화'], ['trust', '신뢰도'], ['salary', '연봉'], ['end', '에이전트 계약 만료'], ['age', '나이']]} /></div>
         <ul className="pcs">{list.map((p) => { const left = diffDays(g.date, p.agent!.end); return (
           <PlayerTile key={p.id} p={p} tags={p.injury && <span className="tag bad">부상</span>} sub={<>{p.school ? <span>{p.school.name} {p.school.grade}학년</span> : <NowAt p={p} />}<span>{p.status === '프로' ? squadOf(p) : p.school ? '' : p.status} {ageOf(g, p)}세</span></>} line={recentText(g, p)}>
@@ -167,8 +191,8 @@ const up = (p: Player) => (p.lastOvr === undefined ? -99 : p.ovr - p.lastOvr);
 
 export function Scout() {
   const [pool, setPool0] = useState(kept.pool);
-  const setPool = (p: Pool) => { kept.pool = p; setPool0(p); };
-  return <div className="page"><Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'indie' ? <Missions kinds={['독립리그']} /> : pool === 'pro' ? <Missions kinds={['1군', '2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'finds' ? <Missions kinds={['고교', '대학', '독립리그', '1군', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
+  const setPool = (p: Pool) => { kept.pool = p; setPool0(p); }, mob = useMobile();
+  return <div className="page">{mob && <ManTabs at="scout" />}<Tabs label="선수 분류" value={pool} onChange={setPool} tabs={POOLS} />{pool === 'amateur' ? <Missions kinds={['고교', '대학']} /> : pool === 'indie' ? <Missions kinds={['독립리그']} /> : pool === 'pro' ? <Missions kinds={['1군', '2군']} /> : pool === 'free' ? <Missions kinds={['무소속']} /> : pool === 'finds' ? <Missions kinds={['고교', '대학', '독립리그', '1군', '2군', '무소속']} /> : null}{pool === 'finds' ? <Finds /> : <PlayerList key={pool} pool={pool} />}</div>;
 }
 const Chance = ({ v }: { v: number }) => <><Level odds={v} /> <span className="sub small num hm">{Math.round(v * 100)}%</span></>;
 function Missions({ kinds }: { kinds: ScoutMission['focus'][] }) {
@@ -238,9 +262,11 @@ function PlayerList({ pool }: { pool: Pool }) {
 
 /* ---------- 야구 뉴스 ---------- */
 type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'scouts' | 'school' | 'intl';
+const NEWS_SETS: NewsTab[][] = [['news'], ['table', 'futures', 'leaders', 'past'], ['games', 'post'], ['draft', 'scouts'], ['school', 'intl'], ['abroad']];
 export function News() {
   const tab = useTab('news') as NewsTab;
   const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, scouts: ClubScouts, school: HighSchool, intl: IntlCup };
-  const View = view[tab];
-  return <div className="page"><Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={[['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['scouts', '구단 스카우트'], ['school', '고교야구'], ['intl', '국제대회']]} /><View /></div>;
+  const View = view[tab], mob = useMobile(), set = near(NEWS_SETS, tab);
+  const tabs: [NewsTab, string][] = [['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['scouts', '구단 스카우트'], ['school', '고교야구'], ['intl', '국제대회']];
+  return <div className="page">{!mob ? <Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={tabs} /> : tab === 'abroad' ? <><MobileBg k="lounge" /><DealTabs at="abroad" /></> : set.length > 1 && <Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={set.map((k) => tabs.find((x) => x[0] === k)!)} />}<View /></div>;
 }

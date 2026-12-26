@@ -22,12 +22,11 @@ import { turnOf, YearGate } from './ui/YearTurn';
 import { Tour } from './ui/Tour';
 import { Over } from './ui/Ending';
 import { wireTaps } from './ui/sound';
-import { MobileDock, MobileTop, useMobile } from './ui/Mobile';
+import { MobileTop, useMobile } from './ui/Mobile';
+import { MobileDock } from './ui/MobileNav';
 
 /** 에디터는 열 때 내려받는다 */
 const Editor = lazy(() => import('./ui/Editor').then((m) => ({ default: m.Editor })));
-/** 휴대폰 아래쪽 막대의 메뉴. PC는 ui/Sidebar.tsx */
-const MENU: [View, string][] = [['home', '에이전시'], ['clients', '선수'], ['scout', '발굴'], ['nego', '협상'], ['news', '뉴스']];
 const SCREEN: Record<View, () => ReactNode> = { home: Agency, clients: Clients, scout: Scout, nego: Nego, fa: Fa, news: News, settings: Settings };
 const STEP: [Step, string][] = [['day', '하루'], ['week', '일주일'], ['month', '한 달']];
 
@@ -71,7 +70,7 @@ function Shell() {
           <Screen />
         </main>
       </div>
-      {mob && <MobileDock view={view === 'fa' ? 'nego' : view} menu={MENU} badge={badge} steps={STEP} move={move} />}
+      {mob && <MobileDock view={view} badge={badge} steps={STEP} move={move} />}
       {player && g.players[player] && <PlayerCard key={player} id={player} first={tab} />}
       <YearGate />
       {turn ? null : g.draft && !g.draft.seen && g.draft.year === g.year ? <DraftDay /> : <><Undrafted /><Celebrate /><SeasonAwards /></>}

@@ -373,7 +373,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/ui/Career.tsx`, `Intro.tsx`, `Brand.tsx` | 한 화면짜리 새 게임, 49초 프롤로그(`public/prologue`, 낭독과 배경음악은 `voice.mp3`이고 자막 시각은 `Intro.tsx`의 LINES에 있다), 회사 로고와 사무실 사진. `게임 시작`을 누르기 전에는 저장하지 않는다 |
 | `src/save/` | IndexedDB, 버전 변환, JSON(시작 화면의 불러오기와 설정에서도 슬롯별 내보내기), 로스터 ZIP |
 | `src/ui/` | React 화면. 엔진은 UI를 참조하지 않는다 |
-| `src/ui/Mobile.tsx`, `mobile.css` | 폭 760px 이하 전용 화면. 위쪽 막대, 아래쪽 진행·메뉴 막대, 선수 카드, 전체 화면 선수 정보. PC 화면에는 영향을 주지 않는다 |
+| `src/ui/Mobile.tsx`, `MobileNav.tsx`, `mobile.css` | 폭 768px 이하 전용 화면. 위쪽 막대, 아래쪽 진행·메뉴 막대(홈, 선수 관리, 계약, 업무, 더보기), 선수 카드, 하단 패널, 9:16 배경(`public/m/`: 시작 화면, 홈, 협상, FA·해외 진출). 메뉴 하나에 가까운 탭만 보이고 나머지는 더보기에서 연다. PC 화면에는 영향을 주지 않는다 |
 
 ## 지켜야 할 규칙
 

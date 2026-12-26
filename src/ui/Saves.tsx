@@ -9,6 +9,7 @@ import { Confirm, FileButton, Modal, Panel, type Ask } from './parts';
 import { act, autosaveOn, download, go, manualSave, openGame, replaceGame, startTour, requestExit, openEditor, setAutosave, setTheme, takeFresh, themeOf, toast, useApp, useGame } from './store';
 import { setVolume, volumeOf } from './sound';
 import { Collection, hasAlbum } from './Ending';
+import { useMobile } from './Mobile';
 
 export const SUPPORT_URL = 'https://fairy.hada.io/@gm2027';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -78,26 +79,26 @@ export function Title() {
   const { saves, reload } = useSaves();
   const [open, setOpen] = useState<'new' | 'load' | 'set' | 'end' | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const last = saves?.[0];
+  const last = saves?.[0], mob = useMobile(), look = (gold: boolean) => (mob ? `tbtn${gold ? ' main' : ''}` : `plate ${gold ? 'gold' : 'silver'}`), base = import.meta.env.BASE_URL;
   useEffect(() => { if (saves && takeFresh()) { setDraft(newDraft(saves)); setOpen('new'); } }, [saves]);
   if (open === 'new' && draft) return <Career draft={draft} setDraft={setDraft} saves={saves ?? []} onClose={() => setOpen(null)} />;
   return (
-    <main className="title">
-      <img className="art" src={`${import.meta.env.BASE_URL}title.webp`} alt="" />
+    <main className={mob ? 'title tm' : 'title'}>
+      <img className="art" src={`${base}${mob ? 'm/title' : 'title'}.webp`} alt="" />
       <div className="menu">
-        <h1 className="sr">BASEBALL AGENT 2027</h1>
+        {mob ? <h1><img src={`${base}m/logo.webp`} width={644} height={176} alt="BASEBALL AGENT 2027" /></h1> : <h1 className="sr">BASEBALL AGENT 2027</h1>}
         <nav aria-label="시작 메뉴">
-          {last && <button className="plate gold cont" onClick={() => void loadKey(last.key)}>이어하기<small>{last.agency}, {fmtDate(last.date)}</small></button>}
-          <button className="plate gold" disabled={!saves} onClick={() => { setDraft(draft ?? newDraft(saves ?? [])); setOpen('new'); }}>새 게임</button>
-          <button className="plate silver" disabled={!saves} onClick={() => setOpen('load')}>불러오기</button>
-          <button className="plate silver" onClick={() => openEditor()}>에디터</button>
-          <button className="plate silver" onClick={() => setOpen('set')}>설정</button>
+          {last && <button className={`${look(true)} cont`} onClick={() => void loadKey(last.key)}>이어하기<small>{last.agency}, {fmtDate(last.date)}</small></button>}
+          <button className={look(!mob || !last)} disabled={!saves} onClick={() => { setDraft(draft ?? newDraft(saves ?? [])); setOpen('new'); }}>새 게임</button>
+          <button className={look(false)} disabled={!saves} onClick={() => setOpen('load')}>불러오기</button>
+          <button className={look(false)} onClick={() => openEditor()}>에디터</button>
+          <button className={look(false)} onClick={() => setOpen('set')}>설정</button>
           <a className="support" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">개발자 후원하기</a>
         </nav>
         <div className="links"><span>등장 구단과 선수는 모두 가상입니다</span>{hasAlbum() && <button className="link" onClick={() => setOpen('end')}>엔딩 컬렉션</button>}</div>
       </div>
       {open === 'end' && <Collection onClose={() => setOpen(null)} />}
-      {open === 'load' && <Modal label="불러오기" onClose={() => setOpen(null)}><div className="dhead"><h2 className="grow">불러오기</h2><FileButton label="JSON 파일 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div style={{ overflowY: 'auto' }}><SlotList saves={saves ?? []} reload={() => void reload()} /></div></Modal>}
+      {open === 'load' && <Modal label="불러오기" onClose={() => setOpen(null)} sheet><div className="dhead"><h2 className="grow">불러오기</h2><FileButton label="JSON 파일 불러오기" accept=".json,application/json" onFile={(f) => void importJson(f)} /><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div style={{ overflowY: 'auto' }}><SlotList saves={saves ?? []} reload={() => void reload()} /></div></Modal>}
       {open === 'set' && <Modal label="설정" onClose={() => setOpen(null)} narrow><div className="dhead"><h2 className="grow">설정</h2><button className="btn" onClick={() => setOpen(null)}>닫기</button></div><div className="dbody">
         <div><h3 style={{ marginBottom: 4 }}>에디터</h3><p className="sub small" style={{ marginBottom: 8 }}>선수, 구단, 리그를 고쳐 새 게임의 시작 로스터를 만듭니다.</p><div className="row"><button className="btn pri" onClick={() => { setOpen(null); openEditor(); }}>에디터 열기</button><button className="btn" onClick={() => { setOpen(null); openEditor({ tab: 'roster' }); }}>로스터 ZIP</button></div></div>
         <div><h3 style={{ marginBottom: 8 }}>화면 모드</h3><ThemeSwitch /></div>

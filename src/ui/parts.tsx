@@ -59,11 +59,12 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   );
 }
 
-export function Modal({ label, onClose, children, narrow }: { label: string; onClose: () => void; children: ReactNode; narrow?: boolean }) {
+/** sheet는 휴대폰에서 전체 화면 대신 아래에서 올라오는 판으로 보인다. PC에서는 차이가 없다 */
+export function Modal({ label, onClose, children, narrow, sheet }: { label: string; onClose: () => void; children: ReactNode; narrow?: boolean; sheet?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
   return (
-    <dialog ref={ref} className={narrow ? 'narrow' : ''} aria-label={label}
+    <dialog ref={ref} className={narrow ? 'narrow' : sheet ? 'sheet' : ''} aria-label={label}
       onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
       {children}

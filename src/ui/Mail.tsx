@@ -48,6 +48,8 @@ const FIRST = 7;
 const KIND: Partial<Record<InboxItem['type'], string>> = { request: '선수 요청', event: '상담·초청', sponsor: '광고 제안', option: '옵션', convert: '정식 전환', faDeclare: 'FA 신청', agentExpiry: '재계약', path: '진로', notice: '새 소식' };
 /** 수신함의 할 일도 업무와 같은 줄로 보여 준다 */
 const rowOf = (g: GameState, i: InboxItem): Row & { it: InboxItem } => ({ it: i, id: i.id, pic: inboxPic(i), who: i.playerId ? g.players[i.playerId] : undefined, brand: brandOf(i), team: !brandOf(i) && i.playerId ? g.players[i.playerId]?.teamId ?? g.players[i.playerId]?.overseas : null, title: i.title, st: i.blocking ? '승인 필요' : KIND[i.type] ?? '확인 필요', due: i.blocking ? g.date : i.expires ?? null, hi: i.blocking || i.data?.hi ? 3 : i.type === 'event' ? 1 : 2, note: i.body, cat: '회사 운영', mine: true });
+/** 첫 화면의 처리할 일 수 */
+export const todoCount = (g: GameState) => g.inbox.filter((i) => !isPlain(i)).length + rowsOf(g).filter((r) => !r.end && r.mine && (!r.n || urgent(g, r))).length;
 /** 확인만 하면 되는 알림을 뺀, 우리가 답할 일 전부 */
 export function Todo({ open, scout }: { open: Go; scout: () => void }) {
   const g = useGame(), [ask, setAsk] = useState<Ask | null>(null), [n, setN] = useState(FIRST), [at, setAt] = useState<string | null | undefined>();

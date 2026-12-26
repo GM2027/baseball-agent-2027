@@ -1,4 +1,4 @@
-/** PC 왼쪽 메뉴. 같은 종류의 화면을 묶고, 탭 안에 있던 화면도 바로 연다. 휴대폰은 Mobile.tsx의 아래쪽 막대를 쓴다 */
+/** PC 왼쪽 메뉴. 같은 종류의 화면을 묶고, 탭 안에 있던 화면도 바로 연다. 휴대폰은 MobileNav.tsx의 아래쪽 막대를 쓴다 */
 import type { ReactNode } from 'react';
 import { OFFICES } from '../engine/data/config';
 import { GRADES } from '../engine/legacy';
@@ -8,7 +8,7 @@ import { AgencyLogo } from './Brand';
 import { ICON } from './Mobile';
 import { goTab, openEditor, requestExit, useGame, useTab, type View } from './store';
 
-const more = {
+export const more = {
   mail: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   ads: <path d="M4 10v4h3l8 4V6l-8 4zM18 9.500c1.300 1.500 1.300 3.500 0 5M8 14.500 9.500 19h2.500" />,
   money: <path d="M4 7h16v11H4zM4 11h16M15 15h2" />,
@@ -27,8 +27,8 @@ const more = {
   exit: <path d="M13 4H6v16h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500" />,
 };
 /** also는 메뉴에 따로 없지만 이 줄에 속하는 탭 */
-interface Row { v: View; tab?: string; also?: string[]; name: string; icon: ReactNode }
-const GROUPS: [string, Row[]][] = [
+export interface Row { v: View; tab?: string; also?: string[]; name: string; icon: ReactNode }
+export const GROUPS: [string, Row[]][] = [
   ['회사', [
     { v: 'home', tab: 'now', name: '에이전시 현황', icon: ICON.home },
     { v: 'home', tab: 'mail', name: '수신함', icon: more.mail },

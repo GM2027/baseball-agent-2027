@@ -44,7 +44,7 @@ function Sheet({ close }: { close: () => void }) {
   const run = () => { let out: BatchLine[] = []; act((s) => { out = runBatch(s, pick); }, { silent: true }); setDone(out); };
   const bad = done?.filter((x) => !x.ok) ?? [], good = done?.filter((x) => x.ok && x.msg !== '확인했습니다.') ?? [], read = (done?.length ?? 0) - bad.length - good.length;
   const row = (b: BatchItem) => <li key={b.id}><span>{b.title}{b.kind === 'work' && b.who && <small className="sub"> {g.players[b.who]?.name}</small>}</span><b>{ans(b).label}</b></li>;
-  return <Modal label="일괄 처리" onClose={close}>
+  return <Modal label="일괄 처리" onClose={close} sheet>
     <div className="dhead"><h2 className="grow">{done ? `일괄 처리 결과: ${done.length - bad.length}건 처리` : sure ? '이대로 처리할까요?' : '일괄 처리'}</h2>{!done && <span className="tag gold num bt-cnt">{chosen.length}건 선택</span>}</div>
     <div className="dbody">{done ? <>
       {good.length > 0 && <ul className="bt-out">{good.map((x) => <li key={x.id}><b>{x.title}</b><span>{x.msg}</span></li>)}</ul>}

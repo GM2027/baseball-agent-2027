@@ -60,6 +60,7 @@ import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
 import { DutyTag, FaTag, Indie, squadOf, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
 import { Portrait, Wardrobe } from './Portrait';
+import { useMobile } from './Mobile';
 import { act, closePlayer, go, openEditor, shrinkPhoto, toast, useGame, type CardTab } from './store';
 
 export function agencyLabel(g: ReturnType<typeof useGame>, p: Player) {
@@ -71,57 +72,41 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
   const p = g.players[id];
   const mine = p?.agencyId === 'me';
   const [tab, setTab] = useState<CardTab>(first);
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null), mob = useMobile();
   if (!p) return null;
   const away = p.status === '해외' && !isNative(p), dev = devOf(g, p);
   const before = stintsOf(g, p).reverse(), crest = serving(p) && p.duty!.sm ? 'SM' : clubAt(p) ?? indieId(p.indie);
   const open = known(p, g.year), body = bodyOf(p), ball = pitchOf(p, open), seat = eligible(p, g.year) && !g.done[`draft:${g.year}`] ? board(g).indexOf(p) : -1;
-  return (
-    <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
-      <div className="dhead" data-abroad={away}>
-        <Portrait p={p} size={64} />
-        <div className="grow">
-          <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
-            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{serving(p) ? <DutyTag p={p} /> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{mine && p.rel?.want && <span className="tag bad">이적 희망</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</div>
-          <div className="sub small">{p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : serving(p) && p.duty!.sm ? `${teamName('SM')} (원소속 ${teamName(p.teamId)})` : teamName(clubAt(p))}{p.status === '프로' && !(serving(p) && p.duty!.sm) ? ` ${squadOf(p)}` : ''} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
-        </div>
-        {crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <span className="dcrest" data-army={serving(p) && !p.duty!.sm}><Logo id={crest} size={48} /></span>}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
-      </div>
-      <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
-      <div className="dbody">
-        {tab === 'info' && mine && p.rel && <Bond p={p} />}{tab === 'info' && mine && <PlayerWorks p={p} />}
-        {tab === 'info' && (
-          <div className="half">
-            <div className="stack">
-              <Wardrobe key={p.id} p={p} />
-              <div className="row" style={{ gap: 26 }}>
-                <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{p.ovr}</b></div>
-                {potOf(p) !== null && <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{potOf(p)}</b></div>}
-                <div><div className="sub small">지난해 말 대비</div><b style={{ fontSize: 22 }}><Delta p={p} /></b></div>
-              </div>
+  const tags = <>
+            {mine && <span className="tag gold">소속 선수</span>}{p.injury && <span className="tag bad">{p.injury.name}</span>}{serving(p) ? <DutyTag p={p} /> : p.mil && <span className="tag">{p.mil === 'in' ? '상무 합격' : p.mil === 'SM' ? '상무 지원' : '입대 예정'}</span>}{p.contract?.trainee && <span className="tag">육성선수</span>}{mine && p.rel?.want && <span className="tag bad">이적 희망</span>}<AbroadMark p={p} full /><FaTag p={p} />{p.status !== '프로' && !away && !p.faMarket && <span className="tag">{p.status}</span>}{p.minor && p.status === '해외' && !away && <span className="tag">{p.minor.at ? farmTitle(p.minor.at) : '1군'}</span>}</>;
+  const where = p.school ? `${p.school.name} ${p.school.level === '고교' ? p.school.grade + '학년' : `${p.school.grade}학년(대학)`}` : p.indie ? `독립리그 ${p.indie}` : serving(p) && p.duty!.sm ? `${teamName('SM')} (원소속 ${teamName(p.teamId)})` : teamName(clubAt(p)) + (p.status === '프로' && !(serving(p) && p.duty!.sm) ? ` ${squadOf(p)}` : '');
+  const badge = crest && (TEAM[crest] || clubLogo(crest) || hasCrest(crest)) && <span className="dcrest" data-army={serving(p) && !p.duty!.sm}><Logo id={crest} size={48} /></span>;
+  const skills = <>
               <ProbeBox p={p} />
-              {open ? ratingKeys(p).map(([k, label]) => {
+              {open ? <div className="rates">{ratingKeys(p).map(([k, label]) => {
                 const raw = Math.round((p.ratings as unknown as Record<string, number>)[k]);
                 return <div key={k} className="rate"><span className="sub">{label}</span><span className="bar"><i style={{ width: `${raw}%` }} /></span><span className="num r">{raw}</span></div>;
-              }) : <p className="sub">세부 능력치, 성격, 스카우트 평가는 리포트를 작성하면 볼 수 있습니다.</p>}
+              })}</div> : <p className="sub">세부 능력치, 성격, 스카우트 평가는 리포트를 작성하면 볼 수 있습니다.</p>}
               {open && <div><h3>스카우트 평가</h3>{assess(g, p).map((t) => <p key={t}>{t}</p>)}</div>}
               {!open && p.status !== '은퇴' && (
                 <div className="row"><button className="btn sm" disabled={g.agency.ap < 1 || g.agency.cash < REPORT_COST} onClick={() => act((s) => scoutReport(s, id))}>리포트 작성 · {won(REPORT_COST)}, 활동력 1</button></div>
               )}
-            </div>
-            <dl className="kv" style={{ alignContent: 'start' }}>
-              <dt>시장 가치</dt><dd className="num b">{won(marketValue(g, p))}</dd>
+  </>;
+  const basic = <>
+              {!mob && <><dt>시장 가치</dt><dd className="num b">{won(marketValue(g, p))}</dd></>}
               <dt>인지도</dt><dd className="num">{p.status === '아마추어' && !p.draft ? '프로 지명 후 공개' : p.fame}</dd>
               <dt>국적</dt><dd><Nat n={p.nationality} /></dd>
               <dt>신체</dt><dd className="num">{body.cm}cm, {body.kg}kg</dd>
               {ball && <><dt>구종</dt><dd>{ball.kinds.join(', ')}<br /><span className="sub small">최고 {ball.speed}</span></dd></>}
               {seat >= 0 && <><dt>드래프트 예상</dt><dd>{expectText(expectAt(seat))}</dd></>}
               <dt>거쳐 온 팀</dt><dd>{before.length ? before.map((x, i) => <div key={i} className="was">{x.id ? <Team id={x.id} /> : <span><Indie name={x.name!} /></span>}<span className="sub small num">{x.now ? `${x.from}~현재` : x.from === x.to ? x.to : `${x.from}~${x.to}`}</span></div>) : '없음'}</dd>
+  </>, deal = <>
               <dt>구단 계약</dt><dd>{p.contract ? <><b>{contractName(p.contract)}</b><br />{won(p.contract.salary)}<br /><span className="sub small">{p.contract.startYear}~{p.contract.endYear}년{p.contract.endYear < g.year ? ' (만료, 원소속구단과 협상)' : ''}{leagueOf(p.contract.teamId) && <><br />{inCurrency(leagueOf(p.contract.teamId)!, p.contract.salary)}</>}{(p.contract.incentive || p.contract.perf) ? <><br />인센티브 연 최대 {won(p.contract.incentive + (p.contract.perf ?? 0))}{p.contract.earned ? `, 지금까지 ${won(p.contract.earned)} 달성` : ''}</> : null}{(p.contract.opt || p.contract.out) && <><br />{optionText({ opt: p.contract.opt })}{p.contract.opt && p.contract.out && ', '}{p.contract.out && `${p.contract.out}년 시즌 뒤 옵트아웃`}</>}</span></> : '없음'}</dd>
               {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}{!isNative(p) && farmHope(g, p) && <><br /><b className="small">{farmHope(g, p)}</b></>}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
               {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd><dt>보류권</dt><dd>{p.teamId ? <Team id={p.teamId} /> : '없음'}</dd></>}
+  </>, rest = <>
               {p.status === '해외' && p.adapt && !isNative(p) && <><dt>현지 적응</dt><dd>{adaptText(p.adapt.v)} <span className="num sub small">{Math.round(p.adapt.v)}</span></dd></>}
               {isNative(p) ? <><dt>활동 리그</dt><dd>{leagueOf(p.overseas)?.name ?? '없음'}</dd></> : <><dt>1군 경력</dt><dd>{p.service}시즌</dd></>}
               <dt>성격</dt><dd>{open ? p.personality : '미확인'}</dd>
@@ -134,6 +119,41 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               <dt>에이전시</dt><dd>{agencyLabel(g, p)}</dd>
               {p.status !== '아마추어' && dutyText(g, p) && <><dt>병역</dt><dd>{dutyText(g, p)}</dd></>}
               {p.injury && <><dt>부상</dt><dd className="bad">{fmtShort(p.injury.until)} 복귀 예정</dd></>}
+  </>;
+  const bond = tab === 'info' && mine && <>{p.rel && <Bond p={p} />}<PlayerWorks p={p} /></>;
+  return (
+    <Modal label={`${p.name} 선수 정보`} onClose={closePlayer}>
+      {mob ? <><div className="dhead m-ph" data-abroad={away}><Portrait p={p} size={72} /><div className="grow"><h2>{p.name} <span className="tag">{p.pos}</span></h2><p className="sub small">{where}</p><p className="sub small"><Nat n={p.nationality} />, {ageOf(g, p)}세, {p.hand}{p.no !== undefined && <span className="num">, No. {p.no}</span>}</p></div>{badge}<button type="button" className="m-x" aria-label="닫기" onClick={closePlayer}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button><div className="row m-tags">{tags}{p.status !== '은퇴' && <button type="button" className="link" onClick={() => openEditor({ id })}>에디터</button>}</div></div>
+        <dl className="m-strip"><div><dt>OVR</dt><dd>{p.ovr}</dd></div>{potOf(p) !== null && <div><dt>POT</dt><dd className="gold">{potOf(p)}</dd></div>}<div><dt>지난해 대비</dt><dd><Delta p={p} /></dd></div><div><dt>시장 가치</dt><dd>{won(marketValue(g, p))}</dd></div></dl></> : <div className="dhead" data-abroad={away}>
+        <Portrait p={p} size={64} />
+        <div className="grow">
+          <div className="row"><h2 style={{ fontSize: 19 }}>{p.name}</h2>{p.no !== undefined && <span className="num sub">No. {p.no}</span>}<span className="tag">{p.pos}</span>
+            {tags}</div>
+          <div className="sub small">{where} · {ageOf(g, p)}세 · <Nat n={p.nationality} /> · {p.hand}</div>
+        </div>
+        {badge}{p.status !== '은퇴' && <button className="btn sm" onClick={() => openEditor({ id })}>에디터</button>}<button className="btn sm" onClick={closePlayer}>닫기</button>
+      </div>}
+      <Tabs label="선수 정보" value={tab} onChange={setTab} tabs={[['info', '프로필'], ['record', '커리어 기록'], ['deal', mine ? '계약 관리' : '영입']]} />
+      <div className="dbody">
+        {!mob && bond}
+        {tab === 'info' && mob && <>
+          <section className="m-sec"><h3>능력치</h3><div className="stack">{skills}</div></section>
+          <section className="m-sec"><h3>계약</h3><dl className="kv">{deal}</dl></section>
+          {bond && <section className="m-sec"><h3>관계와 업무</h3><div className="stack">{bond}</div></section>}
+          <section className="m-sec"><h3>프로필</h3><dl className="kv">{basic}{rest}</dl><details><summary>프로필 사진</summary><Wardrobe key={p.id} p={p} /></details></section></>}
+        {tab === 'info' && !mob && (
+          <div className="half">
+            <div className="stack">
+              <Wardrobe key={p.id} p={p} />
+              <div className="row" style={{ gap: 26 }}>
+                <div><div className="sub small">능력치 OVR</div><b className="num" style={{ fontSize: 22 }}>{p.ovr}</b></div>
+                {potOf(p) !== null && <div><div className="sub small">잠재력 POT</div><b className="num gold" style={{ fontSize: 22 }}>{potOf(p)}</b></div>}
+                <div><div className="sub small">지난해 말 대비</div><b style={{ fontSize: 22 }}><Delta p={p} /></b></div>
+              </div>
+              {skills}
+            </div>
+            <dl className="kv" style={{ alignContent: 'start' }}>
+              {basic}{deal}{rest}
             </dl>
           </div>
         )}

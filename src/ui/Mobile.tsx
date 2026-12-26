@@ -1,18 +1,18 @@
-/** 휴대폰 전용 화면 틀과 카드 목록. 폭 760px 이하에서만 쓰며 모양은 mobile.css에 있다. PC 화면은 여기와 무관하다 */
+/** 휴대폰 전용 화면 틀과 카드 목록. 폭 768px 이하에서만 쓰며 모양은 mobile.css에 있다. 아래쪽 막대는 MobileNav.tsx. PC 화면은 여기와 무관하다 */
 import { potOf } from '../engine/value';
 import { lookOf } from '../engine/probe';
 import { LookTag } from './Probe';
 import { AbroadMark, Nat } from './Flag';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import type { Player } from '../engine/types';
-import { maxAp, phase, upcoming, type Step } from '../engine/advance';
-import { fmtShort, WEEK, weekday, won } from '../engine/util';
+import { maxAp, phase } from '../engine/advance';
+import { WEEK, weekday, won } from '../engine/util';
 import { AgencyLogo } from './Brand';
 import { Portrait } from './Portrait';
 import { DutyTag, FaTag, Delta } from './parts';
-import { go, openPlayer, useGame, type View } from './store';
+import { go, openPlayer, useGame, useTab, type View } from './store';
 
-const QUERY = '(max-width: 760px)';
+const QUERY = '(max-width: 768px)';
 export const useMobile = () => useSyncExternalStore((f) => { const m = matchMedia(QUERY); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(QUERY).matches);
 
 export const ICON: Record<View, ReactNode> = {
@@ -26,30 +26,16 @@ export const ICON: Record<View, ReactNode> = {
 };
 const Icon = ({ v }: { v: View }) => <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[v]}</svg>;
 
-/** 한 줄로 줄인 위쪽 막대: 날짜, 자금, 활동력 */
+/** 한 줄로 줄인 위쪽 막대: 날짜, 자금, 활동력. 홈에서는 자금이 바로 아래 카드에 있어 빼 둔다 */
 export function MobileTop({ view }: { view: View }) {
-  const g = useGame();
+  const g = useGame(), front = useTab('home') === 'now' && view === 'home', ap = <span className="num">{g.agency.ap}/{maxAp(g)}</span>;
   return (
-    <header className="m-top" data-tour="kpis">
+    <header className="m-top" data-tour={front ? undefined : 'kpis'}>
       <button type="button" className="m-logo" aria-label={`${g.agency.name} 현황`} onClick={() => go('home')}><AgencyLogo a={g.agency} size={36} /></button>
-      <div className="grow"><b className="num">{g.date.replaceAll('-', '.')} ({WEEK[weekday(g.date)]})</b><span className="sub">{phase(g)}</span></div>
-      <div className="r"><b className="num gold">{won(g.agency.cash)}</b><span className="sub">활동력 <span className="num">{g.agency.ap}/{maxAp(g)}</span></span></div>
+      <div className="grow"><b className="num">{g.date.replaceAll('-', '.')}<span className="m-wd"> ({WEEK[weekday(g.date)]})</span></b><span className="sub">{phase(g)}</span></div>
+      {front ? <div className="r"><b>{ap}</b><span className="sub">활동력</span></div> : <div className="r"><b className="num gold">{won(g.agency.cash)}</b><span className="sub">활동력 {ap}</span></div>}
       <button type="button" className="m-gear" aria-label="설정" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon v="settings" /></button>
     </header>
-  );
-}
-
-/** 엄지가 닿는 아래쪽 막대: 날짜 진행과 메뉴 */
-export function MobileDock({ view, menu, badge, steps, move }: { view: View; menu: [View, string][]; badge: (v: View) => number; steps: [Step, string][]; move: (s: Step) => void }) {
-  const next = upcoming(useGame(), 1)[0];
-  return (
-    <div className="m-dock">
-      <div className="m-adv" data-tour="advance" role="group" aria-label="시간 진행">
-        {steps.map(([k, t]) => <button type="button" key={k} className="btn" onClick={() => move(k)}>{t}</button>)}
-        <button type="button" className="btn pri" onClick={() => move('event')}><span>주요 일정까지</span><small>{fmtShort(next.date)} {next.name}</small></button>
-      </div>
-      <nav aria-label="모바일 메뉴">{menu.map(([v, t]) => <button type="button" key={v} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Icon v={v} />{t}{badge(v) > 0 && <span className="count">{badge(v)}</span>}</button>)}</nav>
-    </div>
   );
 }
 

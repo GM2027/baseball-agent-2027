@@ -48,7 +48,7 @@ function Room({ id }: { id: string }) {
   const run = (opt: string) => { const r = act((s) => resolveInbox(s, it.id, opt), { silent: true }); if (r) setSay(r.msg); return r; };
   const can = (o: string) => it.options.some((x) => x.id === o), odds = Math.round(adOdds(g, it) * 100), no = adBlock(g, it), pull = Math.round(adPull(g, p));
   const sign = () => { let made: AdContract | undefined; const r = act((s) => { const x = resolveInbox(s, it.id, 'accept'); if (x.ok) made = s.ads.at(-1); return x; }, { silent: true }); if (r?.ok && made) setSigned(structuredClone(made)); else { setSay(r?.msg ?? ''); setStep('talk'); } };
-  return <Modal label={`${name} 광고 제안`} onClose={close}>
+  return <Modal label={`${name} 광고 제안`} onClose={close} sheet>
     <div className="dhead ad-head"><CompanyLogo name={name} size={76} /><div className="grow"><h2>{name}</h2>{c && <Firm c={c} />}</div></div>
     <div className="dbody">
       {say && <p className="adsay" role="status">{say}</p>}

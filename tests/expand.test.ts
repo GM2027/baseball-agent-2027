@@ -6,6 +6,9 @@ import { dailyAds, offerAd, quitAd } from '../src/engine/ads';
 import { brandBlock, clash, dailyBrands, dailyFans, freeDay, openBrand, planFan } from '../src/engine/brand';
 import { clubView, comeHome, dailyPartners, dailyShow, giveAid, openShow, partnerList, showBlock, signPartner } from '../src/engine/bridge';
 import { dailyAnniv, lookInto, mergeBlock, mergeView, takeOver } from '../src/engine/merge';
+import { terminate } from '../src/engine/recruiting';
+import { openBranch, seatRoom } from '../src/engine/branch';
+import { isNative } from '../src/engine/foreign';
 import { payCommissions } from '../src/engine/finance';
 import { startRelation } from '../src/engine/relations';
 import { aimOf, versus } from '../src/engine/rivals';
@@ -54,6 +57,14 @@ test('팬 활동과 브랜드: 겹치는 날을 피하고, 비용과 수수료�
   expect(p.brand).toBeUndefined(); expect(s.ledger.filter((l) => l.key.startsWith(`brand:${p.id}`))).toHaveLength(12); expect(b.fee).toBe(s.ledger.filter((l) => l.key.startsWith(`brand:${p.id}`)).reduce((n, l) => n + l.amount, 0)); expect(keys(s)).toBe(true);
 });
 
+test('선수가 떠나거나 입대하면 잡아 둔 활동을 취소하고 비용을 한 번만 돌려받는다', () => {
+  const s = make(), [p, q] = stars(s, 2); s.date = '2027-05-03'; s.agency.cash = 90000;
+  const c0 = s.agency.cash, d = freeDay(s, p, addDays(s.date, 1))!; expect(planFan(s, p.id, '팬 미팅', d).ok).toBe(true); expect(terminate(s, p.id).ok).toBe(true);
+  expect(s.plans).toHaveLength(0); expect(s.ledger.filter((l) => l.key.startsWith('planx:')).map((l) => l.amount)).toEqual([150]); expect(clash(s, q, d)).not.toBe('다른 활동');
+  const quit = s.ledger.filter((l) => l.key.startsWith('quit:')).reduce((n, l) => n + l.amount, 0); expect(s.agency.cash).toBe(c0 + quit);
+  const e = freeDay(s, q, addDays(s.date, 1))!, c1 = s.agency.cash, fame = q.fame; expect(planFan(s, q.id, '팬 사인회', e).ok).toBe(true); q.duty = { from: s.date, until: '2028-11-30' }; s.date = e; dailyFans(s); dailyFans(s); expect([s.agency.cash, q.fame]).toEqual([c1, fame]); expect(keys(s)).toBe(true);
+});
+
 test('쇼케이스: 승인한 해에 한 번, 관심은 오르내리고 계약은 생기지 않는다', () => {
   let up = 0, down = 0;
   for (let seed = 1; seed <= 10; seed++) {
@@ -90,6 +101,16 @@ test('인수: 실사와 승인을 거쳐 동의한 선수만 오고, 돈은 한 
   expect(Object.values(s.players).some((p) => p.agencyId === r.id)).toBe(false);
 });
 
+test('인수: 현지 선수는 지사가 있을 때만 오고, 지사 정원을 넘기면 막힌다', () => {
+  const s = make(5); s.legacy.grade = s.legacy.top = 6; s.agency.reputation = 80; s.agency.cash = 900000; s.agency.office = 3; s.agency.ap = 20;
+  const r = s.rivals.find((x) => !mergeBlock(s, x))!, jp = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.nationality === '일본').slice(0, 9);
+  for (const p of Object.values(s.players)) if (p.agencyId === r.id) { p.agencyId = null; p.agent = null; }
+  for (const p of jp) Object.assign(p, { agencyId: r.id, agent: { since: s.date, end: addYears(s.date, 2), fee: 5 }, trust: 20, personality: '야심', fame: 5 });
+  expect(jp.length).toBe(9); expect(mergeView(s, r).men.some((x) => x.yes)).toBe(false);
+  expect(openBranch(s, 'JPL').ok).toBe(true); expect(lookInto(s, r.id).ok).toBe(true); const n = mergeView(s, r).men.filter((x) => x.yes).length; expect(n).toBeGreaterThan(seatRoom(s, 'JPL'));
+  const cash = s.agency.cash, no = takeOver(s, r.id); expect(no.ok).toBe(false); expect(no.msg).toContain('일본 지사'); expect(s.agency.cash).toBe(cash);
+  s.agency.branch!.JPL!.lv = 2; if (seatRoom(s, 'JPL') >= n) { expect(takeOver(s, r.id).ok).toBe(true); expect(seatRoom(s, 'JPL')).toBeGreaterThanOrEqual(0); }
+});
 test('창립 기념과 시상식 부문, 영입 비교', () => {
   const s = make(6); s.year = 2032; s.date = '2032-01-04'; dailyAnniv(s); dailyAnniv(s); expect(s.annivs).toHaveLength(1); expect(s.legacy.queue.filter((q) => q.type === 'anniv')).toHaveLength(1);
   const back = upgrade(JSON.parse(JSON.stringify(s))); expect(back.annivs).toHaveLength(1); expect(ORDER).toHaveLength(8);

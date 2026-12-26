@@ -2,6 +2,7 @@
  * 해외 리그의 현지 선수. 우리와 에이전트 계약을 맺을 수 있고, 현지 구단과 계약하며 뛴다.
  * 국내 구단의 외국인 선수(해외 에이전시 전속)와는 별개다.
  */
+import { freshStart } from './restless';
 import { queueScene } from './data/visuals';
 import { power } from './founding';
 import type { BatRatings, GameState, PitRatings, Player, Position } from './types';
@@ -84,6 +85,7 @@ export function fillTaiwan(s: GameState) {
 export function toTaiwan(s: GameState, p: Player, years = 1): boolean {
   const own = p.nationality === '대만', list = OVERSEAS_CLUBS.filter((c) => c.league === 'TWL' && (own || foreignLeft(s, c.id) > 0)); if (!list.length) return false;
   const club = list.map((c) => [hash01(`${c.id}${p.id}${s.year}to`), c.id] as const).reduce((a, b) => (b[0] > a[0] ? b : a))[1], L = LEAGUES.TWL;
+  freshStart(p, club); // 앞 구단에서 품은 이적 희망은 두고 온다
   for (const k of ['minor', 'nextContract', 'injury', 'homeTeam', 'faMarket', 'releasedYear'] as const) if (k === 'nextContract' || k === 'injury') p[k] = null; else delete p[k];
   Object.assign(p, { status: '해외', overseas: club, teamId: null, squad: '2군', agencyId: p.agencyId === 'me' ? 'me' : null, adapt: { at: 'TWL', v: own ? 90 : 55 } });
   p.contract = { type: '해외', teamId: club, salary: Math.max(L.min, tidy(leagueSalary(s, p, L) * 0.95)), startYear: s.year + (years ? 1 : 0), endYear: s.year + years, bonus: 0, incentive: 0, signedOn: s.date };

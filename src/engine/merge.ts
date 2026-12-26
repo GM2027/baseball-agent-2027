@@ -1,6 +1,7 @@
 /** 다른 에이전시의 인수와 창립 기념일. 인수는 실사와 최종 승인을 거치고, 선수마다 동의해야 우리 소속이 된다 */
 import type { Anniv, GameState, Player, RivalAgency } from './types';
-import { seatRoom } from './branch';
+import { branchLv, landOf, type Seat, seatOf, seatRoom } from './branch';
+import { BRANCHES } from './data/config';
 import { canPay, feeOf, post } from './finance';
 import { bestPerson, recordClient } from './legacy';
 import type { Result } from './recruiting';
@@ -18,8 +19,10 @@ export interface MergeView { men: { p: Player; yes: boolean }[]; value: number; 
 const members = (s: GameState, r: RivalAgency) => Object.values(s.players).filter((p) => p.agencyId === r.id && p.status !== '은퇴').sort((a, b) => b.ovr - a.ovr);
 /** 새 회사를 받아들일 가능성: 우리 명성, 선수가 바라는 회사 수준, 지금 회사와의 정 */
 const consent = (s: GameState, r: RivalAgency, p: Player) => clamp(0.55 + (s.agency.reputation - r.reputation) / 110 - Math.max(0, agencyDemand(p) - s.agency.reputation) / 60 - (p.trust - 55) / 250 + (p.personality === '의리' ? -0.15 : p.personality === '야심' ? 0.08 : 0), 0.08, 0.94);
+/** 지사가 없는 나라의 현지 선수는 맡을 수 없어 함께 오지 않는다 */
+const canHold = (s: GameState, p: Player) => { const k = landOf(p); return !k || branchLv(s, k) > 0; };
 export function mergeView(s: GameState, r: RivalAgency): MergeView {
-  const men = members(s, r).map((p) => ({ p, yes: hash01(`${p.id}${r.id}${s.year}merge`) < consent(s, r, p) }));
+  const men = members(s, r).map((p) => ({ p, yes: canHold(s, p) && hash01(`${p.id}${r.id}${s.year}merge`) < consent(s, r, p) }));
   const fees = men.reduce((n, { p }) => n + (p.contract && p.agent ? feeOf(p.contract.salary, p.agent.fee) : 0), 0);
   const value = tidy(5000 + r.reputation * 260 + fees * 3 + men.reduce((n, { p }) => n + Math.max(0, p.ovr - 60) * 150, 0)), cash = Math.round(r.cash * 0.12), debt = tidy((r.trouble ?? 0) * 1500 + Math.max(0, 30 - r.reputation) * 60);
   return { men, value, cash, debt, gross: value, net: value + debt - cash };
@@ -45,8 +48,12 @@ export function takeOver(s: GameState, id: string): Result {
   const r = s.rivals.find((x) => x.id === id), why = r ? mergeBlock(s, r) : '회사를 찾을 수 없습니다.';
   if (!r || why) return no(why!);
   if (!looked(s, r)) return no('먼저 실사를 하세요.');
-  const v = mergeView(s, r), yes = v.men.filter((x) => x.yes), room = seatRoom(s, 'home');
-  if (yes.length > room) return no(`동의한 선수 ${yes.length}명을 맡을 자리가 ${yes.length - room}명 모자랍니다. 사무실을 먼저 넓히세요.`);
+  const v = mergeView(s, r), yes = v.men.filter((x) => x.yes);
+  // 본사와 해외 지사는 정원을 따로 센다
+  for (const at of new Set<Seat>(yes.map((x) => seatOf(s, x.p)))) {
+    const n = yes.filter((x) => seatOf(s, x.p) === at).length, over = n - Math.max(0, seatRoom(s, at));
+    if (over > 0) return no(at === 'home' ? `동의한 선수 ${n}명을 맡을 자리가 ${over}명 모자랍니다. 사무실을 먼저 넓히세요.` : `동의한 현지 선수 ${n}명을 맡을 ${BRANCHES[at].land} 지사의 자리가 ${over}명 모자랍니다. 지사를 먼저 넓히세요.`);
+  }
   if (!canPay(s, v.value + v.debt)) return no(`자금이 ${won(v.value + v.debt - s.agency.cash)} 부족합니다.`);
   s.done[`merge:${s.year}`] = true;
   post(s, `merge:${id}`, '인수·합병', -v.value, `${r.name} 인수 대금`);

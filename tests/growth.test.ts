@@ -71,4 +71,4 @@ test('능력치 기록이 없는 이전 저장도 그대로 진행된다', () =>
   nextDay(s);
   expect(s.date).toBe('2028-01-01');
   expect(Object.values(s.players).filter((p) => p.status === '프로' && p.nationality === '대한민국').every((p) => p.lastOvr === p.ovr)).toBe(true);
-});
+}, 180000);

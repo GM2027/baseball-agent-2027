@@ -86,3 +86,8 @@ test('로스터 패치로 대만 구단, 2군, 리그 이름과 로고를 바꾼
   setClubs(r.state); expect([teamName('TWL-TC'), LEAGUES.TWL.name]).toEqual(['타이중 테스트', '새 대만 리그']); setClubs(); expect(LEAGUES.TWL.name).toBe('TPB');
   expect(OVERSEAS_CLUBS.filter((c) => c.league === 'TWL')).toHaveLength(6);
 });
+test('대만으로 옮긴 선수에게는 앞 구단에 대한 이적 희망이 남지 않는다', () => {
+  const s = newGame({ agentName: 'T', agentAge: 30, agencyName: 'T', difficulty: 'normal', slot: 1, seed: 8 }), p = Object.values(s.players).find((x) => x.status === '프로' && x.nationality === '대만') ?? Object.values(s.players).find((x) => x.status === '프로' && x.nationality !== '대한민국')!;
+  p.nationality = '대만'; p.agencyId = 'me'; p.rel = { deal: 50, club: 20, asked: {}, want: s.date, woe: 3, at: p.teamId!, play: 20 } as unknown as Player['rel'];
+  expect(toTaiwan(s, p, 0)).toBe(true); expect(p.status).toBe('해외'); expect([p.rel!.want, p.rel!.woe, p.rel!.play]).toEqual([undefined, undefined, 50]);
+});

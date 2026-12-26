@@ -19,6 +19,7 @@ import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
 import { isNative, nativeBarrier } from './foreign';
 import { closeCase } from './trip';
+import { dropPlans } from './brand';
 import type { OpenId } from './data/overseas';
 import { branchLv, landOf, rooted, seatMax, seatOf, seatRoom } from './branch';
 
@@ -255,6 +256,7 @@ export function leave(s: GameState, p: Player, why = '계약 종료') {
   s.inbox = s.inbox.filter((i) => i.playerId !== p.id);
   for (const w of s.works ?? []) if (w.pid === p.id && !w.end) { w.st = '해결 실패'; w.end = s.date; w.res = '선수가 회사를 떠나 업무를 끝냈습니다.'; delete w.ans; delete w.win; }
   closeCase(s, p, '종료', '선수가 회사를 떠나 업무를 끝냈습니다.');
+  dropPlans(s, p);
 }
 
 export function terminate(s: GameState, pid: string): Result {

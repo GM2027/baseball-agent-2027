@@ -63,6 +63,13 @@ export function planFan(s: GameState, pid: string, k: FanKind, d: string): Resul
   (s.plans ??= []).push({ id, pid, k, d });
   return { ok: true, msg: `${fmtShort(d)}에 ${p.name}의 ${josa(k, '을/를')} 잡았습니다.` };
 }
+const refund = (s: GameState, x: { id: string; k: FanKind }, name: string) => { const c = FANS[x.k].cost; if (c) post(s, `planx:${x.id}`, '행사·후원', c, `${name} ${x.k} 취소 환불`); };
+/** 선수가 회사를 떠나면 잡아 둔 활동을 취소하고 비용을 돌려받는다 */
+export function dropPlans(s: GameState, p: Player) {
+  if (!s.plans?.some((x) => x.pid === p.id)) return;
+  for (const x of s.plans) if (x.pid === p.id) refund(s, x, p.name);
+  s.plans = s.plans.filter((x) => x.pid !== p.id);
+}
 /** 매일: 그날의 활동을 마치거나, 갑자기 못 하게 되면 비용을 돌려받는다 */
 export function dailyFans(s: GameState) {
   if (!s.plans?.length) return;
@@ -71,8 +78,8 @@ export function dailyFans(s: GameState) {
   s.plans = s.plans.filter((x) => x.d > s.date);
   for (const x of today) {
     const p = s.players[x.pid], F = FANS[x.k];
-    if (!p || p.agencyId !== 'me' || (p.injury && p.injury.until >= s.date) || (p.status !== '프로' && p.status !== '해외')) {
-      if (F.cost) post(s, `planx:${x.id}`, '행사·후원', F.cost, `${p?.name ?? '선수'} ${x.k} 취소 환불`);
+    if (!p || p.agencyId !== 'me' || (p.injury && p.injury.until >= s.date) || (p.status !== '프로' && p.status !== '해외') || onDuty(s, p) || cupBusy(s, p, s.date)) {
+      refund(s, x, p?.name ?? '선수');
       continue;
     }
     // 말수가 적은 선수는 인터뷰를, 밝은 선수는 팬을 만나는 일을 좋아한다

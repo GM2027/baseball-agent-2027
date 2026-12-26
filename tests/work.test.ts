@@ -14,7 +14,7 @@ import { dailyRaids, raider, raidPay } from '../src/engine/raid';
 import { gain, levelOf } from '../src/engine/skill';
 import { WORKS } from '../src/engine/data/works';
 import { actWork, addWork, dailyWorks, facts, openWorks, WORK, workActs, workMax, workOdds, workPay, waysFor, weeklyWorks } from '../src/engine/work';
-import { addClubRel, changeGms, clubLevel, clubRel, DESK, DESK_CLUBS, deskOf, meetClub, meetBlock, staffOf, tagPay, TAGS } from '../src/engine/desk';
+import { addClubRel, changeGms, clubLevel, clubRel, DESK, DESK_CLUBS, deskOf, meetClub, meetClubs, meetBlock, staffOf, tagPay, TAGS } from '../src/engine/desk';
 import { gmOf } from '../src/engine/gm';
 import { startRelation } from '../src/engine/relations';
 import { addDays, addYears, clients, diffDays } from '../src/engine/util';
@@ -186,4 +186,13 @@ test('면담: 활동력을 쓰고 30일 간격을 지키며, 해외 구단은 �
   const s = make(48); s.agency.ap = 3;
   expect(meetClub(s, 'SD').ok).toBe(true); expect(s.agency.ap).toBe(2); expect(meetClub(s, 'SD').ok).toBe(false); expect(meetBlock(s, 'AMB-NY')).toContain('성장');
   expect(clubRel(s, 'SD')).toBeGreaterThanOrEqual(50);
+});
+
+test('여러 구단에 한꺼번에 면담을 요청해도 활동력만큼만, 구단마다 한 번씩 처리한다', () => {
+  const s = make(77); s.agency.ap = 3;
+  const ids = ['SD', 'SD', ...DESK_CLUBS.filter((x) => x !== 'SD')], r = meetClubs(s, ids);
+  expect(r.ok).toBe(true); expect(s.agency.ap).toBe(0);
+  expect(Object.values(s.desk!).filter((d) => d.asked === s.date)).toHaveLength(3);
+  expect(meetClubs(s, ids).ok).toBe(false); expect(s.agency.ap).toBe(0);
+  s.agency.ap = 5; expect(meetClubs(s, ['SD']).ok).toBe(false); expect(s.agency.ap).toBe(5);
 });

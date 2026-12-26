@@ -2,12 +2,12 @@
 import { negoName } from '../engine/dealName';
 import { useState, type ReactNode } from 'react';
 import type { Dispute, GameState, HomeCase, Negotiation, Player, Press, Work } from '../engine/types';
-import { TEAMS } from '../engine/data/teams';
+import { TEAMS, teamName } from '../engine/data/teams';
 import { leagueOf } from '../engine/data/overseas';
 import { casePic, negoPic, pressPic, workPic, type Pic } from '../engine/data/visuals';
 import { CATS, TASKS, type WorkCat } from '../engine/data/workdef';
 import { gmOf, memoryText } from '../engine/gm';
-import { clubLevel, clubRel, deskOf, DESK_CLUBS, meetBlock, meetClub, meetOdds, staffOf, TAGS, type Tag } from '../engine/desk';
+import { clubLevel, clubRel, DESK, deskOf, DESK_CLUBS, meetBlock, meetClubs, meetOdds, staffOf, TAGS, type Tag } from '../engine/desk';
 import { actWork, baseCost, dday, defOf, HI, needsMe, openWorks, STEPS, stepOf, workActs, workPay, type WorkOpt } from '../engine/work';
 import { WAY } from '../engine/data/ways';
 import { AREAS as SKILLS, JOBS } from '../engine/skill';
@@ -144,21 +144,31 @@ export function PlayerWorks({ p }: { p: Player }) {
 
 /* ---------- 구단 관계 ---------- */
 const AREAS = [['KR', '국내'], ['AMB', '미국'], ['JPL', '일본']] as const;
+/** 구단을 한 줄에 한 곳씩 보여 주고, 체크한 구단에 한꺼번에 면담을 요청한다 */
 export function Clubs({ tour }: { tour?: string }) {
-  const g = useGame(), [area, setArea] = useState<(typeof AREAS)[number][0]>('KR');
+  const g = useGame(), [area, setArea] = useState<(typeof AREAS)[number][0]>('KR'), [sel, setSel] = useState<string[]>([]), [open, setOpen] = useState<string | null>(null);
   const ids = area === 'KR' ? TEAMS.map((t) => t.id) : DESK_CLUBS.filter((id) => leagueOf(id)?.id === area);
-  return <Panel title="구단 관계" extra={<span className="sub small">관계가 좋으면 답이 빠르고 협의가 잘 통합니다</span>} tour={tour} flush><div className="clubs">
-    <div className="mbox" role="group" aria-label="리그">{AREAS.map(([k, t]) => <button key={k} aria-pressed={area === k} onClick={() => setArea(k)}>{t}</button>)}</div>
-    {[...ids].sort((a, b) => clubRel(g, b) - clubRel(g, a)).map((id) => <Club key={id} id={id} />)}</div></Panel>;
+  const ap = g.agency.ap, can = ids.filter((id) => !meetBlock(g, id)), on = can.filter((id) => sel.includes(id)).slice(0, ap), max = Math.min(can.length, ap), all = max > 0 && on.length === max;
+  const flip = (id: string) => setSel(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]);
+  return <Panel title="구단 관계와 면담" extra={<span className="sub small">관계가 좋으면 답이 빠르고 협의가 잘 통합니다</span>} tour={tour} flush><div className="clubs">
+    <div className="mbox" role="group" aria-label="리그">{AREAS.map(([k, t]) => <button key={k} aria-pressed={area === k} onClick={() => { setArea(k); setSel([]); setOpen(null); }}>{t}</button>)}</div>
+    <div className="cl-bar"><label><input type="checkbox" checked={all} disabled={!max} onChange={() => setSel(all ? [] : can.slice(0, ap))} /><b>전체 선택</b></label>
+      <span className="sub small grow">{!can.length ? (ap < 1 ? '활동력이 부족합니다' : '지금 면담할 수 있는 구단이 없습니다') : `${on.length}곳 선택, 활동력 ${ap} 중 ${on.length} 사용${can.length > ap ? `. 이번에는 ${ap}곳까지` : ''}`}</span>
+      <button className="btn pri" disabled={!on.length} onClick={() => { act((s) => meetClubs(s, on)); setSel([]); }}>{on.length ? `${on.length}곳에 ` : ''}면담 요청</button></div>
+    <div className="cl-row cl-head" aria-hidden="true"><span /><span>구단</span><span>관계</span><span>담당자</span><span>면담</span><span /></div>
+    {ids.map((id) => <Club key={id} id={id} on={on.includes(id)} full={on.length >= ap} flip={() => flip(id)} open={open === id} toggle={() => setOpen(open === id ? null : id)} />)}</div></Panel>;
 }
-function Club({ id }: { id: string }) {
-  const g = useGame(), v = Math.round(clubRel(g, id)), D = deskOf(g, id), who = staffOf(g, id), gm = gmOf(id, g), block = meetBlock(g, id);
-  return <details><summary><Team id={id} /><span className="nw"><b className="num">{v}</b> <span className={`small ${tone(v)}`}>{clubLevel(v)}</span></span><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></summary>
-    <div className="stack" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 6 }}><b>{who.name} {who.role}</b><Tags list={who.tags} /></div>
+function Club({ id, on, full, flip, open, toggle }: { id: string; on: boolean; full: boolean; flip: () => void; open: boolean; toggle: () => void }) {
+  const g = useGame(), v = Math.round(clubRel(g, id)), D = deskOf(g, id), who = staffOf(g, id), gm = gmOf(id, g), block = meetBlock(g, id), was = D.asked && diffDays(D.asked, g.date) < DESK.meetGap;
+  return <div className="cl-item" data-on={on}><div className="cl-row">
+    <label className="cl-name"><input type="checkbox" checked={on} disabled={!!block || (full && !on)} onChange={flip} /><Team id={id} /></label>
+    <div className="cl-rel"><b className="num">{v}</b><span className={`small nw ${tone(v)}`}>{clubLevel(v)}</span><div className="bar"><i style={{ width: `${v}%`, background: v >= 60 ? 'var(--good)' : v < 40 ? 'var(--bad)' : 'var(--gold)' }} /></div></div>
+    <div className="cl-who"><span className="nw">{who.name} {who.role}</span><span className="sub small">{who.tags.join(', ')}</span></div>
+    <div className="cl-meet small">{was && <span className={D.last === D.asked ? 'good b' : 'sub b'}>{D.last === D.asked ? '만남' : '일정 안 맞음'}</span>}<span className="sub">{block ? (was ? `다음 요청 ${block}` : block) : `가능성 ${Math.round(meetOdds(g, id) * 100)}%`}</span></div>
+    <button className="btn sm" aria-expanded={open} aria-label={`${teamName(id)} 자세히`} onClick={toggle}>{open ? '접기' : '자세히'}</button></div>
+    {open && <div className="stack cl-more" style={{ gap: 10 }}>
       <p className="sub small">{who.tags.map((t) => TAGS[t].hint).join('. ')}.{gm && ` ${gm.trait.hint}. ${memoryText(g, id)}.`}</p>
       <dl className="wk-kv">{([['상호 신뢰도', Math.round(D.bond)], ['계약 성사', `${D.ok}회`], ['결렬', `${D.fail}회`], ['분쟁', `${D.cases}회`], ['마지막 면담', D.last ? fmtDate(D.last) : '없음']] as const).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
       {D.log.length ? <ul className="items">{D.log.slice(0, 5).map((l, i) => <li key={i} className="small hd" style={{ paddingInline: 0 }}><span><span className="sub num">{fmtShort(l.d)}</span> {l.t}</span>{l.v !== 0 && <span className={`num ${l.v > 0 ? 'good' : 'bad'}`}>{l.v > 0 ? '+' : ''}{l.v}</span>}</li>)}</ul> : <p className="sub small">아직 관계가 달라진 일이 없습니다.</p>}
-      <div className="row"><button className="btn sm" disabled={!!block} onClick={() => act((s) => meetClub(s, id))}>면담 요청</button><span className="sub small">{block ?? `활동력 1, 만날 가능성 ${Math.round(meetOdds(g, id) * 100)}%`}</span></div>
-    </div></details>;
+    </div>}</div>;
 }

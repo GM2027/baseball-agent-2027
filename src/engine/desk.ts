@@ -5,7 +5,7 @@
 import { gain, levelOf } from './skill';
 import type { ClubDesk, GameState, NegotiationKind } from './types';
 import { MAJORS, OVERSEAS_CLUBS, isMajor, leagueOf } from './data/overseas';
-import { TEAMS, teamName } from './data/teams';
+import { TEAMS, teamName, teamShort } from './data/teams';
 import { koreanName } from './data/names';
 import { gmOf, STYLES, type Style } from './gm';
 import { recruitScope } from './recruiting';
@@ -96,5 +96,12 @@ export function meetClub(s: GameState, id: string): { ok: boolean; msg: string }
   if (!chance(s, meetOdds(s, id))) return { ok: true, msg: `${teamName(id)}에서 이번에는 시간을 내기 어렵다고 답했습니다. 관계는 그대로입니다.` };
   D.last = s.date; gain(s, 'club', 2); addBond(s, id, 2); addClubRel(s, id, 2, `${who.name} ${who.role}과 면담`);
   return { ok: true, msg: `${josa(`${who.name} ${who.role}`, '과/와')} 만나 서로의 계획을 나눴습니다. 관계 ${Math.round(clubRel(s, id))}, ${clubLevel(clubRel(s, id))}` };
+}
+/** 고른 구단에 차례로 면담을 요청한다. 구단마다 활동력 1이 들고, 만날 수 없는 구단은 건너뛴다 */
+export function meetClubs(s: GameState, ids: string[]): { ok: boolean; msg: string } {
+  const met: string[] = [], busy: string[] = [];
+  for (const id of new Set(ids)) { if (!meetClub(s, id).ok) continue; (s.desk![id].last === s.date ? met : busy).push(teamShort(id)); }
+  if (!met.length && !busy.length) return { ok: false, msg: '면담을 요청할 수 있는 구단이 없습니다.' };
+  return { ok: true, msg: [met.length && `${met.length}곳과 만났습니다: ${met.join(', ')}.`, busy.length && `${busy.length}곳은 시간이 맞지 않았고 관계는 그대로입니다: ${busy.join(', ')}.`].filter(Boolean).join(' ') };
 }
 export const DESK_CLUBS = [...TEAMS.map((t) => t.id), ...OVERSEAS_CLUBS.filter((c) => (MAJORS as readonly string[]).includes(c.league)).map((c) => c.id)];

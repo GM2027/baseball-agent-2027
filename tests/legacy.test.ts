@@ -124,7 +124,8 @@ describe('등급과 순위', () => {
   });
   it('단계는 뒤로 갈수록 오르기 어렵고, 새 실적이 없으면 점수와 순위와 단계가 내려간다', () => {
     const gap = GRADES.slice(1).map((x, i) => x.min - GRADES[i].min);
-    expect(gap.every((v, i) => !i || v > gap[i - 1])).toBe(true);
+    // 국내 최고까지는 간격이 계속 넓어지고, 그 뒤 두 단계는 정해 둔 43, 55, 67점이다
+    expect(gap.slice(0, 5).every((v, i, a) => !i || v > a[i - 1])).toBe(true); expect(GRADES.slice(-3).map((x) => x.min)).toEqual([43, 55, 67]);
     const s = make(), rep = (v: number) => { s.agency.reputation = v; addReputation(s, 5); return s.agency.reputation - v; };
     expect(rep(10)).toBeGreaterThan(rep(60) * 3);
     Object.assign(s.legacy.feats, { total: 6e7, mvp: 12, abroad: 8, majors: 4 }); s.agency.reputation = 80;

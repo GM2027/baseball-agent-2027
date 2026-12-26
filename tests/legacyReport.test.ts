@@ -5,7 +5,12 @@ import { play } from './bot';
 import { ACHIEVEMENTS, careerPoints, GRADES, myParts, myScore } from '../src/engine/legacy';
 import { worldRanking } from '../src/engine/rivals';
 import { clients, won } from '../src/engine/util';
+import type { GameState } from '../src/engine/types';
+import { branchLv, seated } from '../src/engine/branch';
+import { branchCost, expectedFeeOf } from '../src/engine/finance';
+import { MAJORS } from '../src/engine/data/overseas';
 
+const seats = (g: GameState) => MAJORS.map((k) => (branchLv(g, k) ? ` ${k}${branchLv(g, k)}:${seated(g, k).length}명(연 ${won(seated(g, k).reduce((n, p) => n + expectedFeeOf(g, p) * 10, 0))}, 운영 ${won(branchCost(g, k) * 12)})` : '')).join('');
 test.runIf(process.env.LEGACY)('legacy', () => {
   const s = newGame({ agentName: '봇', agentAge: 35, agencyName: '봇 에이전시', difficulty: 'normal', slot: 1, seed: Number(process.env.LEGACY) });
   const top = () => worldRanking(s).slice(0, 4).map((r) => `${r.name}(${r.area}) ${r.score.toFixed(1)}[${Object.values(r.parts).map((v) => Math.round(v)).join('/')}]`).join(' ');
@@ -15,7 +20,7 @@ test.runIf(process.env.LEGACY)('legacy', () => {
     for (const p of Object.values(g.players)) if (p.retired === g.year && !seen.has(p.id)) { seen.add(p.id); pts.push(careerPoints(p)); }
     if (g.year === year) return;
     const r = g.legacy.ranks.at(-1)!;
-    rows.push(`${year} ${GRADES[g.legacy.grade].name} ${myScore(g).toFixed(1)}[${Object.values(myParts(g)).map((v) => Math.round(v)).join('/')}] 국내${r.domestic} 세계${r.world} n${clients(g).length} 사무${g.agency.office} 자금 ${won(g.agency.cash)} 누적 ${won(g.legacy.feats.total)} | ${JSON.stringify(g).length >> 10}KB ${year % 4 ? '' : top()}`);
+    rows.push(`${year} ${GRADES[g.legacy.grade].name} ${myScore(g).toFixed(1)}[${Object.values(myParts(g)).map((v) => Math.round(v)).join('/')}] 국내${r.domestic} 세계${r.world} n${clients(g).length} 사무${g.agency.office}${seats(g)} 자금 ${won(g.agency.cash)} 누적 ${won(g.legacy.feats.total)} | ${JSON.stringify(g).length >> 10}KB ${year % 4 ? '' : top()}`);
     year = g.year;
   });
   pts.sort((a, b) => b - a);

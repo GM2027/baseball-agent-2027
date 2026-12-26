@@ -1,6 +1,6 @@
 import type { Difficulty } from '../types';
 
-export const VERSION = '1.57.0';
+export const VERSION = '1.58.0';
 /** 밸런스 상수 모음. 금액은 만원 단위. */
 export const START_CASH = 5000;
 export const START_YEAR = 2027;
@@ -19,6 +19,21 @@ export const OFFICES = [
   { name: '대형 오피스', rent: 880, crew: 8, wage: 880, team: 65, clients: 20, price: 35000, rep: 6 },
   { name: '프리미엄 사옥', rent: 1800, crew: 16, wage: 1650, team: 85, clients: 30, price: 55000, rep: 10 },
 ] as const;
+/**
+ * 해외 지사. 단계마다 여는 비용(price), 월 운영비(cost), 현지 선수 정원이 다르다. scout는 현지 발굴 비용, rep은 단계마다 처음 오르는 명성.
+ * 미국 선수는 최저 연봉이 10억 원이라 한 명의 수수료가 연 5,000만 원을 넘는다. 정원을 반 넘게 채워야 운영비를 벌도록 정했다.
+ */
+/** 해외 지사를 열 수 있는 사무실과 성장 단계(글로벌 에이전시) */
+export const HQ = 3;
+export const BRANCH_GRADE = 6;
+/** 지사 선수의 수수료 가운데 현지 에이전트가 가져가는 비율(%) */
+export const LOCAL_CUT = 60;
+/** 지사 선수의 계약과 성적을 종합 점수에 반영하는 비율(%). 지사만으로 세계 순위가 급하게 오르지 않게 한다 */
+export const LOCAL_SCORE = 20;
+export const BRANCHES = {
+  AMB: { land: '미국', city: '뉴욕', scout: 1000, rep: 3, lv: [{ clients: 4, price: 80000, cost: 2000 }, { clients: 8, price: 120000, cost: 3800 }] },
+  JPL: { land: '일본', city: '도쿄', scout: 600, rep: 2, lv: [{ clients: 4, price: 35000, cost: 600 }, { clients: 8, price: 50000, cost: 1100 }] },
+} as const;
 /** 육성 지원금: 소형과 중형 사무실을 쓰는 동안 연봉 5,000만 원 이하 프로 선수 한 명마다 받는 월 금액(2~11월) */
 export const GROW_GRANT = 10;
 /** 선수 1인당 월 기본 관리비. 인지도가 높을수록 늘어난다. */

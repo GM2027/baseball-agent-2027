@@ -7,6 +7,7 @@ import { INDIE } from './data/indie';
 import { power } from './founding';
 import type { BatRatings, Find, FindKind, GameState, PitRatings, Player, RivalAgency } from './types';
 import { DIFF } from './data/config';
+import { leagueOf } from './data/overseas';
 import { addDays, addNews, ageOf, chance, clamp, gauss, hash01, isPitcher, josa, nextId, pick, shuffle, teamSkill } from './util';
 import { emptyBat, emptyPit, era, lineText, ops } from './stats';
 import { at as stage, quickBat, quickPit } from './sim';
@@ -62,6 +63,7 @@ export function joinIndie(s: GameState) {
 /* ---------- 발굴 ---------- */
 export function kindOf(s: GameState, p: Player): FindKind {
   if (p.status === '아마추어') return p.school?.level === '대학' ? '대학야구' : '무명 고교';
+  if (p.status === '해외') return '현지 선수';
   if (p.status === '프로') return '2군 저평가';
   if (p.indie) return '독립리그';
   if (!p.career.length && !p.service) return '드래프트 미지명';
@@ -132,8 +134,9 @@ export function strengths(p: Player): { good: string[]; bad: string[] } {
 }
 export function opinion(s: GameState, p: Player): string {
   const f = stageForm(p), age = ageOf(s, p), hurt = p.injuries.some((x) => x.days >= 60 && x.from >= addDays(s.date, -730));
-  const now = p.ovr >= 62 ? '당장 1군에서 뛸 수 있는 실력입니다.' : p.ovr >= 55 ? '1군 백업 자리를 노려볼 수준입니다.' : p.status === '아마추어' ? '프로 1군까지는 시간이 필요한 단계입니다.' : '1군에 서려면 기량을 더 끌어올려야 합니다.';
+  const L = p.status === '해외' ? leagueOf(p.overseas) : null;
+  const now = L ? (p.ovr >= L.need ? `${L.name} 주전으로 뛸 수 있는 실력입니다.` : p.ovr >= L.level - 2 ? `${L.name} 1군에서 자리를 다툴 수준입니다.` : `${L.name}에서 자리를 지키려면 기량을 더 끌어올려야 합니다.`) : p.ovr >= 62 ? '당장 1군에서 뛸 수 있는 실력입니다.' : p.ovr >= 55 ? '1군 백업 자리를 노려볼 수준입니다.' : p.status === '아마추어' ? '프로 1군까지는 시간이 필요한 단계입니다.' : '1군에 서려면 기량을 더 끌어올려야 합니다.';
   const form = f === null ? '이번 시즌 기록이 적어 더 지켜봐야 합니다.' : f >= 1.4 ? '지금 무대에서는 성적이 확실히 돋보입니다.' : f >= 0.5 ? '지금 무대에서 준수한 성적을 내고 있습니다.' : f > -0.5 ? '성적은 평범한 편입니다.' : '성적이 좋지 않습니다.';
   const last = age <= 22 ? '나이가 어려 기다릴 여유가 있지만 성장을 장담할 수는 없습니다.' : age <= 27 ? '출전 기회를 얻느냐가 앞으로를 가를 것으로 보입니다.' : '길게 키우기보다 바로 쓸 자리를 찾아 주는 편이 맞습니다.';
-  return [now, form, ...(hurt ? ['최근 큰 부상이 있어 몸 상태를 확인해야 합니다.'] : []), last].join(' ');
+  return [now, ...(L ? [] : [form]), ...(hurt ? ['최근 큰 부상이 있어 몸 상태를 확인해야 합니다.'] : []), last].join(' ');
 }

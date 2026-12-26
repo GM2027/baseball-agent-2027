@@ -19,6 +19,8 @@ import { leagueSalary, valueOvr } from './value';
 
 type Ctx = { rng: number; seq: number; year: number };
 const COUNT: Record<LeagueId, number> = { AMB: 18, JPL: 14, TWL: 0, AUL: 0, MXL: 0 };
+/** 지사를 연 나라는 현지 인맥이 넓어져 더 많은 선수를 만난다 */
+const WIDE = { AMB: 36, JPL: 30 } as const;
 const NAMES: Record<'TWL' | 'AUL' | 'MXL', [string[], string[]]> = {
   TWL: [['천', '린', '황', '장', '우', '차이', '쉬', '궈'], ['쯔하오', '보위', '관팅', '이정', '즈룽', '청언', '유린', '자웨이', '쥔페이', '하오란']],
   AUL: [['라클런', '쿠퍼', '브로디', '제밀', '노아', '킷', '앵거스', '플린'], ['하트웰', '던모어', '피츠로이', '맥킨리', '워릭', '번사이드', '리들리', '쿼리']],
@@ -53,7 +55,7 @@ function makeNative(s: Ctx, league: LeagueId, date: string): Player {
 /** 리그마다 정해 둔 인원까지 채운다. 해마다 새 얼굴이 나오고, 난수는 따로 써서 국내 리그 결과를 바꾸지 않는다 */
 export function fillNatives(s: GameState) {
   const c: Ctx = { rng: Math.floor(hash01(`${s.rng}native${s.year}`) * 2 ** 31), seq: s.seq, year: s.year }, list = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.agencyId !== 'me');
-  for (const league of Object.keys(LEAGUES) as LeagueId[]) for (let n = list.filter((p) => leagueOf(p.overseas)?.id === league).length; n < COUNT[league]; n++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; }
+  for (const league of Object.keys(LEAGUES) as LeagueId[]) for (let n = list.filter((p) => leagueOf(p.overseas)?.id === league).length; n < (isMajor(league) && s.agency.branch?.[league] ? WIDE[league] : COUNT[league]); n++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; }
   s.seq = c.seq;
 }
 /** 지금 열지 않는 리그의 현지 선수를 저장에서 뺀다. 우리가 맡은 선수와 협상 중인 선수는 남긴다 */

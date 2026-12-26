@@ -4,7 +4,8 @@
  * 값이 잘못되면 예외를 던지고, 부른 쪽은 그 사본을 버린다.
  */
 import type { AgencySpecialty, AgencyStyle, GameState, LeagueRules, Player, Position, RivalAgency } from './types';
-import { FEE_MAX, FEE_MIN, MIN_SALARY, OFFICES } from './data/config';
+import { FEE_MAX, FEE_MIN, HQ, MIN_SALARY, OFFICES } from './data/config';
+import { hasBranch, seated, seatOf, seatRoom } from './branch';
 import { INDIE, INDIE_IDS, indieId } from './data/indie';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS } from './data/overseas';
 import { FUT_CLUB, FUT_CLUBS, HOME, RULES, RULES_BASE, setClubs, TEAM, TEAMS, teamName } from './data/teams';
@@ -27,7 +28,7 @@ import { ensureRelations } from './relations';
 import { fillRivals, rivalFee } from './rivals';
 import { clearPatch, dropPlayer, patchInto, type PatchPlayer, type PatchTeam, type RosterPatch } from './rosterPatch';
 import { GAME_COUNTS, makeSchedule, openingDay } from './season';
-import { addDays, ageOf, clamp, clients, clubOf, diffDays, isPitcher, nextId, onDuty, tidy, won } from './util';
+import { addDays, ageOf, clamp, clubOf, diffDays, isPitcher, nextId, onDuty, tidy, won } from './util';
 import { calcOvr, faLeft, faNeed, leagueSalary, marketSalary, marketValue, ratingKeys } from './value';
 
 export type Duty = '없음' | '복무 중' | '군필';
@@ -200,7 +201,7 @@ function setAgent(s: GameState, p: Player, to: string, fee?: number, years = 2) 
   if (to === 'none') return;
   const r = s.rivals.find((x) => x.id === to);
   if (to !== 'me' && !r) fail('에이전시를 찾을 수 없습니다.');
-  if (to === 'me' && clients(s).length >= OFFICES[s.agency.office].clients) fail(`사무실 정원이 찼습니다. ${OFFICES[s.agency.office].name}에서는 ${OFFICES[s.agency.office].clients}명까지 맡을 수 있습니다.`);
+  if (to === 'me' && seatOf(s, p) !== 'home') { if (seatRoom(s, seatOf(s, p)) <= 0) fail('해외 지사의 정원이 찼습니다.'); } else if (to === 'me' && seatRoom(s, 'home') <= 0) fail(`사무실 정원이 찼습니다. ${OFFICES[s.agency.office].name}에서는 ${OFFICES[s.agency.office].clients}명까지 맡을 수 있습니다.`);
   p.agencyId = to; p.joined = s.date; p.trust = 50;
   p.agent = { since: s.date, end: addDays(s.date, 365 * years), fee: fee ?? (r ? rivalFee(s, r, p) : 5) };
   if (to === 'me') { recordClient(s, p); ensureRelations(s); }
@@ -226,7 +227,7 @@ function setAgency(s: GameState, x: AgencySet) {
   // 자금은 장부에 남겨 잔액과 기록이 어긋나지 않게 한다
   if (x.cash !== undefined) post(s, `edit:${nextId(s, 'e')}`, '에디터 조정', Math.round(x.cash) - a.cash, '에디터 자금 조정');
   if (x.reputation !== undefined) a.reputation = Math.round(x.reputation * 10) / 10;
-  if (x.office !== undefined) { const o = OFFICES[x.office], n = clients(s).length; if (n > o.clients) fail(`${o.name}의 정원은 ${o.clients}명입니다. 지금 ${n}명을 맡고 있습니다.`); a.office = x.office; s.done[`office-lv${x.office}`] = true; }
+  if (x.office !== undefined) { const o = OFFICES[x.office], n = seated(s, 'home').length; if (x.office < HQ && hasBranch(s)) fail('해외 지사를 먼저 철수해야 사무실을 줄일 수 있습니다.'); if (n > o.clients) fail(`${o.name}의 정원은 ${o.clients}명입니다. 지금 ${n}명을 맡고 있습니다.`); a.office = x.office; s.done[`office-lv${x.office}`] = true; }
   if (x.grade !== undefined) { s.legacy.grade = x.grade; s.legacy.top = Math.max(s.legacy.top, x.grade); }
 }
 function setRules(s: GameState, x: Partial<LeagueRules>) {

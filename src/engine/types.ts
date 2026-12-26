@@ -200,7 +200,7 @@ export interface PayBook { base: number; shift: number; lg: Record<number, LgAvg
 export interface WorthLog { on: string; e?: number; log?: { d: string; t: string; r: number }[] }
 /** 고교, 대학, 독립리그에서 보낸 시즌. q는 성적의 수준(0이 보통) */
 export interface YouthRecord { y: number; at: string; ovr: number; t: string; q?: number }
-export type FindKind = '무명 고교' | '대학야구' | '독립리그' | '드래프트 미지명' | '프로 방출' | '장기 미계약' | '2군 저평가';
+export type FindKind = '무명 고교' | '대학야구' | '독립리그' | '드래프트 미지명' | '프로 방출' | '장기 미계약' | '2군 저평가' | '현지 선수';
 /** 발굴 보고서. ovr은 발견했을 때의 값이고, 나머지 내용은 선수의 현재 기록에서 읽는다 */
 export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by: '의뢰' | '제보' | '대회' }
 
@@ -586,6 +586,8 @@ export interface Agency {
   scopeNew?: true;
   /** 사용자가 직접 켠 경우에만 월 정산을 자동으로 지급한다 */
   autoPay?: boolean;
+  /** 해외 지사(v1.58): 단계, 연 날, 마지막으로 현지 발굴을 시작한 날 */
+  branch?: Partial<Record<'AMB' | 'JPL', { lv: number; since: string; scouted?: string }>>;
   /** 언론 평가 0~100. 없으면 50(보통) */
   media?: number;
   /** 기업과의 관계 0~100. 없으면 50 (v1.38) */
@@ -595,7 +597,7 @@ export interface Agency {
 export type LedgerCategory =
   | '연봉 수수료' | '계약금 수수료' | '인센티브 수수료' | '광고 수수료'
   | '사무실 임대료' | '직원 급여' | '선수 관리비' | '연체료' | '영입 비용' | '스카우팅'
-  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '제휴 비용' | '인수·합병' | '분쟁 정산' | '에디터 조정';
+  | '육성 지원금' | '훈련·재활 지원' | '채용·퇴직' | '사무실 확장' | '해지 위약금' | '행사·후원' | '제휴 비용' | '인수·합병' | '분쟁 정산' | '해외 지사' | '에디터 조정';
 export interface LedgerEntry {
   /** 중복 정산 방지용 고유 키 */
   key: string;
@@ -715,7 +717,7 @@ export interface NewsItem {
   read: boolean;
 }
 
-export interface ScoutMission { id: string; focus: '고교' | '대학' | '독립리그' | '1군' | '2군' | '무소속' | '해외'; due: string; quality: number }
+export interface ScoutMission { id: string; focus: '고교' | '대학' | '독립리그' | '1군' | '2군' | '무소속' | '해외' | '미국' | '일본'; due: string; quality: number }
 
 export interface SeasonSummary {
   year: number;

@@ -2,7 +2,7 @@
 import { gain } from './skill';
 import type { AgentExtra, GameState, Player, ScoutMission } from './types';
 import { breakFee, extraBlock, extraFactors, extraOf, extraScore, toContract } from './agentTerms';
-import { DIFF, FEE_MAX, FEE_MIN, MISSION_COST, MISSION_FINDS, OFFICES, REPORT_COST } from './data/config';
+import { BRANCHES, DIFF, FEE_MAX, FEE_MIN, HQ, MISSION_COST, MISSION_FINDS, OFFICES, REPORT_COST } from './data/config';
 import {
   addDays, addNews, addReputation, addTrust, addYears, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, range, rnd, shuffle, teamSkill, won,
 } from './util';
@@ -19,6 +19,7 @@ import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
 import { isNative, nativeBarrier } from './foreign';
 import { closeCase } from './trip';
+import { branchLv, landOf, rooted, seatMax, seatOf, seatRoom } from './branch';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
 const no = (msg: string): Result => ({ ok: false, msg });
@@ -38,12 +39,15 @@ export const scopeText = (need: 1 | 2) => `${need === 1 ? '프로 2군과 무소
 export const indie = (p: Player) => p.status === '무소속' && !!p.indie && !p.faMarket;
 /** 스카우팅(발굴 의뢰, 제보, 대회 소식, 리포트)으로 알아낸 선수인지. 발굴 화면에는 이 선수들만 나오고, 알아내야 영입을 제안할 수 있다 */
 export const found = (p: Player) => p.agencyId === 'me' || p.scout > 0;
+const branchNeed = (k: 'AMB' | 'JPL') => `${BRANCHES[k].land} 선수는 ${BRANCHES[k].land} 지사를 열어야 영입할 수 있습니다. 지사는 ${OFFICES[HQ].name}에 입주하고 글로벌 에이전시로 성장하면 열 수 있습니다.`;
 /** 영입·갱신 제안이 가능한 상태인지 */
 export function recruitBlock(s: GameState, p: Player): string | null {
   if (p.status === '은퇴') return '은퇴한 선수입니다.';
   if (p.nationality !== '대한민국' && !isNative(p)) return '외국인 선수는 해외 에이전시와 전속 계약 중입니다.';
   if (p.agencyId !== 'me') {
-    if (p.status === '해외') return '해외 구단 소속 선수는 영입할 수 없습니다.';
+    const land = isNative(p) ? landOf(p) : null;
+    if (p.status === '해외' && !land) return '해외 구단 소속 선수는 영입할 수 없습니다.';
+    if (land && !branchLv(s, land)) return branchNeed(land);
     const need = scopeNeed(p);
     if (need && recruitScope(s) < need) return scopeText(need as 1 | 2);
   }
@@ -97,6 +101,7 @@ export function recruitFactors(s: GameState, p: Player, fee: number, years: numb
     add('선수의 처지', p.status === '무소속' && !p.faMarket ? 3 : p.status === '아마추어' ? 1 : 0);
     add('에이전시 성장 단계와 전담팀', teamSkill(s) * 0.07 + effect.recruit(s, p) + (power(s) - 30) * 0.05);
     add('해외 활동 경험과 인맥', nativeBarrier(s, p));
+    const land = isNative(p) ? landOf(p) : null; if (land) add('지사의 현지 기반', rooted(s, land));
     // 가까운 사이일수록 옮기기 어렵고, 틈이 벌어졌으면 쉽다
     if (p.agencyId) add('현재 에이전시와의 관계', -(p.agent && diffDays(s.date, p.agent.end) <= APPROACH_WINDOW ? 9 : 14) - clamp((p.trust - 50) * 0.15, -5, 6));
     add('우리가 쌓은 관계', (p.tie ?? 0) * 0.14 + (p.scout >= 60 ? 3 : 0));
@@ -173,7 +178,8 @@ export function propose(s: GameState, pid: string, fee: number, years: number, e
   if (![1, 2, 3].includes(years)) return no('계약 기간은 1~3년입니다.');
   const wrong = extraBlock(p, extra); if (wrong) return no(wrong);
   const mine = p.agencyId === 'me';
-  if (!mine && clients(s).length >= OFFICES[s.agency.office].clients) return no('사무실 규모로 관리할 수 있는 선수 수를 넘었습니다. 사무실을 확장하세요.');
+  const seat = seatOf(s, p);
+  if (!mine && seatRoom(s, seat) <= 0) return no(seat !== 'home' ? `${BRANCHES[seat].land} 지사의 정원 ${seatMax(s, seat)}명이 찼습니다.${branchLv(s, seat) < BRANCHES[seat].lv.length ? ' 지사를 넓히세요.' : ''}` : '사무실 규모로 관리할 수 있는 선수 수를 넘었습니다. 사무실을 확장하세요.');
   const cost = signCost(p);
   if (!canPay(s, cost)) return no(`영입 비용 ${won(cost)}이 부족합니다.`);
 
@@ -276,24 +282,29 @@ export function scoutReport(s: GameState, pid: string): Result {
 }
 
 export const missionLimit = (s: GameState) => 1 + s.agency.office;
-export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : (focus === '2군' || focus === '무소속') && recruitScope(s) < 1 ? scopeText(1) : focus === '1군' && recruitScope(s) < 2 ? scopeText(2) : null);
-/** 스카우팅을 다시 할 수 있는 날. 지금 할 수 있으면 null */
-export function scoutAgain(s: GameState): string | null {
-  if (!s.scouted) return null;
-  const [y, m, d] = s.scouted.split('-').map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1, last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+/** 해외 지사에 맡기는 발굴이면 그 지사 */
+const post2 = (focus: ScoutMission['focus']) => (focus === '미국' || focus === '일본' ? landOf({ nationality: focus }) : null);
+export const missionCost = (focus: ScoutMission['focus']) => { const k = post2(focus); return k ? BRANCHES[k].scout : MISSION_COST; };
+export const missionLock = (s: GameState, focus: ScoutMission['focus']) => (post2(focus) ? (branchLv(s, post2(focus)!) ? null : branchNeed(post2(focus)!)) : focus === '해외' ? '해외 선수는 영입할 수 없습니다.' : (focus === '2군' || focus === '무소속') && recruitScope(s) < 1 ? scopeText(1) : focus === '1군' && recruitScope(s) < 2 ? scopeText(2) : null);
+/** 스카우팅을 다시 할 수 있는 날. 지금 할 수 있으면 null. 본사와 해외 지사는 따로 센다 */
+export function scoutAgain(s: GameState, focus: ScoutMission['focus'] = '고교'): string | null {
+  const k = post2(focus), last0 = k ? s.agency.branch?.[k]?.scouted : s.scouted;
+  if (!last0) return null;
+  const [y, m, d] = last0.split('-').map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1, last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
   const at = `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
   return at > s.date ? at : null;
 }
 export function startMission(s: GameState, focus: ScoutMission['focus']): Result {
   const lock = missionLock(s, focus); if (lock) return no(lock);
-  const again = scoutAgain(s); if (again) return no(`스카우팅은 한 달에 한 번 할 수 있습니다. ${fmtShort(again)}부터 가능합니다.`);
+  const again = scoutAgain(s, focus); if (again) return no(`스카우팅은 한 달에 한 번 할 수 있습니다. ${fmtShort(again)}부터 가능합니다.`);
   if (s.missions.length >= missionLimit(s)) return no('동시에 진행할 수 있는 발굴 수를 넘었습니다.');
   if (s.agency.ap < 2) return no('활동력 2가 필요합니다.');
-  if (!canPay(s, MISSION_COST)) return no('자금이 부족합니다.');
-  s.agency.ap -= 2; s.scouted = s.date;
+  const cost = missionCost(focus), land = post2(focus);
+  if (!canPay(s, cost)) return no('자금이 부족합니다.');
+  s.agency.ap -= 2; if (land) s.agency.branch![land]!.scouted = s.date; else s.scouted = s.date;
   const q = Math.min(100, teamSkill(s) + effect.mission(s));
   const id = nextId(s, 'm');
-  post(s, `mission:${id}`, '스카우팅', -MISSION_COST, `${focus} 선수 발굴`);
+  post(s, `mission:${id}`, '스카우팅', -cost, `${focus} 선수 발굴`);
   s.missions.push({ id, focus, quality: q, due: addDays(s.date, Math.round(8 - q / 25)) });
   return { ok: true, msg: `${focus} 선수 발굴을 시작했습니다. ${fmtShort(s.missions[s.missions.length - 1].due)}에 결과가 나옵니다.` };
 }
@@ -305,8 +316,9 @@ export function finishMissions(s: GameState): boolean {
   for (const m of due) {
     // 해외 스카우팅이 있던 때 시작한 의뢰는 비용을 돌려준다
     if (m.focus === '해외') { post(s, `refund:${m.id}`, '스카우팅', 100, '해외 스카우팅 취소 환불'); addNews(s, '에이전시', '해외 스카우팅 취소', '이제 국내 선수만 영입할 수 있어 의뢰 비용을 돌려받았습니다.', { mine: true }); continue; }
-    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && p.nationality === '대한민국' && !found(p) && !recruitBlock(s, p)
-      && (m.focus === '독립리그' ? indie(p) : m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '1군' ? p.status === '프로' && p.squad === '1군' : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 28 : p.status === '아마추어' && p.school?.level === m.focus));
+    const land = post2(m.focus);
+    const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && (land ? isNative(p) && p.status === '해외' && landOf(p) === land : p.nationality === '대한민국') && !found(p) && !recruitBlock(s, p)
+      && (land ? true : m.focus === '독립리그' ? indie(p) : m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '1군' ? p.status === '프로' && p.squad === '1군' : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 28 : p.status === '아마추어' && p.school?.level === m.focus));
     const noise = 16 - m.quality * 0.13;
     // 눈에 띄는 선수 둘과, 지금 우리 회사가 영입할 만한 선수를 함께 찾아온다
     const top = pool.map((p) => ({ p, v: (m.focus === '1군' ? p.ovr : m.focus === '무소속' || m.focus === '독립리그' ? p.ovr * 0.7 + p.pot * 0.3 : p.pot) + (stageForm(p) ?? 0) * 3 + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => x.p);

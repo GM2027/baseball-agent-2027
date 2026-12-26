@@ -1,6 +1,6 @@
 /** 다른 에이전시의 인수와 창립 기념일. 인수는 실사와 최종 승인을 거치고, 선수마다 동의해야 우리 소속이 된다 */
 import type { Anniv, GameState, Player, RivalAgency } from './types';
-import { OFFICES } from './data/config';
+import { seatRoom } from './branch';
 import { canPay, feeOf, post } from './finance';
 import { bestPerson, recordClient } from './legacy';
 import type { Result } from './recruiting';
@@ -45,7 +45,7 @@ export function takeOver(s: GameState, id: string): Result {
   const r = s.rivals.find((x) => x.id === id), why = r ? mergeBlock(s, r) : '회사를 찾을 수 없습니다.';
   if (!r || why) return no(why!);
   if (!looked(s, r)) return no('먼저 실사를 하세요.');
-  const v = mergeView(s, r), yes = v.men.filter((x) => x.yes), room = OFFICES[s.agency.office].clients - clients(s).length;
+  const v = mergeView(s, r), yes = v.men.filter((x) => x.yes), room = seatRoom(s, 'home');
   if (yes.length > room) return no(`동의한 선수 ${yes.length}명을 맡을 자리가 ${yes.length - room}명 모자랍니다. 사무실을 먼저 넓히세요.`);
   if (!canPay(s, v.value + v.debt)) return no(`자금이 ${won(v.value + v.debt - s.agency.cash)} 부족합니다.`);
   s.done[`merge:${s.year}`] = true;

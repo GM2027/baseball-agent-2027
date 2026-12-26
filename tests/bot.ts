@@ -10,7 +10,9 @@ import { AID_KINDS, aidBlock, giveAid, openShow, partnerList, partnerOf, showBlo
 import { lookInto, mergeBlock, mergeView, takeOver } from '../src/engine/merge';
 import { withPlan } from '../src/engine/options';
 import { meet, moveOffice } from '../src/engine/management';
-import { OFFICES } from '../src/engine/data/config';
+import { BRANCHES, OFFICES } from '../src/engine/data/config';
+import { branchBlock, branchLv, openBranch, seatOf, seatRoom } from '../src/engine/branch';
+import { MAJORS } from '../src/engine/data/overseas';
 import { expectedMonthlyFee, monthlyCosts, rentOf, wageOf } from '../src/engine/finance';
 import { directBlock, openDirect, postingBlock, requestPosting } from '../src/engine/overseas';
 import { valueOvr } from '../src/engine/value';
@@ -68,10 +70,10 @@ export function negotiate(s: GameState) {
 }
 
 export function recruit(s: GameState, reserve = 1500) {
-  const cap = OFFICES[s.agency.office].clients;
+  if (!process.env.NOBR) for (const k of MAJORS) { if (!branchBlock(s, k) && s.agency.cash > BRANCHES[k].lv[branchLv(s, k)].price * 1.4 + 12000 && (!branchLv(s, k) || !seatRoom(s, k))) openBranch(s, k); if (branchLv(s, k) && seatRoom(s, k) > 0 && !scoutAgain(s, BRANCHES[k].land) && s.agency.cash > 6000) startMission(s, BRANCHES[k].land); }
   const known = Object.values(s.players).filter((p) => found(p) && p.agencyId !== 'me' && p.status !== '은퇴' && !recruitBlock(s, p));
   // 제안할 선수가 모자라면 사용자처럼 발굴부터 한다
-  if (known.length < 6 && clients(s).length < cap && s.missions.length < missionLimit(s) && !scoutAgain(s) && s.agency.cash > reserve + 500) {
+  if (known.filter((p) => seatOf(s, p) === 'home').length < 6 && seatRoom(s, 'home') > 0 && s.missions.length < missionLimit(s) && !scoutAgain(s) && s.agency.cash > reserve + 500) {
     const kinds = (recruitScope(s) ? (['1군', '1군', '2군', '대학', '무소속'] as const) : (['고교', '대학', '고교', '대학', '독립리그'] as const)).filter((k) => !missionLock(s, k));
     startMission(s, kinds[Math.floor(hash01(s.date) * kinds.length)]);
   }
@@ -81,7 +83,8 @@ export function recruit(s: GameState, reserve = 1500) {
     .map((x) => ({ ...x, v: recruitChance(s, x.p, x.w.fee, x.w.years) * Math.exp((valueOvr(x.p) - 50) / 9) }))
     .sort((a, b) => b.v - a.v);
   for (const { p, w } of list) {
-    if (s.agency.ap < 4 || clients(s).length >= cap || s.agency.cash - signCost(p) < reserve) break;
+    if (seatRoom(s, seatOf(s, p)) <= 0) continue;
+    if (s.agency.ap < 4 || s.agency.cash - signCost(p) < reserve) break;
     // 일부 계약에는 선수 우대 조항을 넣어 약속과 위약금까지 함께 돌려 본다
     let r = propose(s, p.id, w.fee, w.years, presets(p, w.fee)[hash01(p.id + 'x') < 0.25 ? 1 : 0].x);
     if (r.again) r = propose(s, p.id, p.promised?.fee ?? w.fee, p.promised?.years ?? w.years);
@@ -100,7 +103,7 @@ export function extras(s: GameState) {
   if (free() > 3000 && recruitScope(s) >= 2) {
     if (!showBlock(s)) openShow(s, showList(s).map((p) => p.id));
     for (const k of ['AMB', 'JPL'] as const) if (!partnerOf(s, k)) { const x = partnerList(s, k).find((y) => y.ok); if (x && free() > x.cost * 3) signPartner(s, x.a.id); }
-    const r = s.rivals.find((x) => !mergeBlock(s, x) && mergeView(s, x).gross + mergeView(s, x).debt < free() / 2 && mergeView(s, x).men.filter((m) => m.yes).length <= OFFICES[s.agency.office].clients - clients(s).length);
+    const r = s.rivals.find((x) => !mergeBlock(s, x) && mergeView(s, x).gross + mergeView(s, x).debt < free() / 2 && mergeView(s, x).men.filter((m) => m.yes).length <= seatRoom(s, 'home'));
     if (r && lookInto(s, r.id).ok) takeOver(s, r.id);
   }
 }

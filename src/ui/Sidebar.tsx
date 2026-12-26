@@ -1,8 +1,8 @@
 /** PC 왼쪽 메뉴. 같은 종류의 화면을 묶고, 탭 안에 있던 화면도 바로 연다. 휴대폰은 MobileNav.tsx의 아래쪽 막대를 쓴다 */
 import type { ReactNode } from 'react';
-import { OFFICES } from '../engine/data/config';
+import { branchReady, hasBranch, seated, seatMax } from '../engine/branch';
+import { awaySeats } from './Branches';
 import { GRADES } from '../engine/legacy';
-import { clients } from '../engine/util';
 import { freshCount } from './Desk';
 import { AgencyLogo } from './Brand';
 import { ICON } from './Mobile';
@@ -39,7 +39,8 @@ export const GROUPS: [string, Row[]][] = [
     { v: 'home', tab: 'report', name: '보고서·기록', icon: more.report },
   ]],
   ['선수', [
-    { v: 'clients', name: '소속 선수', icon: ICON.clients },
+    { v: 'clients', tab: 'home', name: '소속 선수', icon: ICON.clients },
+    { v: 'clients', tab: 'away', name: '해외 선수', icon: more.globe },
     { v: 'scout', name: '선수 발굴', icon: ICON.scout },
     { v: 'nego', name: '계약 협상', icon: ICON.nego },
     { v: 'fa', name: 'FA 시장', icon: ICON.fa },
@@ -61,17 +62,17 @@ export const GROUPS: [string, Row[]][] = [
 const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 
 export function Sidebar({ view, badge }: { view: View; badge: (v: View) => number }) {
-  const g = useGame(), home = useTab('home'), news = useTab('news');
-  const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
+  const g = useGame(), home = useTab('home'), news = useTab('news'), men = useTab('clients'), away = awaySeats(g), open = hasBranch(g) || branchReady(g);
+  const on = (r: Row) => { if (r.v !== view) return false; const t = view === 'home' ? home : view === 'news' ? news : view === 'clients' ? men : undefined; return !r.tab || r.tab === t || !!r.also?.includes(t!); };
   const item = (r: Row) => {
     const n = r.tab === 'work' ? freshCount(g) : !r.tab || r.tab === 'mail' ? badge(r.v) : 0;
-    return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{clients(g).length}/{OFFICES[g.agency.office].clients}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
+    return <button key={r.name} className="nav" aria-current={on(r) ? 'page' : undefined} onClick={() => goTab(r.v, r.tab)}><Svg>{r.icon}</Svg><span className="grow">{r.name}</span>{r.v === 'clients' && <small className="num">{r.tab === 'away' ? `${away.n}/${away.max}` : `${seated(g, 'home').length}/${seatMax(g, 'home')}`}</small>}{n > 0 && <span className="count">{n}</span>}</button>;
   };
   return (
     <nav className="side" aria-label="주요 메뉴">
       <div className="brand">BASEBALL AGENT <span>2027</span></div>
       <button className="mybrand" onClick={() => goTab('home', 'now')}><AgencyLogo a={g.agency} size={38} /><span><b>{g.agency.name}</b><small>{GRADES[g.legacy.grade].name}</small></span></button>
-      <div className="navs">{GROUPS.map(([name, rows]) => <div className="navg" role="group" aria-label={name} key={name}><h2>{name}</h2>{rows.map(item)}</div>)}</div>
+      <div className="navs">{GROUPS.map(([name, rows]) => <div className="navg" role="group" aria-label={name} key={name}><h2>{name}</h2>{rows.filter((r) => r.tab !== 'away' || open).map(item)}</div>)}</div>
       <div className="foot"><button className="nav" onClick={() => openEditor()}><Svg>{more.edit}</Svg><span className="grow">에디터</span></button>{item({ v: 'settings', name: '설정', icon: ICON.settings })}<button className="nav" onClick={requestExit}><Svg>{more.exit}</Svg><span className="grow">타이틀 화면으로</span></button></div>
     </nav>
   );

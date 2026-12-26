@@ -149,12 +149,12 @@ export function useRoute(): { view: View; player: string | null; tab: CardTab } 
   return { view: MOVED[v] ?? ((v || 'home') as View), player: p || null, tab: t === 'deal' || t === 'record' ? t : 'info' };
 }
 /** 에이전시와 야구 뉴스 화면에서 보고 있는 탭. 메뉴로 옮기면 첫 탭으로 돌아간다 */
-const FIRST: Partial<Record<View, string>> = { home: 'now', news: 'news' };
+const FIRST: Partial<Record<View, string>> = { home: 'now', news: 'news', clients: 'home' };
 let tabs = FIRST;
 const tabSubs = new Set<() => void>();
 const tabSub = (f: () => void) => { tabSubs.add(f); return () => { tabSubs.delete(f); }; };
 export const setTab = (v: View, t: string) => { tabs = { ...tabs, [v]: t }; tabSubs.forEach((f) => f()); };
-export const useTab = (v: 'home' | 'news') => useSyncExternalStore(tabSub, () => tabs[v]!);
+export const useTab = (v: 'home' | 'news' | 'clients') => useSyncExternalStore(tabSub, () => tabs[v]!);
 export const goTab = (v: View, t = FIRST[v]) => { if (t) setTab(v, t); location.hash = `/${v}`; window.scrollTo(0, 0); };
 export const go = (v: View) => goTab(v);
 export const openPlayer = (id: string, tab?: CardTab) => { location.hash = `/${parts()[0] || 'home'}/${id}${tab ? `/${tab}` : ''}`; };

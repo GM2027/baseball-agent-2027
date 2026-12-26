@@ -3,10 +3,10 @@
  * 금액은 장부에서 다시 더하므로 재정에 영향을 주지 않는다. 순위와 시상식 점수는 legacy.ranks와 honors에 있는 값을 화면에서 함께 보여 준다.
  */
 import type { AnnualReport, GameState, Named, Player, Tally } from './types';
-import { OFFICES } from './data/config';
+import { seatRoom } from './branch';
 import { teamName } from './data/teams';
 import { clubAt } from './data/farm';
-import { feeOf, isPaid, monthlyCosts, summarize } from './finance';
+import { expectedFeeOf, feeOf, isPaid, monthlyCosts, summarize } from './finance';
 import { GRADES, myScore } from './legacy';
 import { fairSalary } from './relations';
 import { lineText } from './stats';
@@ -65,9 +65,9 @@ export function openYear(s: GameState) {
   if (!r || r.year !== s.year - 1) return;
   const ends = (p: Player) => !!p.contract && p.contract.endYear <= s.year && !p.nextContract, fa = mine.filter((p) => p.status === '프로' && ends(p) && faLeft(p) <= 1), agents = mine.filter((p) => p.agent!.end < `${s.year + 1}-01-01`);
   let sure = 0, maybe = 0;
-  for (const p of mine) { if (isPaid(s, p)) sure += feeOf(p.contract!.salary, p.agent!.fee); else if (p.status === '프로' && p.contract) maybe += feeOf(fairSalary(s, p), p.agent!.fee); }
+  for (const p of mine) { if (isPaid(s, p)) sure += Math.round(expectedFeeOf(s, p) * 10); else if (p.status === '프로' && p.contract) maybe += feeOf(fairSalary(s, p), p.agent!.fee); }
   for (const a of s.ads) if (a.status === '진행') maybe += feeOf(Math.round((a.total * (a.pays - a.paid)) / a.pays), a.feePct);
-  const next = GRADES[s.legacy.grade + 1], room = OFFICES[s.agency.office].clients - mine.length, low = mine.filter((p) => p.trust < 40).length;
+  const next = GRADES[s.legacy.grade + 1], room = seatRoom(s, 'home'), low = mine.filter((p) => p.trust < 40).length;
   r.plan = {
     agents: agents.map((p) => named(p, p.agent!.end)), clubs: mine.filter((p) => (p.status === '프로' || p.status === '해외') && ends(p)).map((p) => named(p, `${teamName(clubAt(p))} ${p.contract!.endYear < s.year ? '재계약 협상 중' : `${p.contract!.endYear}년 만료`}`)),
     fa: fa.map((p) => named(p, `${p.pos}, OVR ${p.ovr}`)),

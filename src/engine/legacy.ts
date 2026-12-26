@@ -1,5 +1,6 @@
 /** 우리 에이전시의 등급, 업적, 연혁, 엔딩. 모두 실제로 일어난 계약·성적·수상 기록에서만 계산한다. */
 import type { Contract, GameState, Legacy, Person, Player } from './types';
+import { BRANCH_GRADE, HQ, LOCAL_SCORE } from './data/config';
 import { teamName } from './data/teams';
 import { leagueOf } from './data/overseas';
 import { addDays, addNews, addReputation, clients, dealTotal, hash01, nextId, won } from './util';
@@ -13,12 +14,14 @@ import { EDGE } from './founding';
 /* ---------- 성장 단계. 뒤로 갈수록 필요한 점수 차이가 커진다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
   { name: '신생 에이전시', min: 0 }, { name: '지역 에이전시', min: 4 }, { name: '유망 에이전시', min: 9 }, { name: '중견 에이전시', min: 17 },
-  { name: '유명 에이전시', min: 29 }, { name: '국내 최고 에이전시', min: 45 }, { name: '글로벌 에이전시', min: 64 }, { name: '전설적인 에이전시', min: 84 },
+  { name: '유명 에이전시', min: 29 }, { name: '국내 최고 에이전시', min: 43 }, { name: '글로벌 에이전시', min: 55 }, { name: '전설적인 에이전시', min: 67 },
 ];
 /** 협상에서 얻는 이점. 신생 단계는 기준이라 이점이 없다 */
 export const gradeEdge = (g: number) => (g ? `요구 수락 확률 +${Math.round(g * EDGE.odds * 100)}%p, 구단 금액 한도 +${(g * EDGE.cap * 100).toFixed(1)}%, 제안 철회 위험 -${Math.round(g * EDGE.walk * 100)}%` : '');
 export const gradeFx = (g: number) => (g ? `${gradeEdge(g)}, 영입 경쟁력 +${g}, 명성 획득 +${g * 3}%` : '없음');
-export const skillOf = (p: Player) => (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) * (p.status === '해외' ? LEAGUE_W[leagueOf(p.overseas)?.id ?? ''] ?? 1 : 1) : 0);
+/** 지사에서 맡는 현지 선수의 실적은 일부만 센다 */
+const part = (p: Player) => (p.agencyId === 'me' && p.nationality !== '대한민국' ? LOCAL_SCORE / 100 : 1);
+export const skillOf = (p: Player) => part(p) * (p.status === '프로' || p.status === '해외' ? Math.max(0, valueOvr(p) - 55) * (p.status === '해외' ? LEAGUE_W[leagueOf(p.overseas)?.id ?? ''] ?? 1 : 1) : 0);
 export const myParts = (s: GameState) => partsOf(fresh(s.legacy.feats, s.legacy.worn), s.agency.reputation, clients(s).reduce((n, p) => n + skillOf(p), 0));
 export const myScore = (s: GameState) => scoreOf(myParts(s));
 
@@ -32,8 +35,9 @@ function gradeUp(s: GameState) {
   L.grade = g;
   const G = GRADES[g];
   if (g > L.top) { L.top = g; story(s, `${G.name}로 성장`); }
+  const open = g >= BRANCH_GRADE && !s.agency.branch ? ` ${s.agency.office >= HQ ? '이제' : '프리미엄 사옥에 입주하면'} 해외 지사를 열 수 있다.` : '';
   L.queue.push({ type: 'grade', id: `${g}` });
-  addNews(s, '에이전시', `${s.agency.name}, ${G.name}로 성장`, `업계의 평가가 한 단계 올랐다. ${gradeFx(g)}.`, { mine: true });
+  addNews(s, '에이전시', `${s.agency.name}, ${G.name}로 성장`, `업계의 평가가 한 단계 올랐다. ${gradeFx(g)}.${open}`, { mine: true });
 }
 /**
  * 입소문: 성장이 늦은 작은 회사가 매달 얻는 명성. 신생은 2년째, 지역은 3년째부터 맡은 프로 선수 수만큼 이름이 알려진다.
@@ -130,7 +134,7 @@ export function recordDeal(s: GameState, p: Player, kind: string, total: number,
   s.legacy.deals = [...(s.legacy.deals ?? []), { ...deal, d: s.date }].sort((a, b) => b.v - a.v).slice(0, 100);
   // 현지 선수의 해외 계약은 해외 진출 실적으로 세지 않는다
   const L = p.nationality === '대한민국' ? leagueOf(teamId)?.id : undefined, k = s.legacy;
-  addDeal(s, 'me', total, L, fair);
+  addDeal(s, 'me', total * part(p), L, fair * part(p));
   if (kind === 'FA') k.bigFa = Math.max(k.bigFa, total);
   if (L) add(k.ids.abroad, p.id);
   if (L === 'AMB') add(k.ids.majors, p.id);
@@ -139,7 +143,7 @@ export function recordDeal(s: GameState, p: Player, kind: string, total: number,
 /** 하부리그에서 출발한 선수가 1군에 오른 날, 해외 진출로 기록한다 */
 export function recordCallUp(s: GameState, p: Player) { const L = leagueOf(p.overseas)?.id; if (L) add(s.legacy.ids.abroad, p.id); if (L === 'AMB') add(s.legacy.ids.majors, p.id); }
 export function recordAward(s: GameState, p: Player, name: string) {
-  addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name, true);
+  addAward(p.agencyId === 'me' ? s.legacy.feats : s.rivals.find((r) => r.id === p.agencyId)?.feats, name, part(p) === 1);
   if (p.agencyId !== 'me') return;
   note(s, 'awards', p, name);
   if (name.endsWith('MVP')) add(s.legacy.ids.mvp, p.id); else if (name.endsWith('신인왕')) add(s.legacy.ids.roy, p.id);

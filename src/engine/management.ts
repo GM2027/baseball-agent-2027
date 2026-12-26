@@ -1,6 +1,7 @@
 /** 소속 선수 관리, 광고 제안, 사무실. 일상적인 선수 관리는 전담팀이 매달 자동으로 처리한다. */
 import type { GameState, Player } from './types';
-import { OFFICES } from './data/config';
+import { BRANCH_GRADE, HQ, OFFICES } from './data/config';
+import { hasBranch, seated } from './branch';
 import { teamName, teamShort } from './data/teams';
 import {
   addDays, addNews, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, range, teamSkill, won,
@@ -66,7 +67,8 @@ export function moveOffice(s: GameState, level: number): Result {
   const o = OFFICES[level];
   if (!o || level === s.agency.office) return no('이미 사용 중인 사무실입니다.');
   // 정원이 줄기 전의 저장은 정원을 넘길 수 있다. 넓히는 이전은 막지 않는다
-  if (level < s.agency.office && clients(s).length > o.clients) return no(`이 사무실에서는 선수를 ${o.clients}명까지만 관리할 수 있습니다.`);
+  if (level < HQ && hasBranch(s)) return no('해외 지사를 먼저 철수해야 사무실을 줄일 수 있습니다.');
+  if (level < s.agency.office && seated(s, 'home').length > o.clients) return no(`이 사무실에서는 선수를 ${o.clients}명까지만 관리할 수 있습니다.`);
   const up = level > s.agency.office, cost = up ? o.price : 0;
   if (!canPay(s, cost)) return no(`이전 비용이 ${won(cost - s.agency.cash)} 부족합니다.`);
   if (cost) post(s, `office:${nextId(s, 'o')}`, '사무실 확장', -cost, `${o.name} 이전`);
@@ -77,5 +79,5 @@ export function moveOffice(s: GameState, level: number): Result {
   if (up) s.legacy.timeline.push({ date: s.date, text: `${o.name} 입주` });
   addNews(s, '에이전시', `${s.agency.name}, ${josa(o.name, '으로/로')} 이전`, `월 임대료 ${won(rentOf(s, level))}, 인건비 ${won(wageOf(s, level))}. 선수를 ${o.clients}명까지 관리할 수 있다.`, { mine: true });
   checkLegacy(s);
-  return { ok: true, msg: `${josa(o.name, '으로/로')} 이전했습니다.` };
+  return { ok: true, msg: `${josa(o.name, '으로/로')} 이전했습니다.${level === HQ && up ? ` ${s.legacy.top >= BRANCH_GRADE ? '이제' : '글로벌 에이전시까지 성장하면'} 해외 지사를 열 수 있습니다.` : ''}` };
 }

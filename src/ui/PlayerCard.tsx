@@ -15,7 +15,7 @@ import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
 import { FEE_MAX, FEE_MIN, REPORT_COST } from '../engine/data/config';
 import { clubLogo, HOME, teamName, teamShort } from '../engine/data/teams';
 import { ageOf, diffDays, fmtDate, fmtShort, isPitcher, josa, won } from '../engine/util';
-import { faLeft, marketValue, known, potOf, ratingKeys } from '../engine/value';
+import { marketValue, known, potOf, ratingKeys } from '../engine/value';
 import { avg, careerTotal, era, ip, ops, rate3, sumLines, whip } from '../engine/stats';
 import { recentLine } from '../engine/recent';
 import { found, propose, recruitBlock, recruitChance, recruitFactors, minor, scoutReport, signCost, terminate, visit, visitBlock, wishes } from '../engine/recruiting';
@@ -59,6 +59,7 @@ import { RecoButton } from './Reco';
 import { breakFee, extraOf, extraScore } from '../engine/agentTerms';
 import { ClubDesk, ExtraPicker, TermSheet } from './AgentTerms';
 import { DutyTag, FaTag, Indie, squadOf, Confirm, Delta, Logo, Modal, Tabs, Team, type Ask } from './parts';
+import { RegInfo } from './Reg';
 import { Portrait, Wardrobe } from './Portrait';
 import { useMobile } from './Mobile';
 import { act, closePlayer, go, openEditor, shrinkPhoto, toast, useGame, type CardTab } from './store';
@@ -105,7 +106,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
               {p.minor && p.status === '해외' && <><dt>현지 신분</dt><dd>{farmStatus(p)}{!isNative(p) && farmHope(g, p) && <><br /><b className="small">{farmHope(g, p)}</b></>}<br /><span className="sub small">{p.minor.at && p.contract?.up ? `1군에 오르면 있는 동안 연봉 ${won(p.contract.up)}. ` : ''}모구단 {teamName(p.overseas)}</span></dd></>}
               {!!p.minor?.log?.length && p.status === '해외' && <><dt>승격과 이동</dt><dd>{p.minor.log.slice(0, 5).map((x, i) => <div key={i} className="small"><span className="sub num">{fmtDate(x.d)}</span> {x.t}</div>)}</dd></>}
               {p.nextContract && <><dt>다음 계약</dt><dd>{won(p.nextContract.salary)} <span className="sub small">{p.nextContract.startYear}~{p.nextContract.endYear}년</span></dd></>}
-              {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd>{faLeft(p) ? `1군 ${faLeft(p)}시즌 남음` : '취득'}</dd><dt>보류권</dt><dd>{p.teamId ? <Team id={p.teamId} /> : '없음'}</dd></>}
+              {p.status === '프로' && p.nationality === '대한민국' && <><dt>FA 자격</dt><dd><RegInfo p={p} /></dd><dt>보류권</dt><dd>{p.teamId ? <Team id={p.teamId} /> : '없음'}</dd></>}
   </>, rest = <>
               {p.status === '해외' && p.adapt && !isNative(p) && <><dt>현지 적응</dt><dd>{adaptText(p.adapt.v)} <span className="num sub small">{Math.round(p.adapt.v)}</span></dd></>}
               {isNative(p) ? <><dt>활동 리그</dt><dd>{leagueOf(p.overseas)?.name ?? '없음'}</dd></> : <><dt>1군 경력</dt><dd>{p.service}시즌</dd></>}

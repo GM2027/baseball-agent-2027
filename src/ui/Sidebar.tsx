@@ -52,6 +52,7 @@ export const GROUPS: [string, Row[]][] = [
     { v: 'news', tab: 'draft', also: ['scouts'], name: '드래프트', icon: more.draft },
     { v: 'news', tab: 'school', name: '고교야구', icon: more.school },
     { v: 'news', tab: 'intl', name: '국제대회', icon: more.globe },
+    { v: 'news', tab: 'world', name: '세계 야구 랭킹', icon: more.rank },
   ]],
   ['평가', [
     { v: 'home', tab: 'rank', name: '에이전시 순위', icon: more.rank },

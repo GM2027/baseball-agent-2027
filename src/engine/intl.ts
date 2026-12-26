@@ -8,6 +8,7 @@ import type { BatRatings, CupKey, GameState, InboxItem, Intl, IntlGame, PitRatin
 import { recordNat } from './legacy';
 import { valueOvr } from './value';
 import { cupScore } from './cups';
+import { nationTable, rankCup } from './ranking';
 import { at, quickBat, quickPit } from './sim';
 import { ENV } from './data/env';
 import { emptyBat, emptyPit, ip, lineText } from './stats';
@@ -177,12 +178,15 @@ function freeDuty(s: GameState, t: Intl, d: CupDef, r: string) {
   }
 }
 
+/** 새로 발표된 세계 랭킹에서 대한민국의 자리 */
+function rankLine(s: GameState) { const k = nationTable(s).find((x) => x.n === KR)!; return ` 세계 랭킹에서 대한민국은 ${k.rank}위(${k.pts.toLocaleString()}점)${k.up ? `로 ${Math.abs(k.up)}계단 ${k.up > 0 ? '올랐다' : '내려갔다'}` : '를 지켰다'}.`; }
 function finish(s: GameState, t: Intl) {
   const d = cupDef(t);
   const last = t.games.at(-1)!; [t.win, t.lose] = last.as > last.bs ? [last.a, last.b] : [last.b, last.a];
   t.team = intlLines(s, t);
   const r = krResult(t), champ = t.win === KR, mvp = champ ? t.team[0] : undefined;
   if (mvp) t.mvp = mvp.pid;
+  rankCup(s, t);
   freeDuty(s, t, d, r);
   for (const id of t.squad ?? []) { const p = s.players[id]; if (!p) continue; delete p.called; if (!t.lines![id]) (p.intl ??= []).push({ y: t.y, r, t: '출전 없음', k: t.k }); }
   for (const x of t.team) {
@@ -194,7 +198,7 @@ function finish(s: GameState, t: Intl) {
     if (star) addReputation(s, 1); else if (champ) addReputation(s, 0.4);
     if (star || champ) addNews(s, '선수', `${p.name}, ${d.name} ${star ? 'MVP' : r}`, `${x.t}. 국가대표로 이름을 널리 알렸다.`, { playerId: p.id, mine: true });
   }
-  addNews(s, '리그', `${t.win}, ${t.y} ${d.name} ${d.medal ? '금메달' : '우승'}`, `결승에서 ${josa(t.lose, '을/를')} ${Math.max(last.as, last.bs)}:${josa(String(Math.min(last.as, last.bs)), '으로/로')} 꺾었다. ${mvp ? `MVP는 ${mvp.name}(${mvp.pos}), ${mvp.t}.` : `대한민국은 ${r === '조별리그' ? '조별리그에서 대회를 마쳤다' : `${josa(r, '을/를')} 기록했다`}.`}`, mvp ? { playerId: mvp.pid } : {});
+  addNews(s, '리그', `${t.win}, ${t.y} ${d.name} ${d.medal ? '금메달' : '우승'}`, `결승에서 ${josa(t.lose, '을/를')} ${Math.max(last.as, last.bs)}:${josa(String(Math.min(last.as, last.bs)), '으로/로')} 꺾었다. ${mvp ? `MVP는 ${mvp.name}(${mvp.pos}), ${mvp.t}.` : `대한민국은 ${r === '조별리그' ? '조별리그에서 대회를 마쳤다' : `${josa(r, '을/를')} 기록했다`}.`}${rankLine(s)}`, mvp ? { playerId: mvp.pid } : {});
   delete t.lines; delete t.next; delete t.squad; delete t.in;
   // 세이브가 커지지 않게 오래된 대회는 대한민국의 경기와 4강 이후, 상위 선수만 남긴다
   for (const x of s.intl!) if (x.y < s.year - 1) { x.games = x.games.filter((g) => g.r >= 3 || g.a === KR || g.b === KR); x.team = x.team.slice(0, 5); }

@@ -40,6 +40,7 @@ import { Feed } from './Feed';
 import { Finds } from './Finds';
 import { DraftInfo, HighSchool } from './Draft';
 import { IntlCup } from './Intl';
+import { WorldRank } from './Rank';
 import { Futures, Games, Leaders, Past, Post, Standings } from './League';
 import { Fact, PlayerTile, SortBar, useMobile } from './Mobile';
 import { Sponsors } from './Ads';
@@ -276,12 +277,12 @@ function PlayerList({ pool }: { pool: Pool }) {
 }
 
 /* ---------- 야구 뉴스 ---------- */
-type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'scouts' | 'school' | 'intl';
-const NEWS_SETS: NewsTab[][] = [['news'], ['table', 'futures', 'leaders', 'past'], ['games', 'post'], ['draft', 'scouts'], ['school', 'intl'], ['abroad']];
+type NewsTab = 'news' | 'table' | 'futures' | 'abroad' | 'leaders' | 'games' | 'post' | 'past' | 'draft' | 'scouts' | 'school' | 'intl' | 'world';
+const NEWS_SETS: NewsTab[][] = [['news'], ['table', 'futures', 'leaders', 'past'], ['games', 'post'], ['draft', 'scouts'], ['school', 'intl', 'world'], ['abroad']];
 export function News() {
   const tab = useTab('news') as NewsTab;
-  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, scouts: ClubScouts, school: HighSchool, intl: IntlCup };
+  const view: Record<NewsTab, () => ReactNode> = { news: Feed, table: Standings, futures: Futures, abroad: Abroad, leaders: Leaders, games: Games, post: Post, past: Past, draft: DraftInfo, scouts: ClubScouts, school: HighSchool, intl: IntlCup, world: WorldRank };
   const View = view[tab], mob = useMobile(), set = near(NEWS_SETS, tab);
-  const tabs: [NewsTab, string][] = [['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['scouts', '구단 스카우트'], ['school', '고교야구'], ['intl', '국제대회']];
+  const tabs: [NewsTab, string][] = [['news', '소식'], ['table', '순위'], ['futures', '퓨처스'], ['abroad', '해외'], ['leaders', '선수 기록'], ['games', '일정·결과'], ['post', '포스트시즌'], ['past', '역대 시즌'], ['draft', '드래프트'], ['scouts', '구단 스카우트'], ['school', '고교야구'], ['intl', '국제대회'], ['world', '세계 랭킹']];
   return <div className="page">{!mob ? <Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={tabs} /> : tab === 'abroad' ? <><MobileBg k="lounge" /><DealTabs at="abroad" /></> : set.length > 1 && <Tabs label="야구 뉴스" value={tab} onChange={(t) => setTab('news', t)} tabs={set.map((k) => tabs.find((x) => x[0] === k)!)} />}<View /></div>;
 }

@@ -23,6 +23,7 @@ import { ensureDuty } from './duty';
 import { ensureFa } from './fa';
 import { ensureScouts } from './clubScouts';
 import { ensureNatives } from './foreign';
+import { ensureRank } from './ranking';
 
 export interface NewGameOptions { agentName: string; agentAge: number; agencyName: string; difficulty: Difficulty; slot: number; seed?: number;
   origin?: AgentOrigin; logo?: string; color?: string; region?: string;
@@ -155,5 +156,6 @@ export function newGame(o: NewGameOptions): GameState {
   for (const p of Object.values(s.players)) p.lastOvr = p.ovr;
   s.agency.ap = maxAp(s);
   openingNews(s);
+  ensureRank(s);
   return s;
 }

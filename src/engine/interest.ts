@@ -11,6 +11,7 @@ import { addNews, ageOf, clamp, clients, diffDays, hash01, isPitcher, josa } fro
 import { latestLine, lineText } from './stats';
 import { marketOvr, ratingKeys } from './value';
 import { isNative } from './foreign';
+import { heatGate } from './heat';
 import { recruitScope } from './recruiting';
 
 export const STAGES = ['관심 없음', '선수 관찰', '스카우트 파견', '영입 검토', '적극적인 관심', '공식 계약 제안'] as const;
@@ -74,6 +75,8 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
     { name: `${p.pos} 수요`, v: (demand(clubId, p.pos, s.year) - 0.5) * 16 },
     { name: '스카우트 평가', v: (hash01(clubId + p.id + s.year) - 0.5) * 12 },
     { name: '성장세', v: age <= 27 ? clamp((p.ovr - (last?.ovr ?? p.ovr)) * 0.8, 0, 4) : 0 },
+    // 국내 리그와 상대 리그의 경쟁력 변화. 첫 평가 때와 같으면 항목이 없다
+    ...(p.nationality === '대한민국' && heatGate(s, L.id) ? [{ name: '리그 경쟁력', v: heatGate(s, L.id) }] : []),
     { name: '예산 부담', v: L.posting ? 0 : -Math.max(0, v - bar - 8) * 9 },
     { name: '현재 소속', v: p.overseas === clubId ? 10 : 0 },
     // 쇼케이스를 본 구단은 이듬해 6월까지 그 인상을 기억한다

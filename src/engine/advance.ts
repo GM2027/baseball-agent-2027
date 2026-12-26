@@ -10,6 +10,7 @@ import { updateWatch } from './interest';
 import { nativesYear } from './foreign';
 import { playAbroad } from './abroad';
 import { farmNews } from './farm';
+import { rankLeagues } from './ranking';
 import { farmMoves, protect, springCall } from './minors';
 import { optionDay, resolveOption } from './options';
 import { note } from './report';
@@ -182,7 +183,7 @@ export function nextDay(s: GameState): { moved: boolean; stop: boolean; msg?: st
   if (s.post && !s.post.champion && playPost(s)) stop = true;
   if (md === '10-01') signRookies(s);
   if (md === '10-31') rookieDeadline(s, openNeg);
-  if (md === '11-01') { settleSeason(s); settleOverseas(s); recordSeason(s); stop = true; }
+  if (md === '11-01') { settleSeason(s); settleOverseas(s); recordSeason(s); rankLeagues(s); stop = true; }
   // 시장 가치 정기 평가. 계약 금액과 재정은 바뀌지 않는다
   if (s.date === openingDay(s)) revalue(s, 0); else if (md === '07-10') revalue(s, 1); else if (md === '11-02') revalue(s, 2);
   if (md === '03-20') joinIndie(s);

@@ -1,4 +1,5 @@
-import type { BatLine, BatRatings, LgAvg, PayBook, PitLine, PitRatings, Player, Position, Ratings } from './types';
+import { heatPay } from './heat';
+import type { BatLine, BatRatings, LgAvg, PayBook, WorldRank, PitLine, PitRatings, Player, Position, Ratings } from './types';
 import { MAX_SALARY, MIN_SALARY } from './data/config';
 import { RULES } from './data/teams';
 import { ageOf, clamp, hash01, isPitcher, tidy } from './util';
@@ -57,7 +58,7 @@ export function marketOvr(p: Player): number {
   return r ? p.ovr * (1 - r.w * 0.35) + clamp(r.v, p.ovr - 12, p.ovr + 12) * r.w * 0.35 : p.ovr;
 }
 
-type Clock = { year: number; demand?: Record<string, number>; pay?: PayBook };
+type Clock = { year: number; demand?: Record<string, number>; pay?: PayBook; rank?: WorldRank };
 
 /* ---------- 시장이 보는 성적: 리그 평균과 견주고 포지션마다 다른 항목을 본다 ---------- */
 /** 게임을 시작할 때의 리그 평균 */
@@ -143,7 +144,7 @@ export function marketParts(s: Clock, p: Player): Record<PartKey, number> {
     trend: r ? Math.exp(clamp(r.trend, -9, 9) * 0.007) : 1, play: p.service ? 0.94 + (r?.share ?? 0) * 0.08 : 1,
     age: clamp(1 - old, 0.35, 1), hurt: 1 - Math.min(0.18, hurt / 2200), pos: closer ? 1.02 : SCARCE[p.pos] ?? 1, flex: 1 + (isPitcher(p) ? 0 : Math.min(2, flexOf(p).length) * 0.012),
     honor: 1 + Math.min(PRIZE.max, p.awards.filter((a) => recent(s, a)).reduce((n, a) => n + HONOR(a) * [1, 0.7, 0.4][clamp(s.year - Number(a.slice(0, 4)), 0, 2)], 0)),
-    fame: 0.92 + p.fame / 650, demand: (s.demand?.[p.pos] ?? 1) * (s.pay?.money ?? 1), fa: p.faMarket || (faLeft(p) === 0 && left <= 1) ? 1.02 : left >= 3 ? 0.98 : 1,
+    fame: 0.92 + p.fame / 650, demand: (s.demand?.[p.pos] ?? 1) * (s.pay?.money ?? 1) * heatPay(s, 'KPB'), fa: p.faMarket || (faLeft(p) === 0 && left <= 1) ? 1.02 : left >= 3 ? 0.98 : 1,
   };
 }
 const priced = (s: Clock, p: Player) => 1800 + 9000 * Object.values(marketParts(s, p)).reduce((a, b) => a * b, 1);
@@ -153,7 +154,7 @@ export const liftOf = (s: Clock, p: Player) => 1 + LIFT.top * clamp((p.ovr - 62 
 /** 자유 시장(FA) 기준 연봉 */
 export const marketSalary = (s: Clock, p: Player): number => clamp(tidy(priced(s, p) * liftOf(s, p)), MIN_SALARY, MAX_SALARY);
 /** 해외 리그의 시세(만원). 국내 선수층이 달라져도 현지 시세는 그대로다 */
-export const leagueSalary = (s: Clock, p: Player, L: { mult: number }): number => clamp(priced({ ...s, demand: undefined, pay: s.pay && { ...s.pay, shift: 0, money: 1 } }, p), MIN_SALARY, 300000) * L.mult;
+export const leagueSalary = (s: Clock, p: Player, L: { id?: string; mult: number }): number => (L.id ? heatPay(s, L.id) : 1) * clamp(priced({ ...s, rank: undefined, demand: undefined, pay: s.pay && { ...s.pay, shift: 0, money: 1 } }, p), MIN_SALARY, 300000) * L.mult;
 
 /** 1군 경력에 따라 시장 연봉에서 받는 비율. 자리를 잡은 젊은 선수의 연봉이 해마다 오르게 한다 */
 const SERVICE_F = [0.2, 0.28, 0.35, 0.41, 0.47, 0.53, 0.59, 0.65, 0.7];
@@ -203,7 +204,9 @@ export function estimate(s: Clock & { date?: string }, p: Player): number {
   const merit = clamp((valueOvr(p) - 34) / 20, 0.05, 1);
   // 방출된 선수와 봄까지 팀을 못 찾은 선수는 시장이 낮춰 본다
   const n = faYears(s, p), free = p.status === '무소속' ? (p.faMarket ? (s.date && s.date.slice(5) >= '02-01' && s.date.slice(5) < '11-01' ? 0.86 : 1) : 0.72) : 1;
-  return tidy(marketSalary(s, p) * n * outlookOf(s, p, n) * merit * free);
+  // 대만에서 뛰는 대만 선수는 국내 FA 시장이 아니라 현지 시세로 본다
+  const L = p.status === '해외' && p.nationality === '대만' ? leagueOf(p.overseas) : undefined, year = L?.id === 'TWL' ? Math.max(L.min, leagueSalary(s, p, L)) : marketSalary(s, p);
+  return tidy(year * n * outlookOf(s, p, n) * merit * free);
 }
 
 /** 화면에 보여 줄 잠재력. 우리와 에이전트 계약을 맺은 동안에만 알 수 있고, 다른 선수는 null이다. 계약 전의 선수는 POT 조사(probe.ts의 lookOf)로 알아낸다 */

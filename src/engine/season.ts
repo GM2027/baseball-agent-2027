@@ -6,7 +6,7 @@ import { RULES, TEAMS, teamName, teamShort } from './data/teams';
 import { clubAt } from './data/farm';
 import { addDays, addNews, addTrust, ageOf, chance, clamp, fmtShort, gauss, hash01, isPitcher, josa, range, shuffle, weekday, diffDays } from './util';
 import { emptyBat, emptyPit } from './stats';
-import { calcOvr, perfOvr } from './value';
+import { calcOvr, faLeft, faNeed, perfOvr } from './value';
 import { endFutures, playFutures } from './futures';
 import { at, canPlay, groupOf, leagueMid, playGame, quickBat, quickPit, rollInjury, swingOf, usage } from './sim';
 import { ENV } from './data/env';
@@ -47,6 +47,18 @@ export function makeSchedule(s: GameState, year: number): GameResult[] {
 }
 export const openingDay = (s: GameState) => s.schedule[0]?.d ?? `${s.year}-03-30`;
 export const closingDay = (s: GameState) => s.schedule[s.schedule.length - 1]?.d ?? `${s.year}-09-28`;
+
+/** 한 시즌으로 인정받는 1군 등록일 수. 144경기 기준 145일을 올해 경기 수에 맞춘다 */
+export const serviceDays = (s: GameState) => Math.round((145 * gamesOf(s)) / 144);
+/**
+ * FA 자격까지의 1군 등록일. 시즌 결산 규정 그대로 한 해에 need일을 채운 시즌만 센다.
+ * now는 올해 등록일, more는 올해 더 채워야 할 날, rest는 정규시즌에 남은 날, days/total은 FA까지 채운 날과 필요한 날, left는 남은 날
+ */
+export function regOf(s: GameState, p: Player) {
+  const need = serviceDays(s), seasons = faLeft(p), all = faNeed(p), now = p.regDays, end = closingDay(s), from = s.date < openingDay(s) ? openingDay(s) : s.date;
+  const rest = Math.max(0, diffDays(from, end)), more = Math.max(0, need - now), got = seasons ? Math.min(now, need) : 0, over = s.date.slice(5) >= '11-01';
+  return { need, now, more, rest: over ? 0 : rest, seasons, all, total: all * need, days: (all - seasons) * need + got, left: seasons * need - got, /** 올해 인정: 채움, 아직 가능, 이미 불가능, 시즌이 끝나 새로 셈 */ st: over ? 'off' as const : more === 0 ? 'full' as const : more <= rest ? 'open' as const : 'miss' as const };
+}
 
 /* ---------- 엔트리 ---------- */
 export function setSquad(s: GameState, teamId: string, announce: boolean) {

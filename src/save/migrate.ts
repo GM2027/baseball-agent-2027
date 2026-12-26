@@ -1,10 +1,12 @@
+import { ensureRank } from '../engine/ranking';
 import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
 import { newLogo } from '../engine/data/logos';
 import { assignFaces } from '../engine/faces';
 import { fillRivals, renameAgencies } from '../engine/rivals';
 import { ensureRelations } from '../engine/relations';
-import { ensureMarket } from '../engine/market';
+import { ensureMarket, refreshValue } from '../engine/market';
+import { estimate } from '../engine/value';
 import { dropClosed, ensureNatives } from '../engine/foreign';
 import { spreadStars } from '../engine/world';
 import { startAdapt } from '../engine/overseas';
@@ -120,5 +122,9 @@ export function upgrade(input: unknown): GameState {
   ensureFa(g);
   ensureScouts(g);
   ensureDuty(g);
+  const before160 = !g.rank;
+  ensureRank(g);
+  // v1.59는 대만 선수의 시장 가치를 국내 시세로 적었다. 그 뒤의 세이브는 고칠 것이 없으니 한 번만 한다
+  if (before160) for (const p of Object.values(g.players)) if (p.status === '해외' && p.nationality === '대만' && leagueOf(p.overseas)?.id === 'TWL' && p.mv?.length && p.mv.at(-1)!.v > estimate(g, p) * 1.8) refreshValue(g, p);
   return g;
 }

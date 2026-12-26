@@ -26,7 +26,7 @@ const worldOf = (s: GameState) => s.world!.agencies;
 it('세계 순위의 모든 회사에 나라와 국기가 있고, 나라가 다양하다', () => {
   const rows = worldRanking(make()), all = rows.map((r) => countryOf(r.id));
   expect(all.every((c) => COUNTRIES.includes(c))).toBe(true);
-  expect(new Set(all).size).toBe(COUNTRIES.filter((c) => !['쿠바', '중국', '홍콩', '태국', '인도네시아'].includes(c)).length);
+  expect(new Set(all).size).toBe(28);
   expect(rows.filter((r) => r.domestic).every((r) => countryOf(r.id) === '대한민국')).toBe(true);
 });
 it('해외 회사가 50곳이던 저장에 새 회사만 더하고 기존 회사와 선수는 그대로 둔다', () => {

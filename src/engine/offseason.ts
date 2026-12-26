@@ -12,7 +12,7 @@ import { contract, makeAmateur, makeAsian, makeForeigner, pickGoal } from './pla
 import { FOREIGN, foreignPay, isAsia } from './worth';
 import { japaneseName } from './world';
 import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
-import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint } from './season';
+import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint, serviceDays } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
@@ -31,7 +31,6 @@ import { enroll, faEntry, listFa, markFa } from './fa';
 
 /** 144경기 기준의 값을 올해 경기 수에 맞춘다 */
 const per = (s: GameState, n: number) => Math.round((n * gamesOf(s)) / 144);
-const serviceDays = (s: GameState) => per(s, 145);
 const pros = (s: GameState) => Object.values(s.players).filter((p) => p.status === '프로');
 
 /* ---------- 11월 1일: 시상과 시즌 결산 ---------- */

@@ -20,9 +20,9 @@ test('국가 랭킹은 50개국의 공식 점수에서 시작하고 국기가 �
 });
 test('대회 성적만큼 점수가 바뀌고, 같은 대회는 가장 최근 성적만 센다', () => {
   for (const seed of [1, 2, 3]) {
-    const s = make(seed), rng0 = SEED.map((x) => x[1]), t = cup(s, undefined, 2027), pl = placesOf(t); expect(new Set(pl).size).toBe(8); expect(pl.slice(0, 2)).toEqual([t.win, t.lose]);
+    const s = make(seed), rng0 = SEED.map((x) => x[1]), t = cup(s, undefined, 2028), pl = placesOf(t); expect(new Set(pl).size).toBe(8); expect(pl.slice(0, 2)).toEqual([t.win, t.lose]);
     expect(s.rank!.log).toHaveLength(2); const now = s.rank!.log[1].p; NATIONS.forEach((n, i) => { if (!pl.includes(n)) expect(now[i]).toBe(rng0[i]); });
-    const first = s.rank!.slot.wd, t2 = cup(s, undefined, 2028), q = placesOf(t2), at = NATIONS.indexOf(t2.win!); expect(s.rank!.log[2].p[at] - now[at]).toBe(placePoints(undefined, 1, 8) - first[t2.win!]); expect(s.rank!.slot.wd[t2.win!]).toBe(placePoints(undefined, 1, 8)); expect(q).toHaveLength(8);
+    const first = s.rank!.slot.wd, t2 = cup(s, undefined, 2029), q = placesOf(t2), at = NATIONS.indexOf(t2.win!); expect(s.rank!.log[2].p[at] - now[at]).toBe(placePoints(undefined, 1, 8) - first[t2.win!]); expect(s.rank!.slot.wd[t2.win!]).toBe(placePoints(undefined, 1, 8)); expect(q).toHaveLength(8);
     expect(nationPast(s, KR).at(-1)!.rank).toBe(nationTable(s).find((x) => x.n === KR)!.rank); expect(s.news.some((n) => n.body.includes('세계 랭킹에서 대한민국은'))).toBe(true);
   }
   expect(placePoints(undefined, 1, 8)).toBeGreaterThan(placePoints(undefined, 2, 8)); expect(placePoints(undefined, 8, 8)).toBe(60);
@@ -37,7 +37,7 @@ test('리그 랭킹은 미국, 일본, 국내, 대만 1군 순이고 첫 평가�
 });
 test('시즌마다 한 번만 다시 평가하고, 랭킹이 없던 저장은 다른 자료를 바꾸지 않고 채운다', () => {
   const s = make(); s.date = '2027-11-01'; rankLeagues(s); rankLeagues(s); expect(leaguePast(s, 'KPB').map((x) => x.y)).toEqual([2026, 2027]);
-  const o = make(8); cup(o, undefined, 2027); const want = o.rank!.log.at(-1)!.p, rest = JSON.stringify({ ...o, rank: undefined }); delete o.rank; const g = fromJson(toJson(o), 1); expect(g.rank!.log.at(-1)!.p).toEqual(want); expect(JSON.stringify({ ...g, rank: undefined })).toBe(rest);
+  const o = make(8); cup(o, undefined, 2028); const want = o.rank!.log.at(-1)!.p, rest = JSON.stringify({ ...o, rank: undefined }); delete o.rank; const g = fromJson(toJson(o), 1); expect(g.rank!.log.at(-1)!.p).toEqual(want); expect(JSON.stringify({ ...g, rank: undefined })).toBe(rest);
   const n = g.rank; ensureRank(g); expect(g.rank).toBe(n); expect(fromJson(toJson(g), 1).rank).toEqual(g.rank);
 });
 test('대만 선수의 시장 가치 보정은 랭킹이 없던 저장에서만 한 번 한다', () => {

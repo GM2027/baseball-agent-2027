@@ -100,10 +100,10 @@ export function josa(word: string, pair: string): string {
 
 export function addNews(
   s: GameState, category: NewsCategory, title: string, body: string,
-  opt: { playerId?: string; teamId?: string; mine?: boolean; ev?: NewsItem['ev'] } = {},
+  opt: { playerId?: string; teamId?: string; mine?: boolean; ev?: NewsItem['ev']; nt?: string } = {},
 ) {
   const mine = opt.mine ?? (opt.playerId ? s.players[opt.playerId]?.agencyId === 'me' : false);
-  s.news.unshift({ id: nextId(s, 'n'), date: s.date, category, title, body, playerId: opt.playerId, teamId: opt.teamId, mine, read: false, ...(opt.ev ? { ev: opt.ev } : {}) });
+  s.news.unshift({ id: nextId(s, 'n'), date: s.date, category, title, body, playerId: opt.playerId, teamId: opt.teamId, mine, read: false, ...(opt.ev ? { ev: opt.ev } : {}), ...(opt.nt ? { nt: opt.nt } : {}) });
   if (s.news.length > 400) s.news.length = 400;
 }
 

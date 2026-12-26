@@ -139,11 +139,13 @@ export function marketParts(s: Clock, p: Player): Record<PartKey, number> {
   // 성적과 건강을 지키는 노장은 나이 때문에 깎이는 폭이 절반이다
   const old = Math.max(0, age - 31) * 0.06 * (r && r.share >= 0.7 && r.v >= p.ovr - 1 && hurt < 60 ? 0.5 : 1);
   const left = p.status === '프로' && p.contract ? p.contract.endYear - s.year : 0;
+  // 국제대회 활약은 1년 동안만 본다
+  const cup = Math.max(0, ...(p.intl ?? []).filter((c) => c.y >= s.year - 1).map((c) => (c.mvp ? 0.05 : c.top ? 0.025 : /^(우승|금메달)$/.test(c.r) ? 0.01 : 0)));
   return {
     ability: curve(p.ovr - 62 - (s.pay?.shift ?? 0)), perf: r ? Math.exp((clamp(r.v, p.ovr - 12, p.ovr + 12) - p.ovr) * r.w * 0.36 * 0.118) : 1,
     trend: r ? Math.exp(clamp(r.trend, -9, 9) * 0.007) : 1, play: p.service ? 0.94 + (r?.share ?? 0) * 0.08 : 1,
     age: clamp(1 - old, 0.35, 1), hurt: 1 - Math.min(0.18, hurt / 2200), pos: closer ? 1.02 : SCARCE[p.pos] ?? 1, flex: 1 + (isPitcher(p) ? 0 : Math.min(2, flexOf(p).length) * 0.012),
-    honor: 1 + Math.min(PRIZE.max, p.awards.filter((a) => recent(s, a)).reduce((n, a) => n + HONOR(a) * [1, 0.7, 0.4][clamp(s.year - Number(a.slice(0, 4)), 0, 2)], 0)),
+    honor: 1 + Math.min(PRIZE.max, cup + p.awards.filter((a) => recent(s, a)).reduce((n, a) => n + HONOR(a) * [1, 0.7, 0.4][clamp(s.year - Number(a.slice(0, 4)), 0, 2)], 0)),
     fame: 0.92 + p.fame / 650, demand: (s.demand?.[p.pos] ?? 1) * (s.pay?.money ?? 1) * heatPay(s, 'KPB'), fa: p.faMarket || (faLeft(p) === 0 && left <= 1) ? 1.02 : left >= 3 ? 0.98 : 1,
   };
 }

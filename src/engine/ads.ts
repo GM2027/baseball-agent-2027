@@ -36,7 +36,8 @@ export const COND: Record<AdCond, string> = {
 export function adPull(s: GameState, p: Player): number {
   const now = p.awards.filter((a) => Number(a.slice(0, 4)) >= s.year - 2);
   const nat = now.filter((a) => a.endsWith('국가대표')).length;
-  return clamp(p.fame + Math.min(9, (now.length - nat) * 2.5) + Math.min(4, nat * 1.5) + s.agency.reputation * 0.04, 0, 100);
+  const cup = Math.max(0, ...(p.intl ?? []).filter((c) => c.y >= s.year - 1).map((c) => (c.mvp ? 5 : c.top ? 2.5 : 0)));
+  return clamp(p.fame + cup + Math.min(9, (now.length - nat) * 2.5) + Math.min(4, nat * 1.5) + s.agency.reputation * 0.04, 0, 100);
 }
 export const adsOf = (s: GameState, pid: string) => s.ads.filter((a) => a.playerId === pid);
 export const liveAds = (s: GameState, pid: string) => s.ads.filter((a) => a.playerId === pid && a.status === '진행');

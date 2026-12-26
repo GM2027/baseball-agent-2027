@@ -71,7 +71,7 @@ export function keyEvents(s: GameState): KeyEvent[] {
     { date: `${y}-11-08`, name: 'FA 자격 공시' },
     { date: `${y}-11-10`, name: 'FA 승인 발표, 해외 포스팅 신청 시작' },
     { date: `${y}-11-11`, name: 'FA 시장 개장' },
-    ...CUPS.filter((d) => d.on(y)).flatMap((d) => [...(d.pick ? [{ date: `${y}-${d.pick}`, name: `${d.name} 대표 발표` }] : []), { date: `${y}-${d.days[0]}`, name: `${d.name} 개막` }]),
+    ...CUPS.filter((d) => d.on(y)).flatMap((d) => [...(d.pre ? [{ date: `${y}-${d.pre}`, name: `${d.name} 예비 엔트리` }] : []), ...(d.pick ? [{ date: `${y}-${d.pick}`, name: `${d.name} 대표 발표` }] : []), { date: `${y}-${d.days[0]}`, name: `${d.name} 개막` }]),
     { date: `${y}-${MIL.pick}`, name: '상무 합격자 발표' },
     { date: `${y}-12-01`, name: '연봉 협상 시작, 군 입대' },
     { date: `${y + 1}-01-01`, name: '새해' },

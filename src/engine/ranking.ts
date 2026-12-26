@@ -10,7 +10,8 @@ import { HOME } from './data/teams';
 import { abroadStandings } from './abroad';
 import { farmTable } from './farm';
 import { futStandings } from './futures';
-import { cupDef, intlTable } from './intl';
+import { cupDef, isGroup } from './data/cupdef';
+import { intlTable } from './intl';
 import { standings } from './season';
 import { addNews, clamp } from './util';
 
@@ -30,9 +31,9 @@ export function placePoints(k: CupKey | undefined, place: number, n: number): nu
 }
 /** 대회의 최종 등수. 같은 단계에서 떨어진 나라는 조별리그 성적으로 가린다 */
 export function placesOf(t: Intl): string[] {
-  const rows = t.groups.flatMap((_, k) => intlTable(t, k as 0 | 1).map((x, i) => ({ ...x, i }))), byRec = (a: (typeof rows)[number], b: (typeof rows)[number]) => a.i - b.i || b.w - a.w || b.rs - b.ra - (a.rs - a.ra) || b.rs - a.rs;
+  const rows = t.groups.flatMap((_, k) => intlTable(t, k).map((x, i) => ({ ...x, i }))), byRec = (a: (typeof rows)[number], b: (typeof rows)[number]) => a.i - b.i || b.w - a.w || b.rs - b.ra - (a.rs - a.ra) || b.rs - a.rs;
   const top = [t.win!, t.lose!], third = t.games.find((g) => g.r === 5); if (third) top.push(...(third.as > third.bs ? [third.a, third.b] : [third.b, third.a]));
-  const semi = t.games.filter((g) => g.r === 3).flatMap((g) => [g.a, g.b]), rest = rows.filter((x) => !top.includes(x.n)).sort((a, b) => Number(semi.includes(b.n)) - Number(semi.includes(a.n)) || byRec(a, b));
+  const at = (r: number) => t.games.filter((g) => g.r === r).flatMap((g) => [g.a, g.b]), semi = at(3), qf = at(6), rest = rows.filter((x) => !top.includes(x.n)).sort((a, b) => Number(semi.includes(b.n)) - Number(semi.includes(a.n)) || Number(qf.includes(b.n)) - Number(qf.includes(a.n)) || byRec(a, b));
   return [...top, ...rest.map((x) => x.n)];
 }
 /** 끝난 대회를 점수에 넣는다. 같은 대회의 지난 성적은 빼고 새 성적으로 바꾼다 */
@@ -103,6 +104,6 @@ export function rankLeagues(s: GameState) {
 export function ensureRank(s: GameState) {
   if (s.rank) return;
   s.rank = seed();
-  for (const t of [...(s.intl ?? [])].reverse()) if (t.win && t.y > s.year - 4 && t.games.filter((g) => g.r < 3).length === t.groups.length * 6) rankCup(s, t, `${t.y}-${cupDef(t).days.at(-1)}`);
+  for (const t of [...(s.intl ?? [])].reverse()) if (t.win && t.y > s.year - 4 && t.games.filter((g) => isGroup(g.r)).length === t.groups.reduce((n, g) => n + (g.length * (g.length - 1)) / 2, 0)) rankCup(s, t, `${t.y}-${cupDef(t).days.at(-1)}`);
   s.rank.lg.push({ y: s.date.slice(5) >= '11-01' ? s.year : s.year - 1, v: measure(s) });
 }

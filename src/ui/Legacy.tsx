@@ -19,6 +19,7 @@ import { Country } from './Flag';
 import { act, closePlayer, useApp, useGame } from './store';
 import { play } from './sound';
 import { JoinDay } from './DraftShow';
+import { CallUp, Champion, Signing } from './Stage';
 import { EndingPanel, LiveEnding } from './Ending';
 
 /** 단계 기준 사이의 진행률 */
@@ -106,6 +107,9 @@ export function Celebrate() {
   const key = `${q.type}${q.id}${g.legacy.queue.length}`;
   if (q.type === 'award') return <Banner key={key} id={q.id} done={next} />;
   if (q.type === 'grade') return <Promotion key={key} to={Number(q.id)} done={next} />;
+  if (q.type === 'call') return <CallUp key={key} id={q.id} done={next} />;
+  if (q.type === 'champ') return <Champion key={key} id={q.id} done={next} />;
+  if (q.type === 'deal' && q.id.split('|')[5] === 'abroad') return <Signing key={key} id={q.id} done={next} />;
   if (q.type === 'deal') return <BigDeal key={key} id={q.id} done={next} />;
   if (q.type === 'join') return <JoinDay key={key} id={q.id} />;
   if (q.type === 'end') return <LiveEnding key={key} id={q.id as EndingId} done={() => { next(); closePlayer(); }} />;

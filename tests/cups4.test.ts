@@ -15,7 +15,7 @@ import { newsArt } from '../src/ui/Art';
 import type { CupKey, GameState } from '../src/engine/types';
 
 const make = (k: CupKey, seed = 5) => {
-  const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }), y = { nx: 2027, og: 2028, ag: 2030 }[k], n = y - s.year;
+  const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }), y = { nx: 2027, og: 2028, ag: 2030, wc: 2030, pm: 2027, u18: 2027, u23: 2028 }[k], n = y - s.year;
   // 나이와 계약을 대회가 열리는 해에 맞춘다
   s.year = y; for (const p of Object.values(s.players)) { p.birthYear += n; delete p.duty; if (p.contract) { p.contract.startYear += n; p.contract.endYear += n; } }
   return s;
@@ -25,11 +25,11 @@ const run = (s: GameState, k: CupKey) => { const d = cupDef({ k }); day(s, d.pic
 
 test('대회마다 정해진 해에만 열리고 일정표에 날짜 순서로 나온다', () => {
   const s = make('nx'), on = (y: number) => CUPS.filter((d) => d.on(y)).map((d) => d.k ?? '').join();
-  expect([2027, 2028, 2029, 2030, 2032, 2034].map(on)).toEqual(['nx,', 'og,', 'nx,', 'ag,', 'og,', 'ag,']);
-  s.date = '2027-05-01'; expect(CUPS.map((d) => nextCup(s, d))).toEqual(['2029-03-04', '2028-07-13', '2030-09-20', '2027-11-12']);
+  expect([2027, 2028, 2029, 2030, 2032, 2034].map(on)).toEqual(['nx,u18,pm', 'og,,u23', 'nx,u18,', 'wc,ag,,u23', 'og,,u23', 'wc,ag,,u23']);
+  s.date = '2027-05-01'; expect(CUPS.map((d) => nextCup(s, d))).toEqual(['2029-03-04', '2030-03-05', '2028-07-13', '2027-08-28', '2030-09-20', '2027-11-12', '2028-11-12', '2028-11-28']);
   s.year = 2028; const e = keyEvents(s); expect(e.map((x) => x.date)).toEqual([...e.map((x) => x.date)].sort()); expect(e.some((x) => x.name === '올림픽 개막')).toBe(true); expect(e.some((x) => x.name === '아시안게임 개막')).toBe(false);
   const art = (title: string) => newsArt({ category: '리그', title });
-  expect(['대한민국, 2030 아시안게임 금메달', '일본, 2028 올림픽 금메달', '홍길동, 올림픽 동메달', '홍길동, 아시안게임 금메달', '2030 아시안게임 대표 24명 발표', '아시안게임 금메달, 대표 선수 20명 병역 특례'].map(art)).toEqual(['award', 'league', 'hero', 'award', 'press', 'hero']);
+  expect(['대한민국, 2030 아시안게임 금메달', '일본, 2028 올림픽 금메달', '홍길동, 올림픽 동메달', '홍길동, 아시안게임 금메달', '2030 아시안게임 대표 24명 발표', '아시안게임 금메달, 대표 선수 20명 병역 특례'].map(art)).toEqual(['champion', 'league', 'hero', 'award', 'press', 'hero']);
   for (const d of CUPS) for (const n of d.pots.flat()) expect(COUNTRIES).toContain(n);
 });
 test('나이와 구단 제한을 지켜 뽑고, 소집된 동안 구단 경기에서 빠졌다가 돌아온다', () => {
@@ -76,5 +76,5 @@ test('우리 선수에게 합류 상담이 오고, 쉬게 하면 명단에서 �
 test('실제 진행에서도 넥스트컵과 다이아몬드컵이 차례로 열린다', () => {
   const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed: 9 });
   while (s.date < '2027-11-22') { decide(s); nextDay(s); }
-  expect(s.intl!.map((t) => [t.k, !!t.win])).toEqual([[undefined, true], ['nx', true]]);
+  expect(s.intl!.map((t) => [t.k, !!t.win])).toEqual([['pm', true], ['u18', true], ['nx', true]]);
 }, 120000);

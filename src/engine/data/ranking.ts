@@ -15,7 +15,7 @@ export const SEED: readonly (readonly [string, number])[] = [
 ];
 export const NATIONS = SEED.map(([n]) => n);
 /** 대회별 배점: 1위와 최하위가 받는 점수. 우승하면 15%를 더 받는다 */
-export const CUP_POINTS: Record<CupKey | 'wd', [number, number]> = { wd: [600, 60], og: [500, 50], ag: [300, 30], nx: [100, 10] };
+export const CUP_POINTS: Record<CupKey | 'wd', [number, number]> = { pm: [1500, 150], wc: [1000, 100], wd: [600, 60], u23: [600, 60], u18: [500, 50], og: [500, 50], ag: [300, 30], nx: [100, 10] };
 
 /** 리그 랭킹에 오르는 리그. 국내 1군과 2군, 해외 1군, 해외 하부리그 */
 export const LG_IDS = ['AMB', 'JPL', 'KPB', 'TWL', 'AAA', 'AA', 'JDL', 'FUT', 'HA', 'TDL', 'SA', 'RK'] as const;

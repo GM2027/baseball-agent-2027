@@ -8,7 +8,7 @@ import { COUNTRIES } from '../src/ui/Flag';
 import { cupSound } from '../src/ui/sound';
 import type { GameState } from '../src/engine/types';
 
-const make = (seed = 5) => { const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }); s.date = `${s.year}-11-01`; pickNational(s); return s; };
+const make = (seed = 5) => { const s = newGame({ agentName: 'A', agentAge: 30, agencyName: 'B', difficulty: 'normal', slot: 1, seed }); s.year = 2028; s.date = `${s.year}-11-01`; pickNational(s); return s; };
 const run = (s: GameState, days = INTL_DAYS) => { for (const d of days) { s.date = `${s.year}-${d}`; intlDay(s); } return s.intl![0]; };
 
 test('여덟 나라가 조별리그 12경기, 4강 2경기, 결승을 치르고 순위와 기록이 맞는다', () => {

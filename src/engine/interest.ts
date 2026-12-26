@@ -62,13 +62,14 @@ export const abroadOdds = (interest: number) => clamp((interest - 14) / 90, 0.15
 export function interestParts(s: GameState, p: Player, clubId: string): Reason[] {
   const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), home = isNative(p) && (p.nationality === '대만') === (L.id === 'TWL'), bar = home ? L.need : L.bar, last = p.career.at(-1), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
   const tools = isPitcher(p) ? ['velocity', 'control', 'breaking'] : ['power', 'contact', 'defense'], best = tools.reduce((a, b) => (r[b] > r[a] ? b : a));
-  const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat;
+  const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat, cup = Math.max(0, ...(p.intl ?? []).filter((c) => c.y >= s.year - 1).map((c) => (c.mvp ? 5 : c.top ? 3 : /^(우승|금메달)$/.test(c.r) ? 1 : 0)));
   return [
     { name: '능력치', v: Math.min(18, (p.ovr - bar) * (p.ovr < bar ? 6 : 4)) },
     { name: '최근 3시즌 성적', v: (v - p.ovr) * 5 },
     { name: '나이', v: L.posting ? (age <= 26 ? 2 : 0) - Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
     { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },
     { name: '국가대표와 수상', v: Math.min(8, nat * 2 + titles * 2) },
+    ...(cup ? [{ name: '국제대회 활약', v: cup }] : []),
     ...(p.nationality !== '대한민국' ? [] : p.duty?.medal ? [{ name: '병역 특례', v: 3 }] : served(s, p) ? [] : [{ name: '병역 미필', v: -2 }]),
     { name: '부상 이력', v: -Math.min(12, hurt / 20) },
     { name: '적응 가능성', v: (p.career.some((c) => c.overseas) ? 6 : 0) + (p.personality === '야심' || p.personality === '낙천' ? 2 : p.personality === '의리' ? -3 : 0) },

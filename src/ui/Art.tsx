@@ -4,6 +4,7 @@ import type { NewsItem } from '../engine/types';
 import { ABROAD_BASE, OLD_NAMES, OVERSEAS_CLUBS } from '../engine/data/overseas';
 import { isEvent, type Pic } from '../engine/data/visuals';
 import { awardCup, type CupId } from '../engine/cabinet';
+import { CUPS as WORLD } from '../engine/data/cupdef';
 
 export function Art({ src, w, h, cls, at, alt = '', instead = null, now }: { src: string; w: number; h: number; cls?: string; at?: string; alt?: string; instead?: ReactNode; now?: boolean }) {
   const [broken, setBroken] = useState('');
@@ -18,17 +19,19 @@ const Medal = () => <svg className="lg-medal on" viewBox="0 0 40 40" width="40" 
 /** 업적 아이콘. 파일 이름은 업적 id와 같다 */
 export const FeatIcon = ({ id, on, size = 60, now }: { id: string; on: boolean; size?: number; now?: boolean }) => <span className="feat" data-on={on} style={{ width: size, height: size }}><Art src={`feat/${id}`} w={size} h={size} now={now} instead={<Medal />} /></span>;
 
-export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave'] as const;
+export const NEWS_ART = ['sign', 'nego', 'draft', 'league', 'interview', 'injury', 'abroad', 'gala', 'deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave', 'champion'] as const;
 type ArtName = (typeof NEWS_ART)[number];
 /** 제목에 해외 구단이 있는지. 패치로 이름을 바꾸기 전의 소식도 찾는다 */
 const abroadClub = (t: string) => OVERSEAS_CLUBS.some((c, i) => t.includes(c.name) || t.includes(ABROAD_BASE[i].name)) || [...OLD_NAMES].some((n) => t.includes(n));
 const ABROAD = /해외 (진출|구단|리그)|포스팅|현지 적응/;
+const CUP = `(${WORLD.map((d) => d.name).join('|')})`;
 /** 위에서부터 처음 맞는 것을 쓴다. 분류를 비우면 모든 분류에 쓴다 */
 const RULES: [RegExp, ArtName, NewsItem['category'][]?][] = [
   // 국제대회
-  [/^대한민국, .*(컵 우승|금메달)$|(다이아몬드컵|넥스트컵|올림픽|아시안게임) MVP$|, (올림픽|아시안게임) 금메달$/, 'award'],
-  [/^대한민국, .*승리$|, (월드 다이아몬드컵|아시아 넥스트컵) 우승$|, (올림픽|아시안게임) [은동]메달$|병역 특례$/, 'hero', ['리그', '선수']],
-  [/(다이아몬드컵|넥스트컵|올림픽|아시안게임) (개막|대표 .*발표)$/, 'press'],
+  [new RegExp(`^대한민국, \\d+ ${CUP} (우승|금메달)$`), 'champion'],
+  [new RegExp(`${CUP} MVP$|^[^\\d]+, (올림픽|아시안게임) 금메달$`), 'award'],
+  [/^대한민국, .*승리$|, [^\d]*(다이아몬드컵|넥스트컵|챔피언십|토너먼트|야구 월드컵) 우승$|, U-(18|23) 야구 월드컵 우승$|, (올림픽|아시안게임) [은동]메달$|병역 특례$/, 'hero', ['리그', '선수']],
+  [new RegExp(`${CUP} (개막|대표 .*발표|예비 엔트리 .*발표)$`), 'press'],
   // 선수 개인의 수상은 트로피를 든 선수, 에이전트의 수상은 시상식장
   [/정규시즌 .*시상식|시즌 시상식| 수상$/, 'award', ['리그', '선수']],
   [/시상식|올해의 에이전트| 수상$/, 'gala'],
@@ -90,7 +93,7 @@ export function newsArt(x: Pick<NewsItem, 'category' | 'title'>): ArtName {
 /** 좁은 화면에서 좌우를 잘라 보여 줄 때 가운데에 둘 곳 */
 const FOCUS: Partial<Record<ArtName, string>> = { sign: '46%', nego: '16%', league: '46%', injury: '58%', gala: '40%', deal: '50% 30%', press: '50% 22%', rookie: '50% 6%', opening: '50% 72%', depart: '52% 20%', scout: '26% 30%', bullpen: '52% 20%', farewell: '60% 15%', stall: '38% 30%', move: '46% 20%', tryout: '66% 20%', hero: '46% 15%', award: '50% 8%', leave: '45% 10%' };
 /** 16:9 사진. 주요 소식 자리에 먼저 쓴다 */
-const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave']);
+const PHOTO = new Set<string>(['deal', 'press', 'rookie', 'major', 'join', 'seal', 'brief', 'talk', 'airport', 'chat', 'live', 'studio', 'jersey', 'opening', 'depart', 'scout', 'bullpen', 'farewell', 'stall', 'move', 'tryout', 'hero', 'award', 'leave', 'champion']);
 export const hasPhoto = (x: Pick<NewsItem, 'category' | 'title'>) => PHOTO.has(newsArt(x));
 /** 상황 그림을 쓸 소식인지. 같은 그림이 이어지면 두 번째는 분류와 제목으로 고른 사진을 쓴다 */
 export function mixArt(list: NewsItem[]): Set<string> { const on = new Set<string>(); let last = ''; for (const x of list) { if (isEvent(x.ev) && x.ev !== last) { on.add(x.id); last = x.ev; } else last = ''; } return on; }

@@ -10,6 +10,7 @@ import { addAward, addDeal, emptyFeats, fresh, LEAGUE_W, partsOf, scoreOf, wearO
 import { fillWorld, makeWorld } from './world';
 import { note } from './report';
 import { EDGE } from './founding';
+import { fallCup, KR } from './data/cupdef';
 
 /* ---------- 성장 단계. 뒤로 갈수록 필요한 점수 차이가 커진다 ---------- */
 export const GRADES: { name: string; min: number }[] = [
@@ -164,9 +165,11 @@ export function pickNational(s: GameState) {
   const team = SQUAD.flatMap(([pos, n]) => all.filter((x) => pos.includes(x.p.pos)).slice(0, n)).map((x) => x.p);
   for (const p of team) {
     recordNat(s, p, `${s.year} 국가대표`);
-    if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id });
+    if (p.agencyId === 'me') addNews(s, '선수', `${p.name}, ${s.year} 국가대표 발탁`, `포지션 ${p.pos}, OVR ${p.ovr}.`, { playerId: p.id, nt: KR });
   }
-  if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다. 11월 12일 월드 다이아몬드컵에 나선다.`);
+  const cup = fallCup(s.year), ours = team.filter((p) => p.agencyId === 'me').sort((a, b) => b.ovr - a.ovr);
+  if (ours.length) s.legacy.queue.push({ type: 'call', id: [cup.k ?? '', s.year, ours.map((p) => p.id).join(','), ''].join('|') });
+  if (team.length) addNews(s, '리그', `${s.year} 국가대표 ${team.length}명 발표`, `${[...team].sort((a, b) => b.ovr - a.ovr).slice(0, 8).map((p) => p.name).join(', ')} 등이 이름을 올렸다. 11월 12일 ${cup.name}에 나선다.`, { nt: KR });
 }
 
 /** 시즌 결산이 끝난 뒤 소속 선수의 함께한 시즌과 통산 기록을 갱신한다 */

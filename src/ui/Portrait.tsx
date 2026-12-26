@@ -18,7 +18,9 @@ const S = 384, CLOTH = 480, PAD = 48;
 export function clothBox(face: string, kit: string) {
   const [l, r, t, b] = MASK_NECK[face] ?? MASK_NECK.none, [kl, kr, kt, kb] = KIT_NECK[kit] ?? KIT_NECK.FREE;
   const sx = (r - l) / (kr - kl), sy = (b - t) / (kb - kt), pc = (v: number) => `${(v / S) * 100}%`;
-  return { left: pc(l - (kl + PAD) * sx), top: pc(b - (kb + PAD) * sy), width: pc(CLOTH * sx), height: pc(CLOTH * sy), maxWidth: 'none' };
+  // 목둘레가 넓은 원단이 왼쪽 끝에 못 미치면 그만큼만 늘린다
+  const x = l - (kl + PAD) * sx, gap = Math.max(0, x);
+  return { left: pc(x - gap), top: pc(b - (kb + PAD) * sy), width: pc(CLOTH * sx + gap), height: pc(CLOTH * sy), maxWidth: 'none' };
 }
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}.webp`;
@@ -37,12 +39,13 @@ export function kitOf(p: Pick<Player, 'teamId' | 'overseas' | 'status' | 'school
   return id ? `${id}-${kit}` : 'FREE';
 }
 
-export function Portrait({ p, size, look }: { p: Player; size: number; look?: Look }) {
+/** wear는 화면에서만 입히는 유니폼. 국가대표 화면과 입단 발표에 쓰고 선수 자료에는 남기지 않는다 */
+export function Portrait({ p, size, look, wear }: { p: Player; size: number; look?: Look; wear?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
   const l = { ...LOOK, ...p.look, ...look };
   const box = { width: size, height: size };
   if (p.photo && broken !== p.photo) return <img className="portrait" style={box} src={p.photo} alt="" onError={() => setBroken(p.photo!)} />;
-  const kit = kitOf(p, l.kit);
+  const kit = wear && KIT_NECK[wear] ? wear : kitOf(p, l.kit);
   const face = p.faceId && broken !== p.faceId ? p.faceId : 'none';
   const img = (path: string, style?: React.CSSProperties, onError?: () => void) => <img key={path} src={asset(path)} alt="" loading="lazy" decoding="async" style={style} onError={onError} />;
   const mask = `url("${asset(`mask/${face}`)}")`;

@@ -208,12 +208,12 @@ export interface Find { pid: string; d: string; kind: FindKind; ovr: number; by:
 export interface CupGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
 /** next, alive, lines는 대회가 열리는 동안만 쓴다. best의 첫 선수가 MVP */
 export interface Cup { id: string; name: string; y: number; next?: string; alive: string[]; games: CupGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; win?: string; lose?: string; best: { pid: string; name: string; school: string; pos: string; t: string }[] }
-/** 국제대회 종류. 없으면 해마다 열리는 월드 다이아몬드컵이다. nx 아시아 넥스트컵, og 올림픽, ag 아시안게임 */
-export type CupKey = 'nx' | 'og' | 'ag';
-/** 국제대회 경기. r은 0~2 조별리그, 3 4강, 4 결승, 5 동메달 결정전. pid와 t는 대한민국 경기에서 가장 잘한 선수와 그날 기록 */
+/** 국제대회 종류. 없으면 월드 다이아몬드컵이다. 규정은 data/cupdef */
+export type CupKey = 'nx' | 'og' | 'ag' | 'wc' | 'pm' | 'u23' | 'u18';
+/** 국제대회 경기. r은 data/cupdef의 STAGE. a가 홈이다. pid와 t는 대한민국 경기에서 가장 잘한 선수와 그날 기록 */
 export interface IntlGame { r: number; a: string; b: string; as: number; bs: number; pid?: string; name?: string; t?: string }
 /** 국제대회 한 해. next와 lines는 대회가 열리는 동안만 쓰고, team은 대한민국 선수를 활약 순서로 적는다 */
-export interface Intl { k?: CupKey; /** 대표 명단, 소집 여부, 병역 특례를 받은 선수 */ squad?: string[]; in?: true; free?: string[]; y: number; groups: [string[], string[]]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
+export interface Intl { k?: CupKey; /** 예비 명단, 대표 명단, 소집 여부, 병역 특례를 받은 선수 */ pre?: string[]; squad?: string[]; in?: true; free?: string[]; y: number; groups: string[][]; day: number; next?: string; games: IntlGame[]; lines?: Record<string, { bat?: BatLine; pit?: PitLine }>; team: { pid: string; name: string; pos: string; t: string }[]; win?: string; lose?: string; mvp?: string }
 /** 드래프트 지명 하나. ex는 예상 라운드 범위(9는 미지명 가능) */
 export interface DraftPick { r: number; n: number; t: string; id: string; name: string; pos: string; from: string; ovr: number; ex: [number, number]; by?: string; /** 얼리 드래프트 */ early?: true; /** 이 지명으로 오른 우리 회사 명성 */ up?: number }
 /** 최근 드래프트. out은 지명받지 못한 소속 선수, left는 지명받지 못한 모든 선수, at은 발표를 본 곳, rep은 오른 명성 */
@@ -408,7 +408,7 @@ export interface Player {
   val?: WorthLog;
   youth?: YouthRecord[];
   /** 국제대회 출전 기록 */
-  intl?: { y: number; r: string; t: string; mvp?: true; k?: CupKey }[];
+  intl?: { y: number; r: string; t: string; mvp?: true; k?: CupKey; /** 대표팀 활약 3위 안 */ top?: true; /** 합산용 기록. 타자 [1, 타수, 안타, 2루타, 3루타, 홈런, 타점, 볼넷], 투수 [2, 아웃, 자책, 탈삼진, 승, 세이브] */ n?: number[] }[];
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */
@@ -535,7 +535,7 @@ export interface Legacy {
   /** 달성한 업적과 날짜 */
   done: Record<string, string>;
   /** 아직 보여 주지 않은 축하 연출 */
-  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join' | 'end' | 'anniv'; id: string }[];
+  queue: { type: 'award' | 'grade' | 'ending' | 'deal' | 'gala' | 'join' | 'end' | 'anniv' | 'call' | 'champ'; id: string }[];
   /** 매년 1월 1일에 확정한 순위 */
   ranks: { year: number; domestic: number; world: number; score: number; grade: number }[];
   /** 지난 확정 순위 [국내, 세계]. 해외 회사는 국내 순위가 0 */
@@ -715,6 +715,8 @@ export interface NewsItem {
   image?: string;
   /** 상황 그림 (v1.38). 없으면 분류와 제목으로 고른 사진을 쓴다 */
   ev?: EventImg;
+  /** 국가대표 소식이면 나라. 선수 사진에 대표팀 유니폼을 입힌다 */
+  nt?: string;
   mine: boolean;
   read: boolean;
 }

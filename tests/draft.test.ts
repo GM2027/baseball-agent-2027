@@ -60,7 +60,7 @@ test('드래프트: 공개 정보로만 예상하고, 지명은 80명이며, 다
 });
 
 test('미지명: 선수가 진로를 정하고, 독립리그에서 뛰다 다음 드래프트에 다시 나올 수 있다', () => {
-  const s = make(13); s.agency.cash = 1e6;
+  const s = make(14); s.agency.cash = 1e6;
   until(s, '2027-09-12');
   // 지명받기 어려운 고교 3학년을 소속 선수로 둔다
   const low = Object.values(s.players).filter((p) => eligible(p) && p.school!.level === '고교').sort((a, b) => a.pot + a.ovr - b.pot - b.ovr).slice(0, 3).map((p) => sign(s, p));

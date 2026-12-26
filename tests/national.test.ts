@@ -46,6 +46,11 @@ test('예비 엔트리에서 최종 명단을 뽑고, 규정에 맞는 신분만
   const u = make('u18'); upto(u, 'u18'); expect(nationals(u, u.intl![0]).every((p) => p.school?.level === '고교' && ageOf(u, p) <= 18)).toBe(true); expect(u.intl![0].squad!.length).toBeGreaterThan(13);
   const y = make('u23'); upto(y, 'u23'); expect(nationals(y, y.intl![0]).every((p) => p.status === '프로' && ageOf(y, p) <= 23)).toBe(true);
 });
+test('U-23 대회 도중 현역으로 입대한 선수는 남은 경기에 나오지 않는다', () => {
+  const s = make('u23'), d = upto(s, 'u23'); for (const x of d.days.slice(0, 4)) day(s, x); const t = s.intl![0], [a, b] = nationals(s, t);
+  a.duty = { from: '2028-12-01', until: '2030-06-01' }; b.duty = { from: '2028-12-01', until: '2030-06-01', sm: true }; expect(nationals(s, t)).not.toContain(a); expect(nationals(s, t)).toContain(b);
+  const was = JSON.stringify(t.lines![a.id]); for (const x of d.days.slice(4, 6)) day(s, x); expect(JSON.stringify(t.lines![a.id])).toBe(was); day(s, d.days[6]); expect(t.win).toBeTruthy(); expect(a.called).toBeUndefined();
+});
 test('11월에는 한 대회만 열리고, 규정이 바뀌기 전에 시작한 대회는 끝까지 치른다', () => {
   for (let y = 2027; y < 2040; y++) expect(CUPS.filter((d) => d.fall && d.on(y))).toHaveLength(1);
   expect([fallCup(2027).k, fallCup(2028).k]).toEqual(['pm', undefined]);
@@ -74,7 +79,12 @@ test('우리 선수가 뽑히고 우승하면 발표 화면이 한 번씩 예약
 test('나라마다 홈과 원정 유니폼이 있고, 게임에 등록된 그 나라 선수로 선수단을 만든다', () => {
   const s = make('wc'), L = ['대한민국', '일본', '미국', '도미니카 공화국', '멕시코', '쿠바', '베네수엘라', '대만'];
   for (const n of L) { const k = [gameKit(n, true)!, gameKit(n, false)!]; expect(new Set(k).size).toBe(2); expect(k).toContain(natKit(n)); for (const x of k) { expect(KIT_NECK[x], x).toBeTruthy(); expect(statSync(`public/kit/${x}.webp`).size).toBeLessThan(40000); } }
-  expect(natKit('도미니카공화국')).toBe('NT-DO'); expect(natKit('캐나다')).toBeUndefined(); expect(natKit(undefined)).toBeUndefined();
+  expect(natKit('도미니카공화국')).toBe('NT-DO'); expect(natKit('오스트리아')).toBeUndefined(); expect(natKit(undefined)).toBeUndefined();
+  // 한 벌뿐인 나라는 홈과 원정에서 같은 유니폼을 입는다. 대회에 정해진 나라는 모두 유니폼이 있다
+  const one = '푸에르토리코 캐나다 네덜란드 파나마 이탈리아 콜롬비아 호주 이스라엘 니카라과 영국 체코 브라질 중국 필리핀 홍콩 태국 인도네시아 독일 프랑스 스페인 남아프리카공화국 아르헨티나 파키스탄 뉴질랜드'.split(' ');
+  expect(new Set([...one, ...L].map(natKit)).size).toBe(32);
+  for (const n of one) { const k = natKit(n)!; expect([gameKit(n, true), gameKit(n, false)]).toEqual([k, k]); expect(KIT_NECK[k], k).toBeTruthy(); expect(statSync(`public/kit/${k}.webp`).size).toBeLessThan(40000); }
+  for (const c of CUPS) for (const n of c.pots.flat()) expect(natKit(n), `${c.name} ${n}`).toBeTruthy();
   for (const n of ['미국', '일본', '대만', '도미니카 공화국']) { const l = squadOf(s, n, cupDef({ k: 'wc' })); expect(l.length, n).toBeGreaterThan(5); expect(l.every((p) => p.nationality.replace(/\s/g, '') === n.replace(/\s/g, ''))).toBe(true); }
   for (const f of ['tunnel', 'win', 'photo', 'park', 'dome', 'press']) expect(existsSync(`public/scene/${f}.webp`)).toBe(true); expect(existsSync('public/news/champion.webp')).toBe(true);
 });

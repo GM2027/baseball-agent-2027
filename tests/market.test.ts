@@ -4,7 +4,7 @@ import { newGame } from '../src/engine/newGame';
 import type { GameState, Player } from '../src/engine/types';
 import { advance, nextDay, resolveInbox } from '../src/engine/advance';
 import { addDays, ageOf, clients } from '../src/engine/util';
-import { annual, bargain, BIG_FA, clubFit, clubRank, consent, createNegotiation, payroll, preference, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, totalOf, updateNegotiations, walkRisk } from '../src/engine/negotiation';
+import { goesAbroad, annual, bargain, BIG_FA, clubFit, clubRank, consent, createNegotiation, payroll, preference, pushOdds, pushTerms, rejectOffer, roleOf, signDeal, totalOf, updateNegotiations, walkRisk } from '../src/engine/negotiation';
 import { declareFa } from '../src/engine/offseason';
 import { drivers, ensureMarket, expectedSalary, faRange, revalue, similar, yoy } from '../src/engine/market';
 import { marketParts, marketSalary, marketValue, outlookOf } from '../src/engine/value';
@@ -186,3 +186,12 @@ test.runIf(process.env.MARKET)('market sim', () => {
   for (const [id, f] of start) { const k = (by[f.kind] ??= { n: 0, up: 0, star: 0, first: 0 }), top = end.get(id) ?? f.ovr; k.n++; if (top - f.ovr >= 8) k.up++; if (top >= 62) k.first++; if (top >= 72) k.star++; }
   console.log(rows.join('\n'), '\n발굴', start.size, JSON.stringify(by), '우리 영입', mineSigned.size, '경쟁사 선점', lost.size, '떠남', gone.size, '\n장부', new Set(s.ledger.map((l) => l.key)).size === s.ledger.length, s.ledger.reduce((a, l) => a + l.amount, 0), s.agency.cash, '저장 왕복', JSON.stringify(fromJson(toJson(s), 1)) === JSON.stringify({ ...JSON.parse(JSON.stringify(s)), slot: 1 }), '연봉 기준 예', marketSalary(s, pros(s)[0]), addFind.length);
 }, 900000);
+test('국내 드래프트 출신의 대형 FA도 해외로 가면 해외 진출 화면이 나온다', () => {
+  expect(goesAbroad({ nationality: '대한민국' }, null, 'AMB-LA')).toBe(true); expect(goesAbroad({ nationality: '대한민국' }, 'TWL-TP', 'AMB-LA')).toBe(true);
+  expect(goesAbroad({ nationality: '대한민국' }, 'AMB-NY', 'AMB-LA')).toBe(false); expect(goesAbroad({ nationality: '미국' }, null, 'AMB-LA')).toBe(false); expect(goesAbroad({ nationality: '대한민국' }, 'AMB-NY', 'SD')).toBe(false);
+  const s = make(61), { p, n } = star(s), o = n.offers[0]; p.trust = 100;
+  p.draft = { year: 2018, round: 1, pick: 1, teamId: 'SD' } as never;
+  Object.assign(o, { teamId: 'AMB-LA', salary: 900000, bonus: 900000, years: 4 }); n.want = n.floor = 1; n.offers = [o];
+  const r = signDeal(s, n.id, o.teamId); expect(r.ok, r.msg).toBe(true); expect(p.status).toBe('해외');
+  expect(s.legacy.queue.filter((q) => q.type === 'deal').map((q) => q.id.split('|')[5])).toEqual(['abroad']);
+});

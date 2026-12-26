@@ -51,7 +51,7 @@ test.each(['고교', '대학'] as const)('%s 선수가 계약하면 드래프트
   expect(signDeal(s, n.id, o.teamId).ok).toBe(true);
   expect(p).toMatchObject({ status: '해외', teamId: null, overseas: o.teamId, minor: { at: o.farm }, contract: { startYear: s.year + 1, farm: o.farm } });
   expect([p.school, p.draft, eligible(p, s.year), board(s).includes(p)]).toEqual([undefined, undefined, false, false]); expect(p.past!.some((x) => x.name === school)).toBe(true); expect([p.minorBat, p.youth!.at(-1)!.at.startsWith(school)]).toEqual([undefined, true]); // 학교 성적은 학생 기록으로 남는다
-  expect(s.news[0].body).toContain('해외로 직행');
+  expect(s.news[0].body).toContain('해외로 직행'); expect(s.legacy.queue.filter((q) => q.type === 'deal').map((q) => q.id.split('|')[5])).toEqual(['abroad']);
   s.date = `${s.year}-09-13`; runDraft(s); expect(s.draft!.picks.some((x) => x.id === p.id)).toBe(false);
   s.year++; expect(farmCut(s, p)).toBe(false);
   s.year = p.contract!.endYear; s.date = `${s.year}-11-08`; returnHome(s, toFree); expect(p.status).toBe('무소속'); expect(availableKind(s, p)?.kind).toBe('입단');

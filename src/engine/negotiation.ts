@@ -43,6 +43,8 @@ import { canSign, capped, closeCase, COMP, compOf, pioneer, homeEdge, homeRule, 
 /** 연평균 환산 금액. 인센티브는 달성 확률을 감안해 출장은 절반, 성적은 35%만 인정한다. */
 export const annual = (o: { salary: number; years: number; bonus: number; incentive: number; perf?: number }) =>
   o.salary + o.bonus / Math.max(1, o.years) + o.incentive * 0.5 + (o.perf ?? 0) * 0.35;
+/** 해외 진출로 알릴 계약인지. 다른 나라 리그로 옮길 때만이고, 자기 나라로 돌아가는 선수는 뺀다 */
+export const goesAbroad = (p: Pick<Player, 'nationality'>, was: string | null | undefined, to: string) => { const L = leagueOf(to); return !!L && L.country !== p.nationality && leagueOf(was)?.id !== L.id; };
 /** 제안한 구단의 이름. 하부리그 계약이면 산하 구단이다 */
 const clubName = (o: { teamId: string; farm?: FarmId }) => teamName(offerClub(o));
 export const totalOf = (o: Terms) => dealTotal(o, o.years);
@@ -678,10 +680,10 @@ export function signDeal(s: GameState, negId: string, teamId: string, plan?: Pla
   // 여러 해 연봉 계약은 해마다 맺던 계약을 한 번에 맺은 만큼 인정한다
   addReputation(s, clamp(Math.sqrt(n.kind === '연봉' ? total * o.years * 0.75 ** Math.min(1, o.years - 1) : total) / 140, 0.2, 7) * clamp(ratio, 0.6, 1.3) * rookieFade(rookies));
   gain(s, L ? 'global' : 'deal', L ? 6 : big0(n.kind) ? 5 : 3);
-  const big = n.kind === 'FA' && total >= BIG_FA, moved = !!L && !from0;
+  const big = n.kind === 'FA' && total >= BIG_FA, moved = !again && goesAbroad(p, from0, teamId);
   if (n.kind === '신인' && p.draft) s.legacy.queue.push({ type: 'join', id: [p.id, teamId, o.bonus, p.draft.round, p.draft.pick].join('|') });
   // 뜻깊은 계약만 결과 화면으로 알린다. 입단식이 있는 신인 계약은 뺀다
-  const scene = moved && !p.draft ? 'abroad' : big ? 'fa' : moved && n.kind !== '신인' ? 'abroad' : o.years >= 4 && total >= BIG_FA * 0.4 && teamId === from ? 'renew' : nth >= 5 && total > best0 && total >= BIG_FA * 0.2 && n.kind !== '신인' ? 'best' : null;
+  const scene = moved ? 'abroad' : big ? 'fa' : o.years >= 4 && total >= BIG_FA * 0.4 && teamId === from ? 'renew' : nth >= 5 && total > best0 && total >= BIG_FA * 0.2 && n.kind !== '신인' ? 'best' : null;
   if (scene) queueScene(s, scene, p.id, { team: offerClub(o), years: o.years, total, from: from ?? from1, fee: feeOf(o.bonus, bonusFeeOf(p.agent)), trust: p.trust - trust0, rep: s.agency.reputation - rep0, bonus: o.bonus, salary: o.salary });
   const text = dev && !L ? `연봉 ${won(o.salary)}` : n.kind === '연봉' && o.years < 2 ? `${n.startYear}시즌 연봉 ${won(o.salary)}` : n.kind === '신인' ? `계약금 ${won(o.bonus)}` : `${o.years}년 총액 ${won(total)}`;
   if (again) addNews(s, '선수', `${p.name}, 해외 잔류 결정`, `국내 복귀 대신 ${clubName(o)}에서 해외 도전을 이어간다.`, { playerId: p.id, mine: true, ev: 'overseas_arrival' });

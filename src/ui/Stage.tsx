@@ -61,28 +61,30 @@ export function Champion({ id, done }: { id: string; done: () => void }) {
     <p className="nts-en big">WORLD CHAMPIONS</p>
     <div className="nts-nat"><Flag n={t.win} w={72} /><div><h2>{t.win}</h2><p>{t.y} {d.name} {d.medal ? '금메달' : '우승'}</p></div></div>
     <p className="nts-score"><span>결승</span><Nation n={t.win} /><b className="num">{Math.max(f.as, f.bs)}:{Math.min(f.as, f.bs)}</b><Nation n={t.lose!} /></p>
-    {!!mine.length && <ul className="nts-men">{mine.slice(0, 4).map((x) => { const p = g.players[x.pid]; return <li key={x.pid}><Portrait p={p} size={52} wear={wear} /><div><b>{x.name}</b> <span>{x.pos}</span>{t.mvp === x.pid && <span className="tag gold">대회 MVP</span>}{t.free?.includes(x.pid) && <span className="tag gold">병역 특례</span>}<p>{x.t}</p></div></li>; })}{mine.length > 4 && <li>우리 선수 {mine.length - 4}명이 함께 뛰었습니다.</li>}</ul>}
+    {!!mine.length && <ul className="nts-men">{mine.slice(0, 4).map((x) => { const p = g.players[x.pid]; return <li key={x.pid}><Portrait p={p} size={52} wear={wear} /><div><b>{x.name}</b> <span>{x.pos}</span>{t.mvp === x.pid && <span className="tag gold">대회 MVP</span>}{t.free?.includes(x.pid) && <span className="tag gold">병역 특례</span>}<p>{x.t}</p></div></li>; })}{mine.length > 4 && <li>그 밖에 우리 선수 {mine.length - 4}명도 함께 뛰었습니다.</li>}</ul>}
   </Show>;
 }
 
 const shown = (id: string) => !!TEAM[id] || !!clubLogo(id) || hasCrest(id) || !!leagueOf(id);
+/** 산하 구단처럼 로고가 없으면 1군 구단의 로고를 쓴다 */
+const markOf = (id: string, main?: string | null) => (shown(id) || !main ? id : main);
 /** 해외 진출: 발표 화면 다음에 기자회견장에서 계약 내용을 보여 준다. id는 queueScene과 같다 */
 export function Signing({ id, done }: { id: string; done: () => void }) {
   const g = useGame(), [pid, team, years, total, from, , fee = '0', trust = '0', rep = '0', bonus = '0', salary = '0'] = id.split('|'), [page, setPage] = useState(0), p = g.players[pid], L = leagueOf(team) ?? leagueOf(p?.overseas);
   useEffect(() => { if (!p) done(); }, [p, done]);
   if (!p) return null;
-  const bg: Shot = L?.country === '미국' ? 'park' : L?.country === '일본' ? 'dome' : 'press', wear = KIT_NECK[team] ? team : undefined, was = from && from !== team && shown(from) ? from : '', at = p.minor?.at, sign = (x: string) => `${Number(x) > 0 ? '+' : ''}${x}`;
+  const bg: Shot = L?.country === '미국' ? 'park' : L?.country === '일본' ? 'dome' : 'press', wear = KIT_NECK[team] ? team : undefined, was = from && from !== team && shown(from) ? from : '', at = p.minor?.at, mark = markOf(team, p.overseas), school = p.past?.at(-1)?.name, sign = (x: string) => `${Number(x) > 0 ? '+' : ''}${x}`;
   const color: [string, string] = ['#d9b566', L ? natColor(L.country)[0] : '#35496a'], col = `${years}년`;
   const rows: [string, string][] = [['계약 기간', col], ['계약 총액', won(Number(total))], ...(Number(bonus) > 0 ? [['계약금', won(Number(bonus))] as [string, string]] : []), ...(Number(salary) > 0 ? [['연봉', won(Number(salary))] as [string, string]] : []), ...(Number(fee) > 0 ? [['오늘 받은 수수료', won(Number(fee))] as [string, string]] : []), ...(Number(trust) ? [['선수 신뢰도', sign(trust)] as [string, string]] : []), ...(Number(rep) ? [['명성', sign(rep)] as [string, string]] : [])];
   if (page) return <Show key="press" bg="press" kind="press" label="해외 진출 기자회견" color={color} next="확인" done={done}>
-    <div className="nts-man"><Portrait p={p} size={110} wear={wear} /><div><p className="nts-en">계약 발표</p><h2>{p.name}</h2><p className="nts-club"><span><Logo id={team} size={26} />{teamName(team)}</span></p></div></div>
+    <div className="nts-man"><Portrait p={p} size={110} wear={wear} /><div><p className="nts-en">계약 발표</p><h2>{p.name}</h2><p className="nts-club"><span><Logo id={mark} size={26} />{teamName(team)}</span></p></div></div>
     <dl className="nts-kv">{rows.map(([a, b]) => <div key={a}><dt>{a}</dt><dd className="num">{b}</dd></div>)}</dl>
     <p className="nts-note">{g.agency.name}, {g.agent.name} 에이전트가 협상을 맡았습니다.</p></Show>;
   return <Show key="sign" bg={bg} kind="sign" label="해외 진출 발표" color={color} next="계약 내용 보기" done={() => setPage(1)} sfx="award">
     <p className="nts-en big">OFFICIAL SIGNING</p>
-    <div className="nts-pair"><div className="nts-face"><Portrait p={p} size={230} wear={wear} /></div><div className="nts-logo">{was && <span className="old"><Logo id={was} size={128} /></span>}<span className="new"><Logo id={team} size={128} /></span></div></div>
+    <div className="nts-pair"><div className="nts-face"><Portrait p={p} size={230} wear={wear} /></div><div className="nts-logo">{was && <span className="old"><Logo id={was} size={128} /></span>}<span className="new"><Logo id={mark} size={128} /></span></div></div>
     <h2>{p.name}</h2>
-    <p className="nts-club">{p.pos}, {ageOf(g, p)}세 <span>{was ? `${teamName(was)} → ` : p.school ? `${p.school.name} → ` : ''}{teamName(team)}</span></p>
+    <p className="nts-club">{p.pos}, {ageOf(g, p)}세 <span>{was ? `${teamName(was)} → ` : !from && school ? `${school} → ` : ''}{teamName(team)}</span></p>
     <p className="nts-main">{L && <><Flag n={L.country} w={27} /> {L.name}{at ? ` ${farmTitle(at)}` : ''} 진출</>}</p>
     <p className="nts-sum num">{col}, 총액 {won(Number(total))}</p>
   </Show>;

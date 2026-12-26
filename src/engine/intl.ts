@@ -32,7 +32,9 @@ const plus = (a: object, b: object) => { const x = a as Record<string, number>; 
 const REST = (pid: string, y: number, k?: CupKey) => `rest:${pid}:${y}${k ? `:${k}` : ''}`;
 /** 면담에서 휴식을 권하면 대회에 나가지 않는다 */
 export const skipIntl = (s: GameState, p: Player, k: CupKey | undefined = fallCup(s.year).k) => { s.done[REST(p.id, s.year, k)] = true; };
-const fit = (s: GameState, p: Player, k?: CupKey) => p.status !== '은퇴' && !p.injury && !s.done[REST(p.id, s.year, k)];
+/** 올해 현역으로 입대한 선수는 남은 대회에 나오지 않는다. 상무 선수와, 복무 중에 메달 대회에 뽑힌 선수는 나온다 */
+const gone = (s: GameState, p: Player) => !!p.duty?.until && !p.duty.sm && p.duty.from === `${s.year}-12-01`;
+const fit = (s: GameState, p: Player, k?: CupKey) => p.status !== '은퇴' && !p.injury && !gone(s, p) && !s.done[REST(p.id, s.year, k)];
 /** 지금 뛸 수 있는 대표 선수. 대회를 주지 않으면 11월 1일에 뽑힌 올해의 국가대표 */
 export const nationals = (s: GameState, t: Pick<Intl, 'k' | 'squad'> = { k: fallCup(s.year).k }) => (t.squad ? t.squad.flatMap((id) => s.players[id] ?? []) : Object.values(s.players).filter((p) => p.awards.includes(`${s.year} 국가대표`))).filter((p) => fit(s, p, t.k));
 const best = (l: Player[]) => [...l].sort((a, b) => b.ovr - a.ovr);

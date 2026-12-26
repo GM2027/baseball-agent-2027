@@ -47,7 +47,7 @@ function Card({ f, p }: { f: Find; p: Player }) {
         <div className="fd-ovr"><span className="sub small">OVR</span><b className="num">{p.ovr}</b>{p.ovr !== f.ovr && <span className={`small num ${p.ovr > f.ovr ? 'good' : 'bad'}`}>{p.ovr > f.ovr ? '+' : ''}{p.ovr - f.ovr}</span>}</div></div>
       <dl className="kv">
         <dt>최근 성적</dt><dd>{line}{form !== null && form >= 1 && <span className="good small"> 돋보임</span>}</dd>
-        {years.length > 1 && <><dt>OVR 기록</dt><dd className="num">{years.map(([y, v]) => `${y}년 ${v}`).join(' → ')}</dd></>}
+        {years.length > 1 && <><dt>OVR 기록</dt><dd className="fd-yr">{years.map(([y, v], i) => <span key={y} className="num">{i > 0 && <span className="sub">→ </span>}{y}년 <b>{v}</b></span>)}</dd></>}
         <dt>장점</dt><dd>{good.join(', ')}</dd><dt>약점</dt><dd>{bad.join(', ')}</dd>
         <dt>다른 에이전시</dt><dd>{owner ? `${owner} 소속` : rivals.length ? <span className={rivals.length >= 3 ? 'bad' : ''}>{rivals[0].name}{rivals.length > 1 ? ` 외 ${rivals.length - 1}곳` : ''} 관심</span> : '관심 없음'}</dd>
       </dl>

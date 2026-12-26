@@ -1,6 +1,6 @@
 import type { Difficulty } from '../types';
 
-export const VERSION = '1.56.3';
+export const VERSION = '1.56.4';
 /** 밸런스 상수 모음. 금액은 만원 단위. */
 export const START_CASH = 5000;
 export const START_YEAR = 2027;

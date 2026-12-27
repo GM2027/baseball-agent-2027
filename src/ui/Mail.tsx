@@ -32,6 +32,7 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
     if (opt === 'draft') { done(); goTab('news', 'draft'); return; }
     if (opt === 'open') { if (it.type === 'notice') done(); openPlayer(it.playerId!, 'deal'); return; }
     act((s) => resolveInbox(s, it.id, opt));
+    if (it.type === 'long' && opt === 'talk') go('nego');
   };
   const click = (o: InboxItem['options'][number]) => {
     if (o.id === 'defer' || o.id === 'refuse') ask({ title: `${it.title}: ${o.label}`, body: o.hint, yes: o.label, danger: true, run: () => run(o.id) });
@@ -45,7 +46,7 @@ function Actions({ it, open, scout, ask }: { it: InboxItem; open: Go; scout: () 
 const State = ({ g, it }: { g: GameState; it: InboxItem }) => (it.blocking ? <span className="tag gold">승인 필요</span> : it.type === 'request' ? <span className="tag">{diffDays(it.date, g.date) > 30 ? '답을 기다리다 지쳐 있음' : '선수 요청'}</span> : it.data?.hi ? <span className="tag gold">중요</span> : it.expires ? <span className="sub small nw">{fmtShort(it.expires)}까지</span> : null);
 const AdNote = ({ it }: { it: InboxItem }) => (it.type === 'sponsor' && it.data?.pays ? <p className="sub small">지급은 {payPlan(Number(it.data.pays))}. {COND[it.data.cond as AdCond]} {adTerms(it.data)}</p> : null);
 const FIRST = 7;
-const KIND: Partial<Record<InboxItem['type'], string>> = { request: '선수 요청', event: '상담·초청', sponsor: '광고 제안', option: '옵션', convert: '정식 전환', faDeclare: 'FA 신청', agentExpiry: '재계약', path: '진로', notice: '새 소식' };
+const KIND: Partial<Record<InboxItem['type'], string>> = { request: '선수 요청', event: '상담·초청', sponsor: '광고 제안', option: '옵션', convert: '정식 전환', faDeclare: 'FA 신청', agentExpiry: '재계약', path: '진로', long: '다년계약 제안', notice: '새 소식' };
 /** 수신함의 할 일도 업무와 같은 줄로 보여 준다 */
 const rowOf = (g: GameState, i: InboxItem): Row & { it: InboxItem } => ({ it: i, id: i.id, pic: inboxPic(i), who: i.playerId ? g.players[i.playerId] : undefined, brand: brandOf(i), team: !brandOf(i) && i.playerId ? g.players[i.playerId]?.teamId ?? g.players[i.playerId]?.overseas : null, title: i.title, st: i.blocking ? '승인 필요' : KIND[i.type] ?? '확인 필요', due: i.blocking ? g.date : i.expires ?? null, hi: i.blocking || i.data?.hi ? 3 : i.type === 'event' ? 1 : 2, note: i.body, cat: '회사 운영', mine: true });
 /** 첫 화면의 처리할 일 수 */

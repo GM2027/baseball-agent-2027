@@ -86,6 +86,7 @@ export function inboxPic(i: InboxItem | Mail): Pic {
     case 'option': return event('contract_revision');
     case 'negDeadline': case 'faDeclare': case 'convert': return task('contract');
     case 'path': return task('counseling');
+    case 'long': return event('phone_negotiation');
     case 'notice': return 'negId' in i && i.negId ? event('phone_negotiation') : 'options' in i && i.options.some((o) => o.id === 'report') ? task('player_analysis') : 'options' in i && i.options.some((o) => o.id === 'draft') ? event('rookie_signing') : task(i.playerId ? 'counseling' : 'management');
     default: return task('management');
   }

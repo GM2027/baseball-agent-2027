@@ -110,7 +110,7 @@ export function clubNeeds(s: GameState, p: Player, n: Negotiation, o: ClubOffer 
     switch (x.k) {
       case 'pay': return r(annual(o) >= wantOf(n, o.teamId, 'farm' in o ? o.farm : undefined) * 1.03, '희망 금액의 103% 이상');
       case 'long': return years > 1 ? r(o.years >= years, `${years}년 이상`) : r(null);
-      case 'play': case 'pos': { if (L) return r(null); const role = roleOf(s, p, o.teamId); return r(role === '주전' || (x.k === 'play' && role === '주전 경쟁'), `구단 계획: ${role}`); }
+      case 'play': case 'pos': { if (L) return r(null); if (o.start) return r(true, '주전 보장 조항'); const role = roleOf(s, p, o.teamId); return r(role === '주전' || (x.k === 'play' && role === '주전 경쟁'), `구단 계획: ${role}`); }
       case 'win': { const rank = L ? null : clubRank(s, o.teamId); return r(rank === null ? null : rank <= 3, `최근 ${rank}위`); }
       case 'pro': return r(true, '프로 입단');
       case 'metro': case 'local': case 'family': { const a = x.k === 'metro' ? '수도권' : areaText(s, p, x.k); return open ? r(!L && CITY[o.teamId] === a, a) : r(CITY[o.teamId] === a ? true : null, a); }

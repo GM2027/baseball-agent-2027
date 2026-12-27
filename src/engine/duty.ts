@@ -67,7 +67,7 @@ export function setPlan(s: GameState, pid: string, k: Plan | null): Result {
   return { ok: true, msg: k === 'SM' ? `상무에 지원했습니다. 11월 20일에 결과가 나오고, 합격하면 12월 1일에 입대합니다.` : `${josa(p.name, '이/가')} ${nextGo(s)} 현역으로 입대합니다. 그 전까지 취소할 수 있습니다.` };
 }
 export const nextGo = (s: GameState) => fmtDate(`${s.date.slice(5) < MIL.go ? s.year : s.year + 1}-${MIL.go}`);
-const drop = (s: GameState, p: Player, kind?: string) => { s.inbox = s.inbox.filter((i) => i.playerId !== p.id || !(kind ? i.data?.kind === kind : i.negId || ['request', 'event', 'convert', 'option', 'faDeclare', 'path'].includes(i.type))); };
+const drop = (s: GameState, p: Player, kind?: string) => { s.inbox = s.inbox.filter((i) => i.playerId !== p.id || !(kind ? i.data?.kind === kind : i.negId || ['request', 'event', 'convert', 'option', 'faDeclare', 'path', 'long'].includes(i.type))); };
 
 /** 구단에서 이 포지션을 맡는 선수가 모자라지 않는지 */
 function depth(s: GameState) {

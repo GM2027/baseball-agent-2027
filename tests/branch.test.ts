@@ -14,7 +14,7 @@ import { addDays, addYears } from '../src/engine/util';
 import { upgrade } from '../src/save/migrate';
 
 const make = (seed = 7) => newGame({ agentName: '김대리', agentAge: 33, agencyName: '테스트 스포츠', difficulty: 'normal', slot: 1, seed });
-const big = (seed = 7) => { const s = make(seed); s.agency.office = 3; s.agency.cash = 900000; s.legacy.grade = s.legacy.top = 6; s.agency.reputation = 80; s.agency.ap = 20; return s; };
+const big = (seed = 7) => { const s = make(seed); s.agency.office = 3; s.agency.cash = 1500000; s.legacy.grade = s.legacy.top = 6; s.agency.reputation = 80; s.agency.ap = 20; return s; };
 const natives = (s: GameState, land: string) => Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.nationality === land && p.agencyId !== 'me');
 const own = (s: GameState, p: Player) => Object.assign(p, { agencyId: 'me', agent: { since: s.date, end: addYears(s.date, 3), fee: 5 }, trust: 70 });
 
@@ -57,6 +57,7 @@ test('현지 발굴은 그 나라 선수만 찾고, 본사 스카우팅과 따�
   expect(s.finds).toHaveLength(5); expect(s.finds.every((f) => s.players[f.pid].nationality === '미국' && f.kind === '현지 선수')).toBe(true);
 });
 
+test('지사를 여는 비용은 나라와 단계에 상관없이 프리미엄 사옥보다 비싸다', () => { for (const b of Object.values(BRANCHES)) for (const x of b.lv) expect(x.price).toBeGreaterThan(OFFICES[3].price); });
 test('지사 운영비는 월 정산에 한 번만 나간다', () => {
   const s = big(), was = monthlyCosts(s).total; openBranch(s, 'AMB'); openBranch(s, 'JPL');
   expect(monthlyCosts(s).total - was).toBe(BRANCHES.AMB.lv[0].cost + BRANCHES.JPL.lv[0].cost);

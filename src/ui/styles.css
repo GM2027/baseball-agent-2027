@@ -637,7 +637,7 @@ dialog.lg-up.show { width: min(960px, calc(100vw - 24px)); max-height: calc(100d
 .wr-cups { list-style: none; margin: 0; padding: 0; } .wr-cups li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--row); }
 @media (max-width: 768px) { .wr-head, .wr button { grid-template-columns: 34px minmax(0, 1fr) auto 38px; gap: 8px; padding-inline: 12px; } .wr-note { padding: 10px 12px; } }
 /* FA 자격까지의 1군 등록일 */
-.reg { display: grid; gap: 4px; justify-items: stretch; } .reg-bar { width: 100%; } .reg-bar > i { background: var(--gold); } .reg-list li { display: grid; gap: 5px; }
+.reg { display: grid; gap: 4px; justify-items: stretch; } .reg-bar { width: 100%; } .reg-bar > i { background: var(--gold); } .reg-list li { display: grid; gap: 5px; } .reg-list li > .num { white-space: normal; }
 
 /* 국가대표 화면 */
 .ic-top { border-top: 3px solid var(--n1); } .ic-land { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); border-left: 5px solid var(--n1); background: linear-gradient(90deg, color-mix(in srgb, var(--n1) 24%, var(--inset)), color-mix(in srgb, var(--n2) 10%, var(--inset))); } .ic-land b { font-size: 17px; flex: 1; } .ic-land select { width: auto; max-width: 55%; min-height: 36px; } .ic-land .flag { border-radius: 3px; }

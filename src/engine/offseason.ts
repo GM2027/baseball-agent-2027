@@ -12,13 +12,14 @@ import { contract, makeAmateur, makeAsian, makeForeigner, pickGoal } from './pla
 import { FOREIGN, foreignPay, isAsia } from './worth';
 import { japaneseName } from './world';
 import { activeNeg, npcSign, payroll, sweeten } from './negotiation';
-import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint, serviceDays } from './season';
+import { gamesOf, standings, setSquad, makeSchedule, shiftPotential, turnPoint, serviceDays, closeReg } from './season';
 import { leave } from './recruiting';
 import { assignFaces } from './faces';
 import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward } from './legacy';
 import { rolloverWorld } from './world';
-import { payIncentives } from './options';
+import { payIncentives, starterDue } from './options';
+import { playShare } from './relations';
 import { fillNatives, quotaMen, toTaiwan } from './foreign';
 import { storyRelease, storySeason } from './story';
 import { closeAll } from './gems';
@@ -94,7 +95,8 @@ export function settleSeason(s: GameState) {
         ...(p.bat ? { bat: p.bat } : {}), ...(p.pit ? { pit: p.pit } : {}), ...(p.minorBat ? { minorBat: p.minorBat } : {}), ...(p.minorPit ? { minorPit: p.minorPit } : {}),
       });
       storySeason(s, p);
-      if (p.regDays >= serviceDays(s)) { p.service++; p.faService++; }
+      starterDue(s, p, playShare(s, p));
+      closeReg(s, p);
     }
     p.seasonAwards = []; p.regDays = 0; p.form = 0;
     delete p.bat; delete p.pit; delete p.minorBat; delete p.minorPit;

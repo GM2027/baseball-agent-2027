@@ -1,7 +1,7 @@
 /** 국제대회: 대회 고르기, 한눈에 보는 결과, 대진과 경기, 조 순위, 대표팀, 역대 대회 */
 import { useState, type CSSProperties } from 'react';
 import type { CupKey, Intl, IntlGame } from '../engine/types';
-import { type CupDef, cupPlan, CUPS, fallCup, intlLines, intlTable, isGroup, KR, krResult, nationals, nextCup, served, squadOf, STAGE, stageOf } from '../engine/intl';
+import { type CupDef, cupDays, cupPlan, CUPS, fallCup, intlLines, intlTable, isGroup, KR, krResult, nationals, nextCup, served, squadOf, STAGE, stageOf } from '../engine/intl';
 import { ageOf, fmtShort } from '../engine/util';
 import { Flag, Nation } from './Flag';
 import { Empty, PLink, Tabs } from './parts';
@@ -45,7 +45,7 @@ export function IntlCup() {
         {medals.length ? <><div className="ic-kr"><Flag n={KR} w={54} /><div><span className="sub small">대한민국</span><b className={GOOD.includes(res) ? 'gold' : ''}>{res}</b></div></div>
           <dl className="ic-medal">{medals.map(([k, n]) => <div key={k}><dt>{k}</dt><dd><Nation n={n} /></dd></div>)}</dl></>
           : <div className="ic-kr"><Flag n={KR} w={54} /><div><span className="sub small">{t?.games.length ? '다음 경기' : '개막'}</span><b>{t?.next ? fmtShort(t.next) : `${at.slice(0, 4)}년 ${fmtShort(at)}`}</b><span className="small">{t?.games.length ? STAGE[stageOf(t, t.day)] : t?.squad ? '대표 명단이 나왔습니다' : t?.pre ? '예비 엔트리가 나왔습니다' : d.cycle}</span></div></div>}
-        <p className="sub small ic-rule" data-done={!!t?.win}>{d.who}이 실제 능력치로 경기합니다. {d.top12 ? '세계 랭킹 상위 ' : ''}{n0}개 나라가 {d.pots[0].length}개 조로 나뉘어 겨루고 조 2위까지 {big ? '8강' : '4강'}에 오릅니다.{d.free && <> <b className="gold">{d.free === 1 ? '금메달을' : '동메달 이상을'} 따면 병역 특례</b>를 받습니다.</>}</p>
+        <p className="sub small ic-rule" data-done={!!t?.win}>{d.who}이 실제 능력치로 경기합니다. {d.top12 ? '세계 랭킹 상위 ' : ''}{n0}개 나라가 {d.pots[0].length}개 조로 나뉘어 겨루고 조 2위까지 {big ? '8강' : '4강'}에 오릅니다.{d.free && <> <b className="gold">{d.free === 1 ? '금메달을' : '동메달 이상을'} 따면 병역 특례</b>를 받습니다.</>}{d.reg && <> 국내 구단 선수는 참가 {cupDays(g, d, '조별리그')}일, 성적에 따라 최대 <b className="gold">{cupDays(g, d, '우승')}일</b>의 FA 등록일을 받습니다.{d.free && ' 이 대회로 병역 특례를 받은 선수는 빠집니다.'}</>}</p>
       </div>
       {!!t?.free?.length && <p className="ic-free"><b>병역 특례 {t.free.length}명</b> {t.free.flatMap((id) => g.players[id] ?? []).map((p) => <span key={p.id}><PLink p={p} />{mine(p.id) && <span className="tag gold">우리 선수</span>}</span>)}</p>}
     </section>

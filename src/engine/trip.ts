@@ -71,7 +71,7 @@ export function endTrip(s: GameState, p: Player) { const t = tripOf(s, p); if (t
 export function closeTrip(s: GameState, p: Player): OsTrip | undefined {
   const t = tripOf(s, p); if (!t) return undefined;
   p.trip = t; t.back = s.date; delete t.go;
-  if (t.k === 'posting' || t.k === 'fa') { p.hadFa = true; p.faService = 0; }
+  if (t.k === 'posting' || t.k === 'fa') { p.hadFa = true; p.faService = 0; delete p.faDays; }
   return t;
 }
 

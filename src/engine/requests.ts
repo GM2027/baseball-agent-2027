@@ -18,6 +18,7 @@ import { landLine, landOrder } from './taste';
 import { dutyText, MIL, planBlock, setPlan, smView } from './duty';
 import { canPay, post } from './finance';
 import { effect } from './founding';
+import { serviceDays } from './season';
 import { addClubRel, addClubSat, addDealSat, addSat, clubRel, fairSalary, games, playShare, relOf, yearPay } from './relations';
 import { activeNeg, availableKind, openNegotiation, roleOf } from './negotiation';
 import { outlook, POSTING_SEASONS } from './overseas';
@@ -185,7 +186,7 @@ export const REQUESTS: Record<RequestKind, Kind> = {
   },
   abroad: {
     every: 330, odds: 0.45, title: (p) => `${p.name}, 해외 진출 희망`,
-    when: (s, p) => (active(s, p) && !p.nextContract && ageOf(s, p) <= 32 && md(s) >= '10-05' && md(s) <= '11-08' && p.service + (p.regDays >= 145 ? 1 : 0) >= POSTING_SEASONS && landOrder(s, p)[0] !== 'KR' && outlook(s, p).some((o) => o.clubs > 0) ? {} : null),
+    when: (s, p) => (active(s, p) && !p.nextContract && ageOf(s, p) <= 32 && md(s) >= '10-05' && md(s) <= '11-08' && p.service + (p.regDays + (p.faDays ?? 0) >= serviceDays(s) ? 1 : 0) >= POSTING_SEASONS && landOrder(s, p)[0] !== 'KR' && outlook(s, p).some((o) => o.clubs > 0) ? {} : null),
     body: (s, p) => `더 큰 무대에서 뛰고 싶어 합니다. ${landLine(s, p)}. ${outlook(s, p).filter((o) => o.clubs).map((o) => `${o.name} 구단의 관심 ${o.label}`).join(', ')}.`,
     options: {
       support: { label: '올겨울 포스팅을 약속', hint: '12월 15일까지 신청하지 않으면 신뢰를 크게 잃습니다', run: (s, p) => { relOf(p); p.rel!.promise = { kind: 'abroad', by: `${s.year}-12-15`, base: 0 }; return fx(s, p, '11월 10일부터 선수 화면의 계약 관리에서 포스팅을 신청할 수 있습니다.', { trust: 5, rel: -2 }); } },

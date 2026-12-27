@@ -9,13 +9,13 @@ import { freshStart, gripes, isRookie, monthlyWoe, mood, RESTLESS } from '../src
 import { openTransfer, push, REQUESTS, transferBlock } from '../src/engine/requests';
 import { resolveInbox } from '../src/engine/advance';
 import { farmHope, farmOffer, posted } from '../src/engine/minors';
-import { awayWish, landFit, landOrder, landText, tasteOf } from '../src/engine/taste';
+import { awayWish, landCause, landFit, landOrder, landText, tasteOf } from '../src/engine/taste';
 import { askHome, homeDay, homeOf, wishOf } from '../src/engine/homecoming';
 import { armRole, newArm, setArm } from '../src/engine/arms';
 import { growRange } from '../src/engine/season';
 import { calcOvr } from '../src/engine/value';
 import { clubLong, clubYears, consent, isCore, longBlock, openNegotiation, signDeal } from '../src/engine/negotiation';
-import { addYears, josa } from '../src/engine/util';
+import { addYears, ageOf, josa } from '../src/engine/util';
 import { abroadBlock, jobless, pitchAbroad, pitchBlock } from '../src/engine/rehire';
 import { applyFa, approveFa } from '../src/engine/fa';
 import { openFaMarket } from '../src/engine/offseason';
@@ -61,9 +61,18 @@ test('포스팅한 선수는 하부리그 계약도 제안받는다', () => {
 });
 test('선호 리그는 저장 뒤에도 같고, 목표에 따라 계약 의사를 움직인다', () => {
   const s = make(), l = pros(s).slice(0, 200), kr = l.filter((p) => landOrder(s, p)[0] === 'KR').length / l.length; expect(new Set(l.map((p) => landOrder(s, p)[0])).size).toBe(3); expect(kr).toBeGreaterThan(0.7); expect(kr).toBeLessThan(0.92);
-  const p = l[0]; expect(landText(fromJson(toJson(s), 9), p)).toBe(landText(s, p)); expect(landText(s, p).split(' > ').sort()).toEqual(['미국', '일본', '한국']);
+  const p = l[0]; expect(landText(fromJson(toJson(s), 9), p)).toBe(landText(s, p)); expect(landText(s, p)).toMatch(/^(한국|일본|미국) 리그$/);
   p.goal = '우승 반지' as never; const was = tasteOf(s, p), w = awayWish(s, p); p.goal = '해외 진출'; expect(tasteOf(s, p).US).toBeGreaterThan(was.US); expect(tasteOf(s, p).KR).toBeLessThan(was.KR); expect(awayWish(s, p)).toBeGreaterThanOrEqual(w);
   for (const x of l) { const best = landOrder(s, x)[0], f = { KR: landFit(s, x, 'SD'), JP: landFit(s, x, 'JPL-TK'), US: landFit(s, x, 'AMB-NY') }; expect(f[best]).toBe(Math.max(...Object.values(f))); expect(Math.abs(f[best])).toBeLessThanOrEqual(12); }
+});
+test('선호 리그는 한 곳만 보이고 상황에 따라 바뀐다', () => {
+  const s = make(), l = pros(s, (p) => ageOf(s, p) >= 24 && ageOf(s, p) <= 27 && !p.trip && !p.adapt).slice(0, 60); let away = 0, home = 0;
+  for (const p of l) {
+    Object.assign(p, { ovr: 66, lastOvr: 66, awards: [], intl: undefined, injuries: [] }); const a = landText(s, p);
+    Object.assign(p, { ovr: 86, lastOvr: 82, awards: [`${s.year} MVP`] }); const b = landText(s, p); if (a === '한국 리그' && b !== a) { away++; expect(['국내 정상급 기량', '최근 수상', '올해의 성장세', '젊은 나이', '해외 진출이 목표']).toContain(landCause(s, p)); }
+    Object.assign(p, { ovr: 66, lastOvr: 70, awards: [], birthYear: s.year - 35, injuries: [{ name: '어깨', from: `${s.year}-05-01`, days: 80 }] }); if (b !== '한국 리그' && landText(s, p) === '한국 리그') home++;
+  }
+  expect(away).toBeGreaterThan(5); expect(home).toBeGreaterThan(5);
 });
 test('아마추어도 선호 리그가 있고 신인 계약과 해외 직행의 반응에 이어진다', () => {
   const s = make(), l = Object.values(s.players).filter((p) => p.status === '아마추어' && p.nationality === '대한민국'), top = l.map((p) => landOrder(s, p)[0]);
@@ -83,7 +92,7 @@ test('비FA 다년계약: 까닭을 알려 주고, 논의를 열어도 승인 �
 });
 test('구단이 핵심 선수에게만 다년계약을 먼저 제안하고, 제안만으로 계약되지 않는다', () => {
   const text = toJson(make()), run = (core: boolean) => { let hit = 0; for (let i = 0; i < 25; i++) { const s = fromJson(text, 9), p = own(s, pros(s, (x) => x.service >= 3 && x.pos !== 'SP' && x.pos !== 'RP' && clubYears(s, x, x.teamId!) > 1 && isCore(s, x) === core)[0], 27); p.service = 5; p.contract!.endYear = s.year; p.rel!.club = 70; s.negotiations = []; s.inbox = []; s.rng = (s.rng + i * 7919) >>> 0; s.date = `${s.year}-05-02`; expect(clubLong(s)).toBe(false); s.date = `${s.year}-05-01`;
-    const was = JSON.stringify(p.contract); if (clubLong(s)) { hit++; expect(s.inbox[0].title).toContain('비FA 다년계약 제안'); expect(s.negotiations.some((n) => n.kind === '다년' && n.playerId === p.id && n.status === '진행')).toBe(true); expect(clubLong(s)).toBe(false); } expect(JSON.stringify(p.contract)).toBe(was); expect(p.nextContract).toBeNull(); } return hit; };
+    const was = JSON.stringify(p.contract); if (clubLong(s)) { hit++; expect(s.inbox[0].title).toContain('비FA 다년계약 제안'); expect(s.negotiations).toEqual([]); expect(clubLong(s)).toBe(false); } expect(JSON.stringify(p.contract)).toBe(was); expect(p.nextContract).toBeNull(); } return hit; };
   expect(run(true)).toBeGreaterThan(1); expect(run(false)).toBe(0);
 });
 test('해외로 바로 나간 선수는 몇 해 동안 돌아오려 하지 않는다', () => {

@@ -5,7 +5,9 @@
  */
 import type { BatRatings, CupKey, GameState, InboxItem, Intl, IntlGame, PitRatings, Player } from './types';
 import { CUPS, cupDef, type CupDef, fallCup, groupDays, INTL_DAYS, isGroup, KR, STAGE, stageOf } from './data/cupdef';
+import { START_YEAR } from './data/config';
 import { recordNat } from './legacy';
+import { bankDays, serviceDays } from './season';
 import { valueOvr } from './value';
 import { cupScore } from './cups';
 import { nationTable, rankCup } from './ranking';
@@ -220,8 +222,34 @@ function freeDuty(s: GameState, t: Intl, d: CupDef, r: string) {
 
 /** 새로 발표된 세계 랭킹에서 대한민국의 자리 */
 function rankLine(s: GameState) { const k = nationTable(s).find((x) => x.n === KR)!; return ` 세계 랭킹에서 대한민국은 ${k.rank}위(${k.pts.toLocaleString()}점)${k.up ? `로 ${Math.abs(k.up)}계단 ${k.up > 0 ? '올랐다' : '내려갔다'}` : '를 지켰다'}.`; }
+/** 성적에 따른 FA 등록일 보상. 시즌이 짧으면 기준일에 맞춰 줄인다 */
+export const cupDays = (s: GameState, d: CupDef, r: string) => (d.reg ? Math.round((d.reg[r === '조별리그' ? 0 : r === '8강' ? 1 : r === '4강' || r === '4위' || r === '3위' || r === '동메달' ? 2 : r === '준우승' || r === '은메달' ? 3 : 4] * serviceDays(s)) / 145) : 0);
+/** 대회가 끝나면 한 번: 국내 구단 소속 대표 선수의 등록일을 더한다. 이 대회로 병역 특례를 받은 선수는 규정에 따라 빠진다 */
+function payDays(s: GameState, t: Intl, d: CupDef, r: string, team: Player[]) {
+  const v = cupDays(s, d, r); if (!v) return;
+  const l = team.filter((p) => p.status === '프로' && p.nationality === KR && !t.free?.includes(p.id)), up = l.filter((p) => { const c = p.intl?.at(-1); if (c?.y === t.y && c.k === t.k) c.d = v; return bankDays(s, p, v) > 0; });
+  const mine = l.filter((p) => p.agencyId === 'me'); if (!mine.length) return;
+  const got = mine.filter((p) => up.includes(p));
+  addNews(s, '선수', `${d.name} ${r}, 우리 선수 ${mine.length}명 FA 등록일 ${v}일 보상`, `${mine.map((p) => p.name).join(', ')}. 국가대표 보상일은 1군 등록일과 합쳐 FA 자격에 들어간다.${got.length ? ` ${got.map((p) => p.name).join(', ')}, 모아 둔 날과 합쳐 1시즌을 더 인정받았다.` : ''}`, { playerId: mine[0].id, mine: true, nt: KR });
+}
+/** v1.63 이전 세이브: 기준을 못 채운 시즌과 지난 국제대회의 보상일을 한 번만 모은다 */
+export function ensureReg(s: GameState) {
+  if (s.regBank) return; s.regBank = true;
+  for (const p of Object.values(s.players)) {
+    if (p.nationality !== KR || p.status === '은퇴' || p.status === '아마추어') continue;
+    // FA 계약을 맺은 선수는 그 계약부터 다시 센다. 언제 다시 세기 시작했는지 모르면 더하지 않는다
+    const from = Math.max(START_YEAR, !p.hadFa ? 0 : p.contract?.type === 'FA' ? p.contract.startYear : 9999), need = serviceDays(s);
+    const home = new Set(p.career.filter((c) => c.teamId && !c.overseas).map((c) => c.year)); if (p.status === '프로') home.add(s.year);
+    let sum = p.career.reduce((n, c) => n + (c.teamId && !c.overseas && !c.mil && c.year >= from && c.regDays < need ? c.regDays : 0), 0);
+    for (const c of p.intl ?? []) {
+      const d = CUPS.find((x) => x.k === c.k); if (!d || c.y < from || !home.has(c.y) || p.duty?.medal === `${c.y} ${d.name} ${c.r}`) continue;
+      const v = cupDays(s, d, c.r); if (v) { c.d = v; sum += v; }
+    }
+    bankDays(s, p, sum);
+  }
+}
 function finish(s: GameState, t: Intl) {
-  const d = cupDef(t);
+  const d = cupDef(t), team = nationals(s, t);
   const last = t.games.at(-1)!; [t.win, t.lose] = last.as > last.bs ? [last.a, last.b] : [last.b, last.a];
   t.team = intlLines(s, t);
   const r = krResult(t), champ = t.win === KR, mvp = champ ? t.team[0] : undefined;
@@ -241,6 +269,7 @@ function finish(s: GameState, t: Intl) {
   }
   if (champ && t.team.some((x) => s.players[x.pid].agencyId === 'me')) s.legacy.queue.push({ type: 'champ', id: `${t.k ?? ''}|${t.y}` });
   addNews(s, '리그', `${t.win}, ${t.y} ${d.name} ${d.medal ? '금메달' : '우승'}`, `결승에서 ${josa(t.lose, '을/를')} ${Math.max(last.as, last.bs)}:${josa(String(Math.min(last.as, last.bs)), '으로/로')} 꺾었다. ${mvp ? `MVP는 ${mvp.name}(${mvp.pos}), ${mvp.t}.` : `대한민국은 ${r === '조별리그' ? '조별리그에서 대회를 마쳤다' : `${josa(r, '을/를')} 기록했다`}.`}${rankLine(s)}`, champ ? { nt: KR, ...(mvp ? { playerId: mvp.pid } : {}) } : {});
+  payDays(s, t, d, r, team);
   delete t.lines; delete t.next; delete t.squad; delete t.in;
   // 세이브가 커지지 않게 오래된 대회는 대한민국의 경기와 4강 이후, 상위 선수만 남긴다
   for (const x of s.intl!) if (x.y < s.year - 1) { x.games = x.games.filter((g) => !isGroup(g.r) || g.a === KR || g.b === KR); x.team = x.team.slice(0, 5); }

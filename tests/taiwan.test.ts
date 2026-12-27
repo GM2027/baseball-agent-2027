@@ -59,7 +59,7 @@ test('외국인 자리가 찬 구단은 관심을 보이지 않고, 소속이 �
     Object.assign(p, { status: '무소속', teamId: null, contract: null, agencyId: 'me', agent: { since: s.date, end: '2030-12-31', fee: 5 }, formerTeam: 'SD' }); s.date = '2027-11-10';
     const n = createNegotiation(s, p, '입단', 2028); for (const o of n.offers.filter((x) => leagueOf(x.teamId)?.id === 'TWL')) { got++; expect(o.salary).toBeGreaterThanOrEqual(LEAGUES.TWL.min); expect(o.years).toBeLessThanOrEqual(3); expect(foreignLeft(s, o.teamId)).toBeGreaterThan(0); }
     const id = ids[0]; for (const q of l.slice(1, 1 + foreignLeft(s, id))) expect(toTaiwanAt(s, q, id)).toBe(true);
-    expect(foreignLeft(s, id)).toBe(0); expect(overseasInterest(s, p, id)).toBe(0); expect(landText(s, p).split(' > ')).toHaveLength(3);
+    expect(foreignLeft(s, id)).toBe(0); expect(overseasInterest(s, p, id)).toBe(0); expect(landText(s, p)).toMatch(/^(한국|일본|미국) 리그$/);
   }
   expect(got).toBeGreaterThan(0); expect(TW_FOREIGN).toBe(4);
 });

@@ -68,7 +68,7 @@ export interface SeasonRecord {
 }
 
 /** 세부 계약 옵션 */
-export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out' | 'role';
+export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out' | 'role' | 'start';
 /** 신인은 드래프트로 지명된 선수의 첫 계약, 육성은 지명받지 못한 선수의 육성선수 계약, 입단은 그 밖의 정식 계약 */
 export type ContractType = '연봉' | 'FA' | '신인' | '육성' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
@@ -93,6 +93,8 @@ export interface Contract {
   out?: number;
   /** 첫 시즌 초반의 기용 약속 */
   role?: true;
+  /** 주전 보장이 이어지는 마지막 시즌 */
+  start?: number;
   /** 지금까지 달성해 받은 인센티브 합계 */
   earned?: number;
   /** 육성선수 계약. 정식 전환 전에는 1군에 등록할 수 없다 */
@@ -298,6 +300,8 @@ export interface Player {
   faService: number;
   hadFa: boolean;
   regDays: number;
+  /** 아직 한 시즌이 되지 않은 1군 등록일. 기준을 못 채운 시즌과 국가대표 보상일을 모은다 (v1.63) */
+  faDays?: number;
 
   agencyId: string | null;
   agent: AgentContract | null;
@@ -408,7 +412,7 @@ export interface Player {
   val?: WorthLog;
   youth?: YouthRecord[];
   /** 국제대회 출전 기록 */
-  intl?: { y: number; r: string; t: string; mvp?: true; k?: CupKey; /** 대표팀 활약 3위 안 */ top?: true; /** 합산용 기록. 타자 [1, 타수, 안타, 2루타, 3루타, 홈런, 타점, 볼넷], 투수 [2, 아웃, 자책, 탈삼진, 승, 세이브] */ n?: number[] }[];
+  intl?: { y: number; r: string; t: string; mvp?: true; k?: CupKey; /** 보상으로 받은 FA 등록일 */ d?: number; /** 대표팀 활약 3위 안 */ top?: true; /** 합산용 기록. 타자 [1, 타수, 안타, 2루타, 3루타, 홈런, 타점, 볼넷], 투수 [2, 아웃, 자책, 탈삼진, 승, 세이브] */ n?: number[] }[];
   /** 고교야구 대회별 성적 */
   cups?: { y: number; n: string; r: string; t: string; mvp?: true }[];
   /** 드래프트 전에 구단에 추천한 기록. to는 구단별 반응(3 적극, 2 검토, 1 낮음) */
@@ -624,6 +628,10 @@ export interface ClubOffer {
   opt?: '연장' | '선수' | '구단' | '상호';
   out?: number;
   role?: true;
+  /** 주전 보장을 넣을 수 있는 제안. 구단이 주전이나 주전 경쟁으로 볼 때만 붙는다 */
+  starter?: true;
+  /** 옵션을 반영한 조건에서 주전 보장이 이어지는 시즌 수 */
+  start?: number;
   /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
   ceiling: number;
   maxYears: number;
@@ -682,7 +690,7 @@ export interface Negotiation {
   log: { date: string; text: string }[];
 }
 
-export type InboxType = 'crisis' | 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event' | 'aq';
+export type InboxType = 'crisis' | 'bill' | 'sponsor' | 'faDeclare' | 'negDeadline' | 'agentExpiry' | 'notice' | 'request' | 'option' | 'path' | 'convert' | 'event' | 'aq' | 'long';
 /** 수신함에서 처리했거나 기한이 지난 항목. how는 고른 답 */
 export interface Mail { id: string; type: InboxType; title: string; body: string; date: string; done: string; how: string; msg?: string; playerId?: string; brand?: string }
 export interface InboxItem {
@@ -752,6 +760,8 @@ export interface GameState {
   fa?: FaMarket;
   /** 세계 야구 랭킹 */
   rank?: WorldRank;
+  /** 지난 시즌의 남은 등록일을 모아 두었는지 (v1.63) */
+  regBank?: true;
   faLog?: FaDeal[];
   /** 국내 복귀 업무 (v1.42) */
   homes?: HomeCase[];

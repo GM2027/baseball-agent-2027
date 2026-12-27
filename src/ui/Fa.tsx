@@ -88,7 +88,7 @@ export function Fa() {
       <RegPanel />
       {!!ours.length && <Panel title="우리 회사의 FA 계약" flush><ul className="items">{ours.slice(0, 8).map((x) => <li key={`${x.pid}${x.d}`} className="row"><span className="grow">{g.players[x.pid] ? <PLink p={g.players[x.pid]} /> : <b>{x.name}</b>} <span className="sub small">{x.d.slice(0, 4)}년, {teamName(x.t)}</span></span><b className="num">{x.years}년 {won(x.total)}</b></li>)}</ul></Panel>}
       <Records list={g.faLog ?? []} />
-      <Rule mob={mob}><dl className="kv fa-rule"><dt>자격</dt><dd>정규시즌에 1군 등록 {serviceDays(g)}일을 채운 해만 1시즌으로 인정합니다. 고졸 {RULES.faHigh}시즌, 대졸 {RULES.faCollege}시즌을 채우면 취득, 계약 뒤 {RULES.faAgain}시즌이 지나면 재취득</dd><dt>등급</dt><dd>최근 3년 평균 연봉이 구단 3위·전체 30위 안이면 A, 구단 10위·전체 60위 안이면 B, 나머지와 처음 자격을 얻은 만 35세 이상은 C. 두 번째 FA는 B, 세 번째부터 C</dd><dt>보상</dt><dd>A는 보호 20명 밖 1명과 연봉 200% 또는 300%, B는 보호 25명 밖 1명과 100% 또는 200%, C는 150%</dd><dt>한도</dt><dd>승인 인원에 따라 구단마다 외부 FA 1~4명</dd><dt>해외</dt><dd>미국은 1군 6시즌, 일본은 8시즌을 채워야 다른 구단과 협상 가능</dd></dl></Rule>
+      <Rule mob={mob}><dl className="kv fa-rule"><dt>자격</dt><dd>정규시즌에 1군 등록 {serviceDays(g)}일을 채우면 1시즌입니다. 못 채운 시즌의 등록일은 사라지지 않고 서로 합쳐 {serviceDays(g)}일마다 1시즌이 되며, 국가대표 보상일도 더합니다. 고졸 {RULES.faHigh}시즌, 대졸 {RULES.faCollege}시즌을 채우면 취득, 계약 뒤 {RULES.faAgain}시즌이 지나면 재취득</dd><dt>등급</dt><dd>최근 3년 평균 연봉이 구단 3위·전체 30위 안이면 A, 구단 10위·전체 60위 안이면 B, 나머지와 처음 자격을 얻은 만 35세 이상은 C. 두 번째 FA는 B, 세 번째부터 C</dd><dt>보상</dt><dd>A는 보호 20명 밖 1명과 연봉 200% 또는 300%, B는 보호 25명 밖 1명과 100% 또는 200%, C는 150%</dd><dt>한도</dt><dd>승인 인원에 따라 구단마다 외부 FA 1~4명</dd><dt>해외</dt><dd>미국은 1군 6시즌, 일본은 8시즌을 채워야 다른 구단과 협상 가능</dd></dl></Rule>
     </div></div>
     {cur && <Detail e={cur} onClose={() => setPid(null)} />}
   </div>;

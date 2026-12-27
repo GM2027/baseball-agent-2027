@@ -50,7 +50,7 @@ import { finishMissions, leave, recruitScope, type Result } from './recruiting';
 import { finishProbes } from './probe';
 import { rehireDay } from './rehire';
 import { buzz, checkLegacy, GRADES, recordSeason } from './legacy';
-import { annual, clubLong, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
+import { annual, answerLong, clubLong, openDue, openNegotiation, signDeal, updateNegotiations } from './negotiation';
 
 export const maxAp = (s: GameState) => BASE_AP + s.agency.office * 4;
 
@@ -285,6 +285,7 @@ export function resolveInbox(s: GameState, id: string, opt: string): Result {
       if (answerFa(s, p!, opt === 'declare')) return done(opt === 'declare' ? `${p!.name}의 FA 신청서를 냈습니다. 11월 10일에 승인되고 11월 11일부터 협상합니다.` : `${josa(p!.name, '은/는')} FA를 신청하지 않고 원소속구단에 남기로 했습니다.`);
       if (opt === 'declare') { declareFa(s, p!); openNegotiation(s, p!.id); return done(`${josa(p!.name, '이/가')} FA를 선언했습니다. 계약 협상에서 제안을 확인하세요.`); }
       return done(`${josa(p!.name, '은/는')} 원소속구단에 남기로 했습니다.`);
+    case 'long': return answerLong(s, it, opt, done);
     case 'aq': return done(answerQuota(s, it, opt === 'sign'));
     case 'negDeadline': {
       if (opt === 'hold') { addTrust(p!, -3); return done('미계약 상태로 협상을 이어갑니다.'); }

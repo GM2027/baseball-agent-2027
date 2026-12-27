@@ -218,7 +218,7 @@ export function patchInto(s: GameState, raw: unknown, opt: { create?: boolean } 
     if (x.hand) p.hand = String(x.hand);
     if (x.photo) p.photo = x.photo;
     if (x.fame !== undefined) p.fame = x.fame;
-    if (x.service !== undefined) { p.service = x.service; p.faService = Math.min(x.service, 8); }
+    if (x.service !== undefined) { p.service = x.service; p.faService = Math.min(x.service, 8); delete p.faDays; }
     if (x.ratings) {
       const r = p.ratings as unknown as Record<string, number>;
       const keys = ratingKeys(p).map(([k]) => k);

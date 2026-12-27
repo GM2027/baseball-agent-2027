@@ -97,7 +97,9 @@ export function hotCold(p: Player): number {
   return clamp(((b.h + b.bb + (b.hbp ?? 0)) / b.pa + (b.h + b.d + 2 * b.t + 3 * b.hr) / b.ab - 0.75) * 14, -3, 3) * clamp(b.pa / 250, 0.3, 1);
 }
 /** 기용 평가: 능력 + 컨디션 + 올해 성적 + 구단 면담으로 얻은 가산 */
-export const usage = (s: { date: string }, p: Player) => p.ovr + p.form + hotCold(p) + (p.favorUntil && p.favorUntil >= s.date ? 5 : 0);
+export const usage = (s: { date: string }, p: Player) => p.ovr + p.form + hotCold(p) + ((p.favorUntil && p.favorUntil >= s.date) || sureStart(s, p) ? 5 : 0);
+/** 계약서에 주전 보장이 있는 시즌인지 */
+const sureStart = (s: { date: string }, p: Player) => { const c = p.contract, y = Number(s.date.slice(0, 4)); return !!c?.start && c.startYear <= y && c.start >= y && c.teamId === p.teamId; };
 /** 어깨에 남은 피로. 던진 공에서 쉰 날만큼 빠진다 */
 /** 어제까지 며칠을 이어서 던졌는지. 사흘을 이어 던진 불펜 투수는 다음 날 쉰다 */
 const rowOf = (s: { date: string }, p: Player) => (p.arm && diffDays(p.arm.d, s.date) === 1 ? p.arm.n ?? 1 : 0);

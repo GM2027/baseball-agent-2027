@@ -50,14 +50,26 @@ export const closingDay = (s: GameState) => s.schedule[s.schedule.length - 1]?.d
 
 /** 한 시즌으로 인정받는 1군 등록일 수. 144경기 기준 145일을 올해 경기 수에 맞춘다 */
 export const serviceDays = (s: GameState) => Math.round((145 * gamesOf(s)) / 144);
+/** 한 시즌이 되지 않은 등록일을 모은다. 기준(need일)이 차면 1시즌으로 바꾸고 남은 날은 계속 쌓는다. 늘어난 시즌 수를 돌려준다 */
+export function bankDays(s: GameState, p: Player, days: number): number {
+  if (p.nationality !== '대한민국' || days <= 0) return 0;
+  const need = serviceDays(s), sum = (p.faDays ?? 0) + days, n = Math.floor(sum / need);
+  p.service += n; p.faService += n;
+  if (sum - n * need) p.faDays = sum - n * need; else delete p.faDays;
+  return n;
+}
+/** 시즌 결산: 기준을 채운 해는 1시즌, 못 채운 해의 등록일은 다음으로 이어진다 */
+export function closeReg(s: GameState, p: Player) {
+  if (p.regDays >= serviceDays(s)) { p.service++; p.faService++; } else bankDays(s, p, p.regDays);
+}
 /**
- * FA 자격까지의 1군 등록일. 시즌 결산 규정 그대로 한 해에 need일을 채운 시즌만 센다.
- * now는 올해 등록일, more는 올해 더 채워야 할 날, rest는 정규시즌에 남은 날, days/total은 FA까지 채운 날과 필요한 날, left는 남은 날
+ * FA 자격까지의 1군 등록일. 시즌 결산과 같은 규정으로 센다. 한 해에는 need일까지만 인정하고, 못 채운 해의 날은 bank에 모여 이어진다.
+ * now는 올해 등록일, more는 1시즌이 되기까지 올해 더 채울 날, rest는 정규시즌에 남은 날, days/total은 FA까지 채운 날과 필요한 날, left는 남은 날
  */
 export function regOf(s: GameState, p: Player) {
-  const need = serviceDays(s), seasons = faLeft(p), all = faNeed(p), now = p.regDays, end = closingDay(s), from = s.date < openingDay(s) ? openingDay(s) : s.date;
-  const rest = Math.max(0, diffDays(from, end)), more = Math.max(0, need - now), got = seasons ? Math.min(now, need) : 0, over = s.date.slice(5) >= '11-01';
-  return { need, now, more, rest: over ? 0 : rest, seasons, all, total: all * need, days: (all - seasons) * need + got, left: seasons * need - got, /** 올해 인정: 채움, 아직 가능, 이미 불가능, 시즌이 끝나 새로 셈 */ st: over ? 'off' as const : more === 0 ? 'full' as const : more <= rest ? 'open' as const : 'miss' as const };
+  const need = serviceDays(s), seasons = faLeft(p), all = faNeed(p), now = p.regDays, bank = p.faDays ?? 0, end = closingDay(s), from = s.date < openingDay(s) ? openingDay(s) : s.date;
+  const rest = Math.max(0, diffDays(from, end)), more = Math.max(0, need - now - bank), got = seasons ? Math.min(seasons * need, bank + Math.min(now, need)) : 0, over = s.date.slice(5) >= '11-01';
+  return { need, now, bank, more, rest: over ? 0 : rest, seasons, all, total: all * need, days: (all - seasons) * need + got, left: seasons * need - got, /** 올해 1시즌 인정: 채움, 아직 가능, 다음 시즌으로 이어짐, 시즌이 끝나 새로 셈 */ st: over ? 'off' as const : more === 0 ? 'full' as const : more <= rest ? 'open' as const : 'miss' as const };
 }
 
 /* ---------- 엔트리 ---------- */

@@ -123,8 +123,8 @@ function setPlayer(s: GameState, p: Player, x: PlayerSet) {
   if (x.ratings || x.ovr !== undefined) settleOvr(p, p.ovr, Math.max(pot, p.pot));
   if (x.pot !== undefined) { p.pot = clamp(Math.round(x.pot), p.ovr, 99); delete p.probe; }
   if (x.fame !== undefined) p.fame = Math.round(x.fame);
-  if (x.service !== undefined) { p.service = Math.round(x.service); p.faService = Math.min(p.service, faNeed(p)); }
-  if (x.faLeft !== undefined) { num(x.faLeft, 0, faNeed(p), 'FA까지 남은 시즌'); p.faService = faNeed(p) - Math.round(x.faLeft); }
+  if (x.service !== undefined) { p.service = Math.round(x.service); p.faService = Math.min(p.service, faNeed(p)); delete p.faDays; }
+  if (x.faLeft !== undefined) { num(x.faLeft, 0, faNeed(p), 'FA까지 남은 시즌'); p.faService = faNeed(p) - Math.round(x.faLeft); delete p.faDays; }
   if ([x.salary, x.startYear, x.endYear, x.bonus, x.incentive].some((v) => v !== undefined)) {
     const c = p.contract ?? fail(`${p.name}: 구단 계약이 없습니다. 먼저 소속 구단을 정해 주세요.`), min = leagueOf(c.teamId)?.min ?? MIN_SALARY;
     num(x.salary, min, 9999999, '연봉(만원)');

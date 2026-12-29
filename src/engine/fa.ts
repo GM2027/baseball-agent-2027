@@ -9,7 +9,7 @@ import { leagueOf } from './data/overseas';
 import { activeNeg, annual, BIG_FA, clubInterest, clubLimit, clubRank, depthOf, makeOffer, negoPower, softOdds, totalOf, type Terms } from './negotiation';
 import { canSign, COMP, compOf, gradeOf, pay3, tripOf } from './trip';
 import { estimate, faLeft, faYears, hurtDays, marketOvr, marketSalary } from './value';
-import { addDays, addNews, ageOf, chance, clamp, clients, fmtShort, josa, nextId, pick, weekday, won } from './util';
+import { addDays, addNews, ageOf, chance, clamp, clients, fmtShort, josa, nextId, pick, weekday, won, incOf, dealTotal } from './util';
 import { canDeclareFa, declareFa, endCareer } from './offseason';
 import { onRetire } from './legacy';
 import type { Result } from './recruiting';
@@ -213,7 +213,7 @@ export const faRecord = (s: GameState) => Math.max(0, ...(s.faLog ?? []).map((x)
 export function faSigned(s: GameState, p: Player, kind: NegotiationKind, teamId: string, t: Terms) {
   const e = faEntry(s, p.id), L = leagueOf(teamId), total = totalOf(t), from = p.fa?.from ?? p.formerTeam ?? e?.from ?? null;
   if (e && p.status === '무소속') {
-    e.st = L ? '해외' : '계약'; e.deal = { t: teamId, y: t.years, bonus: t.bonus, salary: t.salary, inc: t.incentive + (t.perf ?? 0), total, d: s.date }; if (p.agencyId) e.by = p.agencyId; delete e.eye;
+    e.st = L ? '해외' : '계약'; e.deal = { t: teamId, y: t.years, bonus: t.bonus, salary: t.salary, inc: incOf(t), total, d: s.date }; if (p.agencyId) e.by = p.agencyId; delete e.eye;
     note(s, e, `${josa(teamName(teamId), '과/와')} ${t.years}년 ${won(total)}에 계약`);
   }
   if (kind === 'FA' && !L) {
@@ -274,7 +274,7 @@ export function strategy(s: GameState, pid: string, k: Strat): Result {
 export function ensureFa(s: GameState) {
   if (!s.faLog) {
     s.faLog = [];
-    for (const p of Object.values(s.players)) { const c = p.contract; if (c?.type === 'FA' && p.teamId && p.nationality === '대한민국') { const years = c.endYear - c.startYear + 1; s.faLog.push({ pid: p.id, name: p.name, pos: p.pos, from: null, t: c.teamId, d: c.signedOn, years, bonus: c.bonus, salary: c.salary, total: (c.salary + c.incentive + (c.perf ?? 0)) * years + c.bonus }); } }
+    for (const p of Object.values(s.players)) { const c = p.contract; if (c?.type === 'FA' && p.teamId && p.nationality === '대한민국') { const years = c.endYear - c.startYear + 1; s.faLog.push({ pid: p.id, name: p.name, pos: p.pos, from: null, t: c.teamId, d: c.signedOn, years, bonus: c.bonus, salary: c.salary, total: dealTotal(c, years) }); } }
     s.faLog = s.faLog.sort((a, b) => b.total - a.total).slice(0, 15);
   }
   if (s.fa) return;

@@ -5,6 +5,7 @@
 import type { FutRecord, GameState } from './types';
 import { GROUPS, isOpen, LEAGUES, leagueOf, OPEN as LIST, OVERSEAS, OVERSEAS_CLUBS, type OpenId } from './data/overseas';
 import { teamName } from './data/teams';
+import { osRings } from './rings';
 import { runs } from './futures';
 import { addDays, addNews, clamp, clients, diffDays, hash01, josa } from './util';
 
@@ -125,6 +126,7 @@ function finals(s: GameState) {
       return league === 'AMB' ? play(play(t[0], t[3], 3), play(t[1], t[2], 3), 4) : play(t[0], play(t[1], t[2], 2), 4);
     });
     const f = (win[league] = series(s, pw, a, b, 4)), mine = clients(s).filter((p) => p.status === '해외' && p.overseas === f.id && !p.minor?.at);
+    osRings(s, f.id);
     addNews(s, '리그', `${teamName(f.id)}, ${s.year} ${LEAGUES[league].name} 우승`, `${league === 'TWL' ? `전반기 1위 ${teamName(halfTable(s, 1)[0].id)}, 후반기 1위 ${teamName(halfTable(s, 2)[0].id)}. 도전 시리즈는 ${josa(teamName(semi!.id), '이/가')} 이겼다. ` : ''}결승에서 ${josa(teamName(f.lose), '을/를')} ${f.g[0]}승 ${f.g[1]}패로 꺾었다.${mine.length ? ` 우리 선수 ${mine.map((p) => p.name).join(', ')}도 정상에 함께했다.` : ''}`, mine.length ? { playerId: mine[0].id, mine: true } : undefined);
   }
   log.unshift({ y: s.year, win, ...(semi ? { semi } : {}) }); if (log.length > 40) log.length = 40;

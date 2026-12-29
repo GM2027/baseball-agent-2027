@@ -54,10 +54,12 @@ test('방출 선수: 구단에 제안하면 협상으로만 이어지고, 승인
 });
 
 test('입단 테스트: 일주일 뒤 결과가 나오고, 실력이 좋을수록 합격하며, 노장에게도 길이 있다', () => {
+  // 같은 새 게임을 다시 만들지 않고 복사해 쓴다
+  const fresh = [30, 31, 32].map((n) => make(n));
   const rate = (ok: (s: GameState, p: Player) => boolean, ovr: number) => {
     let win = 0, dev = 0;
     for (let i = 0; i < 24; i++) {
-      const s = make(30 + (i % 3)), p = freed(s, (x) => ok(s, x)); s.rng = i * 7919; s.agency.ap = 20; p.ovr = ovr; p.career = p.career.map((c) => ({ ...c, bat: undefined, pit: undefined })); p.injury = null;
+      const s = structuredClone(fresh[i % 3]), p = freed(s, (x) => ok(s, x)); s.rng = i * 7919; s.agency.ap = 20; p.ovr = ovr; p.career = p.career.map((c) => ({ ...c, bat: undefined, pit: undefined })); p.injury = null;
       const t = TEAMS[i % 10].id; expect(requestTest(s, p.id, t).ok).toBe(true); expect(requestTest(s, p.id, TEAMS[(i + 1) % 10].id).ok).toBe(false);
       rehireDay(s); expect(p.job!.test).toBeDefined();
       s.date = addDays(s.date, 7); rehireDay(s); expect(p.job!.test).toBeUndefined(); expect(p.status).toBe('무소속');

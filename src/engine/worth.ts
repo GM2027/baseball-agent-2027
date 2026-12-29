@@ -6,7 +6,7 @@ import type { GameState, Player } from './types';
 import { MIN_SALARY } from './data/config';
 import { leagueOf, LEAGUES } from './data/overseas';
 import { RULES } from './data/teams';
-import { clamp, dealTotal, tidy, won } from './util';
+import { clamp, dealTotal, tidy, won, incOf } from './util';
 import { faLeft, faYears, leagueSalary, lgOf, lines, marketSalary, marketValue, targetSalary, valueOvr, warOf } from './value';
 
 /* ---------- 외국인 선수와 아시아쿼터 ---------- */
@@ -61,7 +61,7 @@ export function sheetOf(s: GameState, p: Player): Sheet {
   const years = c ? c.endYear - c.startYear + 1 : 0, sure = c ? c.salary * years + c.bonus : 0;
   return {
     kind: f.kind, rule: f.rule, fair: f.pay, value: marketValue(s, p), years: faYears(s, p),
-    ...(c ? { deal: { salary: c.salary, total: dealTotal(c, years), sure, bonus: c.bonus, extra: (c.incentive + (c.perf ?? 0)) * years, left: Math.max(0, c.endYear - s.year + (s.date.slice(5) < '11-01' ? 1 : 0)) } } : {}),
+    ...(c ? { deal: { salary: c.salary, total: dealTotal(c, years), sure, bonus: c.bonus, extra: incOf(c) * years, left: Math.max(0, c.endYear - s.year + (s.date.slice(5) < '11-01' ? 1 : 0)) } } : {}),
     ...(n ? { hope: { year: n.want, years: n.wantYears } } : {}), ...(w !== null && w !== undefined ? { war: { y: l.y, v: Math.round(w * 10) / 10 } } : {}),
   };
 }

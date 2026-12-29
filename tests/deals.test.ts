@@ -24,7 +24,7 @@ const offer = (o: Partial<ClubOffer>): ClubOffer => ({ teamId: 'SD', interest: 7
 describe('세부 계약 옵션', () => {
   test('계약 종류와 리그 규정에 따라 쓸 수 있는 옵션이 다르다', () => {
     expect([...allowed({ kind: '신인' }, offer({}))]).toEqual([]);
-    expect([...allowed({ kind: '연봉' }, offer({ years: 1, bonus: 0 }))].sort()).toEqual(['perf', 'play']);
+    expect([...allowed({ kind: '연봉' }, offer({ years: 1, bonus: 0 }))].sort()).toEqual(['honor', 'perf', 'play', 'ring']);
     expect(allowed({ kind: 'FA' }, offer({})).has('out')).toBe(true);
     expect(allowed({ kind: 'FA' }, offer({ years: 2 })).has('out')).toBe(false);
     const club = (l: LeagueId) => OVERSEAS_CLUBS.find((c) => c.league === l)!.id;

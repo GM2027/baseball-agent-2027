@@ -77,6 +77,7 @@ export function postingBlock(s: GameState, p: Player): string | null {
   return s.agency.ap < 2 ? '활동력 부족' : null;
 }
 export function postingChance(s: GameState, p: Player): number {
+  if (p.contract?.post && p.contract.teamId === p.teamId) return 1; // 계약서에 해외 진출을 허용하기로 적었다
   const left = Math.max(0, (p.contract?.endYear ?? s.year) - s.year);
   return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + teamSkill(s) / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0) + (clubRel(s, p.teamId) - 50) / 250, 0.15, 0.92);
 }

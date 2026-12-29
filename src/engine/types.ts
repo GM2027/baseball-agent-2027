@@ -1,3 +1,4 @@
+import type { LeagueId } from './data/overseas';
 import type { FarmId } from './data/farm';
 import type { EventImg } from './data/visuals';
 /**
@@ -68,7 +69,7 @@ export interface SeasonRecord {
 }
 
 /** 세부 계약 옵션 */
-export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out' | 'role' | 'start';
+export type OptKey = 'play' | 'perf' | 'bonus' | '연장' | '선수' | '구단' | '상호' | 'out' | 'role' | 'start' | 'honor' | 'ring' | 'post';
 /** 신인은 드래프트로 지명된 선수의 첫 계약, 육성은 지명받지 못한 선수의 육성선수 계약, 입단은 그 밖의 정식 계약 */
 export type ContractType = '연봉' | 'FA' | '신인' | '육성' | '다년' | '입단' | '외국인' | '해외';
 export interface Contract {
@@ -95,6 +96,8 @@ export interface Contract {
   role?: true;
   /** 주전 보장이 이어지는 마지막 시즌 */
   start?: number;
+  /** 수상 인센티브, 리그 우승 인센티브(연), 구단이 포스팅을 막지 않기로 한 조항 */
+  honor?: number; ring?: number; post?: true;
   /** 지금까지 달성해 받은 인센티브 합계 */
   earned?: number;
   /** 육성선수 계약. 정식 전환 전에는 1군에 등록할 수 없다 */
@@ -302,6 +305,8 @@ export interface Player {
   regDays: number;
   /** 아직 한 시즌이 되지 않은 1군 등록일. 기준을 못 채운 시즌과 국가대표 보상일을 모은다 (v1.63) */
   faDays?: number;
+  /** 1군에서 함께한 리그 우승 (v1.64) */
+  rings?: { y: number; t: string }[];
 
   agencyId: string | null;
   agent: AgentContract | null;
@@ -632,6 +637,7 @@ export interface ClubOffer {
   starter?: true;
   /** 옵션을 반영한 조건에서 주전 보장이 이어지는 시즌 수 */
   start?: number;
+  honor?: number; ring?: number; post?: true;
   /** 구단이 받아들일 수 있는 연평균 상한 (UI에 노출하지 않음) */
   ceiling: number;
   maxYears: number;
@@ -664,6 +670,8 @@ export interface Negotiation {
   want: number;
   floor: number;
   wantYears: number;
+  /** 국내 시세를 1로 본 해외 리그별 시세. 해외 구단에 바라는 금액을 현지 시세로 맞춘다 (v1.64) */
+  os?: Partial<Record<LeagueId, number>>;
   /** 연봉 협상에서 기간이 1년 길어질 때마다 연봉에 미리 얹는 인상분 (v1.36) */
   step?: number;
   /** 비FA 다년계약이 FA 자격 뒤의 해를 포함할 때 얹는 값 (v1.50) */
@@ -762,6 +770,8 @@ export interface GameState {
   rank?: WorldRank;
   /** 지난 시즌의 남은 등록일을 모아 두었는지 (v1.63) */
   regBank?: true;
+  /** 지난 우승 기록을 선수에게 옮겨 적었는지 */
+  ringBook?: true;
   faLog?: FaDeal[];
   /** 국내 복귀 업무 (v1.42) */
   homes?: HomeCase[];

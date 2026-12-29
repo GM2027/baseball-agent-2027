@@ -19,6 +19,7 @@ import { confirmRanks, myRank } from './rivals';
 import { gradeReview, hallOfFame, onRetire, pickNational, recordAward } from './legacy';
 import { rolloverWorld } from './world';
 import { payIncentives, starterDue } from './options';
+import { addRing } from './rings';
 import { playShare } from './relations';
 import { fillNatives, quotaMen, toTaiwan } from './foreign';
 import { storyRelease, storySeason } from './story';
@@ -83,6 +84,7 @@ export function settleSeason(s: GameState) {
   for (const p of list) {
     // 인센티브
     const c = p.contract;
+    if (p.teamId === champion && p.regDays > 0 && !p.duty?.until) addRing(p, s.year, champion);
     payIncentives(s, p, p.bat, p.pit);
     if (p.agencyId === 'me') checkGoal(s, p, champion);
     // 인지도

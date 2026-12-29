@@ -9,7 +9,7 @@ import { addClubRel, clubRel, countCase, tagTalk } from './desk';
 import { leagueOf } from './data/overseas';
 import { teamName } from './data/teams';
 import type { Result } from './recruiting';
-import { addDays, addNews, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, rnd, shuffle, teamSkill, won } from './util';
+import { addDays, addNews, addTrust, chance, clamp, clients, diffDays, fmtShort, josa, nextId, rnd, shuffle, teamSkill, won, incOf } from './util';
 
 /** 밸런스 설정값: 동시에 다툴 수 있는 건수, 분쟁 사이의 간격, 같은 선수의 간격, 기한, 중재 비용 */
 export const CASE = { max: 3, gap: 25, each: 200, due: 45, more: 14, cost: 150, keep: 30 };
@@ -75,7 +75,7 @@ export function weeklyCases(s: GameState): string | null {
     const c = p.contract, fees = s.ledger.filter((l) => l.playerId === p.id && l.key.startsWith('sal:') && diffDays(l.date, s.date) < 120).reduce((a, l) => a + l.amount, 0);
     let x: Dispute | null = null;
     if (p.agent!.fee >= 6 && p.trust < 50 && fees >= 100) { const back = Math.round(fees * (1 - 5 / p.agent!.fee)); x = openCase(s, p, 'fee', { amt: back, who: p.name, txt: `최근 넉 달 동안 받은 연봉 수수료는 ${won(fees)}이고 계약한 비율은 ${p.agent!.fee}%입니다. 선수는 5%가 알맞다며 차액 ${won(back)}을 돌려 달라고 합니다.` }); }
-    else if (c && (c.perf || c.opt || c.out) && diffDays(c.signedOn, s.date) < 200 && c.endYear >= s.year) x = openCase(s, p, 'read', { amt: c.incentive + (c.perf ?? 0), who: teamName(c.teamId), tid: c.teamId, txt: `${c.perf ? '성적 인센티브' : c.opt ? '계약 연장 옵션' : '옵트아웃'} 조항의 적용 기준을 두고 구단과 선수의 해석이 다릅니다.` });
+    else if (c && (c.perf || c.opt || c.out) && diffDays(c.signedOn, s.date) < 200 && c.endYear >= s.year) x = openCase(s, p, 'read', { amt: incOf(c), who: teamName(c.teamId), tid: c.teamId, txt: `${c.perf ? '성적 인센티브' : c.opt ? '계약 연장 옵션' : '옵트아웃'} 조항의 적용 기준을 두고 구단과 선수의 해석이 다릅니다.` });
     if (x) return `${p.name}, ${CASES[x.k].name}`;
   }
   return null;

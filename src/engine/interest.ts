@@ -59,12 +59,15 @@ export const FACTORS = '능력치, 최근 3시즌 성적, 나이, 국가대표�
 const BASE = 44, HOME_BASE = 50;
 /** 관심을 보인 구단이 실제로 제안할 확률. 기준을 갓 넘은 선수는 셋 중 한 곳 남짓만 제안한다 */
 export const abroadOdds = (interest: number) => clamp((interest - 14) / 90, 0.15, 0.8);
+/** 기준과의 차이가 관심도를 움직이는 폭. 기준에서 4까지 모자란 정상급 선수는 1군에서도 살펴보고, 그 아래는 빠르게 멀어진다 */
+const ability = (gap: number, strict: boolean) => (gap >= 0 ? Math.min(18, gap * 4) : strict ? gap * 6 : -Math.min(-gap * 6, Math.min(NEAR, -gap) * 2.5 + Math.max(0, -gap - NEAR) * 11));
+export const NEAR = 4;
 export function interestParts(s: GameState, p: Player, clubId: string): Reason[] {
   const L = leagueOf(clubId)!, age = ageOf(s, p), v = marketOvr(p), home = isNative(p) && (p.nationality === '대만') === (L.id === 'TWL'), bar = home ? L.need : L.bar, last = p.career.at(-1), r = p.ratings as unknown as Record<string, number>, since = (y: string) => Number(y.slice(0, 4)) >= s.year - 2;
   const tools = isPitcher(p) ? ['velocity', 'control', 'breaking'] : ['power', 'contact', 'defense'], best = tools.reduce((a, b) => (r[b] > r[a] ? b : a));
   const hurt = p.injuries.filter((x) => since(x.from)).reduce((n, x) => n + x.days, 0), nat = p.awards.filter((a) => since(a) && a.endsWith('국가대표')).length, titles = p.awards.filter(since).length - nat, cup = Math.max(0, ...(p.intl ?? []).filter((c) => c.y >= s.year - 1).map((c) => (c.mvp ? 5 : c.top ? 3 : /^(우승|금메달)$/.test(c.r) ? 1 : 0)));
   return [
-    { name: '능력치', v: Math.min(18, (p.ovr - bar) * (p.ovr < bar ? 6 : 4)) },
+    { name: '능력치', v: ability(p.ovr - bar, home || !L.posting) },
     { name: '최근 3시즌 성적', v: (v - p.ovr) * 5 },
     { name: '나이', v: L.posting ? (age <= 26 ? 2 : 0) - Math.max(0, age - 29) * 5 : -Math.max(0, age - 33) * 4 },
     { name: ratingKeys(p).find(([k]) => k === best)![1], v: clamp((r[best] - p.ovr) * 0.4 - 2, -2, 5) },

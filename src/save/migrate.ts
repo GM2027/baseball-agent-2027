@@ -1,5 +1,6 @@
 import { ensureRank } from '../engine/ranking';
 import { ensureReg } from '../engine/intl';
+import { ensureRings } from '../engine/rings';
 import { STARTERS } from '../engine/negotiation';
 import type { GameState } from '../engine/types';
 import { SAVE_VERSION } from '../engine/types';
@@ -127,6 +128,8 @@ export function upgrade(input: unknown): GameState {
   // v1.63: 지난 시즌의 남은 등록일을 모으고, 열려 있는 협상에 주전 보장을 붙인다
   ensureReg(g);
   STARTERS(g);
+  // v1.64: 지난 우승을 선수 기록에 옮긴다
+  ensureRings(g);
   const before160 = !g.rank;
   ensureRank(g);
   // v1.59는 대만 선수의 시장 가치를 국내 시세로 적었다. 그 뒤의 세이브는 고칠 것이 없으니 한 번만 한다

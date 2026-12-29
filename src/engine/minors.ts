@@ -6,7 +6,7 @@ import type { ClubOffer, GameState, Player } from './types';
 import { clubAt, FARM, FARMS, farmTitle, FARM_PAY, JDL_PAY, type FarmId } from './data/farm';
 import { isMajor, LEAGUES, leagueOf, OVERSEAS_CLUBS, type OpenId } from './data/overseas';
 import { teamName } from './data/teams';
-import { abroadShut, canRegister, scouting } from './interest';
+import { abroadShut, canRegister, NEAR, scouting } from './interest';
 import { isNative } from './foreign';
 import { pioneer } from './trip';
 import { recordCallUp } from './legacy';
@@ -38,6 +38,8 @@ export const posted = (s: GameState, p: Player) => p.status === '프로' && p.ag
 export function farmOffer(s: GameState, p: Player, clubId: string): ClubOffer | null {
   const L = leagueOf(clubId);
   if (!L || !isMajor(L.id) || (p.status !== '무소속' && !graduating(p) && !posted(s, p)) || isNative(p) || abroadShut(s, p) || !canRegister(s, p, L) || !scouting(p, clubId)) return null;
+  // 1군 기준에 가까운 선수에게는 하부리그 자리를 권하지 않는다
+  if (p.ovr >= L.bar - NEAR) return null;
   const student = p.status === '아마추어', bar = (x: FarmId) => (student && x === 'JDL' ? JDL_SCHOOL : FARM[x].bar);
   // 해외로 바로 나갔던 선수는 뛰던 구단이 먼저 다시 부른다
   const again = pioneer(p) && [...p.career].reverse().find((c) => c.overseas)?.overseas === clubId ? 4 : 0;

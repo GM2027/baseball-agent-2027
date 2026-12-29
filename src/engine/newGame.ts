@@ -157,6 +157,6 @@ export function newGame(o: NewGameOptions): GameState {
   s.agency.ap = maxAp(s);
   openingNews(s);
   ensureRank(s);
-  s.regBank = true;
+  s.regBank = true; s.ringBook = true;
   return s;
 }

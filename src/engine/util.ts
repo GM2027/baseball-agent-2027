@@ -77,7 +77,9 @@ export function tidy(v: number): number {
 export const ageOf = (s: { year: number }, p: Player) => s.year - p.birthYear;
 /** 국내 또는 해외 소속 구단 id */
 /** 인센티브를 모두 달성했을 때의 계약 총액 */
-export const dealTotal = (o: { salary: number; bonus: number; incentive: number; perf?: number }, years: number) => (o.salary + o.incentive + (o.perf ?? 0)) * years + o.bonus;
+/** 한 해에 받을 수 있는 인센티브 합계: 출장, 성적, 수상, 우승 */
+export const incOf = (o: { incentive: number; perf?: number; honor?: number; ring?: number }) => o.incentive + (o.perf ?? 0) + (o.honor ?? 0) + (o.ring ?? 0);
+export const dealTotal = (o: { salary: number; bonus: number; incentive: number; perf?: number; honor?: number; ring?: number }, years: number) => (o.salary + incOf(o)) * years + o.bonus;
 /** 군 복무 중인지 */
 export const onDuty = (s: { date: string }, p: Pick<Player, 'duty'>) => !!p.duty?.until && p.duty.until > s.date;
 export const clubOf = (p: Player) => p.teamId ?? p.overseas ?? null;

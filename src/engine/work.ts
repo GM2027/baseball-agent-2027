@@ -23,7 +23,7 @@ import { gain, levelOf, OPEN_AT, originOf } from './skill';
 import { convertChecks } from './trainee';
 import { optionText } from './options';
 import { faLeft, marketSalary } from './value';
-import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, rnd, shuffle, teamSkill, tidy, won } from './util';
+import { addDays, addNews, addReputation, addTrust, ageOf, chance, clamp, clients, diffDays, fmtShort, hash01, josa, nextId, rnd, shuffle, teamSkill, tidy, won, incOf } from './util';
 
 const no = (msg: string): Result => ({ ok: false, msg });
 const DEF = new Map(WORKS.map((w) => [w.id, w]));
@@ -97,7 +97,7 @@ export function facts(s: GameState, w: Work): string {
     case 'raise': case 'terms': case 'fee': return c ? `지금 연봉은 ${won(c.salary)}이고, 비슷한 선수의 연봉은 ${won(Math.round(fairSalary(s, p) / 100) * 100)} 안팎입니다. 우리 수수료는 ${p.agent!.fee}%입니다.` : `아직 구단 계약이 없습니다. 우리 수수료는 ${p.agent!.fee}%입니다.`;
     case 'faValue': return `지금 FA라면 연봉 ${won(marketSalary(s, p))} 안팎으로 평가됩니다. ${faLeft(p) ? `자격까지 1군 ${faLeft(p)}시즌이 남았습니다.` : '이미 자격을 얻었습니다.'}`;
     case 'extend': case 'part': case 'home': return c ? `계약은 ${c.endYear}년까지이고 연봉은 ${won(c.salary)}입니다.${pro ? ` 구단이 보는 역할은 ${roleOf(s, p, p.teamId!)}입니다.` : ''}` : '지금은 구단 계약이 없습니다.';
-    case 'incent': return c ? `연간 인센티브는 최대 ${won(c.incentive + (c.perf ?? 0))}이고 지금까지 ${won(c.earned ?? 0)}을 채웠습니다.` : '계약 정보가 없습니다.';
+    case 'incent': return c ? `연간 인센티브는 최대 ${won(incOf(c))}이고 지금까지 ${won(c.earned ?? 0)}을 채웠습니다.` : '계약 정보가 없습니다.';
     case 'clause': return c ? optionText(c, c.startYear) || '행사할 수 있는 옵션이 남아 있지 않습니다.' : '계약 정보가 없습니다.';
     case 'bonus': return c ? `이번 계약의 계약금은 ${won(c.bonus)}입니다.` : '계약 정보가 없습니다.';
     case 'formal': return pro ? `전환 기준: ${convertChecks(s, p).map((x) => `${x.name} ${x.ok ? '충족' : '부족'}`).join(', ')}` : '지금은 육성선수가 아닙니다.';

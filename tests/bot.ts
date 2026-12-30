@@ -1,5 +1,6 @@
 /** 테스트용 자동 플레이어: UI와 같은 공개 함수만 사용한다. */
 import type { GameState } from '../src/engine/types';
+import { moveBlock, movesFor, playMove } from '../src/engine/moves';
 import { blockers, nextDay, resolveInbox } from '../src/engine/advance';
 import { eligible, recoClubs, recommend } from '../src/engine/draft';
 import { found, missionLimit, missionLock, scoutAgain, startMission, recruitScope, propose, recruitBlock, recruitChance, signCost, wishes } from '../src/engine/recruiting';
@@ -62,7 +63,10 @@ export function negotiate(s: GameState) {
     if (n.kind === '연봉') { if (!arbBlock(s, n) && hash01(n.id) < 0.5) fileArb(s, n.id, 'want'); if (arbOpen(n)) continue; }
     if (openMarket(n) && hash01(n.id + 'b') < 0.6) { if (!seekBlock(s, n)) seekOffers(s, n.id); for (const x of [...n.offers]) { if (!leverBlock(s, n, x)) leverage(s, n.id, x.teamId); tune(s, n.id, x.teamId, hash01(x.teamId + n.id) < 0.5 ? 'sure' : 'long'); askTime(s, n.id, x.teamId); } }
     if (!n.offers.includes(o)) continue;
-    if (!o.final) bargain(s, n.id, o.teamId, consent(s, n, o).ok ? 'safe' : 'firm');
+    // 희망에 닿을 때까지 사용자처럼 여러 번 주고받는다
+    if (n.kind !== '연봉') for (const k of ['data', 'meet'] as const) if (hash01(n.id + k) < 0.4 && movesFor(n, o, p).includes(k) && !moveBlock(s, n, o, k)) playMove(s, n.id, o.teamId, k);
+    for (let i = 0; i < 3 && !o.final && n.offers.includes(o) && !(i && consent(s, n, o).ok); i++) bargain(s, n.id, o.teamId, consent(s, n, o).ok ? 'safe' : 'firm');
+    if (!n.offers.includes(o)) continue;
     // 계약마다 다른 세부 옵션을 골라 정산과 옵션 행사까지 함께 돌려 본다
     const h = hash01(n.id + p.id), plan = h < 0.5 ? {} : { play: h < 0.8, perf: h > 0.65, out: h > 0.9, extra: (['연장', '선수', '구단', '상호'] as const)[Math.floor(h * 40) % 4] };
     if (consent(s, n, withPlan(n, o, plan)).ok) signDeal(s, n.id, o.teamId, plan); else if (consent(s, n, o).ok) signDeal(s, n.id, o.teamId);

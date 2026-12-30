@@ -228,7 +228,7 @@ describe('영입', () => {
 });
 
 describe('구단 협상', () => {
-  test('연봉 협상: 한 번 협상하고, 승인해야 체결되며, 이중 체결은 없다', () => {
+  test('연봉 협상: 세 번까지 요구하고, 승인해야 체결되며, 이중 체결은 없다', () => {
     let won1 = 0, lost = 0;
     for (let seed = 1; seed <= 24; seed++) {
       const s = start(seed);
@@ -240,8 +240,9 @@ describe('구단 협상', () => {
       const odds = (['safe', 'firm', 'bold'] as const).map((k) => pushOdds(o, pushTerms(n, o, k), 0));
       expect(odds[0]).toBeGreaterThanOrEqual(odds[1]); expect(odds[1]).toBeGreaterThanOrEqual(odds[2]);
       const want = annual(pushTerms(n, o, 'firm')), r1 = bargain(s, n.id, o.teamId, 'firm');
-      expect(annual(o)).toBe(r1.ok ? want : before);
+      if (r1.ok) expect(annual(o)).toBe(want); else { expect(annual(o)).toBeGreaterThanOrEqual(before); expect(annual(o)).toBeLessThan(want); }
       if (r1.ok) won1++; else lost++;
+      for (let i = 0; i < 2 && !o.final; i++) bargain(s, n.id, o.teamId, 'safe');
       expect(o.final).toBe(true);
       expect(bargain(s, n.id, o.teamId, 'safe').ok).toBe(false);
       expect(p.contract!.endYear).toBe(2026);

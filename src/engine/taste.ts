@@ -10,7 +10,7 @@ import { ageOf, clamp, hash01 } from './util';
 export type Land = 'KR' | 'JP' | 'US';
 export const LANDS: Record<Land, string> = { KR: '한국', JP: '일본', US: '미국' };
 /** 성격마다 끌리는 정도: 한국, 일본, 미국 */
-const MIND: Record<Personality, [number, number, number]> = { 야심: [-7, 3, 9], 의리: [11, -2, -6], 신중: [5, 4, -4], 성실: [2, 3, 0], 낙천: [0, 1, 5], 다혈질: [1, -3, 4] };
+const MIND: Record<Personality, [number, number, number]> = { 야심: [-7, 0, 11], 의리: [11, -3, -4], 신중: [5, 2, 0], 성실: [2, 0, 3], 낙천: [0, -1, 7], 다혈질: [1, -5, 6] };
 /** 밸런스 설정값: 한국 리그에 기본으로 얹는 선호. 대부분은 한국을 먼저 꼽고, 야심이 크거나 해외 진출이 목표인 일부만 해외를 먼저 꼽는다 */
 export const HOMELY = 14;
 const landOf = (teamId: string | null | undefined): Land => { const L = leagueOf(teamId); return !L ? 'KR' : L.country === '일본' ? 'JP' : 'US'; };
@@ -18,11 +18,11 @@ const landOf = (teamId: string | null | undefined): Land => { const L = leagueOf
 type Mood = [string, number, number, number];
 export function moods(s: GameState, p: Player): Mood[] {
   const age = ageOf(s, p), l: Mood[] = [], add = (...m: Mood) => { l.push(m); }, near = (y: number) => y >= s.year - 1, at = p.overseas && !p.overseas.startsWith('TWL') ? landOf(p.overseas) : null;
-  if (age >= 32) add('베테랑이 된 나이', 6, 0, -4); else if (age <= 27) add('젊은 나이', 0, 0, 2);
+  if (age >= 32) add('베테랑이 된 나이', 6, 2, -5); else if (age <= 27) add('젊은 나이', 0, 0, 2);
   if (p.status !== '아마추어') {
-    if (p.ovr >= 76) add('국내 정상급 기량', 0, Math.min(6, (p.ovr - 74) * 0.7), Math.min(9, (p.ovr - 74) * 0.8));
+    if (p.ovr >= 76) add('국내 정상급 기량', 0, Math.min(3, (p.ovr - 74) * 0.4), Math.min(10, (p.ovr - 74) * 0.9));
     const up = p.ovr - (p.lastOvr ?? p.ovr); if (up >= 3) add('올해의 성장세', 0, 2, 3); else if (up <= -2) add('기량 하락', 4, 0, -2);
-    if (p.awards.some((a) => near(Number(a.slice(0, 4))) && !a.endsWith('국가대표'))) add('최근 수상', 0, 3, 5);
+    if (p.awards.some((a) => near(Number(a.slice(0, 4))) && !a.endsWith('국가대표'))) add('최근 수상', 0, 1, 5);
     if (p.injuries.reduce((n, x) => n + (near(Number(x.from.slice(0, 4))) ? x.days : 0), 0) >= 45) add('최근의 긴 부상', 5, 0, -2);
     const play = p.rel?.play; if (play !== undefined && play < 35) { if (at) add('해외에서 줄어든 출전 기회', 7, at === 'JP' ? -5 : 0, at === 'US' ? -5 : 0); else if (p.teamId) add('부족한 출전 기회', -5, 3, 1); }
   }
@@ -34,7 +34,7 @@ export function moods(s: GameState, p: Player): Mood[] {
 }
 export function tasteOf(s: GameState, p: Player): Record<Land, number> {
   const m = MIND[p.personality], h = (k: Land) => (hash01(`${p.id}${k}land`) - 0.5) * 20, go = p.goal === '해외 진출', v = { KR: HOMELY + m[0] + h('KR'), JP: m[1] + h('JP'), US: m[2] + h('US') };
-  if (go) { v.KR -= 14; v.JP += 6; v.US += 8; }
+  if (go) { v.KR -= 14; v.JP += 3; v.US += 10; }
   for (const [, kr, jp, us] of moods(s, p)) { v.KR += kr; v.JP += jp; v.US += us; }
   return v;
 }

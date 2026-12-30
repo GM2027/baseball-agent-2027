@@ -91,6 +91,8 @@ export function phase(s: GameState): Phase {
 export const blockers = (s: GameState) => s.inbox.filter((i) => i.blocking);
 
 function expireInbox(s: GameState) {
+  // 리그를 떠나 기록에서 빠진 선수의 알림은 남기지 않는다
+  if (s.inbox.some((i) => i.playerId && !s.players[i.playerId])) s.inbox = s.inbox.filter((i) => !i.playerId || !!s.players[i.playerId]);
   const out = s.inbox.filter((i) => i.expires && i.expires < s.date);
   if (!out.length) return;
   s.inbox = s.inbox.filter((i) => !out.includes(i));

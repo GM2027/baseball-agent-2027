@@ -13,7 +13,8 @@ import { meet } from '../src/engine/management';
 import { dailyRaids, raider, raidPay } from '../src/engine/raid';
 import { gain, levelOf } from '../src/engine/skill';
 import { WORKS } from '../src/engine/data/works';
-import { actWork, addWork, dailyWorks, facts, openWorks, WORK, workActs, workMax, workOdds, workPay, waysFor, weeklyWorks } from '../src/engine/work';
+import { actWork, addWork, dailyWorks, facts, openWorks, WORK, workActs, workMax, workOdds, workPay, waysFor, WAYS_MAX, weeklyWorks } from '../src/engine/work';
+import { PLAINS } from '../src/engine/data/ways';
 import { addClubRel, changeGms, clubLevel, clubRel, DESK, DESK_CLUBS, deskOf, meetClub, meetClubs, meetBlock, staffOf, tagPay, TAGS } from '../src/engine/desk';
 import { gmOf } from '../src/engine/gm';
 import { startRelation } from '../src/engine/relations';
@@ -36,7 +37,7 @@ test('모든 업무: 방법을 고르기 전에는 비용이 없고, 고른 만�
     const s = make(41), p = pro(s), firm = !!D.firm, w = addWork(s, firm ? null : p, D.id)!; s.agency.cash = 50000; s.agency.ap = 9;
     const before = JSON.stringify([p.contract?.salary, p.teamId, p.pot, p.ratings]), out = () => 0 - s.ledger.filter((l) => l.key.startsWith(`work:${w.id}:`) && l.amount < 0).reduce((n, l) => n + l.amount, 0);
     expect(facts(s, w).length).toBeGreaterThan(5); expect(workOdds(s, w)).toBeGreaterThan(0); expect(workOdds(s, w)).toBeLessThan(1);
-    const l = waysFor(s, w); expect(l.length, D.id).toBeGreaterThanOrEqual(3); expect(l.length).toBeLessThanOrEqual(5); expect(waysFor(s, w)).toEqual(l);
+    const l = waysFor(s, w); expect(l.length, D.id).toBeGreaterThanOrEqual(3); expect(l.length).toBeLessThanOrEqual(WAYS_MAX); expect(waysFor(s, w)).toEqual(l);
     expect(actWork(s, w.id, 'accept').ok).toBe(false); actWork(s, w.id, 'talk'); actWork(s, w.id, 'info'); expect(out()).toBe(0);
     let paid = 0;
     for (let i = 0; i < 160 && !w.end; i++) {
@@ -86,7 +87,7 @@ test('의뢰와 답: 의뢰마다 따로 정한 답 셋이 있고, 그 의뢰에
   }
   for (const origin of ['player', 'scout', 'front', 'marketing', 'rookie'] as const) {
     const s = newGame({ agentName: '김하늘', agentAge: 30, agencyName: '테스트', difficulty: 'normal', slot: 1, seed: 9, origin }), p = pro(s); p.trust = 90; for (const k of ['deal', 'care', 'data', 'brand', 'club', 'global'] as const) gain(s, k, 900);
-    for (const D of WORKS) { const f = FITS.get(D.id)!, w = addWork(s, D.firm ? null : p, D.id)!, l = waysFor(s, w); expect(l.length, D.id).toBeLessThanOrEqual(5); expect(l.filter((x) => f.own.includes(x)).length, D.id).toBeGreaterThanOrEqual(2); for (const x of l) expect(f.own.includes(x) || f.also.has(x.id), `${D.id} ${x.id}`).toBe(true); }
+    for (const D of WORKS) { const f = FITS.get(D.id)!, w = addWork(s, D.firm ? null : p, D.id)!, l = waysFor(s, w); expect(l.length, D.id).toBeLessThanOrEqual(WAYS_MAX); expect(l.filter((x) => f.own.includes(x)).length, D.id).toBeGreaterThanOrEqual(2); for (const x of l) expect(f.own.includes(x) || f.also.has(x.id) || PLAINS.some((y) => y.id === x.id && (!y.for || (y.for === 'firm') === !!D.firm)), `${D.id} ${x.id}`).toBe(true); }
   }
   // 예전 공통 답으로 진행 중이던 저장도 이어진다
   const s = make(43), p = pro(s), w = addWork(s, p, 'raise')!; w.op = { way: 'ct1', t: '추천' }; expect(waysFor(s, w)[0].id).toBe('ct1'); s.agency.ap = 5; expect(actWork(s, w.id, 'go:ct1').ok).toBe(true); for (let i = 0; i < 40 && w.ans; i++) { s.date = addDays(s.date, 1); dailyWorks(s); } expect(w.ans).toBeUndefined();

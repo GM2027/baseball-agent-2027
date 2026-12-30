@@ -40,6 +40,17 @@ export const LEAGUES: Record<LeagueId, OverseasLeague> = {
   AUL: { id: 'AUL', name: '오스트레일리안 베이스볼 서킷', country: '호주', need: 53, bar: 58, level: 51, mult: 0.4, min: 3000, years: 1, postingFee: 0, posting: false, cur: '호주 달러', rate: 880, rule: '34세 이하, 1년 계약만', maxAge: 34, needPro: false, opts: ['play'] },
   MXL: { id: 'MXL', name: '리가 솔 데 메히코', country: '멕시코', need: 59, bar: 64, level: 56, mult: 0.55, min: 3500, years: 1, postingFee: 0, posting: false, cur: '페소', rate: 72, rule: '나이 제한 없음, 1년 계약만', maxAge: 99, needPro: false, opts: ['play', 'perf'] },
 };
+/** 포스팅 비용의 구간: 보장 금액 2,500만 달러까지 20%, 다음 2,500만 달러까지 17.5%, 그 위로 15%. 하부리그 계약은 계약금의 25% */
+export const FEE_STEP = 25e6, FEE_RATE = [0.2, 0.175, 0.15] as const, FEE_FARM = 0.25;
+/** 해외 구단이 원소속구단에 내는 포스팅 비용(만원). 선수와 에이전시의 돈과는 무관하다 */
+export function postingFeeOf(L: OverseasLeague, o: { salary: number; years: number; bonus: number; farm?: unknown }): number {
+  const sure = o.salary * o.years + o.bonus, round = (v: number) => Math.round(v / 100) * 100;
+  if (o.farm) return round(o.bonus * FEE_FARM);
+  if (L.id !== 'AMB') return round(sure * L.postingFee);
+  const step = (FEE_STEP * L.rate) / 10000;
+  return round(Math.min(sure, step) * FEE_RATE[0] + clip(sure - step, step) * FEE_RATE[1] + Math.max(0, sure - step * 2) * FEE_RATE[2]);
+}
+const clip = (v: number, max: number) => Math.max(0, Math.min(v, max));
 export interface OverseasClub { id: string; name: string; short: string; color: string; league: LeagueId }
 const club = (league: LeagueId, one?: string) => (n: string): OverseasClub => {
   const [id, name, own] = n.split(':'), color = one ?? own;

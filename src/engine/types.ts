@@ -349,6 +349,8 @@ export interface Player {
   entry?: { year: number; teamId: string; /** 입단할 때의 에이전시. 없으면 우리 선수였다 */ by?: string };
   /** 쇼케이스 평가가 관심도에 주는 영향과 지켜본 구단 */
   show?: { y: number; v: number; at: string[] };
+  /** 포스팅 공시를 낸 해와 리그 (v1.65) */
+  posted?: { y: number; to: 'AMB' | 'JPL' };
   /** 해외 현지 지원을 마지막으로 한 날 */
   aid?: Partial<Record<AidKind, string>>;
   /** 판매 중인 개인 브랜드. earned는 선수, fee는 우리 회사가 받은 금액 */
@@ -465,7 +467,7 @@ export interface Press { id: string; k: PressKind; pid: string; tid?: string; d:
  * v1.38: x 접수할 때의 상황, brand 관련 기업, ways 써 본 대응 방법(마지막이 지금 것), win 상대가 받아들여 최종 결정만 남음, turn 상대의 수정 제안,
  * by 맡긴 직원, op 직원의 추천안, from 앞선 업무, late 기한을 넘김, up 추가 요구가 통함
  */
-export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string; who?: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string; x?: string; brand?: string; ways?: string[]; win?: true; turn?: string; by?: CrewRole; op?: { way: string; t: string }; from?: string; late?: true; up?: true }
+export interface Work { id: string; k: string; pid: string; d: string; due: string; hi: 1 | 2 | 3; st: WorkState; log: { d: string; t: string; who?: string }[]; met?: true; info?: string; mid?: true; held?: true; paid?: true; ans?: string; end?: string; res?: string; x?: string; brand?: string; ways?: string[]; /** 지금 방법을 시작한 날과 남긴 진행 내역 수 (v1.65) */ go?: string; pr?: number; win?: true; turn?: string; by?: CrewRole; op?: { way: string; t: string }; from?: string; late?: true; up?: true }
 export interface TeamState {
   id: string;
   w: number; l: number; t: number; rs: number; ra: number;
@@ -653,10 +655,16 @@ export interface ClubOffer {
   say?: string;
   /** 구단마다 한 번씩 쓴 협상 방법: 조건 조정, 경쟁 제안 알리기, 답변 보류 */
   tuned?: true; lever?: true; waited?: true;
+  /** v1.65: 요구한 횟수, 다음 요구에 붙는 설득력, 쓴 전술, 면담으로 짐작한 한도, 선수가 구단을 둘러봄 */
+  n?: number; lift?: number; did?: Move[]; hint?: number; warm?: true;
   expires: string;
 }
 export type NegotiationKind = '연봉' | 'FA' | '신인' | '다년' | '입단' | '해외';
+/** 구단마다 한 번씩 쓰는 협상 전술 (`moves.ts`) */
+export type Move = 'data' | 'meet' | 'tour' | 'limit' | 'press' | 'give';
 export interface Negotiation {
+  /** 포스팅을 신청한 리그 (v1.65). 없으면 미국과 일본 모두 */
+  to?: 'AMB' | 'JPL';
   /** 마지막으로 선수를 설득한 날 */
   soft?: string;
   id: string;

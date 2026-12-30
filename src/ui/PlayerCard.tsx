@@ -9,7 +9,7 @@ import { farmHope, farmStatus, graduating } from '../engine/minors';
 import { mood } from '../engine/restless';
 import { ARM, armRole } from '../engine/arms';
 import { openTransfer, transferBlock } from '../engine/requests';
-import { landCause, landLine, landText } from '../engine/taste';
+import { landCause, landLine, landOrder, landText } from '../engine/taste';
 import { directBlock, openDirect } from '../engine/overseas';
 import { useState, type CSSProperties } from 'react';
 import type { AgentExtra, BatLine, PitLine, Player } from '../engine/types';
@@ -33,6 +33,7 @@ import { inCurrency, isOpen, leagueOf, LEAGUES } from '../engine/data/overseas';
 import { indieId } from '../engine/data/indie';
 import { abroadShut, FACTORS, watchersOf } from '../engine/interest';
 import { isNative } from '../engine/foreign';
+import { ForeignBrief } from './Foreign';
 import { optionText } from '../engine/options';
 import { assess } from '../engine/scouting';
 import { clubRel, moodLevel, trustLevel } from '../engine/relations';
@@ -161,6 +162,7 @@ export function PlayerCard({ id, first }: { id: string; first: CardTab }) {
           </div>
         )}
         {tab === 'info' && !!needsOf(g, p).length && <div><h3>요구 조건</h3><NeedList p={p} list={mine ? nowNeeds(g, p) : needsOf(g, p)} /><p className="sub small">나이, 계약, 부상, 결혼 같은 상황에 따라 달라집니다.{mine && ' 채워 주면 신뢰도가 오르고, 필수 조건을 놓치면 떨어집니다.'} 출전 기회와 주전 자리는 구단이 정하므로 보장할 수 없습니다.</p></div>}
+        {tab !== 'record' && isNative(p) && p.status === '해외' && !(tab === 'deal' && mine) && <ForeignBrief p={p} />}
         {tab === 'info' && <HomeInfo p={p} />}
         {tab === 'info' && <Abroad p={p} />}
         {tab === 'info' && (p.status === '프로' || p.status === '해외' || p.status === '무소속') && <Market key={p.id} p={p} />}
@@ -382,7 +384,7 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
   const g = useGame();
   const kind = availableKind(g, p);
   const neg = activeNeg(g, p.id);
-  const post = p.status === '프로' && p.nationality === '대한민국' && p.contract ? postingBlock(g, p) : undefined;
+  const post = p.status === '프로' && p.nationality === '대한민국' && p.contract ? postingBlock(g, p) : undefined, first = landOrder(g, p).find((k) => k !== 'KR') === 'JP' ? 'JPL' as const : 'AMB' as const, [to, setTo] = useState<'AMB' | 'JPL'>(first);
   const wait = meetBlock(g, p);
   return (
     <>
@@ -405,9 +407,10 @@ function Manage({ p, ask }: { p: Player; ask: (a: Ask) => void }) {
       {!wait && <div className="row"><div className="grow"><JobMark k={originOf(g)} /> <b>{JOB_MEET[originOf(g)].label}</b><div className="sub small">{JOB_MEET[originOf(g)].hint}. 활동력 1</div></div><button className="btn sm" onClick={() => act((s) => meet(s, p.id, true))}>이 방법으로 면담</button></div>}
       <p className="sub small">훈련과 출전은 구단이, 일상적인 선수 관리와 광고 영업은 에이전시가 자동으로 처리합니다. 광고 제안이 오면 에이전시 화면에서 승인하세요.</p>
       {post !== undefined && neg?.kind !== '해외' && <div><h3 style={{ marginBottom: 4 }}>해외 진출</h3>
-        <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 관심 ${o.label}`).join(' · ')}</p>
-        <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 해외 구단과 협상합니다. 1년에 한 번 신청할 수 있습니다. 1군 제안이 없으면 하부리그 계약을 제안받기도 하며, 그곳에서 잘하면 1군에 오르고 부진하면 내려갑니다.</div></div>
-          <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 포스팅을 신청할까요?`, body: '진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.', yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
+        <p className="sub small">{abroadShut(g, p) ? '지금은 국내 구단의 제안만 받습니다. 유망 에이전시로 성장하면 해외 구단의 관심과 제안이 열립니다.' : outlook(g, p).map((o) => `${o.name} 1군 관심 구단 ${o.clubs}곳`).join(' · ')}</p>
+        {!abroadShut(g, p) && <div className="row yrs" role="group" aria-label="포스팅 리그" style={{ marginTop: 6 }}>{(['AMB', 'JPL'] as const).map((k) => <button key={k} type="button" className={`btn sm ${to === k ? 'pri' : ''}`} aria-pressed={to === k} onClick={() => setTo(k)}>{LEAGUES[k].name} ({LEAGUES[k].country}){k === first && ' · 선수 희망'}</button>)}</div>}
+        <div className="row" style={{ marginTop: 6 }}><div className="grow"><b>포스팅 신청</b><div className="sub small">활동력 2 · 구단이 동의하면 {POSTING_DAYS}일간 고른 리그의 구단과 협상합니다. 공시를 본 구단은 평소보다 더 자세히 살펴봅니다. 1년에 한 번 신청할 수 있습니다. 1군 제안이 없으면 하부리그 계약을 제안받기도 하며, 그곳에서 잘하면 1군에 오르고 부진하면 내려갑니다.</div></div>
+          <button className="btn sm" disabled={!!post} onClick={() => ask({ title: `${p.name}의 ${LEAGUES[to].name} 포스팅을 신청할까요?`, body: `${LEAGUES[to].country} 구단에만 공시됩니다.${to === first ? '' : ' 선수가 더 바라는 리그가 아니라 신뢰도가 조금 내려갑니다.'} 진행 중인 국내 협상은 중단됩니다. 기한 안에 해외 구단과 계약하지 못하면 현 구단에 남습니다.`, yes: '포스팅 신청', run: () => { act((s) => requestPosting(s, p.id, to)); } })}>{post ?? `신청 · 구단 동의 ${Math.round(postingChance(g, p) * 100)}%`}</button></div></div>}
       <FaApply p={p} ask={ask} />
       <LongDeal p={p} go={() => go('nego')} />
       {p.rel?.want && <div className="row"><div className="grow"><b>이적 추진</b> <span className="tag bad">이적 희망</span><div className="sub small">{mood(g, p)?.text} 상담에서 트레이드 요청, 불만 해결, 설득 가운데 고릅니다. 이적은 상대 구단이 나타난 뒤 다시 승인해야 이뤄집니다.</div></div><button className="btn sm" disabled={!!transferBlock(g, p)} onClick={() => act((s) => openTransfer(s, p.id))}>{transferBlock(g, p) ?? '이적 상담'}</button></div>}

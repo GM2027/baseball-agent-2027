@@ -6,7 +6,8 @@
 import type { CrewRole, GameState, Player, TaskImg, Work, WorkState } from './types';
 import { WORKS } from './data/works';
 import { SEASON, TASKS, type WorkDef, type WorkFx } from './data/workdef';
-import { FITS, WAY, WAYS, type Way } from './data/ways';
+import { FITS, PLAINS, WAY, WAYS, type Way } from './data/ways';
+import { doing } from './data/progress';
 import { TEAMS, teamName } from './data/teams';
 import { clubInterest, roleOf } from './negotiation';
 import { addBiz, adsOf, adNext, bizOf, offerAd } from './ads';
@@ -142,7 +143,9 @@ export function workOdds(s: GameState, w: Work, way: Way | undefined = WAY.get(w
 export const outlookOf = (v: number) => (v >= 0.76 ? '유리함' : v >= 0.6 ? '해 볼 만함' : v >= 0.42 ? '불확실함' : '어려움');
 
 /* ---------- 대응 방법 ---------- */
-/** 지금 고를 수 있는 방법 3~5가지: 이 의뢰만의 답 셋과, 이 의뢰에 어울리는 이전 직업, 전문성, 관계 방법. 다시 열어도 같다 */
+/** 화면에 한 번에 보이는 방법의 수 */
+export const WAYS_MAX = 8;
+/** 지금 고를 수 있는 방법: 이 의뢰만의 답 셋, 이 의뢰에 어울리는 이전 직업·전문성·관계 방법, 어디에나 쓰는 진행 방식 셋. 다시 열어도 같다 */
 export function waysFor(s: GameState, w: Work): Way[] {
   const D = defOf(w), p = s.players[w.pid] as Player | undefined, c = p && ctxOf(s, p), mine = originOf(s), used = w.ways ?? [], fit = FITS.get(D.id)!, key = (x: Way) => hash01(w.id + x.id);
   const l = WAYS.filter((x) => fit.also.has(x.id) && !used.includes(x.id) && (!x.when || (c && p && x.when(c, s, p)))).sort((a, b) => key(a) - key(b));
@@ -150,8 +153,10 @@ export function waysFor(s: GameState, w: Work): Way[] {
   const rel = l.filter((x) => (x.rel === 'club' ? D.who === '구단' && !!p?.teamId && clubRel(s, p.teamId) >= 65 : x.rel === 'trust' ? !!p && p.trust >= 75 : x.rel === 'biz' && D.who === '광고주' && bizOf(s) >= 62)).slice(0, 1);
   const job = l.filter((x) => x.job === mine).slice(0, spec.length + rel.length > 1 ? 1 : 2), more = [...job.slice(0, 1), ...spec.slice(0, 1), ...rel, ...job.slice(1), ...spec.slice(1)].slice(0, 3), own = fit.own.filter((x) => !used.includes(x.id));
   // 직원이 추천한 방법은 그사이 전문성이 올라도 사라지지 않는다
-  const op = WAY.get(w.op?.way ?? ''), all = [...own.slice(0, 5 - more.length), ...more];
-  return op && !used.includes(op.id) && !all.includes(op) ? [op, ...all].slice(0, 5) : all;
+  // 돈을 들이는 방법이 이미 있으면 외부 전문가는 겹치지 않게 뺀다
+  const paid = [...own, ...more].some((x) => x.cost > 0), plain = PLAINS.filter((x) => !used.includes(x.id) && (!x.for || (x.for === 'player') === !!p) && !(x.id === 'u4' && paid)).sort((a, b) => key(a) - key(b)).slice(0, 3);
+  const op = WAY.get(w.op?.way ?? ''), all = [...own.slice(0, 5 - more.length), ...more, ...plain];
+  return op && !used.includes(op.id) && !all.includes(op) ? [op, ...all].slice(0, WAYS_MAX) : all;
 }
 /** 예상 답변 기간 */
 export const spanOf = (w: Work, way: Way): [number, number] => { const d = defOf(w).days * way.d; return [Math.max(2, Math.round(d * 0.6)), Math.max(3, Math.min(24, Math.round(d * 1.2)))]; };
@@ -231,7 +236,7 @@ export function actWork(s: GameState, id: string, a: string): Result {
   if (a === 'talk') { s.agency.ap--; w.met = true; if (p) addTrust(p, p.personality === '의리' || p.personality === '낙천' ? 1 : 0.5); return say(p ? `${josa(p.name, '과/와')} 만나 무엇이 가장 중요한지 들었습니다. 원하는 것은 '${D.want}'입니다.` : `직원들의 의견을 들었습니다. 가장 중요한 것은 '${D.want}'입니다.`); }
   if (a === 'info') { s.agency.ap--; w.info = facts(s, w); return say(w.info); }
   const way = o.way!, cost = o.cost ?? 0;
-  s.agency.ap -= way.ap; w.ways = [...(w.ways ?? []), way.id];
+  s.agency.ap -= way.ap; w.ways = [...(w.ways ?? []), way.id]; w.go = s.date; w.pr = 0;
   if (cost) { post(s, `work:${w.id}:${w.ways.length}`, p ? '선수 관리비' : '행사·후원', -cost, `${p ? `${p.name} ` : ''}${D.title}`, p?.id); }
   w.paid = true; delete w.turn;
   const quick = D.who === '구단' && p?.teamId ? Math.round((clubRel(s, p.teamId) - 50) / 20) : 0;
@@ -264,6 +269,16 @@ function review(s: GameState, w: Work, role: CrewRole) {
   w.info ??= facts(s, w); w.op = { way: seen.way.id, t: `${w.info} '${seen.way.t}' 방법을 추천합니다. ${seen.way.h.replace(/니다$/, '니다만')} ${josa(seen.way.r, '은/는')} 살펴야 합니다.` };
   w.log.unshift({ d: s.date, t: w.op.t, who: `${x.name} ${x.title}` });
 }
+/** 진행 내역의 이름표. 결과 보고에서 이 이름으로 모아 보여 준다 */
+export const DOING = '진행';
+/** 답을 기다리는 동안 우리가 실제로 하는 일을 사흘 간격쯤으로 적는다. 결과를 미리 알려 주지는 않는다 */
+function progress(s: GameState, w: Work) {
+  if (!w.go || !w.ans || w.st !== '답변 대기' || (w.pr ?? 0) >= 3) return;
+  const all = Math.max(1, diffDays(w.go, w.ans)), at = w.pr ?? 0; if (diffDays(w.go, s.date) < (all * (at + 1)) / 4) return;
+  const D = defOf(w), way = WAY.get(w.ways?.at(-1) ?? ''), full = way?.id === 'g2';
+  const text = at === 1 && full && !w.info ? `협의에 쓸 자료를 확인했습니다. ${facts(s, w)}` : doing(D.img, at, D.who, D.want, (w.ways?.length ?? 1) - 1);
+  w.pr = at + 1; w.log.unshift({ d: s.date, t: text, who: DOING });
+}
 /** 매일: 답변이 온 일을 정하고, 기한이 지난 일을 정리한다. 중요한 업무와 최종 결정만 날짜를 멈출 소식으로 돌려준다 */
 export function dailyWorks(s: GameState): string[] {
   const out: string[] = [];
@@ -271,13 +286,14 @@ export function dailyWorks(s: GameState): string[] {
   for (const w of openWorks(s)) {
     const p = s.players[w.pid] as Player | undefined, D = defOf(w), name = p ? `${p.name}, ${D.title}` : D.title;
     if (w.pid && (!p || p.agencyId !== 'me')) { w.st = '해결 실패'; w.end = s.date; w.res = '선수가 회사를 떠나 업무를 끝냈습니다.'; delete w.ans; delete w.win; continue; }
+    progress(s, w);
     if (w.ans && w.ans <= s.date) {
       delete w.ans;
       if (w.st === '직원 검토') { review(s, w, w.by!); if (D.hi === 3) out.push(`${name}: 직원 검토 완료`); continue; }
       const way = WAY.get(w.ways?.at(-1) ?? ''), v = workOdds(s, w), x = rnd(s), last = (w.ways?.length ?? 1) >= WORK.rounds;
       if (x < v) {
         if (asks(D)) { w.win = true; w.st = '결정 대기'; w.log.unshift({ d: s.date, t: `${D.who === '선수' ? '선수' : D.who}의 동의를 얻었습니다. 최종 승인을 기다립니다.` }); if (w.due < addDays(s.date, 14)) w.due = addDays(s.date, 14); out.push(`${name}: 최종 결정 대기`); }
-        else win(s, w);
+        else { win(s, w); if (way?.id === 'g2') out.push(`${name}: 위임받은 일 완료, 결과 보고 도착`); }
       } else if (last || (w.mid && x > 1 - (1 - v) * 0.35)) { close(s, w); if (D.hi === 3) out.push(`${name}: 부분 해결`); }
       else if (x < v + (1 - v) * 0.7) {
         w.mid = true; w.st = '협의 중'; const l = FITS.get(D.id)!.turns; w.turn = l[((w.ways?.length ?? 1) - 1 + (hash01(w.id) < 0.5 ? 0 : 1)) % l.length]; w.log.unshift({ d: s.date, t: w.turn, who: D.who }); if (w.due < addDays(s.date, 12)) w.due = addDays(s.date, 12);
@@ -292,6 +308,9 @@ export function dailyWorks(s: GameState): string[] {
   return out;
 }
 export const dueSoon = (s: GameState, w: Work) => !w.end && diffDays(s.date, w.due) <= 7;
+/** 끝난 업무에서 우리가 한 일. 오래된 순서 */
+export const didOf = (w: Work) => [...w.log].reverse().filter((l) => l.who === DOING || (l.who && WAY_NAMES.has(l.who)));
+const WAY_NAMES = new Set([...WAY.values()].map((x) => x.t));
 export const STEPS = ['의뢰 접수', '상황 검토', '관계자 면담', '조건 협의', '답변 대기', '최종 결정', '결과 보고'];
 /** 지금 어느 단계인지 */
 export const stepOf = (w: Work) => (w.end ? 6 : w.win ? 5 : w.st === '답변 대기' ? 4 : w.mid ? 3 : w.met ? 2 : w.st === '신규 의뢰' ? 0 : 1);

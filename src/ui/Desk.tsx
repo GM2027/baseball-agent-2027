@@ -8,7 +8,7 @@ import { casePic, negoPic, pressPic, workPic, type Pic } from '../engine/data/vi
 import { CATS, TASKS, type WorkCat } from '../engine/data/workdef';
 import { gmOf, memoryText } from '../engine/gm';
 import { clubLevel, clubRel, DESK, deskOf, DESK_CLUBS, meetBlock, meetClubs, meetOdds, staffOf, TAGS, type Tag } from '../engine/desk';
-import { actWork, baseCost, dday, defOf, HI, needsMe, openWorks, STEPS, stepOf, workActs, workPay, type WorkOpt } from '../engine/work';
+import { actWork, baseCost, didOf, DOING, dday, defOf, HI, needsMe, openWorks, STEPS, stepOf, workActs, workPay, type WorkOpt } from '../engine/work';
 import { WAY } from '../engine/data/ways';
 import { AREAS as SKILLS, JOBS } from '../engine/skill';
 import { CASES, openCases } from '../engine/cases';
@@ -126,9 +126,10 @@ function Detail({ w, p }: { w: Work; p?: Player }) {
     {w.op && !w.end && <p className="mdone"><b>직원 검토 의견</b><span>{w.op.t}</span></p>}
     {w.end ? <p className="mdone" data-res={w.st === '해결 완료' ? 'ok' : w.st === '부분 해결' ? 'mid' : 'no'}><b>{w.st}</b><span className="sub small">{fmtDate(w.end)}</span><span>{w.res}</span></p> : <>
       {w.turn && w.turn !== '-' && <p className="mdone" data-res="mid"><b>상대의 답변</b><span>{w.turn}</span></p>}
-      {w.ans ? <p className="wwait">{w.st === '직원 검토' ? '직원이 자료를 살펴보고 있습니다.' : `'${WAY.get(w.ways?.at(-1) ?? '')?.t ?? '협의'}' 방법으로 진행하고 있습니다.`} 날짜를 진행하면 {fmtShort(w.ans)}쯤 {w.st === '직원 검토' ? '의견이' : '답이'} 옵니다.</p> : w.win ? <div className="asks">{rest.map((a) => <button key={a.id} className={a.primary ? 'on' : ''} disabled={!!a.block} onClick={() => pick(a)}><b>{a.label}</b><span className="sub small">{a.block ?? a.hint}</span></button>)}</div>
+      {w.ans ? <p className="wwait">{w.st === '직원 검토' ? '직원이 자료를 살펴보고 있습니다.' : `'${WAY.get(w.ways?.at(-1) ?? '')?.t ?? '협의'}' 방법으로 진행하고 있습니다.`} 날짜를 진행하면 {fmtShort(w.ans)}쯤 {w.st === '직원 검토' ? '의견이' : '답이'} 옵니다. 그동안 한 일은 아래 진행 기록에 남습니다.</p> : w.win ? <div className="asks">{rest.map((a) => <button key={a.id} className={a.primary ? 'on' : ''} disabled={!!a.block} onClick={() => pick(a)}><b>{a.label}</b><span className="sub small">{a.block ?? a.hint}</span></button>)}</div>
         : <><div><h3>대응 방법</h3><div className="ways">{ways.map((o) => <WayCard key={o.id} o={o} tip={w.op?.way === o.way!.id} pick={() => pick(o)} />)}</div></div>
           <div className="wmore">{rest.map((a) => <button key={a.id} className="btn sm" disabled={!!a.block} title={a.hint} onClick={() => pick(a)}>{a.label}{a.block && <small>{a.block}</small>}</button>)}</div></>}</>}
+    {w.end && !!didOf(w).length && <div className="wrep"><h3>결과 보고: 우리가 한 일</h3><ol>{didOf(w).map((l, i) => <li key={i}><span className="sub num small">{fmtShort(l.d)}</span> {l.who !== DOING && <b>{l.who}. </b>}{l.t}</li>)}</ol></div>}
     <div><h3>진행 기록</h3><ol className="wlog">{w.log.map((l, i) => <li key={i}><span className="num sub">{fmtShort(l.d)}</span><span>{l.who && <b>{l.who} </b>}{l.t}</span></li>)}</ol></div>
     <Confirm ask={ask} onClose={() => setAsk(null)} />
   </article>;

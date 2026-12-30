@@ -85,6 +85,8 @@ export function interestParts(s: GameState, p: Player, clubId: string): Reason[]
     { name: '현재 소속', v: p.overseas === clubId ? 10 : 0 },
     // 쇼케이스를 본 구단은 이듬해 6월까지 그 인상을 기억한다
     { name: '쇼케이스', v: p.show && (p.show.y === s.year || (p.show.y === s.year - 1 && s.date.slice(5) < '07-01')) && p.show.at.includes(clubId) ? p.show.v : 0 },
+    // 포스팅 공시를 낸 리그의 구단은 그 겨울에 선수를 더 자세히 살핀다
+    ...(p.posted?.y === s.year && p.posted.to === L.id ? [{ name: '포스팅 공시', v: 6 }] : []),
     { name: '현지 제휴사', v: p.agencyId === 'me' ? s.partners?.find((x) => x.league === L.id)?.lift ?? 0 : 0 },
   ];
 }

@@ -15,13 +15,13 @@ import { ENV } from './data/env';
 import { feeOf, post } from './finance';
 import { effect, power } from './founding';
 import { hasNeed } from './needs';
-import { createNegotiation, FIRST_OFFER, npcOverseas } from './negotiation';
+import { createNegotiation, FIRST_OFFER, firstShare, npcOverseas } from './negotiation';
 import type { Result } from './recruiting';
 import { recordAward } from './legacy';
 import { settleWorld } from './world';
 import { ABROAD_FROM, abroadShut, canMove, MIN_INTEREST, overseasInterest, richness, scouting } from './interest';
 import { isNative } from './foreign';
-import { awayWish, landLine } from './taste';
+import { awayWish, landLine, landOrder } from './taste';
 import { pioneer } from './trip';
 import { served } from './intl';
 import { payIncentives, playMet } from './options';
@@ -43,7 +43,7 @@ export function overseasOffer(s: GameState, p: Player, clubId: string, power: nu
   const ceiling = Math.max(L.min, leagueSalary(s, p, L) * (0.8 + interest / 260) * range(s, 0.93, 1.09) * richness(clubId)) * power * (p.agencyId === 'me' ? (1 + (clubRel(s, clubId) - 50) * 0.0007) * tagPay(s, clubId, '해외') : 1);
   const maxYears = ageOf(s, p) >= 32 ? Math.min(2, L.years) : L.years;
   const years = Math.max(1, maxYears - (chance(s, 0.4) ? 1 : 0));
-  const total = ceiling * range(s, ...FIRST_OFFER) * years;
+  const total = ceiling * (p.agencyId === 'me' ? firstShare(s, 'abroad', interest) : range(s, ...FIRST_OFFER)) * years;
   const salary = Math.max(L.min, tidy((total * (L.opts.includes('bonus') ? 0.88 : 1)) / years));
   return {
     teamId: clubId, interest, salary, years, bonus: Math.max(0, tidy(total - salary * years)), incentive: 0, ceiling: Math.round(Math.max(ceiling, salary * 1.04)), maxYears,
@@ -81,7 +81,8 @@ export function postingChance(s: GameState, p: Player): number {
   const left = Math.max(0, (p.contract?.endYear ?? s.year) - s.year);
   return clamp(0.72 - left * 0.14 + s.agency.reputation / 300 + effect.club(s) / 2 + teamSkill(s) / 500 + (p.favorUntil && p.favorUntil >= s.date ? 0.1 : 0) + (clubRel(s, p.teamId) - 50) / 250, 0.15, 0.92);
 }
-export function requestPosting(s: GameState, pid: string): Result {
+/** to는 공시를 낼 리그. 정하지 않으면 미국과 일본 모두 알아본다 */
+export function requestPosting(s: GameState, pid: string, to?: 'AMB' | 'JPL'): Result {
   const p = s.players[pid];
   if (p?.agencyId !== 'me') return no('소속 선수가 아닙니다.');
   const b = postingBlock(s, p);
@@ -98,9 +99,11 @@ export function requestPosting(s: GameState, pid: string): Result {
   }
   // 원소속구단과 진행하던 연봉 협상은 포스팅 기간 동안 멈춘다
   s.negotiations.forEach((n) => { if (n.playerId === pid && n.status === '진행') n.status = '종료'; });
-  const n = createNegotiation(s, p, '해외', s.year + 1);
+  if (to) p.posted = { y: s.year, to };
+  const n = createNegotiation(s, p, '해외', s.year + 1, to);
+  if (to) addTrust(p, landOrder(s, p).filter((k) => k !== 'KR')[0] === (to === 'AMB' ? 'US' : 'JP') ? 1 : -1);
   addTrust(p, hasNeed(s, p, 'abroad') ? 7 : 4);
-  addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. 협상 기한은 ${n.deadline}이다.`, { playerId: p.id, ev: 'international_meeting' });
+  addNews(s, '계약', `${p.name}, 해외 진출 포스팅 공시`, `${josa(club, '이/가')} 해외 진출을 허락했다. ${to ? `${LEAGUES[to].name}(${LEAGUES[to].country}) 모든 구단에 공시됐다. ` : ''}협상 기한은 ${n.deadline}이다.`, { playerId: p.id, ev: 'international_meeting' });
   return { ok: true, msg: `포스팅이 승인됐습니다. ${POSTING_DAYS}일 동안 해외 구단과 협상할 수 있습니다. 첫 제안 ${n.offers.length}건${n.offers.some((o) => o.farm) ? '(하부리그 계약 포함)' : ''}. 선수는 ${landLine(s, p)}.` };
 }
 

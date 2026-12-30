@@ -17,10 +17,10 @@ import { note } from './report';
 import { appeal, noteMove, rivalFee, versus } from './rivals';
 import { storyClient } from './story';
 import { addFind, kindOf, stageForm } from './gems';
-import { isNative, nativeBarrier } from './foreign';
+import { isNative, meetNatives, nativeBarrier } from './foreign';
 import { closeCase } from './trip';
 import { dropPlans } from './brand';
-import type { OpenId } from './data/overseas';
+import { isMajor, type OpenId } from './data/overseas';
 import { branchLv, landOf, rooted, seatMax, seatOf, seatRoom } from './branch';
 
 export interface Result { ok: boolean; msg: string; again?: boolean }
@@ -322,6 +322,12 @@ export function finishMissions(s: GameState): boolean {
     const land = post2(m.focus);
     const pool = Object.values(s.players).filter((p) => p.agencyId !== 'me' && (land ? isNative(p) && p.status === '해외' && landOf(p) === land : p.nationality === '대한민국') && !found(p) && !recruitBlock(s, p)
       && (land ? true : m.focus === '독립리그' ? indie(p) : m.focus === '무소속' ? p.status === '무소속' && ageOf(s, p) <= 34 : m.focus === '1군' ? p.status === '프로' && p.squad === '1군' : m.focus === '2군' ? p.status === '프로' && p.squad === '2군' && ageOf(s, p) <= 28 : p.status === '아마추어' && p.school?.level === m.focus));
+    if (land && pool.length < MISSION_FINDS) {
+      // 이미 살펴본 선수만 남았으면 새 얼굴을 찾아 나서고, 그래도 모자라면 오래전에 본 선수를 다시 살핀다
+      if (isMajor(land)) pool.push(...meetNatives(s, land, MISSION_FINDS - pool.length));
+      const seen = new Map(s.finds.map((f) => [f.pid, f.d]));
+      if (pool.length < MISSION_FINDS) pool.push(...Object.values(s.players).filter((p) => p.agencyId !== 'me' && isNative(p) && p.status === '해외' && landOf(p) === land && !pool.includes(p) && !recruitBlock(s, p)).sort((a, b) => (seen.get(a.id) ?? '').localeCompare(seen.get(b.id) ?? '')).slice(0, MISSION_FINDS - pool.length));
+    }
     const noise = 16 - m.quality * 0.13;
     // 눈에 띄는 선수 둘과, 지금 우리 회사가 영입할 만한 선수를 함께 찾아온다
     const top = pool.map((p) => ({ p, v: (m.focus === '1군' ? p.ovr : m.focus === '무소속' || m.focus === '독립리그' ? p.ovr * 0.7 + p.pot * 0.3 : p.pot) + (stageForm(p) ?? 0) * 3 + range(s, -noise, noise) - (p.agencyId ? 7 : 0) })).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => x.p);

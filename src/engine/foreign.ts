@@ -55,12 +55,22 @@ function makeNative(s: Ctx, league: LeagueId, date: string, w?: Want): Player {
   for (const c of p.career) c.salary = Math.max(L.min, tidy(p.contract.salary * 0.8));
   return p;
 }
-/** 리그마다 정해 둔 인원까지 채운다. 해마다 새 얼굴이 나오고, 난수는 따로 써서 국내 리그 결과를 바꾸지 않는다 */
+/** 리그마다 정해 둔 인원까지 채운다. 그 리그에서 뛰는 다른 나라 선수는 세지 않는다. 해마다 새 얼굴이 나오고, 난수는 따로 써서 국내 리그 결과를 바꾸지 않는다 */
 export function fillNatives(s: GameState) {
   const c: Ctx = { rng: Math.floor(hash01(`${s.rng}native${s.year}`) * 2 ** 31), seq: s.seq, year: s.year }, list = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.agencyId !== 'me');
-  for (const league of (Object.keys(LEAGUES) as LeagueId[]).filter((k) => k !== 'TWL')) for (let n = list.filter((p) => leagueOf(p.overseas)?.id === league).length; n < (isMajor(league) && s.agency.branch?.[league] ? WIDE[league] : COUNT[league]); n++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; }
+  for (const league of (Object.keys(LEAGUES) as LeagueId[]).filter((k) => k !== 'TWL')) for (let n = list.filter((p) => leagueOf(p.overseas)?.id === league && (!isMajor(league) || p.nationality === LEAGUES[league].country)).length; n < (isMajor(league) && s.agency.branch?.[league] ? WIDE[league] : COUNT[league]); n++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; }
   s.seq = c.seq;
   fillTaiwan(s);
+}
+/** 한 나라에 둘 수 있는 현지 선수의 수. 저장이 끝없이 커지지 않게 한다 */
+export const NATIVE_MAX = 70;
+/** 지사 스카우트가 아직 알려지지 않은 현지 선수를 새로 찾아낸다. 미국과 일본만 해당한다 */
+export function meetNatives(s: GameState, league: 'AMB' | 'JPL', count: number): Player[] {
+  const land = LEAGUES[league].country, now = Object.values(s.players).filter((p) => isNative(p) && p.status === '해외' && p.agencyId !== 'me' && p.nationality === land).length;
+  const c: Ctx = { rng: Math.floor(hash01(`${s.rng}meet${league}${s.date}`) * 2 ** 31), seq: s.seq, year: s.year }, out: Player[] = [];
+  for (let i = now; i < NATIVE_MAX && out.length < count; i++) { const p = makeNative(c, league, addDays(`${s.year}-01-01`, -20)); s.players[p.id] = p; out.push(p); }
+  s.seq = c.seq; if (out.length) assignFaces(s);
+  return out;
 }
 /** 대만 구단마다 갖추는 자리. 여섯 구단이 신인부터 베테랑까지 한 명씩 채운다 */
 export const TW_ROSTER: readonly Position[] = ['SP', 'SP', 'SP', 'RP', 'RP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
@@ -99,7 +109,10 @@ export const quotaMen = (s: GameState) => Object.values(s.players).filter((p) =>
 export function dropClosed(s: GameState) {
   for (const p of Object.values(s.players)) if (isNative(p) && p.status === '해외' && p.agencyId !== 'me' && !isOpen(leagueOf(p.overseas)?.id) && !s.negotiations.some((n) => n.playerId === p.id && n.status === '진행')) delete s.players[p.id];
 }
-export const ensureNatives = (s: GameState) => { const l = Object.values(s.players).filter(isNative); if (!l.length) fillNatives(s); else if (!l.some(inTaiwan)) fillTaiwan(s); assignFaces(s); };
+export const ensureNatives = (s: GameState) => { const l = Object.values(s.players).filter(isNative); if (!l.length) fillNatives(s); else if (!l.some(inTaiwan)) fillTaiwan(s);
+  // v1.65.1: 찾을 선수가 없어 빈손으로 끝난 지사 스카우팅을 한 번만 다시 할 수 있게 한다
+  if (!s.done['scout-empty']) { s.done['scout-empty'] = true; for (const k of ['AMB', 'JPL'] as const) { const b = s.agency.branch?.[k]; if (b?.scouted && !l.some((p) => p.nationality === LEAGUES[k].country && p.status === '해외' && p.agencyId !== 'me' && !(p.scout > 0))) delete b.scouted; } }
+  assignFaces(s); };
 
 /* ---------- 미국·일본·대만의 FA 자격 ---------- */
 /** 1군에서 채워야 하는 시즌. 미국은 6시즌, 일본은 국내 이적 기준 8시즌, 대만은 9시즌. from은 기록이 남아 있지 않은 선수의 경력을 어림하는 나이 */
